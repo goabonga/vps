@@ -68,6 +68,47 @@ def host(target):
     )
 
 
+# Stops a cluster with its containers, and leaves its files.
+STOP_CLUSTER = """
+systemctl disable --now k3s.service 2>/dev/null
+systemctl kill --signal=KILL kubepods.slice 2>/dev/null
+pkill -KILL -f '/var/lib/rancher/k3s/data/[^/]*/bin/[c]ontainerd-shim'
+sleep 1
+awk '$2 ~ "^/(run/k3s|run/netns/cni-|var/lib/kubelet)" {print $2}' /proc/mounts | sort -r | xargs -r umount -l
+rm -rf /run/k3s /run/netns/cni-*
+true
+"""
+CLUSTER = [
+    "/etc/cni",
+    "/etc/rancher",
+    "/etc/systemd/system/k3s.service",
+    "/opt/cni",
+    "/usr/local/bin/k3s",
+    "/var/lib/kubelet",
+    "/var/lib/rancher",
+]
+
+
+@pytest.fixture(scope="module")
+def without_cluster(host):
+    """The host without a cluster. The one it had, if any, is put back at the end."""
+    aside = "/var/lib/goabonga-vps-cluster-test"
+    before = [path for path in CLUSTER if host.file(path).exists]
+    host.check_output(f"mkdir -m 700 {aside}")
+    host.check_output(STOP_CLUSTER)
+    for path in before:
+        host.check_output(f"mkdir -p {aside}{Path(path).parent} && mv {path} {aside}{path}")
+    host.check_output("systemctl daemon-reload")
+    yield host
+    host.check_output(STOP_CLUSTER)
+    host.check_output("rm -rf " + " ".join(CLUSTER))
+    for path in before:
+        host.check_output(f"mv {aside}{path} {path}")
+    host.check_output(f"rm -r {aside} && systemctl daemon-reload")
+    if "/etc/systemd/system/k3s.service" in before:
+        host.check_output("systemctl enable --now k3s.service")
+
+
 @pytest.fixture(scope="session")
 def collection():
     """Installs the collection of the working tree."""
