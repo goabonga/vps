@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- **bootstrap**: create a scoped access for each pipeline (`159d2d7`)
+
 ## [0.1.0] - 2026-11-03
 
 ### Added

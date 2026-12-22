@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- **bootstrap**: copy the pipeline credentials to github (`65cc001`)
+
 ## [0.1.0] - 2026-11-03
 
 ### Added
