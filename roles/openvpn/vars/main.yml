@@ -1,0 +1,16 @@
+---
+# Internal: not meant to be overridden.
+openvpn_instance: goabonga-vps
+openvpn_config_file: /etc/openvpn/server/goabonga-vps.conf
+# settings.json is read by the openvpn-admin program at this path.
+openvpn_directory: /etc/openvpn/goabonga-vps
+openvpn_seen_directory: /var/lib/goabonga-vps-openvpn/seen
+openvpn_socket: /run/openvpn-server/goabonga-vps.sock
+
+# The system account of the server, and the one of the menu.
+openvpn_service_user: goabonga-openvpn
+openvpn_admin_user: vpn
+openvpn_admin_home: /var/lib/goabonga-vps-openvpn/admin
+
+# A public key without options: the role adds its own.
+openvpn_key_pattern: '^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp[0-9]+|sk-[a-z0-9-]+@openssh[.]com) [A-Za-z0-9+/=]+( [^"\n]*)?\Z'

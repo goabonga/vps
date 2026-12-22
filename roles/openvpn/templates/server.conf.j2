@@ -1,0 +1,38 @@
+# Ansible managed
+# Collection: goabonga.vps
+# Role: openvpn
+
+port {{ openvpn_port }}
+proto udp
+dev tun0
+topology subnet
+server {{ openvpn_network | ansible.builtin.split('/') | first }} {{ openvpn_netmask }} nopool
+
+ca {{ openvpn_directory }}/ca.crt
+cert {{ openvpn_directory }}/server.crt
+key {{ openvpn_directory }}/server.key
+tls-crypt {{ openvpn_directory }}/tls-crypt.key
+dh none
+tls-version-min 1.2
+remote-cert-tls client
+data-ciphers AES-256-GCM:CHACHA20-POLY1305
+
+# A device is accepted only while it has a file here, read at each connection.
+client-config-dir {{ openvpn_directory }}/allowed
+ccd-exclusive
+
+# Keeps the time of the last connection of each device.
+script-security 2
+client-connect {{ openvpn_directory }}/seen.sh
+client-disconnect {{ openvpn_directory }}/seen.sh
+
+management {{ openvpn_socket }} unix
+management-client-user root
+
+user {{ openvpn_service_user }}
+group {{ openvpn_service_user }}
+persist-key
+persist-tun
+keepalive 10 60
+explicit-exit-notify 1
+verb 3

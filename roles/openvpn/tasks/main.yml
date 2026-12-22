@@ -1,0 +1,15 @@
+---
+- name: Manage the OpenVPN server
+  when: openvpn_host | length > 0
+  block:
+    - name: Check the variables
+      ansible.builtin.include_tasks: validate.yml
+
+    - name: Install the server
+      ansible.builtin.include_tasks: server.yml
+
+    - name: Install the menu
+      ansible.builtin.include_tasks: menu.yml
+
+    - name: Run the server
+      ansible.builtin.include_tasks: service.yml
