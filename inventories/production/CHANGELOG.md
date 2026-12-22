@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.2.1] - 2026-12-22
+
+### Upstream: collection (v0.3.0 → v0.3.1)
+
+- fix(openvpn): do without the acceleration of the kernel (5f40ad0)
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
