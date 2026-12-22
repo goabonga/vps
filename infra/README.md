@@ -247,7 +247,7 @@ Same flow as the Ansible one (see the README of the repository):
    with a lifecycle rule limited to that prefix: run `scripts/bootstrap.sh
    --remote` to create or change it;
 3. merging that pull request runs **terragrunt-apply** (GitHub environment
-   `terragrunt-<env>-apply`): it realigns `terragrunt/<env>` on `main`, applies, bumps
+   `terragrunt-<env>-apply`): once approved, it realigns `terragrunt/<env>` on `main`, applies, bumps
    `terragrunt-<env>` with a signed release commit, fast-forwards `main`, and
    publishes the GitHub release `terragrunt-<env>-v<version>`.
 
