@@ -1,0 +1,3 @@
+---
+# The VPN of the development VM. Its devices are managed with `ssh vpn@<address>`.
+openvpn_host: "{{ ansible_host }}"
