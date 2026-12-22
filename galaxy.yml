@@ -19,6 +19,7 @@ build_ignore:
   - .ansible
   - .dev
   - .multicz
+  - .pytest_cache
   - .github
   - .gitignore
   - .venv
@@ -32,4 +33,5 @@ build_ignore:
   - multicz.toml
   - pyproject.toml
   - scripts
+  - tests
   - uv.lock
