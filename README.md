@@ -169,7 +169,10 @@ signed release commit per deployment. Nothing needs re-signing.
 ### One-time setup
 
 - Secret `GH_PAT` (repository): a personal access token with write access
-  to contents, pull requests, issues and workflows.
+  to contents, pull requests, issues and workflows. The **token** workflow
+  checks it every day and opens an issue when it is missing, refused, or
+  expires within 14 days; it closes the issue once the token is renewed
+  (`gh workflow run token` checks it at once).
 - Variable `DEPLOY_ASSIGNEE` (repository): the GitHub user the deploy pull
   requests and issues are assigned to (defaults to the owner of `GH_PAT`):
   `gh variable set DEPLOY_ASSIGNEE --body goabonga`.
