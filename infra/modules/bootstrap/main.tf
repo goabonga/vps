@@ -44,7 +44,7 @@ locals {
 # --- OAuth2 service account for the day-to-day runs ------------------------
 
 data "ovh_me" "account" {
-  count = var.oauth2_client == null ? 0 : 1
+  count = var.oauth2_client == null && length(local.ci_oauth2) == 0 ? 0 : 1
 }
 
 resource "ovh_me_api_oauth2_client" "this" {
@@ -123,6 +123,100 @@ resource "ovh_cloud_project_user_s3_policy" "this" {
       ]
     }]
   })
+}
+
+# --- accesses of the pipelines ---------------------------------------------
+
+locals {
+  # The accesses that need the OVHcloud API, not only the bucket.
+  ci_oauth2 = { for name, access in var.ci_access : name => access if length(access.iam_policies) > 0 }
+
+  ci_iam_policies = merge([
+    for name, access in local.ci_oauth2 : {
+      for policy, rights in access.iam_policies :
+      "${name}/${policy}" => merge(rights, { access = name, policy = policy })
+    }
+  ]...)
+}
+
+resource "ovh_cloud_project_user" "ci" {
+  for_each = var.ci_access
+
+  service_name = local.project_id
+  description  = each.key
+  role_names   = ["objectstore_operator"]
+}
+
+resource "ovh_cloud_project_user_s3_credential" "ci" {
+  for_each = var.ci_access
+
+  service_name = local.project_id
+  user_id      = ovh_cloud_project_user.ci[each.key].id
+}
+
+resource "ovh_cloud_project_user_s3_policy" "ci" {
+  for_each = var.ci_access
+
+  service_name = local.project_id
+  user_id      = ovh_cloud_project_user.ci[each.key].id
+
+  policy = jsonencode({
+    Statement = concat(
+      length(each.value.read) == 0 ? [] : [
+        {
+          # The S3 backend lists the bucket when it initializes. This shows the
+          # names of the objects, not their content.
+          Sid      = "list"
+          Effect   = "Allow"
+          Action   = ["s3:ListBucket", "s3:GetBucketLocation"]
+          Resource = ["arn:aws:s3:::${var.bucket_name}"]
+        },
+        {
+          Sid      = "read"
+          Effect   = "Allow"
+          Action   = ["s3:GetObject"]
+          Resource = [for prefix in each.value.read : "arn:aws:s3:::${var.bucket_name}/${prefix}*"]
+        },
+      ],
+      length(each.value.write) == 0 ? [] : [
+        {
+          Sid      = "write"
+          Effect   = "Allow"
+          Action   = ["s3:PutObject", "s3:ListMultipartUploadParts", "s3:AbortMultipartUpload"]
+          Resource = [for prefix in each.value.write : "arn:aws:s3:::${var.bucket_name}/${prefix}*"]
+        },
+      ],
+    )
+  })
+}
+
+resource "ovh_me_api_oauth2_client" "ci" {
+  for_each = local.ci_oauth2
+
+  name        = each.key
+  description = "GitHub environment ${each.key}"
+  flow        = "CLIENT_CREDENTIALS"
+}
+
+# Lets the provider read the account when it initializes.
+resource "ovh_iam_policy" "ci_account" {
+  for_each = local.ci_oauth2
+
+  name        = "tf-${each.key}-account"
+  description = "Read access to the account for ${each.key}"
+  identities  = [ovh_me_api_oauth2_client.ci[each.key].identity]
+  resources   = [data.ovh_me.account[0].urn]
+  allow       = ["account:apiovh:me/get"]
+}
+
+resource "ovh_iam_policy" "ci" {
+  for_each = local.ci_iam_policies
+
+  name        = "tf-${each.value.access}-${each.value.policy}"
+  description = "${each.value.policy} access for ${each.value.access}"
+  identities  = [ovh_me_api_oauth2_client.ci[each.value.access].identity]
+  resources   = each.value.resources
+  allow       = each.value.allow
 }
 
 # --- state bucket ---------------------------------------------------------
