@@ -30,6 +30,9 @@ unset _v _val
 
 if [ -n "${OVH_ACCESS_TOKEN:-}" ]; then
   _auth="access token"
+  # The provider refuses two methods at once: the token wins.
+  unset OVH_CLIENT_ID OVH_CLIENT_SECRET
+  unset OVH_APPLICATION_KEY OVH_APPLICATION_SECRET OVH_CONSUMER_KEY
 elif [ -n "${OVH_CLIENT_ID:-}" ] && [ -n "${OVH_CLIENT_SECRET:-}" ]; then
   _auth="OAuth2 client"
 elif [ -n "${OVH_APPLICATION_KEY:-}" ] && [ -n "${OVH_APPLICATION_SECRET:-}" ] && [ -n "${OVH_CONSUMER_KEY:-}" ]; then
