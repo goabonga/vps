@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.1] - 2026-12-22
+
+### Upstream: infra (v0.2.1 → v0.3.0)
+
+- docs(terragrunt): document an unreadable reviewed plan (d142799)
+- fix(bootstrap): accept changed backend settings in a remote run (af07702)
+- feat(bootstrap): lock the state of the bootstrap during a run (79c3799)
+- feat(infra): lock the state of the units during a run (e9879ac)
+- docs(infra): document the lock of the states (fdfd24b)
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
