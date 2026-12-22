@@ -192,12 +192,27 @@ jobs:
           BUCKET=$(yq -r '.remote_state.bucket' "$CONFIG")
           REGION=$(yq -r '.remote_state.region' "$CONFIG")
           ENDPOINT=$(yq -r '.remote_state.endpoint' "$CONFIG")
-          if ! aws s3 cp "s3://${BUCKET}/plans/terragrunt-${ENV}/${run}/changes.json" "${RUNNER_TEMP}/reviewed.json" \
-            --endpoint-url "$ENDPOINT" --region "$REGION" --only-show-errors; then
-            echo "::error::cannot read the changes of the reviewed plan (run ${run}): the stored plans expire"
-            echo "status=missing" >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
+          # get-object rather than cp: cp starts with a HEAD request, whose
+          # refusal (403) never says why.
+          for attempt in 1 2 3 4 5; do
+            if error=$(aws s3api get-object --bucket "$BUCKET" \
+              --key "plans/terragrunt-${ENV}/${run}/changes.json" \
+              --endpoint-url "$ENDPOINT" --region "$REGION" \
+              "${RUNNER_TEMP}/reviewed.json" 2>&1 > /dev/null); then
+              exit 0
+            fi
+            code=$(grep -oE '\([A-Za-z0-9]+\)' <<< "$error" | head -n1 | tr -d '()' || true)
+            if [ "$code" = "NoSuchKey" ] || [ "$code" = "404" ]; then
+              echo "::error::the changes of the reviewed plan (run ${run}) are not stored anymore: the plans expire"
+              echo "status=missing" >> "$GITHUB_OUTPUT"
+              exit 1
+            fi
+            echo "Attempt ${attempt}: ${code:-no answer}"
+            if [ "$attempt" -lt 5 ]; then sleep "$((attempt * 5))"; fi
+          done
+          # The merge stands: running this job again is enough once it is solved.
+          echo "::error::cannot read the changes of the reviewed plan (run ${run}): ${code:-no answer}. Nothing was applied: run this job again"
+          exit 1
 
       - name: Compare the plan with the reviewed one
         id: compare
