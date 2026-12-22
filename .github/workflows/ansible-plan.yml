@@ -163,18 +163,21 @@ jobs:
           changed=$(grep -E '^[^ ]+ +: ok=' "plan-${ENV}.txt" \
             | sed -E 's/.*changed=([0-9]+).*/\1/' | paste -sd+ - | bc || true)
           changed=${changed:-0}
-          # What main would change on the environment's ansible branch.
+          # What main would change on the environment's ansible branch. Each
+          # environment that pins a collection (see discover-envs) has its own
+          # plan, which looks at its own inventory and at the shared content.
+          paths="inventories/${ENV} playbooks roles plugins meta"
           drift=0
           : > "commits-${ENV}.txt"
           : > "stat-${ENV}.txt"
           if git rev-parse --verify -q "origin/ansible/${ENV}" >/dev/null; then
-            git diff --quiet "origin/ansible/${ENV}" HEAD \
-              -- inventories playbooks roles plugins meta || drift=1
-            git log --format='- %h %s' "origin/ansible/${ENV}..HEAD" \
-              -- inventories playbooks roles plugins meta | head -n 30 \
-              > "commits-${ENV}.txt"
-            git diff --stat "origin/ansible/${ENV}" HEAD \
-              -- inventories playbooks roles plugins meta > "stat-${ENV}.txt"
+            # shellcheck disable=SC2086
+            git diff --quiet "origin/ansible/${ENV}" HEAD -- $paths || drift=1
+            # shellcheck disable=SC2086
+            git log --format='- %h %s' "origin/ansible/${ENV}..HEAD" -- $paths \
+              | head -n 30 > "commits-${ENV}.txt"
+            # shellcheck disable=SC2086
+            git diff --stat "origin/ansible/${ENV}" HEAD -- $paths > "stat-${ENV}.txt"
           fi
           if [ "$rc" -ne 0 ]; then code=1
           elif [ "$changed" -gt 0 ] || [ "$drift" -eq 1 ]; then code=2
