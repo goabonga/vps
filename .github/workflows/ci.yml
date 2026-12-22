@@ -188,12 +188,13 @@ jobs:
         with:
           enable-cache: true
           cache-suffix: ${{ github.job }}
+      - run: uv sync --frozen --only-group ci
       - name: actionlint
         shell: bash
-        run: uvx --from actionlint-py actionlint 2>&1 | tee workflows.txt
+        run: uv run --no-sync actionlint 2>&1 | tee workflows.txt
       - name: zizmor
         shell: bash
-        run: uvx zizmor --no-progress --offline .github/workflows 2>&1 | tee -a workflows.txt
+        run: uv run --no-sync zizmor --no-progress --offline .github/workflows 2>&1 | tee -a workflows.txt
       - name: Summary
         if: always()
         env:
@@ -211,13 +212,14 @@ jobs:
         with:
           enable-cache: true
           cache-suffix: ${{ github.job }}
+      - run: uv sync --frozen --only-group ci
       - name: pip-audit
         shell: bash
         run: |
           # Every group: multicz (release) runs next to the GH_PAT token and the
           # GPG key.
           uv export --frozen --no-emit-project --no-hashes --all-groups -o requirements.txt
-          uvx pip-audit -r requirements.txt --no-deps --disable-pip 2>&1 | tee audit.txt
+          uv run --no-sync pip-audit -r requirements.txt --no-deps --disable-pip 2>&1 | tee audit.txt
       - name: Summary
         if: always()
         env:
