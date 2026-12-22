@@ -115,8 +115,8 @@ deployment" in the [README](README.md).
 Every commit that reaches `main` must be signed. If a pull request fails the
 `signatures` check, ask the owner to add the `resign` label: the pipeline
 re-signs the commits. The `lint`, `syntax`, `collection`, `workflows`,
-`audit` and `multicz` checks must pass too (see "Branch protection and signed
-commits" in the [README](README.md)).
+`audit`, `infra-fmt`, `infra-test`, `infra-docs` and `multicz` checks must pass
+too (see "Branch protection and signed commits" in the [README](README.md)).
 
 ## Reporting bugs and asking for features
 
