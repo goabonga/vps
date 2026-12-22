@@ -79,7 +79,7 @@ def run_role(target, collection):
     """Runs a role: run_role("sysctl", {"sysctl_enabled": False}, check=True)."""
     inventory = ["-i", str(INVENTORY)] if target == "development" else ["-i", "localhost,", "-c", "local"]
 
-    def run(role, variables, check=False):
+    def run(role, variables, check=False, unreachable=False):
         command = [
             "ansible-playbook",
             *inventory,
@@ -94,7 +94,7 @@ def run_role(target, collection):
         # Shown by pytest when the test fails.
         print(output)
         recap = re.search(r"^\S+ +: ok=.* changed=(\d+) +unreachable=(\d+)", output, re.MULTILINE)
-        assert recap and recap[2] == "0", "the role did not run"
+        assert recap and (recap[2] != "0") == unreachable, "the role did not run as expected"
         return Run(failed=result.returncode != 0, changed=int(recap[1]), output=output)
 
     return run

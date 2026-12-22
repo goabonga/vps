@@ -68,7 +68,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   `playbooks/site.yml`).
 - `sysctl`: the `sysctl` role (`roles/sysctl/`, its tests in `tests/sysctl/` and
   its line in `playbooks/site.yml`).
-- `ssh`: the `ssh` role (`roles/ssh/` and its line in `playbooks/site.yml`).
+- `ssh`: the `ssh` role (`roles/ssh/`, its tests in `tests/ssh/` and its line in
+  `playbooks/site.yml`).
 
 ## Checking a change
 
