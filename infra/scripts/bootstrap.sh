@@ -136,6 +136,9 @@ fi
 
 if [ "$remote" -eq 1 ]; then
   require AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+  # A directory initialized before a change of the backend settings refuses to
+  # run. The state is in the bucket already: there is nothing to migrate.
+  BOOTSTRAP_BACKEND=s3 tg init -reconfigure -input=false
   log "applying bootstrap/ against the remote state"
   BOOTSTRAP_BACKEND=s3 tg apply "${auto_approve[@]}"
   write_credentials s3
