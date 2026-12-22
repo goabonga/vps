@@ -5,8 +5,10 @@
 # is missing, refused by GitHub, or expires within WARN_DAYS days, an issue asks
 # to renew it. The issue is closed by the first run that finds a valid token.
 #
-# The issue is the one thing created with GITHUB_TOKEN, hence by
-# github-actions[bot]: an expired GH_PAT cannot report itself.
+# An expired GH_PAT cannot report itself, so the issue is created by a GitHub App
+# that can only write issues (ALERT_APP_CLIENT_ID and ALERT_APP_PRIVATE_KEY).
+# Without the App, or when it fails, GITHUB_TOKEN takes over: the issue then
+# comes from github-actions[bot].
 
 name: token
 
@@ -74,21 +76,33 @@ jobs:
             report valid "The \`GH_PAT\` token is valid until ${day}."
           fi
 
+      - name: Get a token of the alert App
+        id: app
+        if: vars.ALERT_APP_CLIENT_ID != ''
+        # The alert matters more than its author: GITHUB_TOKEN takes over.
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.ALERT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ALERT_APP_PRIVATE_KEY }}
+          permission-issues: write
+
       - name: Open, update or close the renewal issue
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
           GH_REPO: ${{ github.repository }}
           STATE: ${{ steps.check.outputs.state }}
           MESSAGE: ${{ steps.check.outputs.message }}
           # Same assignee as the deployment issues, the repository owner by
-          # default (GITHUB_TOKEN has no user of its own).
+          # default (a bot has no user of its own).
           ASSIGNEE: ${{ vars.DEPLOY_ASSIGNEE || github.repository_owner }}
         run: |
           set -euo pipefail
           TITLE="GH_PAT must be renewed"
-          # Only the issues of this workflow: anyone can open one with this title.
-          ISSUE=$(gh issue list --app github-actions --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n 1)
+          # Only an issue opened by a bot (the App or github-actions): anyone can
+          # open one with this title.
+          ISSUE=$(gh issue list --state open --limit 200 --json number,title,author \
+            | jq -r --arg t "$TITLE" '.[] | select(.title == $t and .author.is_bot) | .number' | head -n 1)
           if [ "$STATE" = "valid" ]; then
             if [ -n "$ISSUE" ]; then gh issue close "$ISSUE" --comment "$MESSAGE"; fi
             exit 0
