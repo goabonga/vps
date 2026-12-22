@@ -257,15 +257,57 @@ storage and the credentials they use.
 
 One-time setup, in addition to `GH_PAT` and the GPG secrets:
 
-- Secrets `OVH_CLIENT_ID`, `OVH_CLIENT_SECRET`, `AWS_ACCESS_KEY_ID` and
-  `AWS_SECRET_ACCESS_KEY` in the environments `terragrunt-<env>-apply` and
-  `terragrunt-<env>-plan` (the values of `infra/.env` after the bootstrap).
+- The credentials of the pipelines, see below.
 - Create the branch once at the root commit:
   `git push origin "$(git rev-list --max-parents=0 main)":refs/heads/terragrunt/production`.
 - The environment `terragrunt-<env>-apply` is restricted to the `terragrunt/*`
   branches and needs an approval, `terragrunt-<env>-plan` is restricted to
   `main`: both are defined in `.github/environments/` and created by
   `scripts/apply-environments.sh` (see the README of the repository).
+
+### Credentials of the pipelines
+
+`bootstrap.ci_access` in `configs/<env>/config.yaml` gives each GitHub
+environment its own credentials, with only what its workflow needs:
+
+| GitHub environment | State of the VPS | Stored plans | OVHcloud API |
+|---|---|---|---|
+| `ansible-<env>-plan` | none | writes its own | none |
+| `terragrunt-<env>-plan` | read | writes its own | read |
+| `terragrunt-<env>-apply` | read and write | reads the Terragrunt ones | VPS and IPs |
+
+The state of the bootstrap holds all these credentials: none of them can read it.
+The ones of `infra/.env` can, so they stay on your machine and never go to
+GitHub.
+
+After a change of `ci_access`, with the admin credential:
+
+```sh
+scripts/bootstrap.sh --remote       # creates the accesses
+scripts/push-secrets.sh --check     # lists the secrets to write
+scripts/push-secrets.sh             # writes them, without displaying them
+```
+
+### Renewing the credentials of `.env`
+
+The bootstrap writes its state with the S3 credential it would replace, so it
+needs another one meanwhile:
+
+1. create a temporary credential for the user of the bootstrap (`user_id`
+   output) in the API console, with
+   `POST /cloud/project/{serviceName}/user/{userId}/s3Credentials`, and put it
+   in `.env` as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`;
+2. with the admin credential, from `bootstrap/`:
+   ```sh
+   source ../scripts/env.sh
+   BOOTSTRAP_BACKEND=s3 terragrunt apply \
+     -replace=ovh_cloud_project_user_s3_credential.this \
+     -replace='ovh_me_api_oauth2_client.this[0]'
+   ```
+3. run `scripts/bootstrap.sh --write-env`, which writes the new credentials into
+   `.env`;
+4. delete the temporary credential with
+   `DELETE /cloud/project/{serviceName}/user/{userId}/s3Credentials/{access}`.
 
 ## Importing the existing VPS
 
