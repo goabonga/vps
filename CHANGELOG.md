@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.1] - 2026-12-22
+
+### Fixed
+
+- **openvpn**: do without the acceleration of the kernel (`5f40ad0`)
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
