@@ -173,6 +173,11 @@ signed release commit per deployment. Nothing needs re-signing.
   checks it every day and opens an issue when it is missing, refused, or
   expires within 14 days; it closes the issue once the token is renewed
   (`gh workflow run token` checks it at once).
+- Optional variable `ALERT_APP_CLIENT_ID` and secret `ALERT_APP_PRIVATE_KEY`
+  (repository): the client id and a private key of a GitHub App installed on
+  this repository only, with the *Issues: read and write* permission and no
+  webhook. The **token** workflow opens its issue as this App, or as
+  `github-actions[bot]` without it.
 - Variable `DEPLOY_ASSIGNEE` (repository): the GitHub user the deploy pull
   requests and issues are assigned to (defaults to the owner of `GH_PAT`):
   `gh variable set DEPLOY_ASSIGNEE --body goabonga`.
