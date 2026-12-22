@@ -1,0 +1,91 @@
+---
+- name: Install OpenVPN
+  become: true
+  ansible.builtin.apt:
+    name:
+      - openvpn
+      - openssl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the account of the server
+  become: true
+  ansible.builtin.user:
+    name: "{{ openvpn_service_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: /nonexistent
+    create_home: false
+
+- name: Create the directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.owner | default('root') }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - path: "{{ openvpn_directory }}"
+    - path: "{{ openvpn_directory }}/allowed"
+    - path: "{{ openvpn_directory }}/devices"
+      mode: "0700"
+    - path: "{{ openvpn_seen_directory | dirname }}"
+    - path: "{{ openvpn_seen_directory }}"
+      owner: "{{ openvpn_service_user }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Write the settings of the menu
+  become: true
+  ansible.builtin.copy:
+    content: |
+      {{ openvpn_settings | to_nice_json }}
+    dest: "{{ openvpn_directory }}/settings.json"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    openvpn_settings:
+      host: "{{ openvpn_host }}"
+      port: "{{ openvpn_port | int }}"
+      network: "{{ openvpn_network }}"
+      directory: "{{ openvpn_directory }}"
+      seen: "{{ openvpn_seen_directory }}"
+      socket: "{{ openvpn_socket }}"
+
+- name: Install the program that manages the devices
+  become: true
+  ansible.builtin.copy:
+    src: openvpn-admin
+    dest: /usr/local/sbin/openvpn-admin
+    owner: root
+    group: root
+    mode: "0755"
+
+# The keys are created on the host and never leave it.
+- name: Create the keys of the server
+  become: true
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/openvpn-admin init
+    creates: "{{ openvpn_directory }}/server.crt"
+
+- name: Write the script that keeps the time of the connections
+  become: true
+  ansible.builtin.template:
+    src: seen.sh.j2
+    dest: "{{ openvpn_directory }}/seen.sh"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the configuration of the server
+  become: true
+  ansible.builtin.template:
+    src: server.conf.j2
+    dest: "{{ openvpn_config_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: openvpn_config

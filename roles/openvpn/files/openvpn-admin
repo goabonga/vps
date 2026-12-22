@@ -1,0 +1,279 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""Manages the devices allowed on the OpenVPN server of the host. Runs as root.
+
+A device has one file, <directory>/devices/<name>.json, with its key and its
+certificate. The server accepts it only while <directory>/allowed/<common name>
+exists, which it reads at each connection: nothing has to be restarted. The common
+name is never used twice, so that the certificate of a removed device stays refused
+even when a new device takes its name.
+"""
+
+import argparse
+import contextlib
+import fcntl
+import ipaddress
+import json
+import os
+import re
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+SETTINGS = Path("/etc/openvpn/goabonga-vps/settings.json")
+NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
+SERVER_NAME = "goabonga-vps-server"
+CA_DAYS = 7300
+CERTIFICATE_DAYS = 3650
+
+EXTENSIONS = {
+    "ca": "basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n",
+    "server": "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n",
+    "client": "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth\n",
+}
+
+PROFILE = """\
+# {name}, on {host}. This file gives access to the VPN: keep it private.
+client
+dev tun
+proto udp
+remote {host} {port}
+nobind
+persist-tun
+explicit-exit-notify 1
+remote-cert-tls server
+verify-x509-name {server_name} name
+data-ciphers AES-256-GCM:CHACHA20-POLY1305
+verb 3
+<ca>
+{ca}
+</ca>
+<cert>
+{certificate}
+</cert>
+<key>
+{key}
+</key>
+<tls-crypt>
+{tls_crypt}
+</tls-crypt>
+"""
+
+
+class Refused(Exception):
+    """What the user asked cannot be done."""
+
+
+def write(path, content, mode):
+    """Replaces a file at once: it is never seen half written."""
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=".new-")
+    try:
+        with os.fdopen(descriptor, "w") as file:
+            file.write(content)
+            os.fchmod(file.fileno(), mode)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        os.unlink(temporary)
+        raise
+
+
+def certificate(kind, common_name, days, issuer=None):
+    """Creates a key and its certificate, signed by the issuer or by itself."""
+    with tempfile.TemporaryDirectory(prefix="openvpn-admin-") as directory:
+        work = Path(directory)
+        (work / "config").write_text(f"[req]\ndistinguished_name=dn\n[dn]\n[extensions]\n{EXTENSIONS[kind]}")
+        command = ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-noenc"]
+        command += ["-config", work / "config", "-extensions", "extensions", "-subj", f"/CN={common_name}"]
+        command += ["-days", str(days), "-keyout", work / "key", "-out", work / "crt"]
+        if issuer:
+            command += ["-CA", issuer / "ca.crt", "-CAkey", issuer / "ca.key"]
+        subprocess.run(command, check=True, capture_output=True, text=True)
+        return (work / "key").read_text(), (work / "crt").read_text()
+
+
+class Server:
+    def __init__(self, settings):
+        self.host = settings["host"]
+        self.port = settings["port"]
+        self.network = ipaddress.ip_network(settings["network"])
+        self.directory = Path(settings["directory"])
+        self.devices = self.directory / "devices"
+        self.allowed = self.directory / "allowed"
+        self.seen = Path(settings["seen"])
+        self.socket = settings["socket"]
+
+    @contextlib.contextmanager
+    def lock(self):
+        directory = os.open(self.devices, os.O_RDONLY)
+        try:
+            fcntl.flock(directory, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(directory)
+
+    def init(self):
+        """Creates the keys of the server, once."""
+        if not (self.directory / "ca.crt").exists():
+            key, crt = certificate("ca", "goabonga-vps-ca", CA_DAYS)
+            write(self.directory / "ca.key", key, 0o600)
+            write(self.directory / "ca.crt", crt, 0o644)
+        if not (self.directory / "tls-crypt.key").exists():
+            with tempfile.TemporaryDirectory(prefix="openvpn-admin-") as work:
+                path = Path(work) / "key"
+                subprocess.run(["openvpn", "--genkey", "tls-crypt", path], check=True, capture_output=True, text=True)
+                write(self.directory / "tls-crypt.key", path.read_text(), 0o600)
+        # Last: Ansible looks at this file to tell whether all of it is done.
+        if not (self.directory / "server.crt").exists():
+            key, crt = certificate("server", SERVER_NAME, CERTIFICATE_DAYS, self.directory)
+            write(self.directory / "server.key", key, 0o600)
+            write(self.directory / "server.crt", crt, 0o644)
+
+    def all(self):
+        return [json.loads(path.read_text()) for path in sorted(self.devices.glob("[a-z0-9]*.json"))]
+
+    def get(self, name):
+        try:
+            return json.loads((self.devices / f"{name}.json").read_text())
+        except FileNotFoundError:
+            raise Refused(f"there is no device named {name}") from None
+
+    def free_address(self):
+        used = {device["address"] for device in self.all()}
+        # The first address is the one of the server.
+        for address in list(self.network.hosts())[1:]:
+            if str(address) not in used:
+                return str(address)
+        raise Refused(f"no address is left in {self.network}")
+
+    def allow(self, name, address):
+        """Creates the key of a device and lets it in."""
+        common_name = f"{name}.{secrets.token_hex(6)}"
+        key, crt = certificate("client", common_name, CERTIFICATE_DAYS, self.directory)
+        device = {"name": name, "common_name": common_name, "address": address, "key": key, "certificate": crt}
+        write(self.devices / f"{name}.json", json.dumps(device), 0o600)
+        write(self.allowed / common_name, f"ifconfig-push {address} {self.network.netmask}\n", 0o644)
+
+    def refuse(self, device):
+        """Closes the door first, then puts the device out."""
+        (self.allowed / device["common_name"]).unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            self.ask(f"kill {device['common_name']}")
+        (self.seen / device["common_name"]).unlink(missing_ok=True)
+
+    def ask(self, command):
+        """Sends one command to the running server, and returns its answer."""
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.settimeout(5)
+            connection.connect(self.socket)
+            with connection.makefile("rw") as stream:
+                stream.write(f"{command}\n")
+                stream.flush()
+                answer = []
+                for line in stream:
+                    if line.startswith(">"):
+                        continue
+                    answer.append(line.rstrip("\r\n"))
+                    if line.startswith(("END", "SUCCESS:", "ERROR:")):
+                        break
+                return answer
+
+    def add(self, name):
+        with self.lock():
+            if (self.devices / f"{name}.json").exists():
+                raise Refused(f"{name} already exists: renew it to get a new key, or remove it")
+            self.allow(name, self.free_address())
+        print(f"{name} is allowed. Its profile: ssh vpn@{self.host} show {name} > {name}.ovpn")
+
+    def renew(self, name):
+        with self.lock():
+            device = self.get(name)
+            self.refuse(device)
+            self.allow(name, device["address"])
+        print(f"{name} has a new key, the previous one is refused. Get its profile again with: show {name}")
+
+    def remove(self, name):
+        with self.lock():
+            self.refuse(self.get(name))
+            (self.devices / f"{name}.json").unlink()
+        print(f"{name} is removed.")
+
+    def show(self, name):
+        device = self.get(name)
+        print(
+            PROFILE.format(
+                name=name,
+                host=self.host,
+                port=self.port,
+                server_name=SERVER_NAME,
+                ca=(self.directory / "ca.crt").read_text().strip(),
+                certificate=device["certificate"].strip(),
+                key=device["key"].strip(),
+                tls_crypt=(self.directory / "tls-crypt.key").read_text().strip(),
+            ),
+            end="",
+        )
+
+    def list(self):
+        try:
+            lines = [line.split(",") for line in self.ask("status 2")]
+            connected = {line[1] for line in lines if line[0] == "CLIENT_LIST"}
+        except OSError:
+            print("The VPN server does not answer.", file=sys.stderr)
+            connected = set()
+        devices = self.all()
+        if not devices:
+            print("No device yet: add one with add <name>.")
+            return
+        width = max(len(device["name"]) for device in devices)
+        for device in devices:
+            try:
+                last = time.strftime(
+                    "%Y-%m-%d %H:%M", time.localtime((self.seen / device["common_name"]).stat().st_mtime)
+                )
+                state = f"offline, last seen {last}"
+            except FileNotFoundError:
+                state = "never connected"
+            if device["common_name"] in connected:
+                state = "connected"
+            print(f"{device['name']:<{width}}  {device['address']:<15}  {state}")
+
+
+def device_name(value):
+    if not NAME.fullmatch(value):
+        raise argparse.ArgumentTypeError("a name has 1 to 32 characters: a-z, 0-9 and -, and does not start with -")
+    return value
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="openvpn-admin", description="Manages the devices allowed on the VPN.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("init", help="create the keys of the server, once")
+    commands.add_parser("list", help="list the devices")
+    for command, text in {
+        "add": "allow a new device",
+        "show": "print the .ovpn profile of a device",
+        "renew": "give a device a new key and refuse the previous one",
+        "remove": "refuse a device and forget it",
+    }.items():
+        commands.add_parser(command, help=text).add_argument("name", type=device_name)
+    arguments = vars(parser.parse_args())
+
+    os.umask(0o077)
+    server = Server(json.loads(SETTINGS.read_text()))
+    try:
+        getattr(server, arguments.pop("command"))(**arguments)
+    except Refused as error:
+        sys.exit(f"Refused: {error}.")
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"{error.cmd[0]} failed: {error.stderr.strip()}")
+
+
+if __name__ == "__main__":
+    main()

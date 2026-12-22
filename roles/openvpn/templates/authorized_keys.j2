@@ -1,0 +1,4 @@
+# Ansible managed: these keys only open the menu of the VPN.
+{% for key in openvpn_keys %}
+restrict,pty,command="/usr/local/bin/openvpn-shell" {{ key }}
+{% endfor %}
