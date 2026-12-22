@@ -1,0 +1,10 @@
+---
+# Settings of the SSH server of the VPS: keys only, no root, no graphical session.
+# They were tried on the development VM first.
+ssh_settings:
+  PasswordAuthentication: false
+  KbdInteractiveAuthentication: false
+  PermitRootLogin: false
+  X11Forwarding: false
+  MaxAuthTries: 3
+  LoginGraceTime: 30
