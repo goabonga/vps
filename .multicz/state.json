@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "git_head": "182df66e2bc24f893c7f2929b8a141f2a86c6e9b",
-  "git_head_short": "182df66",
-  "timestamp": "2026-12-22T16:04:46Z",
+  "git_head": "d142799c6c00eaaace5df5a5fac8c8fcf3df2594",
+  "git_head_short": "d142799",
+  "timestamp": "2026-12-22T16:34:53Z",
   "components": {
-    "infra": {
-      "version": "0.2.1",
-      "tag": "infra-v0.2.1",
+    "terragrunt-production": {
+      "version": "0.3.0",
+      "tag": "terragrunt-production-v0.3.0",
       "tag_sha": null
     }
   }

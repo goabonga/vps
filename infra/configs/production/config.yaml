@@ -1,6 +1,6 @@
 # Version of what is applied on this environment, written by the release
 # of the terragrunt-production component after each successful apply.
-version: 0.2.0
+version: 0.3.0
 ovh:
   # endpoint - OVHcloud API (ovh-eu, ovh-ca, ovh-us). Credentials are read
   # from OVH_CLIENT_ID / OVH_CLIENT_SECRET (see infra/README.md for the other

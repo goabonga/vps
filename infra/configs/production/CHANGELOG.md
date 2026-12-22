@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- **production**: let the ansible apply read its stored plans (`ebfa27b`)
+
+### Upstream: infra (v0.2.0 → v0.2.1)
+
+- ci(terragrunt): store a digest of the planned changes (f021780)
+- docs(terragrunt): document the comparison of the plans (0318514)
+- fix(bootstrap): let the access token win over the credentials of .env (120be56)
+- fix(infra): load only the access token when there is one (a2e2a70)
+- docs(infra): document the access token and the ansible apply access (b14d9bb)
+- chore: upgrade the ovh provider of the bootstrap to 2.27.0 (7dbfcb1)
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
