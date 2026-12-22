@@ -43,9 +43,33 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read # reads the jobs of the release run
     outputs:
       envs: ${{ steps.list.outputs.envs }}
+      released: ${{ steps.release.outputs.released }}
     steps:
+      # The release run succeeds with its release job skipped when main holds
+      # unsigned commits: resign-main moves main and starts a new chain, which
+      # ends with its own plan.
+      - name: Check that the release was not held back
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          released=true
+          if [ -n "$RUN_ID" ]; then
+            conclusion=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs" \
+              --jq '.jobs[] | select(.name == "release") | .conclusion')
+            if [ "$conclusion" = "skipped" ]; then
+              released=false
+              echo "Release held back (unsigned commits): the next chain plans." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "released=$released" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
@@ -68,6 +92,7 @@ jobs:
   plan:
     name: plan (${{ matrix.env }})
     needs: [discover-envs]
+    if: needs.discover-envs.outputs.released == 'true'
     strategy:
       fail-fast: false
       matrix:
