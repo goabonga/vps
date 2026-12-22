@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- **ssh**: add role managing the settings of the SSH server (`4be2c45`)
+- **ssh**: apply role in the site playbook (`c090bc1`)
+
 ## [0.1.0] - 2026-11-03
 
 ### Added
