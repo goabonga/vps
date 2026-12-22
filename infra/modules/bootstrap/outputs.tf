@@ -34,3 +34,20 @@ output "oauth2_client_secret" {
   value       = one(ovh_me_api_oauth2_client.this[*].client_secret)
   sensitive   = true
 }
+
+output "ci_credentials" {
+  description = "Secrets of each GitHub environment of ci_access, by name (AWS_*, and OVH_CLIENT_* when it has an OAuth2 service account)."
+  value = {
+    for name, access in var.ci_access : name => merge(
+      {
+        AWS_ACCESS_KEY_ID     = ovh_cloud_project_user_s3_credential.ci[name].access_key_id
+        AWS_SECRET_ACCESS_KEY = ovh_cloud_project_user_s3_credential.ci[name].secret_access_key
+      },
+      length(access.iam_policies) == 0 ? {} : {
+        OVH_CLIENT_ID     = ovh_me_api_oauth2_client.ci[name].client_id
+        OVH_CLIENT_SECRET = ovh_me_api_oauth2_client.ci[name].client_secret
+      },
+    )
+  }
+  sensitive = true
+}

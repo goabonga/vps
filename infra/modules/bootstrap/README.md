@@ -4,7 +4,9 @@
 Creates what the other units need to store their state: the Public Cloud
 project (or uses an existing one), a user with the Object Storage operator
 role, its S3 credentials and policy, the versioned state bucket, and an optional
-OAuth2 service account with its IAM policies. It is run by hand with
+OAuth2 service account with its IAM policies. `ci_access` adds one S3 credential
+per pipeline, limited to its prefixes of the bucket, and an OAuth2 service
+account when it has rights on the API. It is run by hand with
 `scripts/bootstrap.sh`, see [infra/README.md](../../README.md#bootstrapping-the-state-storage).
 
 <!-- BEGIN_TF_DOCS -->
@@ -27,12 +29,18 @@ OAuth2 service account with its IAM policies. It is run by hand with
 | ---- | ---- |
 | [ovh_cloud_project.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project) | resource |
 | [ovh_cloud_project_storage_object_bucket_lifecycle_configuration.plans](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_storage_object_bucket_lifecycle_configuration) | resource |
+| [ovh_cloud_project_user.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user) | resource |
 | [ovh_cloud_project_user.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user) | resource |
+| [ovh_cloud_project_user_s3_credential.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_credential) | resource |
 | [ovh_cloud_project_user_s3_credential.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_credential) | resource |
+| [ovh_cloud_project_user_s3_policy.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
 | [ovh_cloud_project_user_s3_policy.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
 | [ovh_cloud_storage_object_bucket.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_storage_object_bucket) | resource |
 | [ovh_iam_policy.account](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/iam_policy) | resource |
+| [ovh_iam_policy.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/iam_policy) | resource |
+| [ovh_iam_policy.ci_account](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/iam_policy) | resource |
 | [ovh_iam_policy.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/iam_policy) | resource |
+| [ovh_me_api_oauth2_client.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/me_api_oauth2_client) | resource |
 | [ovh_me_api_oauth2_client.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/me_api_oauth2_client) | resource |
 | [ovh_me.account](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/me) | data source |
 | [ovh_me.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/data-sources/me) | data source |
@@ -48,6 +56,7 @@ OAuth2 service account with its IAM policies. It is run by hand with
 | <a name="input_bucket_region"></a> [bucket\_region](#input\_bucket\_region) | Region of the bucket (e.g. gra); upper-cased for the API. | `string` | n/a | yes |
 | <a name="input_bucket_tags"></a> [bucket\_tags](#input\_bucket\_tags) | Tags of the bucket. | `map(string)` | <pre>{<br/>  "managed_by": "terragrunt",<br/>  "purpose": "terraform-state"<br/>}</pre> | no |
 | <a name="input_bucket_versioning"></a> [bucket\_versioning](#input\_bucket\_versioning) | Enable versioning on the bucket, to recover previous states. | `bool` | `true` | no |
+| <a name="input_ci_access"></a> [ci\_access](#input\_ci\_access) | Accesses of the pipelines, by GitHub environment. Each one gets its own<br/>S3 credential, limited to the prefixes of the bucket it may `read` and<br/>`write` (e.g. production/vps/), and its own OAuth2 service account when<br/>`iam_policies` grants it something (same format as iam\_policies). The<br/>state of the bootstrap holds every credential: no access can reach it. | <pre>map(object({<br/>    read  = optional(list(string), [])<br/>    write = optional(list(string), [])<br/>    iam_policies = optional(map(object({<br/>      resources = list(string)<br/>      allow     = list(string)<br/>    })), {})<br/>  }))</pre> | `{}` | no |
 | <a name="input_iam_policies"></a> [iam\_policies](#input\_iam\_policies) | IAM policies granted to the OAuth2 client, by name: the URNs of the<br/>resources and the actions allowed on them (e.g. vps:apiovh:*). Ignored<br/>when oauth2\_client is null. | <pre>map(object({<br/>    resources = list(string)<br/>    allow     = list(string)<br/>  }))</pre> | `{}` | no |
 | <a name="input_oauth2_client"></a> [oauth2\_client](#input\_oauth2\_client) | Creates an OAuth2 service account (client credentials flow) for the<br/>day-to-day Terragrunt runs, so they do not need the bootstrap<br/>credentials. Null creates none. It has no right until iam\_policies<br/>grants some. | <pre>object({<br/>    name        = string<br/>    description = optional(string, "Terragrunt runs of ovh-tf")<br/>  })</pre> | `null` | no |
 | <a name="input_order_project"></a> [order\_project](#input\_order\_project) | Orders a new Public Cloud project instead of using an existing one.<br/>Needs a default payment method on the OVHcloud account. `ovh_subsidiary`<br/>defaults to the one of the account. | <pre>object({<br/>    description    = string<br/>    ovh_subsidiary = optional(string)<br/>    plan_code      = optional(string, "project.2018")<br/>  })</pre> | `null` | no |
@@ -61,6 +70,7 @@ OAuth2 service account with its IAM policies. It is run by hand with
 | ---- | ----------- |
 | <a name="output_access_key_id"></a> [access\_key\_id](#output\_access\_key\_id) | S3 access key id (AWS\_ACCESS\_KEY\_ID). |
 | <a name="output_bucket_name"></a> [bucket\_name](#output\_bucket\_name) | Name of the state bucket. |
+| <a name="output_ci_credentials"></a> [ci\_credentials](#output\_ci\_credentials) | Secrets of each GitHub environment of ci\_access, by name (AWS\_*, and OVH\_CLIENT\_* when it has an OAuth2 service account). |
 | <a name="output_oauth2_client_id"></a> [oauth2\_client\_id](#output\_oauth2\_client\_id) | Client id of the OAuth2 service account (OVH\_CLIENT\_ID); null when none. |
 | <a name="output_oauth2_client_secret"></a> [oauth2\_client\_secret](#output\_oauth2\_client\_secret) | Client secret of the OAuth2 service account (OVH\_CLIENT\_SECRET); null when none. |
 | <a name="output_project_id"></a> [project\_id](#output\_project\_id) | Id of the Public Cloud project. |

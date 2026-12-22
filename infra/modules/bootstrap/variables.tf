@@ -97,3 +97,41 @@ variable "iam_policies" {
   }))
   default = {}
 }
+
+variable "ci_access" {
+  description = <<-EOT
+    Accesses of the pipelines, by GitHub environment. Each one gets its own
+    S3 credential, limited to the prefixes of the bucket it may `read` and
+    `write` (e.g. production/vps/), and its own OAuth2 service account when
+    `iam_policies` grants it something (same format as iam_policies). The
+    state of the bootstrap holds every credential: no access can reach it.
+  EOT
+  type = map(object({
+    read  = optional(list(string), [])
+    write = optional(list(string), [])
+    iam_policies = optional(map(object({
+      resources = list(string)
+      allow     = list(string)
+    })), {})
+  }))
+  default = {}
+
+  validation {
+    condition = alltrue([
+      for access in var.ci_access : length(concat(access.read, access.write)) > 0
+    ])
+    error_message = "Each access needs at least one prefix to read or write."
+  }
+
+  # At least two levels: a single one (production/) would cover the state of
+  # the bootstrap (production/bootstrap/).
+  validation {
+    condition = alltrue(flatten([
+      for access in var.ci_access : [
+        for prefix in concat(access.read, access.write) :
+        can(regex("^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)+/$", prefix)) && !can(regex("^[^/]+/bootstrap/", prefix))
+      ]
+    ]))
+    error_message = "A prefix has at least two levels, ends with a slash, has no wildcard and is not the one of the bootstrap state (e.g. production/vps/)."
+  }
+}
