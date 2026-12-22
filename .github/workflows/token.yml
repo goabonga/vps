@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Checks every day that the GH_PAT personal access token still works. When it
+# is missing, refused by GitHub, or expires within WARN_DAYS days, an issue asks
+# to renew it. The issue is closed by the first run that finds a valid token.
+#
+# The issue is the one thing created with GITHUB_TOKEN, hence by
+# github-actions[bot]: an expired GH_PAT cannot report itself.
+
+name: token
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: token
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  token:
+    name: token
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write # opens, updates and closes the renewal issue
+    steps:
+      - name: Check GH_PAT
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          WARN_DAYS: 14
+        run: |
+          set -euo pipefail
+          report() {
+            echo "state=$1" >> "$GITHUB_OUTPUT"
+            echo "message=$2" >> "$GITHUB_OUTPUT"
+            printf '## token: %s\n\n%s\n' "$1" "$2" >> "$GITHUB_STEP_SUMMARY"
+          }
+          if [ -z "$GH_TOKEN" ]; then
+            report missing "The \`GH_PAT\` secret is not set."
+            exit 0
+          fi
+          # Only the status and the headers are used, the body is never shown.
+          gh api --include user > response.txt 2> /dev/null || true
+          status=$(awk 'NR == 1 { print $2 }' response.txt)
+          case "$status" in
+            200) ;;
+            401)
+              report invalid "GitHub refuses the \`GH_PAT\` token: it expired or was revoked."
+              exit 0
+              ;;
+            *)
+              # An outage says nothing about the token: fail, open no issue.
+              echo "::error::unexpected answer from the GitHub API (status: ${status:-none})"
+              exit 1
+              ;;
+          esac
+          # GitHub sends this header for a token that has an expiration date.
+          expires=$(tr -d '\r' < response.txt \
+            | sed -n 's/^github-authentication-token-expiration: *//Ip' | head -n 1)
+          if [ -z "$expires" ]; then
+            report valid "The \`GH_PAT\` token is valid and has no expiration date."
+            exit 0
+          fi
+          expires_at=$(date -d "$expires" +%s)
+          day=$(date -u -d "@$expires_at" +%F)
+          if [ "$expires_at" -le "$(($(date +%s) + WARN_DAYS * 86400))" ]; then
+            report expiring "The \`GH_PAT\` token expires on ${day}."
+          else
+            report valid "The \`GH_PAT\` token is valid until ${day}."
+          fi
+
+      - name: Open, update or close the renewal issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STATE: ${{ steps.check.outputs.state }}
+          MESSAGE: ${{ steps.check.outputs.message }}
+          # Same assignee as the deployment issues, the repository owner by
+          # default (GITHUB_TOKEN has no user of its own).
+          ASSIGNEE: ${{ vars.DEPLOY_ASSIGNEE || github.repository_owner }}
+        run: |
+          set -euo pipefail
+          TITLE="GH_PAT must be renewed"
+          # Only the issues of this workflow: anyone can open one with this title.
+          ISSUE=$(gh issue list --app github-actions --state open --json number,title \
+            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n 1)
+          if [ "$STATE" = "valid" ]; then
+            if [ -n "$ISSUE" ]; then gh issue close "$ISSUE" --comment "$MESSAGE"; fi
+            exit 0
+          fi
+          {
+            echo "$MESSAGE"
+            echo
+            echo "Without it the release, plan, apply and resign workflows fail."
+            echo
+            echo "1. Create a personal access token with write access to contents, pull"
+            echo "   requests, issues and workflows."
+            echo "2. Store it (the command asks for the value):"
+            echo
+            echo "   \`\`\`sh"
+            echo "   gh secret set GH_PAT --repo ${GH_REPO}"
+            echo "   \`\`\`"
+            echo "3. Re-run the workflows that failed, \`resign-main\` first."
+            echo
+            echo "The next \`token\` run closes this issue (\`gh workflow run token\` to run it now)."
+          } > issue.md
+          if [ -z "$ISSUE" ]; then
+            gh issue create --title "$TITLE" --body-file issue.md --assignee "$ASSIGNEE"
+          else
+            gh issue edit "$ISSUE" --body-file issue.md
+          fi
