@@ -81,8 +81,7 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GH_PAT }}
           persist-credentials: true
-      # NOTE: no python-version pin here - multicz needs Python >=3.12 and
-      # `uv tool install multicz` fails under 3.11.
+      # NOTE: no python-version pin here - multicz needs Python >=3.12.
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           enable-cache: true
@@ -93,7 +92,7 @@ jobs:
           tofu_wrapper: false
       - uses: ./.github/actions/setup-terragrunt # zizmor: ignore[self-repository]
       - name: Install multicz
-        run: uv tool install multicz
+        run: uv sync --frozen --inexact --only-group release
       - name: Configure git author from the PAT owner
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
@@ -181,17 +180,17 @@ jobs:
           SIGN_FLAG=""
           if [ "$GPG_AVAILABLE" = "true" ]; then SIGN_FLAG="--sign"; fi
 
-          PLAN=$(uv tool run multicz plan --output json)
+          PLAN=$(uv run --no-sync multicz plan --output json)
           # `plan --output json` may print a second JSON document (plugin
           # advice) without `bumps`: only read the document that has them.
           PENDING=$(echo "$PLAN" | jq -r --arg c "$COMPONENT" 'select(.bumps != null) | .bumps[$c].kind // empty')
           if [ -n "$PENDING" ]; then
-            uv tool run multicz bump --component "$COMPONENT" --commit --tag $SIGN_FLAG --output json | tee bump-result.json
+            uv run --no-sync multicz bump --component "$COMPONENT" --commit --tag $SIGN_FLAG --output json | tee bump-result.json
           else
             # No commit on infra/configs/<env>/ itself justified a bump (the
             # apply may have been driven by an infra or module change instead) -
             # the deploy still happened, so record it.
-            uv tool run multicz bump --force "${COMPONENT}:patch" --commit --tag $SIGN_FLAG --output json | tee bump-result.json
+            uv run --no-sync multicz bump --force "${COMPONENT}:patch" --commit --tag $SIGN_FLAG --output json | tee bump-result.json
           fi
 
           # Publish: the release commit lands on main as a fast-forward (main
@@ -219,7 +218,7 @@ jobs:
             awk -v v="${tag##*-v}" '/^## \[/ { keep = index($0, "## [" v "]") == 1; next } keep' \
               "infra/configs/${ENV}/CHANGELOG.md" > "notes-${tag}.md"
             if [ ! -s "notes-${tag}.md" ]; then
-              uv tool run multicz release-notes --tag "$tag" --output md > "notes-${tag}.md"
+              uv run --no-sync multicz release-notes --tag "$tag" --output md > "notes-${tag}.md"
             fi
             gh release create "$tag" --target "$COMMIT" --title "$tag" \
               --notes-file "notes-${tag}.md" --latest=false

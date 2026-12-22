@@ -15,11 +15,11 @@ set -euo pipefail
 env=${1:?environment}
 component="ansible-${env}"
 
-next=$(uv tool run multicz plan --output json \
+next=$(uv run --frozen --only-group release multicz plan --output json \
   | jq -r --arg c "$component" 'select(.bumps != null) | .bumps[$c].next_version // empty')
 
 if [ -z "$next" ]; then
-  current=$(uv tool run multicz get "$component")
+  current=$(uv run --frozen --only-group release multicz get "$component")
   IFS=. read -r major minor patch <<<"${current%%[-+]*}"
   next="${major}.${minor}.$((patch + 1))"
 fi

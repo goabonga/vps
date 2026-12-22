@@ -77,7 +77,7 @@ Run the checks on the working tree, then try the change on the development VM
 uv run ansible-lint
 scripts/install-collection.sh local
 uv run ansible-playbook -i inventories/development --syntax-check goabonga.vps.site
-uv tool run multicz validate --strict
+uv run --only-group release multicz validate --strict
 scripts/dev-vm.sh up
 uv run ansible-playbook -i inventories/development goabonga.vps.site
 ```
