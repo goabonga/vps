@@ -133,10 +133,12 @@ jobs:
           set +e
           # The units are shared by the environments: ENV selects the
           # configuration (infra/configs/<env>/config.yaml) and the state key.
+          # No lock: this plan writes no state, and its credential cannot. The
+          # apply makes its own plan, under the lock.
           plans="${RUNNER_TEMP}/plans"
           terragrunt --non-interactive --no-color --working-dir infra/ovh \
             run --all --out-dir "$plans" --json-out-dir "$plans" \
-            -- plan -detailed-exitcode -no-color -input=false \
+            -- plan -lock=false -detailed-exitcode -no-color -input=false \
             > "plan-${ENV}.txt" 2>&1
           rc=$?
           # Keep what OpenTofu printed: no color, no Terragrunt log prefix.
