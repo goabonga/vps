@@ -253,6 +253,18 @@ Same flow as the Ansible one (see the README of the repository):
    `terragrunt-<env>` with a signed release commit, fast-forwards `main`, and
    publishes the GitHub release `terragrunt-<env>-v<version>`.
 
+Before it applies, **terragrunt-apply** makes its own plan and compares it with
+the one shown by the merged pull request:
+
+- same changes: it applies that exact plan, even if `main` moved on meanwhile;
+- other changes, or a stored plan that expired: it applies nothing, undoes the
+  merge on `terragrunt/<env>` and starts **terragrunt-plan**, which opens a new
+  pull request to review.
+
+The comparison uses `changes.json`, stored next to `plan.txt`: the address and
+the actions of each change, and a hash of their values. A push to
+`terragrunt/<env>` without a deployment pull request is refused the same way.
+
 The `bootstrap/` unit is never run by the pipelines: it creates the state
 storage and the credentials they use.
 
