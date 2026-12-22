@@ -25,6 +25,10 @@ variables {
         }
       }
     }
+    terragrunt-test-apply = {
+      read  = ["test/vps/", "plans/terragrunt-test/"]
+      write = ["test/vps/"]
+    }
   }
 }
 
@@ -77,6 +81,24 @@ run "each_access_is_limited_to_its_prefixes" {
   }
 }
 
+run "only_the_lock_of_a_state_can_be_deleted" {
+  command = plan
+
+  assert {
+    condition = {
+      for name, user in ovh_cloud_project_user_s3_policy.ci : name => flatten([
+        for statement in jsondecode(user.policy).Statement : statement.Resource
+        if contains(statement.Action, "s3:DeleteObject")
+      ])
+      } == {
+      ansible-test-plan     = []
+      terragrunt-test-plan  = []
+      terragrunt-test-apply = ["arn:aws:s3:::test-tfstate/test/vps/*.tflock"]
+    }
+    error_message = "only the access that writes a state may delete, and only its lock"
+  }
+}
+
 run "an_oauth2_client_only_when_it_has_rights" {
   command = plan
 
@@ -94,8 +116,9 @@ run "an_oauth2_client_only_when_it_has_rights" {
     condition = {
       for name, secrets in output.ci_credentials : name => keys(secrets)
       } == {
-      ansible-test-plan    = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"]
-      terragrunt-test-plan = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "OVH_CLIENT_ID", "OVH_CLIENT_SECRET"]
+      ansible-test-plan     = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"]
+      terragrunt-test-apply = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"]
+      terragrunt-test-plan  = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "OVH_CLIENT_ID", "OVH_CLIENT_SECRET"]
     }
     error_message = "each environment must only get the secrets it uses"
   }

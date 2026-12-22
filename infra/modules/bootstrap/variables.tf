@@ -102,7 +102,8 @@ variable "ci_access" {
   description = <<-EOT
     Accesses of the pipelines, by GitHub environment. Each one gets its own
     S3 credential, limited to the prefixes of the bucket it may `read` and
-    `write` (e.g. production/vps/), and its own OAuth2 service account when
+    `write` (e.g. production/vps/; writing a state includes removing its lock),
+    and its own OAuth2 service account when
     `iam_policies` grants it something (same format as iam_policies). The
     state of the bootstrap holds every credential: no access can reach it.
   EOT
