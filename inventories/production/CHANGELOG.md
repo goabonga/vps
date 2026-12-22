@@ -2,6 +2,14 @@
 
 All notable changes to this component are documented here.
 
+## [0.1.1] - 2026-12-22
+
+### Upstream: collection (v0.1.0 → v0.2.0)
+
+- test(sysctl): run the role case by case on a real kernel (82c482e)
+- feat(ssh): add role managing the settings of the SSH server (4be2c45)
+- feat(ssh): apply role in the site playbook (c090bc1)
+
 ## [0.1.0] - 2026-11-03
 
 ### Added
