@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- **bootstrap**: lock the state of the bootstrap during a run (`79c3799`)
+- **infra**: lock the state of the units during a run (`e9879ac`)
+
+### Fixed
+
+- **bootstrap**: accept changed backend settings in a remote run (`af07702`)
+
 ## [0.2.1] - 2026-12-22
 
 ### Fixed

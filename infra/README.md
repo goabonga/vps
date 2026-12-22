@@ -1,5 +1,5 @@
 # infra
-| version 0.2.1
+| version 0.3.0
 
 OVHcloud infrastructure managed with Terragrunt and OpenTofu. It lives in
 `infra/` and is deployed by the `terragrunt-plan` and `terragrunt-apply`

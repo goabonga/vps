@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- **bootstrap**: let the access that writes a state remove its lock (`88828e5`)
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
