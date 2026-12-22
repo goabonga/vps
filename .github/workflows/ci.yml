@@ -8,7 +8,9 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # On main too: when resign-main replaces unsigned commits, the run of the
+  # replaced head is useless and would start a second release and plan chain.
+  cancel-in-progress: true
 
 permissions:
   contents: read
