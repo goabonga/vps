@@ -70,6 +70,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   its line in `playbooks/site.yml`).
 - `ssh`: the `ssh` role (`roles/ssh/`, its tests in `tests/ssh/` and its line in
   `playbooks/site.yml`).
+- `firewall`: the `firewall` role (`roles/firewall/`, its tests in `tests/firewall/`
+  and its line in `playbooks/site.yml`).
 - `openvpn`: the `openvpn` role (`roles/openvpn/`, its tests in `tests/openvpn/` and
   its line in `playbooks/site.yml`).
 

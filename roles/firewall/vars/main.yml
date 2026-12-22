@@ -1,0 +1,10 @@
+---
+# Internal: not meant to be overridden.
+
+# The only table that the role changes: the ones of other programs stay as they are.
+firewall_table: inet goabonga_vps
+firewall_file: /etc/goabonga-vps-firewall.nft
+firewall_unit: goabonga-vps-firewall.service
+
+firewall_rollback_directory: /run/goabonga-vps-firewall
+firewall_rollback_unit: goabonga-vps-firewall-rollback

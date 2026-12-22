@@ -1,0 +1,47 @@
+---
+argument_specs:
+  main:
+    short_description: Close the ports of the host
+    description:
+      - Filters what enters the host, over IPv4 and IPv6, in an nftables table of its
+        own. The tables of other programs are not touched.
+      - What the host starts itself, ICMP and DHCP always pass. What comes from an
+        interface that is not trusted is not routed to another one.
+      - After a change, a new connection must succeed. Otherwise the host puts the
+        previous rules back by itself after C(firewall_rollback_delay) seconds. The
+        rules are only kept for the next boot once the connection succeeded.
+      - With the default values the role does nothing.
+    options:
+      firewall_enabled:
+        type: bool
+        default: false
+        description:
+          - Whether the role manages the firewall.
+          - Setting it back to false leaves the rules of a previous run in place.
+      firewall_tcp_ports:
+        type: list
+        elements: int
+        default: [22]
+        description:
+          - The TCP ports open to everyone.
+          - Without the port that Ansible connects to, the change is undone, unless the
+            connection comes from a trusted interface.
+      firewall_udp_ports:
+        type: list
+        elements: int
+        default: []
+        description:
+          - The UDP ports open to everyone.
+      firewall_trusted_interfaces:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The interfaces whose traffic is not filtered. They may not exist yet.
+          - A final C(*) matches every name that starts the same way.
+      firewall_rollback_delay:
+        type: int
+        default: 120
+        description:
+          - How long the host waits, in seconds, before it puts the previous rules back
+            by itself.

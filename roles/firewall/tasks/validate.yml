@@ -1,0 +1,18 @@
+---
+# Everything is checked before the host is touched.
+- name: Check the ports
+  ansible.builtin.assert:
+    that:
+      - item | int >= 1
+      - item | int <= 65535
+    fail_msg: "A port is a number from 1 to 65535, found {{ item }}."
+    quiet: true
+  loop: "{{ firewall_tcp_ports + firewall_udp_ports }}"
+
+- name: Check the names of the trusted interfaces
+  ansible.builtin.assert:
+    that:
+      - item is match('^[A-Za-z0-9][A-Za-z0-9_.-]{0,14}[*]?\\Z')
+    fail_msg: "Not the name of an interface: {{ item | to_json }}."
+    quiet: true
+  loop: "{{ firewall_trusted_interfaces }}"

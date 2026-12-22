@@ -1,0 +1,99 @@
+---
+# The host puts the previous rules back by itself, unless this file is run to its end:
+# rules that lock Ansible out cannot be undone from here. Nothing is written for the
+# next boot yet, so that a reboot undoes them too.
+- name: Load the rules, or put the previous ones back
+  become: true
+  block:
+    # What a run that lost its connection left.
+    - name: Remove the files of a previous rollback
+      ansible.builtin.file:
+        path: "{{ firewall_rollback_directory }}"
+        state: absent
+      changed_when: false
+
+    - name: Create the directory of the rollback
+      ansible.builtin.file:
+        path: "{{ firewall_rollback_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      changed_when: false
+
+    - name: Keep the previous rules
+      ansible.builtin.copy:
+        content: |
+          table {{ firewall_table }}
+          delete table {{ firewall_table }}
+          {{ firewall_running.stdout }}
+        dest: "{{ firewall_rollback_directory }}/previous.nft"
+        owner: root
+        group: root
+        mode: "0600"
+      changed_when: false
+
+    - name: Write the wanted rules
+      ansible.builtin.template:
+        src: rules.nft.j2
+        dest: "{{ firewall_rollback_directory }}/wanted.nft"
+        owner: root
+        group: root
+        mode: "0600"
+      changed_when: false
+
+    - name: Plan the rollback
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit={{ firewall_rollback_unit }}
+          - --on-active={{ firewall_rollback_delay }}
+          - --timer-property=AccuracySec=1s
+          - /usr/sbin/nft
+          - -f
+          - "{{ firewall_rollback_directory }}/previous.nft"
+      changed_when: false
+
+    - name: Load the wanted rules
+      ansible.builtin.command:
+        cmd: /usr/sbin/nft -f {{ firewall_rollback_directory }}/wanted.nft
+      changed_when: true
+
+    - name: Forget the current connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Connect again
+      ansible.builtin.ping:
+
+    # Fails when the rollback already happened.
+    - name: Cancel the rollback
+      ansible.builtin.systemd_service:
+        name: "{{ firewall_rollback_unit }}.timer"
+        state: stopped
+      changed_when: false
+  rescue:
+    - name: Remember why it failed
+      ansible.builtin.set_fact:
+        firewall_failure: "{{ ansible_failed_result.stderr | default('', true) or ansible_failed_result.msg | default('unknown error') }}"
+
+    - name: Put the previous rules back
+      ansible.builtin.command:
+        cmd: /usr/sbin/nft -f {{ firewall_rollback_directory }}/previous.nft
+      changed_when: true
+
+    - name: Cancel the planned rollback
+      ansible.builtin.systemd_service:
+        name: "{{ firewall_rollback_unit }}.timer"
+        state: stopped
+      changed_when: false
+      failed_when: false
+
+    - name: Fail with the report
+      ansible.builtin.fail:
+        msg: "Loading the rules failed: {{ firewall_failure | trim }}. The previous rules were put back."
+  always:
+    - name: Remove the files of the rollback
+      ansible.builtin.file:
+        path: "{{ firewall_rollback_directory }}"
+        state: absent
+      changed_when: false

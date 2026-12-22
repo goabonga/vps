@@ -1,0 +1,57 @@
+---
+# A run that lost its connection leaves rules that the host is about to replace: they
+# must not be taken for the ones to keep.
+- name: Wait for the end of the rollback of a previous run # noqa: command-instead-of-module
+  become: true
+  ansible.builtin.command:
+    cmd: systemctl is-active {{ firewall_rollback_unit }}.timer
+  register: firewall_rollback
+  until: firewall_rollback.stdout != 'active'
+  retries: "{{ firewall_rollback_delay // 5 + 2 }}"
+  delay: 5
+  changed_when: false
+  check_mode: false
+  failed_when: firewall_rollback.stdout == 'active'
+
+# Nothing is changed. The wanted rules are loaded in a network namespace that ends with
+# the command: nft checks them there, and prints them as it prints the ones of the host.
+- name: Read the wanted rules as nft prints them
+  become: true
+  ansible.builtin.command:
+    argv:
+      - unshare
+      - --net
+      - /bin/sh
+      - -c
+      - /usr/sbin/nft -f - && /usr/sbin/nft --stateless list table {{ firewall_table }}
+    stdin: "{{ lookup('ansible.builtin.template', 'rules.nft.j2') }}"
+  register: firewall_wanted
+  changed_when: false
+  check_mode: false
+  # In check mode on a new host, nft may not be there yet.
+  failed_when: firewall_wanted.rc != 0 and not (ansible_check_mode and firewall_wanted.rc == 127)
+
+- name: Read the rules of the host
+  become: true
+  ansible.builtin.command:
+    argv:
+      - /bin/sh
+      - -c
+      - /usr/sbin/nft --stateless list table {{ firewall_table }}
+  register: firewall_running
+  changed_when: false
+  check_mode: false
+  # Without the table, there is nothing to print.
+  failed_when: false
+
+- name: Tell whether they differ
+  ansible.builtin.set_fact:
+    firewall_change_needed: "{{ firewall_wanted.rc != 0 or firewall_running.stdout != firewall_wanted.stdout }}"
+
+- name: Show that the rules would be loaded
+  ansible.builtin.debug:
+    msg: The rules of the host differ from the wanted ones.
+  changed_when: true
+  when:
+    - firewall_change_needed
+    - ansible_check_mode

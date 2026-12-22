@@ -1,0 +1,17 @@
+---
+# Closes every port of the host but the ones below. While it is false, the role
+# leaves the host untouched.
+firewall_enabled: false
+
+# The ports open to everyone, over IPv4 and IPv6.
+firewall_tcp_ports:
+  - 22
+firewall_udp_ports: []
+
+# The interfaces whose traffic is not filtered, such as the one of a VPN. A final *
+# matches every name that starts the same way.
+firewall_trusted_interfaces: []
+
+# How long the host waits for a new connection to succeed, in seconds, before it
+# puts the previous rules back by itself.
+firewall_rollback_delay: 120
