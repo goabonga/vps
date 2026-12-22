@@ -1,0 +1,10 @@
+---
+# Settings of the SSH server of the development VM, to try them before they are
+# considered for another environment: keys only, no root, no graphical session.
+ssh_settings:
+  PasswordAuthentication: false
+  KbdInteractiveAuthentication: false
+  PermitRootLogin: false
+  X11Forwarding: false
+  MaxAuthTries: 3
+  LoginGraceTime: 30
