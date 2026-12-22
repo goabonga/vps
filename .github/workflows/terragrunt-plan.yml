@@ -14,8 +14,8 @@
 # The PR shows the plan summary and the commits and files not deployed yet. The
 # full plan holds resource attributes: it is stored in the private state bucket
 # (plans/terragrunt-<env>/<run id>/plan.txt), never in the PR, a log or an
-# artifact. A digest of its changes is stored next to it (changes.json).
-# Pull requests and issues are created with the GH_PAT personal access
+# artifact. A digest of its changes is stored next to it (changes.json): the
+# apply refuses to run when its own plan has a different one. Pull requests and issues are created with the GH_PAT personal access
 # token, never with github-actions[bot].
 
 name: terragrunt-plan
@@ -163,7 +163,7 @@ jobs:
             echo "::error::terragrunt plan exited with code ${rc}"
           elif [ "$rc" -eq 2 ] || [ "$drift" -eq 1 ]; then code=2
           else code=0; fi
-          # What the plan would change, without the values.
+          # What the apply compares its own plan with.
           if [ "$code" -ne 1 ] && ! infra/scripts/plan-digest.sh "$plans" > "changes-${ENV}.json"; then
             code=1
             echo "::error::cannot summarize the changes of the plan"
