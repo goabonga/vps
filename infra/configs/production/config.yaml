@@ -43,6 +43,35 @@ bootstrap:
     ip:
       resources: ["urn:v1:eu:resource:ip:*"]
       allow: ["ip:apiovh:*"]
+  # ci_access - what each pipeline may do, by GitHub environment: the prefixes
+  # of the bucket it reads and writes, and its rights on the OVHcloud API. Each
+  # one gets its own credentials, copied to GitHub by scripts/push-secrets.sh.
+  # A new unit of ovh/ needs its prefix (production/<unit>/) in both
+  # terragrunt accesses.
+  ci_access:
+    ansible-production-plan:
+      write: ["plans/ansible-production/"]
+    terragrunt-production-plan:
+      read: ["production/vps/"]
+      write: ["plans/terragrunt-production/"]
+      # Read only: the actions of the GET routes that the provider calls.
+      iam_policies:
+        vps:
+          resources: ["urn:v1:eu:resource:vps:*"]
+          allow: ["vps:apiovh:get", "vps:apiovh:ips/get", "vps:apiovh:datacenter/get"]
+        ip:
+          resources: ["urn:v1:eu:resource:ip:*"]
+          allow: ["ip:apiovh:get", "ip:apiovh:reverse/get"]
+    terragrunt-production-apply:
+      read: ["production/vps/", "plans/terragrunt-production/"]
+      write: ["production/vps/"]
+      iam_policies:
+        vps:
+          resources: ["urn:v1:eu:resource:vps:*"]
+          allow: ["vps:apiovh:*"]
+        ip:
+          resources: ["urn:v1:eu:resource:ip:*"]
+          allow: ["ip:apiovh:*"]
 vps:
   # Keys = variables of modules/vps/variables.tf. `~` (null) = unmanaged.
   # Values read from the state after the import.
