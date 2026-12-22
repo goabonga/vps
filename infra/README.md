@@ -85,7 +85,9 @@ service account (client credentials flow).
    `expires_in` (about 3600 seconds). Keep the token in the environment of
    the shell that runs the bootstrap rather than in `.env`.
 4. **Run the bootstrap** from that shell: `scripts/bootstrap.sh`, or
-   `scripts/bootstrap.sh --remote` once its state is in the bucket.
+   `scripts/bootstrap.sh --remote` once its state is in the bucket. While the
+   token is set, the other methods found in `.env` are ignored: run
+   `unset OVH_ACCESS_TOKEN` afterwards to go back to them.
 
 ### Credentials for the other units
 
@@ -286,6 +288,7 @@ environment its own credentials, with only what its workflow needs:
 | GitHub environment | State of the VPS | Stored plans | OVHcloud API |
 |---|---|---|---|
 | `ansible-<env>-plan` | none | writes its own | none |
+| `ansible-<env>-apply` | none | reads the Ansible ones | none |
 | `terragrunt-<env>-plan` | read | writes its own | read |
 | `terragrunt-<env>-apply` | read and write | reads the Terragrunt ones | VPS and IPs |
 
