@@ -5,9 +5,9 @@
 # Installs the goabonga.vps collection in ./collections, where ansible.cfg
 # looks for collections:
 #   - `local` (default): the collection of the working tree;
-#   - `<env>`: the release pinned in inventories/<env>/requirements.yml. The
-#     repository is private: with GH_TOKEN set, git authenticates with it for
-#     this command only (nothing is written to any git config).
+#   - `<env>`: the release pinned in inventories/<env>/requirements.yml. With
+#     GH_TOKEN set, git authenticates with it for this command only (nothing is
+#     written to any git config); a public repository does not need it.
 #
 # Usage: scripts/install-collection.sh [local|<env>]
 
