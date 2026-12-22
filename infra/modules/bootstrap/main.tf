@@ -255,17 +255,16 @@ resource "ovh_cloud_storage_object_bucket" "this" {
 # delete marker and its version goes one day later. The marker itself stays (it
 # weighs nothing): the API refuses a rule removing delete markers that has a
 # prefix filter, and such a rule without a filter would concern the states.
-resource "ovh_cloud_project_storage_object_bucket_lifecycle_configuration" "plans" {
+resource "ovh_cloud_storage_object_bucket_lifecycle" "plans" {
   count = var.plans_retention_days == null ? 0 : 1
 
-  service_name   = local.project_id
-  container_name = ovh_cloud_storage_object_bucket.this.name
-  region_name    = upper(var.bucket_region)
+  service_name = local.project_id
+  bucket_id    = ovh_cloud_storage_object_bucket.this.id
 
   rules = [
     {
       id     = "expire-plans"
-      status = "enabled"
+      status = "ENABLED"
       filter = {
         prefix = "plans/"
       }
@@ -280,4 +279,15 @@ resource "ovh_cloud_project_storage_object_bucket_lifecycle_configuration" "plan
       }
     },
   ]
+}
+
+# The resource above replaces this deprecated one. It writes the whole lifecycle
+# configuration of the bucket when it is created, so the old one only has to be
+# forgotten: destroying it could remove the new rules.
+removed {
+  from = ovh_cloud_project_storage_object_bucket_lifecycle_configuration.plans
+
+  lifecycle {
+    destroy = false
+  }
 }
