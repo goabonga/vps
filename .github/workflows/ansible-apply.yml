@@ -28,9 +28,13 @@ on:
   push:
     branches: ["ansible/*"]
 
+# Shared with terragrunt-apply.yml: every apply pushes its release commit to main, so
+# two at once would leave the second one applied but not recorded. The others
+# wait for their turn (queue: max), none is dropped.
 concurrency:
-  group: ansible-apply-${{ github.ref }}
+  group: apply
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
