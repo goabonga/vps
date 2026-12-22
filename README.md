@@ -149,9 +149,10 @@ Deployment follows a plan, pull request, apply flow:
    `ansible/<env>` are opened (both assigned to
    the `DEPLOY_ASSIGNEE` user). The issue only lists what is pending (check
    mode and commits not deployed yet); the pull request starts with a
-   reference to the issue, repeats it, adds the version to deploy, lists the
-   changed files and shows the diff and the full check output (the complete output is also a workflow
-   artifact);
+   reference to the issue, repeats it, adds the version to deploy and lists the
+   changed files. The diff and the full check output are not posted, since the
+   repository is public: the output is stored in the private state bucket, and
+   the pull request gives the `aws s3 cp` command to read it;
 3. merging that pull request is the go signal: the **ansible-apply**
    workflow (`ansible-<env>-apply` GitHub environment) realigns `ansible/<env>` on `main`,
    computes the version, runs the playbook for real, bumps `ansible-<env>`
