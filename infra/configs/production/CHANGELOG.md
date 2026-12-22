@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- **production**: give each pipeline its own access (`054ff1a`)
+
+### Upstream: infra (v0.1.0 → v0.2.0)
+
+- docs(github): document the environments defined as files (b07a83a)
+- docs(github): mention the approval of the applies (3906cb0)
+- docs(infra): correct who creates the state bucket (0a3087a)
+- feat(bootstrap): copy the pipeline credentials to github (65cc001)
+- docs(infra): document the credentials of the pipelines (38309fa)
+
 ## [0.1.1] - 2026-12-22
 
 _No notable changes._
