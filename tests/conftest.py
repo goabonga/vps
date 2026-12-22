@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+"""What the tests of every role share.
+
+The roles really change the host they run on, which --target names:
+  - development: the VM of scripts/dev-vm.sh, which must be running;
+  - runner: this machine, only when it is a GitHub runner, thrown away afterwards.
+
+The tests of a role are in tests/<role>/test_<role>.py. They run the role with
+the `run_role` fixture and look at the host with `host` (testinfra, as root).
+"""
+
+import json
+import os
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+import testinfra
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+INVENTORY = ROOT / "inventories" / "development"
+
+
+@dataclass
+class Run:
+    """The result of a run of a role."""
+
+    failed: bool
+    changed: int
+    output: str
+
+    def says(self, text):
+        # Ansible wraps its messages.
+        return " ".join(text.split()) in " ".join(self.output.split())
+
+
+def pytest_addoption(parser):
+    parser.addoption("--target", choices=["development", "runner"], help="the host that the roles change")
+
+
+@pytest.fixture(scope="session")
+def target(request):
+    target = request.config.getoption("--target")
+    if target is None:
+        pytest.exit("--target is required: development or runner (see tests/conftest.py)", returncode=4)
+    if target == "runner" and os.environ.get("GITHUB_ACTIONS") != "true":
+        pytest.exit("--target runner would change this machine, which is not a GitHub runner", returncode=4)
+    return target
+
+
+@pytest.fixture(scope="session")
+def host(target):
+    if target == "runner":
+        return testinfra.get_host("local://", sudo=True)
+    hosts = yaml.safe_load((INVENTORY / "hosts.yml").read_text())
+    address = hosts["all"]["hosts"]["vps"]["ansible_host"]
+    connection = yaml.safe_load((INVENTORY / "group_vars" / "all" / "main.yml").read_text())
+    return testinfra.get_host(
+        f"ssh://{connection['ansible_user']}@{address}",
+        ssh_identity_file=connection["ansible_ssh_private_key_file"].replace("{{ inventory_dir }}", str(INVENTORY)),
+        ssh_extra_args=connection["ansible_ssh_common_args"],
+        sudo=True,
+    )
+
+
+@pytest.fixture(scope="session")
+def collection():
+    """Installs the collection of the working tree."""
+    subprocess.run([ROOT / "scripts" / "install-collection.sh", "local"], cwd=ROOT, check=True)
+
+
+@pytest.fixture(scope="session")
+def run_role(target, collection):
+    """Runs a role: run_role("sysctl", {"sysctl_enabled": False}, check=True)."""
+    inventory = ["-i", str(INVENTORY)] if target == "development" else ["-i", "localhost,", "-c", "local"]
+
+    def run(role, variables, check=False):
+        command = [
+            "ansible-playbook",
+            *inventory,
+            "tests/role.yml",
+            "-e",
+            json.dumps({"tested_role": role, **variables}),
+        ]
+        if check:
+            command.append("--check")
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+        output = result.stdout + result.stderr
+        # Shown by pytest when the test fails.
+        print(output)
+        recap = re.search(r"^\S+ +: ok=.* changed=(\d+) +unreachable=(\d+)", output, re.MULTILINE)
+        assert recap and recap[2] == "0", "the role did not run"
+        return Run(failed=result.returncode != 0, changed=int(recap[1]), output=output)
+
+    return run

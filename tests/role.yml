@@ -1,0 +1,9 @@
+---
+# Runs one role of the collection for its tests: see tests/conftest.py.
+- name: Role
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Run the role
+      ansible.builtin.include_role:
+        name: "goabonga.vps.{{ tested_role }}"

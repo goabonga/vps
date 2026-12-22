@@ -17,6 +17,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "ansible-lint>=25",
+    "pytest>=8",
+    "pytest-testinfra>=10",
 ]
 # Pinned exactly, with its own dependencies locked in uv.lock: the pipelines run
 # it next to the GH_PAT token and the GPG key.
@@ -26,3 +28,6 @@ release = [
 
 [tool.uv]
 package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
