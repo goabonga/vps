@@ -131,6 +131,11 @@ locals {
   # The accesses that need the OVHcloud API, not only the bucket.
   ci_oauth2 = { for name, access in var.ci_access : name => access if length(access.iam_policies) > 0 }
 
+  # The prefixes of the states that each access writes.
+  ci_states = {
+    for name, access in var.ci_access : name => [for prefix in access.write : prefix if !startswith(prefix, "plans/")]
+  }
+
   ci_iam_policies = merge([
     for name, access in local.ci_oauth2 : {
       for policy, rights in access.iam_policies :
@@ -184,6 +189,16 @@ resource "ovh_cloud_project_user_s3_policy" "ci" {
           Effect   = "Allow"
           Action   = ["s3:PutObject", "s3:ListMultipartUploadParts", "s3:AbortMultipartUpload"]
           Resource = [for prefix in each.value.write : "arn:aws:s3:::${var.bucket_name}/${prefix}*"]
+        },
+      ],
+      # OpenTofu locks a state with an object next to it, removed afterwards.
+      # Nothing else can be deleted, and the stored plans have no lock.
+      length(local.ci_states[each.key]) == 0 ? [] : [
+        {
+          Sid      = "unlock"
+          Effect   = "Allow"
+          Action   = ["s3:DeleteObject"]
+          Resource = [for prefix in local.ci_states[each.key] : "arn:aws:s3:::${var.bucket_name}/${prefix}*.tflock"]
         },
       ],
     )
