@@ -35,7 +35,8 @@ remote_state {
     use_path_style              = true
   }
 
-  # The bucket is created by hand: terragrunt must not try to provision it.
+  # The bucket is created by the bootstrap unit: terragrunt must not try to
+  # provision it.
   disable_init = true
 
   generate = {
