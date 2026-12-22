@@ -3,11 +3,11 @@
 version: 0.1.0
 ovh:
   # endpoint - OVHcloud API (ovh-eu, ovh-ca, ovh-us). Credentials are read
-  # from OVH_APPLICATION_KEY / OVH_APPLICATION_SECRET / OVH_CONSUMER_KEY,
-  # never committed.
+  # from OVH_CLIENT_ID / OVH_CLIENT_SECRET (see infra/README.md for the other
+  # methods), never committed.
   endpoint: ovh-eu
 remote_state:
-  # OVHcloud Object Storage bucket (S3 API), to be created beforehand.
+  # OVHcloud Object Storage bucket (S3 API), created by the bootstrap unit.
   # Credentials via AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY.
   bucket: infra-ovh-tfstate
   region: gra
