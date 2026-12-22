@@ -1,0 +1,19 @@
+---
+- name: Manage the SSH server
+  when: ssh_settings is not mapping or ssh_settings | length > 0
+  block:
+    - name: Check the variables
+      ansible.builtin.include_tasks: validate.yml
+
+    - name: Compare the settings with the ones of the host
+      ansible.builtin.include_tasks: compare.yml
+
+    - name: Change the settings
+      ansible.builtin.include_tasks: change.yml
+      when:
+        - ssh_change_needed
+        - not ansible_check_mode
+
+    - name: Verify the running settings
+      ansible.builtin.include_tasks: verify.yml
+      when: not ssh_change_needed

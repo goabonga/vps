@@ -1,0 +1,39 @@
+---
+# Everything is checked before the host is touched.
+- name: Check that the settings are a mapping
+  ansible.builtin.assert:
+    that:
+      - ssh_settings is mapping
+    fail_msg: ssh_settings must be a mapping from an sshd_config keyword to its value.
+    quiet: true
+
+- name: Check the names of the settings
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item is match('^[A-Za-z][A-Za-z0-9]*\\Z')
+      - item | lower not in ssh_refused_settings
+    fail_msg: >-
+      The role does not manage the SSH setting {{ item | to_json }}: expected an
+      sshd_config keyword other than {{ ssh_refused_settings | join(', ') }}.
+    quiet: true
+  loop: "{{ ssh_settings | list }}"
+
+- name: Check the values of the settings
+  ansible.builtin.assert:
+    that:
+      - item.value is boolean or item.value is integer or item.value is string
+      - (item.value | string) is match('^[^\\s#"\\x00-\\x1f\\x7f]+( [^\\s#"\\x00-\\x1f\\x7f]+)*\\Z')
+    fail_msg: >-
+      The value of {{ item.key }} must be a boolean, an integer or words on a single
+      line, found {{ item.value | to_json }}.
+    quiet: true
+  loop: "{{ ssh_settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Write the booleans as sshd does
+  ansible.builtin.set_fact:
+    ssh_wanted: >-
+      {{ dict(ssh_settings | list | zip(ssh_settings.values() | map('string')
+      | map('regex_replace', '^True$', 'yes') | map('regex_replace', '^False$', 'no'))) }}

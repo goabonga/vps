@@ -1,0 +1,113 @@
+---
+# The host puts the previous settings back by itself, unless this file is run to
+# its end: a setting that locks Ansible out cannot be undone from here.
+- name: Change the settings, or put the previous ones back
+  become: true
+  block:
+    # What a run that lost its connection left: its copy may be outdated.
+    - name: Remove the files of a previous rollback
+      ansible.builtin.file:
+        path: "{{ ssh_rollback_directory }}"
+        state: absent
+      changed_when: false
+
+    - name: Create the directory of the rollback
+      ansible.builtin.file:
+        path: "{{ ssh_rollback_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      changed_when: false
+
+    - name: Keep the configuration file
+      ansible.builtin.copy:
+        src: "{{ ssh_config_file }}"
+        dest: "{{ ssh_rollback_directory }}/previous.conf"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+      changed_when: false
+      when: ssh_file_before.stat.exists
+
+    - name: Write the script of the rollback
+      ansible.builtin.template:
+        src: restore.sh.j2
+        dest: "{{ ssh_rollback_directory }}/restore.sh"
+        owner: root
+        group: root
+        mode: "0600"
+      changed_when: false
+
+    - name: Plan the rollback
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit={{ ssh_rollback_unit }}
+          - --on-active={{ ssh_rollback_delay }}
+          - --timer-property=AccuracySec=1s
+          - /bin/sh
+          - "{{ ssh_rollback_directory }}/restore.sh"
+      changed_when: false
+
+    - name: Write the configuration file
+      ansible.builtin.template:
+        src: sshd.conf.j2
+        dest: "{{ ssh_config_file }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Check the whole configuration of the server
+      ansible.builtin.command:
+        cmd: /usr/sbin/sshd -t
+      changed_when: false
+
+    # Without a running service, the next connection starts it with the new settings.
+    - name: Reload the server # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: systemctl try-reload-or-restart ssh.service
+      changed_when: false
+
+    - name: Forget the current connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Connect again
+      ansible.builtin.ping:
+
+    - name: Verify the running settings
+      ansible.builtin.include_tasks: verify.yml
+
+    # Fails when the rollback already happened.
+    - name: Cancel the rollback
+      ansible.builtin.systemd_service:
+        name: "{{ ssh_rollback_unit }}.timer"
+        state: stopped
+      changed_when: false
+  rescue:
+    - name: Remember why it failed
+      ansible.builtin.set_fact:
+        ssh_failure: "{{ ansible_failed_result.stderr | default('', true) or ansible_failed_result.msg | default('unknown error') }}"
+
+    - name: Put the previous settings back
+      ansible.builtin.command:
+        cmd: /bin/sh {{ ssh_rollback_directory }}/restore.sh
+      changed_when: true
+
+    - name: Cancel the planned rollback
+      ansible.builtin.systemd_service:
+        name: "{{ ssh_rollback_unit }}.timer"
+        state: stopped
+      changed_when: false
+      failed_when: false
+
+    - name: Fail with the report
+      ansible.builtin.fail:
+        msg: "Changing the SSH settings failed: {{ ssh_failure | trim }}. The previous settings were put back."
+  always:
+    - name: Remove the files of the rollback
+      ansible.builtin.file:
+        path: "{{ ssh_rollback_directory }}"
+        state: absent
+      changed_when: false

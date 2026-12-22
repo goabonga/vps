@@ -1,0 +1,9 @@
+# Puts the previous settings of the SSH server back. Run by the role when it fails,
+# or by a timer when Ansible cannot connect anymore.
+set -eu
+if [ -f {{ ssh_rollback_directory }}/previous.conf ]; then
+  cp -p {{ ssh_rollback_directory }}/previous.conf {{ ssh_config_file }}
+else
+  rm -f {{ ssh_config_file }}
+fi
+systemctl try-reload-or-restart ssh.service

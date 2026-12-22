@@ -1,0 +1,29 @@
+---
+argument_specs:
+  main:
+    short_description: Manage the settings of the SSH server
+    description:
+      - Writes the settings to one file of C(/etc/ssh/sshd_config.d) that sshd
+        reads first, so that they win over the ones of the image. No other file is
+        touched.
+      - After a change, a new connection must succeed. Otherwise the host puts the
+        previous settings back by itself after C(ssh_rollback_delay) seconds.
+      - With the default values the role does nothing.
+    options:
+      ssh_settings:
+        type: dict
+        default: {}
+        description:
+          - The settings, as a mapping from an sshd_config keyword to its value. A
+            boolean is written C(yes) or C(no).
+          - Emptying it leaves the file of a previous run in place.
+          - C(Include), C(Match), C(Port), C(ListenAddress), C(AddressFamily) and
+            C(PubkeyAuthentication) are refused.
+          - The values are compared with the ones that C(sshd -T) prints. Write them
+            the same way, such as 30 rather than C(30s).
+      ssh_rollback_delay:
+        type: int
+        default: 120
+        description:
+          - How long the host waits, in seconds, before it puts the previous settings
+            back by itself.
