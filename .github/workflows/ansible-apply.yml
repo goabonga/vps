@@ -13,6 +13,10 @@
 # (see multicz.toml) pulls in what the `collection` commits this deploy
 # actually shipped.
 #
+# Before it applies, the check is made again and compared with the one of the
+# merged pull request: with other changes, nothing is applied, the merge is
+# undone and ansible-plan opens a new pull request.
+#
 # The ansible branch is realigned on `main` before the apply (whatever the
 # merge method, so nothing GitHub recreated, unsigned or duplicated, is
 # kept): the only new commit is the signed release commit, fast-forwarded
@@ -70,6 +74,8 @@ jobs:
     # reviewers, on a plan that supports it) for a second gate on top of
     # ansible/<env> branch protection.
     environment: ansible-${{ needs.resolve-env.outputs.env }}-apply
+    outputs:
+      replan: ${{ steps.undo.outputs.replan }}
     steps:
       - name: Require GH_PAT
         env:
@@ -149,6 +155,17 @@ jobs:
         id: align
         run: |
           set -euo pipefail
+          # Another merge, or an undone one, replaced this deployment while it
+          # waited: its own run takes over. Applying here could not be recorded.
+          current=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
+          if [ "$current" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::${GITHUB_REF_NAME} moved on: this run is outdated, nothing was applied"
+            exit 1
+          fi
+          if [ ! -d "inventories/${GITHUB_REF_NAME#ansible/}" ]; then
+            echo "::error::inventories/${GITHUB_REF_NAME#ansible/} does not exist"
+            exit 1
+          fi
           # Merging the deploy pull request is only the go signal. GitHub
           # recreates the commits of a rebase or squash merge (unsigned, and
           # as duplicates of the ones on main), so the branch is realigned on
@@ -158,6 +175,54 @@ jobs:
           git fetch origin main
           echo "previous=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git switch -C "$GITHUB_REF_NAME" origin/main
+
+      - name: Get the changes of the reviewed check
+        id: reviewed
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          ENV: ${{ needs.resolve-env.outputs.env }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          # OVHcloud Object Storage does not support the default checksums.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          # The pull request whose merge started this run names its plan.
+          body=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+            | jq -r --arg base "$GITHUB_REF_NAME" --arg head "plan/ansible-${ENV}" \
+              '[.[] | select(.merged_at != null and .base.ref == $base and .head.ref == $head)][0].body // empty')
+          run=$(grep -oE "/plans/ansible-${ENV}/[0-9]+/plan\.txt" <<< "$body" | tail -n1 | cut -d/ -f4 || true)
+          if [ -z "$run" ]; then
+            echo "::error::no merged deployment pull request with a stored check for this commit"
+            echo "status=missing" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          CONFIG="infra/configs/${ENV}/config.yaml"
+          BUCKET=$(yq -r '.remote_state.bucket' "$CONFIG")
+          REGION=$(yq -r '.remote_state.region' "$CONFIG")
+          ENDPOINT=$(yq -r '.remote_state.endpoint' "$CONFIG")
+          # get-object rather than cp: cp starts with a HEAD request, whose
+          # refusal (403) never says why.
+          for attempt in 1 2 3 4 5; do
+            if error=$(aws s3api get-object --bucket "$BUCKET" \
+              --key "plans/ansible-${ENV}/${run}/changes.json" \
+              --endpoint-url "$ENDPOINT" --region "$REGION" \
+              "${RUNNER_TEMP}/reviewed.json" 2>&1 > /dev/null); then
+              exit 0
+            fi
+            code=$(grep -oE '\([A-Za-z0-9]+\)' <<< "$error" | head -n1 | tr -d '()' || true)
+            if [ "$code" = "NoSuchKey" ] || [ "$code" = "404" ]; then
+              echo "::error::the changes of the reviewed check (run ${run}) are not stored anymore: the plans expire"
+              echo "status=missing" >> "$GITHUB_OUTPUT"
+              exit 1
+            fi
+            echo "Attempt ${attempt}: ${code:-no answer}"
+            if [ "$attempt" -lt 5 ]; then sleep "$((attempt * 5))"; fi
+          done
+          # The merge stands: running this job again is enough once it is solved.
+          echo "::error::cannot read the changes of the reviewed check (run ${run}): ${code:-no answer}. Nothing was applied: run this job again"
+          exit 1
 
       - name: Install the pinned collection
         env:
@@ -173,6 +238,61 @@ jobs:
           set -euo pipefail
           echo "value=$(scripts/next-ansible-version.sh "$ENV")" >> "$GITHUB_OUTPUT"
 
+      - name: Compare the check with the reviewed one
+        id: compare
+        env:
+          ENV: ${{ needs.resolve-env.outputs.env }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          DEPLOYMENT_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          # The output holds diffs of the host: only the errors are shown.
+          rc=0
+          scripts/ansible-check.sh "$ENV" "$DEPLOYMENT_VERSION" "${RUNNER_TEMP}/current.json" \
+            > check-full.txt 2>&1 || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            grep -iE -A3 'fatal|error|failed' check-full.txt | head -n 40 | tee apply.txt || true
+            exit "$rc"
+          fi
+          if cmp -s "${RUNNER_TEMP}/reviewed.json" "${RUNNER_TEMP}/current.json"; then
+            echo "The check reports the changes that were reviewed."
+            exit 0
+          fi
+          # Tasks and items only: the diffs stay private.
+          # shellcheck disable=SC2016 # jq variables
+          list='.[] | "\(.host): \(.task)\(if .item then " [\(.item)]" else "" end) (\(.status))"'
+          {
+            echo "Not applied: the check is not the reviewed one."
+            echo
+            echo "Reviewed:"
+            jq -r "$list" "${RUNNER_TEMP}/reviewed.json" | sed 's/^/  /'
+            echo "Now:"
+            jq -r "$list" "${RUNNER_TEMP}/current.json" | sed 's/^/  /'
+            echo
+            echo "With the same list, the values are different."
+          } | tee apply.txt
+          echo "::error::the check is not the reviewed one: nothing was applied, a new pull request will open"
+          echo "status=changed" >> "$GITHUB_OUTPUT"
+          exit 1
+
+      - name: Undo the merge of the deployment pull request
+        # The branch must say what is applied: with the merge kept, the next plan
+        # would find nothing left to deploy.
+        id: undo
+        if: failure() && (steps.reviewed.outputs.status == 'missing' || steps.compare.outputs.status == 'changed')
+        env:
+          BEFORE: ${{ github.event.before }}
+          PREVIOUS: ${{ steps.align.outputs.previous }}
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor "$BEFORE" "$PREVIOUS" 2> /dev/null; then
+            echo "::error::cannot undo the merge: ${GITHUB_REF_NAME} did not move forward from ${BEFORE}"
+            exit 1
+          fi
+          git push --force-with-lease="${GITHUB_REF_NAME}:${PREVIOUS}" \
+            origin "${BEFORE}:refs/heads/${GITHUB_REF_NAME}"
+          echo "replan=true" >> "$GITHUB_OUTPUT"
+
       - name: Ansible apply
         shell: bash
         env:
@@ -181,10 +301,6 @@ jobs:
           DEPLOYMENT_VERSION: ${{ steps.version.outputs.value }}
         run: |
           set -euo pipefail
-          if [ ! -d "inventories/${ENV}" ]; then
-            echo "::error::inventories/${ENV} does not exist"
-            exit 1
-          fi
           uv run --no-sync ansible-playbook -i "inventories/${ENV}" goabonga.vps.site \
             -e "deployment_version=${DEPLOYMENT_VERSION}" 2>&1 | tee apply.txt
 
@@ -274,3 +390,20 @@ jobs:
             NOTE="${NOTE} Released: $(jq -r '[.git.tags[] | "`" + . + "`"] | join(", ")' bump-result.json)."
           fi
           scripts/summary.sh "apply (${ENV_NAME})" "$JOB_STATUS" --note "$NOTE" --file apply.txt
+
+  replan:
+    name: replan
+    # In its own job: starting a workflow needs a permission that the job
+    # holding the credentials does not get.
+    needs: [apply]
+    if: failure() && needs.apply.outputs.replan == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write # starts ansible-plan
+    steps:
+      - name: Start a new plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run ansible-plan.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "The deployment was not applied: **ansible-plan** opens a new pull request." >> "$GITHUB_STEP_SUMMARY"
