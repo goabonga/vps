@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- **firewall**: add role closing the ports of the host (`3989470`)
+- **firewall**: apply role in the site playbook (`96ff4b8`)
+
 ## [0.3.1] - 2026-12-22
 
 ### Fixed
