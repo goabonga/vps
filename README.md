@@ -49,6 +49,7 @@ playbook applies to every host.
 | `ssh` | manages the settings of the SSH server in one file that sshd reads first; after a change a new connection must succeed, otherwise the host puts the previous settings back by itself; it does nothing until settings are given | `ssh_settings`, `ssh_rollback_delay`, described by `ansible-doc -t role goabonga.vps.ssh` |
 | `firewall` | closes every port of the host but the given ones, over IPv4 and IPv6, in an nftables table of its own; after a change a new connection must succeed, otherwise the host puts the previous rules back by itself; it does nothing until `firewall_enabled` is true | `firewall_enabled`, `firewall_tcp_ports`, `firewall_udp_ports`, `firewall_trusted_interfaces`, `firewall_rollback_delay`, described by `ansible-doc -t role goabonga.vps.firewall` |
 | `openvpn` | runs an OpenVPN server that gives access to the host, whose devices are managed over SSH from a small menu; it does nothing until `openvpn_host` is given | `openvpn_host`, `openvpn_port`, `openvpn_network`, `openvpn_admin_keys`, described by `ansible-doc -t role goabonga.vps.openvpn` |
+| `k3s` | runs a k3s cluster of one node, at a release checked with its SHA-256, without the parts that give it a network and entrances (flannel, kube-proxy, network policies, ServiceLB, Traefik, Gateway API): the node is not ready until another program provides them; it does nothing until `k3s_enabled` is true | `k3s_enabled`, `k3s_version`, `k3s_checksum`, `k3s_api_names`, described by `ansible-doc -t role goabonga.vps.k3s` |
 
 ### Devices of the VPN
 
