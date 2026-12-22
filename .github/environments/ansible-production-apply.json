@@ -1,0 +1,10 @@
+{
+  "name": "ansible-production-apply",
+  "branches": [
+    "ansible/*"
+  ],
+  "reviewers": [
+    "goabonga"
+  ],
+  "prevent_self_review": false
+}
