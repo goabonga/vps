@@ -160,6 +160,9 @@ Deployment follows a plan, pull request, apply flow:
    the same commit, publishes the GitHub release `ansible-<env>-v<version>`
    (its notes list what the deployment shipped) and closes the issue.
 
+The Ansible and Terragrunt applies run one at a time, in a common queue: each
+pushes its release commit to `main`, which rejects the second of two at once.
+
 Use any merge method for the deploy pull request. GitHub recreates the
 commits of a *rebase and merge* (unsigned, with new hashes), but the apply
 throws them away: `ansible/<env>` is always rebuilt from `main`, so both
