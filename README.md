@@ -47,6 +47,30 @@ playbook applies to every host.
 | `version` | echoes the version being deployed on the host | `deployment_version`, set by the environment or passed with `-e` |
 | `sysctl` | manages kernel parameters: validates them, writes them to a file of `/etc/sysctl.d`, applies and verifies them at runtime, with the `security`, `network`, `memory` and `filesystem` profiles; it does nothing until parameters or profiles are given | `sysctl_enabled`, `sysctl_parameters`, `sysctl_profiles`, `sysctl_persistent`, `sysctl_apply`, `sysctl_verify`, `sysctl_strict`, `sysctl_config_file`, described by `ansible-doc -t role goabonga.vps.sysctl` |
 | `ssh` | manages the settings of the SSH server in one file that sshd reads first; after a change a new connection must succeed, otherwise the host puts the previous settings back by itself; it does nothing until settings are given | `ssh_settings`, `ssh_rollback_delay`, described by `ansible-doc -t role goabonga.vps.ssh` |
+| `openvpn` | runs an OpenVPN server that gives access to the host, whose devices are managed over SSH from a small menu; it does nothing until `openvpn_host` is given | `openvpn_host`, `openvpn_port`, `openvpn_network`, `openvpn_admin_keys`, described by `ansible-doc -t role goabonga.vps.openvpn` |
+
+### Devices of the VPN
+
+The devices are not in the inventory: they are managed on the host, with the SSH keys
+of `openvpn_admin_keys` (by default, the ones of the account Ansible connects with).
+`ssh vpn@<host>` opens a menu, and each command also works alone:
+
+```sh
+ssh vpn@<host> add phone
+ssh vpn@<host> show phone > phone.ovpn   # to import in the OpenVPN application
+ssh vpn@<host> list
+ssh vpn@<host> renew phone               # a new key, the previous one is refused
+ssh vpn@<host> remove phone              # cut at once
+```
+
+A profile holds the key of the device: delete the file once it is imported. The other
+devices stay connected whatever the command. The `vpn` account opens nothing but this
+menu: no shell, no copy of files, no tunnel.
+
+The VPN gives access to the host, at the first address of `openvpn_network`. The
+traffic of the devices to the Internet does not go through it. The keys and the devices
+are in `/etc/openvpn/goabonga-vps` only: without a copy of it, a lost host means
+creating the devices again.
 
 ## Infrastructure
 
