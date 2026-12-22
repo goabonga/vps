@@ -1,0 +1,8 @@
+{
+  "name": "ansible-production-plan",
+  "branches": [
+    "main"
+  ],
+  "reviewers": [],
+  "prevent_self_review": false
+}
