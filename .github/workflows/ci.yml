@@ -95,6 +95,88 @@ jobs:
           tar tzf dist/*.tar.gz >> collection.txt 2>/dev/null || true
           scripts/summary.sh "collection build" "$JOB_STATUS" --file collection.txt --tail 40
 
+  discover-roles:
+    name: discover-roles
+    runs-on: ubuntu-24.04
+    outputs:
+      roles: ${{ steps.list.outputs.roles }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - id: list
+        shell: bash
+        run: |
+          # A role is tested when it has a tests/<role>/test_<role>.py.
+          tested=()
+          {
+            echo "## discover-roles"
+            echo
+            echo "| Role | Tests |"
+            echo "| --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for dir in roles/*/; do
+            role=$(basename "$dir")
+            if [ -f "tests/${role}/test_${role}.py" ]; then
+              tested+=("$role")
+              echo "| \`${role}\` | \`tests/${role}/\` |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "| \`${role}\` | none |" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          if [ "${#tested[@]}" -eq 0 ]; then
+            echo "::error::no role has tests"
+            exit 1
+          fi
+          echo "roles=$(printf '%s\n' "${tested[@]}" | jq -R . | jq -sc .)" | tee -a "$GITHUB_OUTPUT"
+
+  role:
+    name: role (${{ matrix.role }})
+    needs: [discover-roles]
+    strategy:
+      fail-fast: false
+      matrix:
+        role: ${{ fromJson(needs.discover-roles.outputs.roles) }}
+    # The tests really change their host: each role has its own runner, a
+    # virtual machine thrown away afterwards.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+      - run: uv sync --frozen
+      - name: Test the role
+        shell: bash
+        env:
+          ROLE: ${{ matrix.role }}
+        run: uv run --no-sync pytest "tests/${ROLE}" --target runner -v 2>&1 | tee role.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          ROLE: ${{ matrix.role }}
+        run: scripts/summary.sh "role (${ROLE})" "$JOB_STATUS" --file role.txt --tail 60
+
+  # The required check of main: its name stays the same whatever the roles.
+  roles:
+    name: roles
+    needs: [discover-roles, role]
+    # GitHub takes a skipped check for a success: always run, and look.
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check that every role passed its tests
+        env:
+          DISCOVERED: ${{ needs.discover-roles.result }}
+          TESTED: ${{ needs.role.result }}
+        run: |
+          echo "discover-roles: ${DISCOVERED}, role: ${TESTED}" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$DISCOVERED" = "success" ] && [ "$TESTED" = "success" ]
+
   workflows:
     name: workflows
     runs-on: ubuntu-24.04
