@@ -1,0 +1,26 @@
+---
+# What the server really uses: another file may have set a keyword first.
+- name: Read the running settings
+  become: true
+  ansible.builtin.command:
+    cmd: /usr/sbin/sshd -T
+  register: ssh_running
+  changed_when: false
+  check_mode: false
+
+- name: Check that the server uses the settings
+  ansible.builtin.assert:
+    that:
+      - found | join(' ') | lower == wanted | lower
+    fail_msg: "The SSH server uses {{ item.key }} {{ found | join(' ') }}, wanted {{ wanted }}."
+    quiet: true
+  vars:
+    # A keyword with several values has one line for each. Older versions print the
+    # former name of prohibit-password.
+    found: >-
+      {{ ssh_running.stdout_lines | select('match', '(?i)' ~ item.key ~ ' ')
+      | map('regex_replace', '^\S+ ', '') | map('regex_replace', '^without-password$', 'prohibit-password') | list }}
+    wanted: "{{ item.value | regex_replace('^without-password$', 'prohibit-password') }}"
+  loop: "{{ ssh_wanted | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"

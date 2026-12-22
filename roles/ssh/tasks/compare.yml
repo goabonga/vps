@@ -1,0 +1,30 @@
+---
+# Nothing is changed: tells whether the rollback has to be prepared.
+- name: Look at the configuration file
+  ansible.builtin.stat:
+    path: "{{ ssh_config_file }}"
+  register: ssh_file_before
+
+- name: Read the configuration file
+  become: true
+  ansible.builtin.slurp:
+    src: "{{ ssh_config_file }}"
+  register: ssh_content_before
+  when: ssh_file_before.stat.exists
+
+- name: Compare it with the wanted one
+  ansible.builtin.set_fact:
+    ssh_change_needed: >-
+      {{ not ssh_file_before.stat.exists
+      or ssh_content_before.content | b64decode != lookup('ansible.builtin.template', 'sshd.conf.j2')
+      or [ssh_file_before.stat.pw_name, ssh_file_before.stat.gr_name, ssh_file_before.stat.mode] != ['root', 'root', '0644'] }}
+
+- name: Show what would change
+  become: true
+  ansible.builtin.template:
+    src: sshd.conf.j2
+    dest: "{{ ssh_config_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: ansible_check_mode
