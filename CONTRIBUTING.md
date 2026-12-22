@@ -95,6 +95,10 @@ The ci finds them by itself, and runs each role on its own runner, a virtual
 machine that the tests may change. The `roles` check sums them up, so a role with
 tests needs no change in the workflow nor in the branch protection.
 
+The checkers of the ci (`actionlint`, `zizmor`, `pip-audit`) are the `ci` dependency
+group, locked in `uv.lock`. Run them with `uv run --only-group ci <tool>`, and update
+them with `uv lock --upgrade-package <package>`.
+
 ## Adding a role
 
 A role is its own scope, named after it (`feat(version): ...`). Each step is a
