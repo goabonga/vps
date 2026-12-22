@@ -19,6 +19,11 @@
 # onto `main`, then `terragrunt/<env>` is moved to it with an explicit lease,
 # and the deployment gets its GitHub release (`terragrunt-<env>-v<version>`).
 #
+# The apply makes its own plan and compares its changes with the ones of the plan
+# shown by the merged PR (see infra/scripts/plan-digest.sh). Same changes: that
+# exact plan is applied, even if `main` moved on. Otherwise nothing is applied:
+# the merge is undone on the terragrunt branch and a new plan opens a new PR.
+#
 # The full output of the apply holds resource attributes: the job log and the
 # summary only keep its final lines. Everything is pushed with the GH_PAT
 # personal access token, never with github-actions[bot].
@@ -71,6 +76,8 @@ jobs:
     # reviewers, on a plan that supports it) for a second gate on top of
     # terragrunt/<env> branch protection.
     environment: terragrunt-${{ needs.resolve-env.outputs.env }}-apply
+    outputs:
+      replan: ${{ steps.undo.outputs.replan }}
     steps:
       - name: Require GH_PAT
         env:
@@ -138,11 +145,15 @@ jobs:
         id: align
         run: |
           set -euo pipefail
-          # Another merge replaced this deployment while it
+          # Another merge, or an undone one, replaced this deployment while it
           # waited: its own run takes over. Applying here could not be recorded.
           current=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
           if [ "$current" != "$(git rev-parse HEAD)" ]; then
             echo "::error::${GITHUB_REF_NAME} moved on: this run is outdated, nothing was applied"
+            exit 1
+          fi
+          if [ ! -f "infra/configs/${GITHUB_REF_NAME#terragrunt/}/config.yaml" ]; then
+            echo "::error::infra/configs/${GITHUB_REF_NAME#terragrunt/}/config.yaml does not exist"
             exit 1
           fi
           # Merging the deployment pull request is only the go signal. GitHub
@@ -155,6 +166,98 @@ jobs:
           echo "previous=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git switch -C "$GITHUB_REF_NAME" origin/main
 
+      - name: Get the changes of the reviewed plan
+        id: reviewed
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          ENV: ${{ needs.resolve-env.outputs.env }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          # OVHcloud Object Storage does not support the default checksums.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          # The pull request whose merge started this run names its plan.
+          body=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+            | jq -r --arg base "$GITHUB_REF_NAME" --arg head "plan/terragrunt-${ENV}" \
+              '[.[] | select(.merged_at != null and .base.ref == $base and .head.ref == $head)][0].body // empty')
+          run=$(grep -oE "/plans/terragrunt-${ENV}/[0-9]+/plan\.txt" <<< "$body" | tail -n1 | cut -d/ -f4 || true)
+          if [ -z "$run" ]; then
+            echo "::error::no merged deployment pull request with a plan for this commit"
+            echo "status=missing" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          CONFIG="infra/configs/${ENV}/config.yaml"
+          BUCKET=$(yq -r '.remote_state.bucket' "$CONFIG")
+          REGION=$(yq -r '.remote_state.region' "$CONFIG")
+          ENDPOINT=$(yq -r '.remote_state.endpoint' "$CONFIG")
+          if ! aws s3 cp "s3://${BUCKET}/plans/terragrunt-${ENV}/${run}/changes.json" "${RUNNER_TEMP}/reviewed.json" \
+            --endpoint-url "$ENDPOINT" --region "$REGION" --only-show-errors; then
+            echo "::error::cannot read the changes of the reviewed plan (run ${run}): the stored plans expire"
+            echo "status=missing" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: Compare the plan with the reviewed one
+        id: compare
+        env:
+          ENV: ${{ needs.resolve-env.outputs.env }}
+          OVH_CLIENT_ID: ${{ secrets.OVH_CLIENT_ID }}
+          OVH_CLIENT_SECRET: ${{ secrets.OVH_CLIENT_SECRET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          plans="${RUNNER_TEMP}/plans"
+          rc=0
+          terragrunt --non-interactive --no-color --working-dir infra/ovh \
+            run --all --out-dir "$plans" --json-out-dir "$plans" \
+            -- plan -no-color -input=false > plan-full.txt 2>&1 || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            grep -iE 'error' plan-full.txt | tee apply.txt || true
+            exit "$rc"
+          fi
+          infra/scripts/plan-digest.sh "$plans" > "${RUNNER_TEMP}/current.json"
+          if cmp -s "${RUNNER_TEMP}/reviewed.json" "${RUNNER_TEMP}/current.json"; then
+            echo "The plan makes the changes that were reviewed."
+            exit 0
+          fi
+          # Addresses and actions only: the values stay private.
+          # shellcheck disable=SC2016 # jq variables
+          list='.[] | .unit as $unit | .changes[] | "\($unit): \(.address) (\(.actions | join(", ")))"'
+          {
+            echo "Not applied: the plan is not the reviewed one."
+            echo
+            echo "Reviewed:"
+            jq -r "$list" "${RUNNER_TEMP}/reviewed.json" | sed 's/^/  /'
+            echo "Now:"
+            jq -r "$list" "${RUNNER_TEMP}/current.json" | sed 's/^/  /'
+            echo
+            echo "With the same list, the values are different."
+          } | tee apply.txt
+          echo "::error::the plan is not the reviewed one: nothing was applied, a new pull request will open"
+          echo "status=changed" >> "$GITHUB_OUTPUT"
+          exit 1
+
+      - name: Undo the merge of the deployment pull request
+        # The branch must say what is applied: with the merge kept, the next plan
+        # would find nothing left to deploy.
+        id: undo
+        if: failure() && (steps.reviewed.outputs.status == 'missing' || steps.compare.outputs.status == 'changed')
+        env:
+          BEFORE: ${{ github.event.before }}
+          PREVIOUS: ${{ steps.align.outputs.previous }}
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor "$BEFORE" "$PREVIOUS" 2> /dev/null; then
+            echo "::error::cannot undo the merge: ${GITHUB_REF_NAME} did not move forward from ${BEFORE}"
+            exit 1
+          fi
+          git push --force-with-lease="${GITHUB_REF_NAME}:${PREVIOUS}" \
+            origin "${BEFORE}:refs/heads/${GITHUB_REF_NAME}"
+          echo "replan=true" >> "$GITHUB_OUTPUT"
+
       - name: Terragrunt apply
         shell: bash
         env:
@@ -165,13 +268,12 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
           set -euo pipefail
-          if [ ! -f "infra/configs/${ENV}/config.yaml" ]; then
-            echo "::error::infra/configs/${ENV}/config.yaml does not exist"
-            exit 1
-          fi
+          # The plan that was just compared: OpenTofu refuses it if the state
+          # changed since.
           rc=0
           terragrunt --non-interactive --working-dir infra/ovh \
-            run --all -- apply -auto-approve -no-color -input=false \
+            run --all --out-dir "${RUNNER_TEMP}/plans" \
+            -- apply -no-color -input=false \
             > apply-full.txt 2>&1 || rc=$?
           # The full output holds resource attributes: keep the final lines
           # only, and the errors when it failed.
@@ -259,3 +361,20 @@ jobs:
             NOTE="${NOTE} Released: $(jq -r '[.git.tags[] | "`" + . + "`"] | join(", ")' bump-result.json)."
           fi
           scripts/summary.sh "apply (${ENV_NAME})" "$JOB_STATUS" --note "$NOTE" --file apply.txt
+
+  replan:
+    name: replan
+    # In its own job: starting a workflow needs a permission that the job
+    # holding the credentials does not get.
+    needs: [apply]
+    if: failure() && needs.apply.outputs.replan == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write # starts terragrunt-plan
+    steps:
+      - name: Start a new plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run terragrunt-plan.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "The deployment was not applied: **terragrunt-plan** opens a new pull request." >> "$GITHUB_STEP_SUMMARY"
