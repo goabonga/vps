@@ -93,8 +93,9 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
-          enable-cache: true
-          cache-suffix: ${{ github.job }}
+          # GitHub only gives this workflow a read-only cache: saving fails with
+          # a warning, so there is never anything to restore.
+          enable-cache: false
       - run: uv sync --frozen --no-dev
       - name: Configure ssh
         env:
