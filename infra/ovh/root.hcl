@@ -33,6 +33,9 @@ remote_state {
     skip_metadata_api_check     = true
     skip_s3_checksum            = true
     use_path_style              = true
+
+    # A second run on the same state fails instead of overwriting the first.
+    use_lockfile = true
   }
 
   # The bucket is created by the bootstrap unit: terragrunt must not try to
