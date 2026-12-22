@@ -161,6 +161,31 @@ Deployment follows a plan, pull request, apply flow:
    the same commit, publishes the GitHub release `ansible-<env>-v<version>`
    (its notes list what the deployment shipped) and closes the issue.
 
+Before it applies, **ansible-apply** makes its own check and compares it with the
+one shown by the merged pull request:
+
+- same changes: it applies, even if `main` moved on meanwhile;
+- other changes (the host or `main` changed), or a stored check that expired: it
+  applies nothing, undoes the merge (`ansible/<env>` goes back to where it was)
+  and starts **ansible-plan** again, which opens a new pull request.
+
+When the stored check cannot be read for another reason (access refused, storage
+unavailable), it tries again for a minute, then fails with the error code and
+keeps the merge: run the failed job again.
+
+The comparison uses `changes.json`, stored next to `plan.txt`: the tasks and the
+items that would change, and a hash of their diffs and arguments. It also lists
+the tasks that the check mode has to skip, such as a command without
+`changed_when: false`. It cannot see more than the check: a content hidden by
+`no_log` is compared by its task only, and what changes on the host between the
+second check and the apply, made one after the other, is not noticed.
+
+To see it on the development VM, once the collection is installed:
+
+```sh
+scripts/ansible-check.sh development test /tmp/changes.json
+```
+
 The Ansible and Terragrunt applies run one at a time, in a common queue: each
 pushes its release commit to `main`, which rejects the second of two at once.
 
@@ -195,12 +220,12 @@ signed release commit per deployment. Nothing needs re-signing.
   fingerprint must be checked against the one shown on the VPS
   (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`). The pipelines refuse
   any other host key, so update it after reinstalling the VPS.
-- Secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the
-  `ansible-production-plan` environment, to store the full check output in the
-  state bucket. They are created by the bootstrap and written by
+- Secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in both the
+  `ansible-production-plan` environment, to store the check in the state bucket,
+  and the `ansible-production-apply` one, to read it back. They are created by the bootstrap and written by
   `infra/scripts/push-secrets.sh` (see
   [infra/README.md](infra/README.md#credentials-of-the-pipelines)). Without them
-  the plan still runs, but its output is not stored.
+  the plan still runs, but its output is not stored and nothing can be applied.
 - Optional secrets `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` to sign release
   commits and tags. The committer then takes the identity of the key (its
   e-mail must be one of its uids and the public key added to your GitHub
