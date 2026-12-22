@@ -1,0 +1,6 @@
+---
+# Internal: not meant to be overridden.
+k3s_binary: /usr/local/bin/k3s
+k3s_config_file: /etc/rancher/k3s/config.yaml
+k3s_unit: k3s.service
+k3s_url: https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | urlencode }}/k3s
