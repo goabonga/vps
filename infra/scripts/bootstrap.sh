@@ -53,6 +53,12 @@ load_env() {
     . "$env_file"
     set +a
   fi
+  # The provider refuses two methods at once, and .env holds the OAuth2 client
+  # that the bootstrap created: the token wins.
+  if [ -n "${OVH_ACCESS_TOKEN:-}" ]; then
+    unset OVH_CLIENT_ID OVH_CLIENT_SECRET
+    unset OVH_APPLICATION_KEY OVH_APPLICATION_SECRET OVH_CONSUMER_KEY
+  fi
 }
 
 require() {
