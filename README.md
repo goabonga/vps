@@ -46,6 +46,7 @@ playbook applies to every host.
 | --- | --- | --- |
 | `version` | echoes the version being deployed on the host | `deployment_version`, set by the environment or passed with `-e` |
 | `sysctl` | manages kernel parameters: validates them, writes them to a file of `/etc/sysctl.d`, applies and verifies them at runtime, with the `security`, `network`, `memory` and `filesystem` profiles; it does nothing until parameters or profiles are given | `sysctl_enabled`, `sysctl_parameters`, `sysctl_profiles`, `sysctl_persistent`, `sysctl_apply`, `sysctl_verify`, `sysctl_strict`, `sysctl_config_file`, described by `ansible-doc -t role goabonga.vps.sysctl` |
+| `ssh` | manages the settings of the SSH server in one file that sshd reads first; after a change a new connection must succeed, otherwise the host puts the previous settings back by itself; it does nothing until settings are given | `ssh_settings`, `ssh_rollback_delay`, described by `ansible-doc -t role goabonga.vps.ssh` |
 
 ## Infrastructure
 
