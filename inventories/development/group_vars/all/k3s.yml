@@ -1,0 +1,5 @@
+---
+# The cluster of the development VM. Its API is also reached through the VPN.
+k3s_enabled: true
+k3s_api_names:
+  - 10.8.0.1
