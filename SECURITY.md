@@ -15,13 +15,16 @@ answer, with a fix or a mitigation plan, before any public disclosure.
 
 ## Scope
 
-This repository holds Ansible roles and playbooks that configure an OVH VPS.
+This repository holds the Ansible roles and playbooks that configure an OVH VPS,
+and the Terraform modules and Terragrunt units that manage its OVHcloud
+resources (`infra/`).
 Please report anything that could expose credentials, weaken the
 configuration of the server or let someone run code on it.
 
 Deployments run from GitHub Actions. The credentials they use (SSH key, host
-key, personal access token, GPG key) live in GitHub secrets, scoped to the
-`ansible-production-apply` and `ansible-production-plan` environments when they allow it. They are
+key, OVHcloud and Object Storage keys, personal access token, GPG key) live in
+GitHub secrets, scoped to the `ansible-production-*` and
+`terragrunt-production-*` environments when they allow it. They are
 never committed: report any trace of one in the history or in a log.
 
 `main` and the `ansible/*` and `terragrunt/*` branches only accept signed
