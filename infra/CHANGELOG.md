@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1] - 2026-12-22
+
+### Fixed
+
+- **bootstrap**: let the access token win over the credentials of .env (`120be56`)
+- **infra**: load only the access token when there is one (`a2e2a70`)
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
