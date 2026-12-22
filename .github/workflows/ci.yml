@@ -214,7 +214,9 @@ jobs:
       - name: pip-audit
         shell: bash
         run: |
-          uv export --frozen --no-emit-project --no-hashes -o requirements.txt
+          # Every group: multicz (release) runs next to the GH_PAT token and the
+          # GPG key.
+          uv export --frozen --no-emit-project --no-hashes --all-groups -o requirements.txt
           uvx pip-audit -r requirements.txt --no-deps --disable-pip 2>&1 | tee audit.txt
       - name: Summary
         if: always()
