@@ -1,0 +1,4 @@
+---
+# The VPN of the VPS. Its devices are managed with `ssh vpn@<address>`. They connect to
+# the address that the pipelines know (VPS_HOST).
+openvpn_host: "{{ ansible_host }}"
