@@ -37,6 +37,9 @@ locals {
         skip_metadata_api_check     = true
         skip_s3_checksum            = true
         use_path_style              = true
+
+        # A second run fails instead of overwriting the first.
+        use_lockfile = true
       }
     }
   EOT
