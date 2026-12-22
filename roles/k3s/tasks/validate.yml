@@ -1,0 +1,17 @@
+---
+# Everything is checked before the host is touched.
+- name: Check the release
+  ansible.builtin.assert:
+    that:
+      - k3s_version is match('^v[0-9]+[.][0-9]+[.][0-9]+[+]k3s[0-9]+\\Z')
+      - k3s_checksum is match('^[0-9a-f]{64}\\Z')
+    fail_msg: k3s_version must look like v1.2.3+k3s1, and k3s_checksum be the SHA-256 of its file.
+    quiet: true
+
+- name: Check the names of the API
+  ansible.builtin.assert:
+    that:
+      - item is match('^[A-Za-z0-9]([A-Za-z0-9.:-]*[A-Za-z0-9])?\\Z')
+    fail_msg: "Not a name or an address: {{ item | to_json }}."
+    quiet: true
+  loop: "{{ k3s_api_names }}"
