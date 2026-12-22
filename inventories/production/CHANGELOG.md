@@ -2,6 +2,17 @@
 
 All notable changes to this component are documented here.
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- **production**: configure the firewall role (`9480e70`)
+
+### Upstream: collection (v0.3.1 → v0.4.0)
+
+- feat(firewall): add role closing the ports of the host (3989470)
+- feat(firewall): apply role in the site playbook (96ff4b8)
+
 ## [0.2.1] - 2026-12-22
 
 ### Upstream: collection (v0.3.0 → v0.3.1)
