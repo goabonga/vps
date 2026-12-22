@@ -5,6 +5,8 @@
 port {{ openvpn_port }}
 proto udp
 dev tun0
+# With the acceleration of the kernel, Cilium does not handle the traffic of the devices.
+disable-dco
 topology subnet
 server {{ openvpn_network | ansible.builtin.split('/') | first }} {{ openvpn_netmask }} nopool
 

@@ -207,6 +207,11 @@ def test_a_device_connects_with_its_profile(vpn):
     assert "offline, last seen" in vpn.state("phone")
 
 
+def test_the_tunnel_does_not_use_the_acceleration_of_the_kernel(vpn):
+    link = vpn.host.check_output("ip -details link show tun0")
+    assert "tun type tun" in link, link
+
+
 def test_another_device_does_not_cut_the_first_one(vpn):
     vpn.do("add phone")
     assert vpn.connect(vpn.profile("phone"))
