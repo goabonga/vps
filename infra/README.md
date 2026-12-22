@@ -262,7 +262,9 @@ One-time setup, in addition to `GH_PAT` and the GPG secrets:
 - Create the branch once at the root commit:
   `git push origin "$(git rev-list --max-parents=0 main)":refs/heads/terragrunt/production`.
 - The environment `terragrunt-<env>-apply` is restricted to the `terragrunt/*`
-  branches and `terragrunt-<env>-plan` to `main`.
+  branches and needs an approval, `terragrunt-<env>-plan` is restricted to
+  `main`: both are defined in `.github/environments/` and created by
+  `scripts/apply-environments.sh` (see the README of the repository).
 
 ## Importing the existing VPS
 

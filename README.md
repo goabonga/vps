@@ -202,13 +202,30 @@ signed release commit per deployment. Nothing needs re-signing.
   deployment shows up as a pending pull request:
   `git push origin "$(git rev-list --max-parents=0 main)":refs/heads/ansible/production`,
   and protect it so only the owner can trigger an apply.
-- Environment `ansible-production-apply` is restricted to the `ansible/*` branches and
-  `ansible-production-plan` to `main`. On a plan that supports it, also add the
-  owner as *Required reviewer* of `ansible-production-apply`.
+- GitHub environments: `.github/environments/` holds one file per environment,
+  with the branches allowed to use it (`ansible/*` for
+  `ansible-production-apply`, `main` for `ansible-production-plan`) and the users
+  who must approve its jobs (the owner, for the applies). Create or update them
+  (idempotent) with `gh`, before adding their secrets, which stay manual:
 
-Add an environment by creating `inventories/<env>/` with a
-`requirements.yml` pinning the collection (see `multicz.toml`). The pipelines
-only deploy the inventories that have this file.
+  ```sh
+  scripts/apply-environments.sh --check   # only show the differences
+  scripts/apply-environments.sh
+  ```
+
+An apply waits for its approval (*Review deployments* on the run), and holds the
+queue of the applies meanwhile: approve or reject it without delay.
+
+To add an environment:
+
+1. create `inventories/<env>/` with a `requirements.yml` pinning the collection:
+   the pipelines only deploy the inventories that have this file;
+2. add its `ansible-<env>` component to `multicz.toml`, and its mirror to the
+   `collection` component;
+3. add `ansible-<env>-plan.json` and `ansible-<env>-apply.json` to
+   `.github/environments/`, run `scripts/apply-environments.sh`, then add the
+   secrets of both environments;
+4. create the `ansible/<env>` branch at the root commit, as above.
 
 ## Branch protection and signed commits
 
