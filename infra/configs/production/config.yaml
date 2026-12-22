@@ -51,6 +51,8 @@ bootstrap:
   ci_access:
     ansible-production-plan:
       write: ["plans/ansible-production/"]
+    ansible-production-apply:
+      read: ["plans/ansible-production/"]
     terragrunt-production-plan:
       read: ["production/vps/"]
       write: ["plans/terragrunt-production/"]
