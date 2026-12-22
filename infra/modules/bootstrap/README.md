@@ -28,7 +28,6 @@ account when it has rights on the API. It is run by hand with
 | Name | Type |
 | ---- | ---- |
 | [ovh_cloud_project.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project) | resource |
-| [ovh_cloud_project_storage_object_bucket_lifecycle_configuration.plans](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_storage_object_bucket_lifecycle_configuration) | resource |
 | [ovh_cloud_project_user.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user) | resource |
 | [ovh_cloud_project_user.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user) | resource |
 | [ovh_cloud_project_user_s3_credential.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_credential) | resource |
@@ -36,6 +35,7 @@ account when it has rights on the API. It is run by hand with
 | [ovh_cloud_project_user_s3_policy.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
 | [ovh_cloud_project_user_s3_policy.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
 | [ovh_cloud_storage_object_bucket.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_storage_object_bucket) | resource |
+| [ovh_cloud_storage_object_bucket_lifecycle.plans](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_storage_object_bucket_lifecycle) | resource |
 | [ovh_iam_policy.account](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/iam_policy) | resource |
 | [ovh_iam_policy.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/iam_policy) | resource |
 | [ovh_iam_policy.ci_account](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/iam_policy) | resource |

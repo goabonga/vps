@@ -16,12 +16,12 @@ run "expires_the_plans_after_seven_days_by_default" {
   command = plan
 
   assert {
-    condition     = length(ovh_cloud_project_storage_object_bucket_lifecycle_configuration.plans) == 1
+    condition     = length(ovh_cloud_storage_object_bucket_lifecycle.plans) == 1
     error_message = "a lifecycle configuration is expected by default"
   }
 
   assert {
-    condition     = ovh_cloud_project_storage_object_bucket_lifecycle_configuration.plans[0].rules[0].expiration.days == 7
+    condition     = ovh_cloud_storage_object_bucket_lifecycle.plans[0].rules[0].expiration.days == 7
     error_message = "the plans must expire after seven days by default"
   }
 }
@@ -31,7 +31,7 @@ run "only_the_plans_are_concerned" {
 
   assert {
     condition = alltrue([
-      for rule in ovh_cloud_project_storage_object_bucket_lifecycle_configuration.plans[0].rules :
+      for rule in ovh_cloud_storage_object_bucket_lifecycle.plans[0].rules :
       rule.filter.prefix == "plans/"
     ])
     error_message = "every rule must be limited to the plans/ prefix, never the states"
@@ -43,7 +43,7 @@ run "no_rule_without_a_prefix" {
 
   assert {
     condition = alltrue([
-      for rule in ovh_cloud_project_storage_object_bucket_lifecycle_configuration.plans[0].rules :
+      for rule in ovh_cloud_storage_object_bucket_lifecycle.plans[0].rules :
       rule.filter != null
     ])
     error_message = "a rule without a filter would concern the states"
@@ -58,7 +58,7 @@ run "the_retention_is_configurable" {
   }
 
   assert {
-    condition     = ovh_cloud_project_storage_object_bucket_lifecycle_configuration.plans[0].rules[0].expiration.days == 30
+    condition     = ovh_cloud_storage_object_bucket_lifecycle.plans[0].rules[0].expiration.days == 30
     error_message = "the retention must follow plans_retention_days"
   }
 }
@@ -71,7 +71,7 @@ run "null_keeps_the_plans_forever" {
   }
 
   assert {
-    condition     = length(ovh_cloud_project_storage_object_bucket_lifecycle_configuration.plans) == 0
+    condition     = length(ovh_cloud_storage_object_bucket_lifecycle.plans) == 0
     error_message = "no lifecycle configuration is expected when the retention is null"
   }
 }
