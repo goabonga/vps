@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- **openvpn**: add role running a VPN managed over SSH (`f06afd6`)
+- **openvpn**: apply role in the site playbook (`bc92c4e`)
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
