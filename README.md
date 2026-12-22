@@ -65,7 +65,7 @@ inventories/<env>/group_vars/all/     # variables (main.yml, ansible.yml)
 inventories/<env>/requirements.yml    # collection release pinned for the environment
 inventories/<env>/CHANGELOG.md        # what each deployment shipped
 playbooks/site.yml                    # entry point
-roles/                                # reusable roles (version for now)
+roles/                                # reusable roles
 ```
 
 The `production` inventory targets the VPS as the `ubuntu` user and reads
