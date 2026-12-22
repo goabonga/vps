@@ -15,13 +15,13 @@ account when it has rights on the API. It is run by hand with
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.7.0 |
-| <a name="requirement_ovh"></a> [ovh](#requirement\_ovh) | ~> 2.0 |
+| <a name="requirement_ovh"></a> [ovh](#requirement\_ovh) | ~> 2.26 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_ovh"></a> [ovh](#provider\_ovh) | ~> 2.0 |
+| <a name="provider_ovh"></a> [ovh](#provider\_ovh) | ~> 2.26 |
 
 ## Resources
 
