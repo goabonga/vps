@@ -103,6 +103,18 @@ cd ovh/vps
 terragrunt plan
 ```
 
+A run locks the state it works on with an object next to it
+(`terraform.tfstate.tflock`), so a second one on the same state fails instead of
+overwriting the first. The **terragrunt-plan** workflow takes no lock: it only
+reads.
+
+- `Backend initialization required`: the directory was initialized before a
+  change of the backend settings. Run `terragrunt init -reconfigure` once.
+- `Error acquiring the state lock`: another run is in progress, or was killed
+  before it removed its lock. Check *who* and *created* in the message, and the
+  running workflows. Only when nothing runs anymore, remove the lock with
+  `terragrunt force-unlock <ID>`, with the ID of the message.
+
 If a tool other than the provider needs a raw token (e.g. `curl` on the
 API), use the same call as above with `OVH_CLIENT_ID` and
 `OVH_CLIENT_SECRET`. The admin token is then no longer needed, and the
@@ -294,7 +306,7 @@ environment its own credentials, with only what its workflow needs:
 | `ansible-<env>-plan` | none | writes its own | none |
 | `ansible-<env>-apply` | none | reads the Ansible ones | none |
 | `terragrunt-<env>-plan` | read | writes its own | read |
-| `terragrunt-<env>-apply` | read and write | reads the Terragrunt ones | VPS and IPs |
+| `terragrunt-<env>-apply` | read, write and unlock | reads the Terragrunt ones | VPS and IPs |
 
 The state of the bootstrap holds all these credentials: none of them can read it.
 The ones of `infra/.env` can, so they stay on your machine and never go to
