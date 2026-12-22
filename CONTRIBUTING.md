@@ -39,7 +39,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `terragrunt`: the plan and apply workflows of the Terragrunt deployment and
   what they need to run.
 - `github`: the GitHub repository settings and the ci workflow
-  (`.github/rulesets/`, branch protection, `ci.yml`, `scripts/summary.sh`).
+  (`.github/rulesets/`, `.github/environments/`, branch protection, `ci.yml`,
+  `scripts/summary.sh`).
 
 ### Environments
 
