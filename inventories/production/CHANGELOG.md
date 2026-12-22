@@ -2,6 +2,18 @@
 
 All notable changes to this component are documented here.
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- **production**: configure the ssh role (`2917c68`)
+- **production**: configure the openvpn role (`a3d8697`)
+
+### Upstream: collection (v0.2.0 → v0.3.0)
+
+- feat(openvpn): add role running a VPN managed over SSH (f06afd6)
+- feat(openvpn): apply role in the site playbook (bc92c4e)
+
 ## [0.1.1] - 2026-12-22
 
 ### Upstream: collection (v0.1.0 → v0.2.0)
