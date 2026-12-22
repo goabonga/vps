@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "git_head": "2eccd630a2adbf663646f6d90d6356b69609e2e9",
-  "git_head_short": "2eccd63",
-  "timestamp": "2026-11-03T23:38:40Z",
+  "git_head": "e205be42003fedc9663cf8a7d3b3de3bb4b37b26",
+  "git_head_short": "e205be4",
+  "timestamp": "2026-12-22T12:16:33Z",
   "components": {
-    "ansible-production": {
-      "version": "0.1.0",
-      "tag": "ansible-production-v0.1.0",
+    "terragrunt-production": {
+      "version": "0.1.1",
+      "tag": "terragrunt-production-v0.1.1",
       "tag_sha": null
     }
   }
