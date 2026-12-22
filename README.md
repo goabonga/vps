@@ -237,5 +237,7 @@ not sign them. When commits without any signature land on `main`, the
 with the GPG key and moves `main` with an explicit lease (the hashes change,
 so pull again). The rewritten head starts a new ci, release and plan chain,
 and the release workflow waits for it: its gate refuses unsigned commits.
+The chain of the replaced head stops early: its ci run is cancelled, or, when
+ci was faster, nothing is released and the plan workflows do not plan.
 Only commits with no signature at all are rewritten, so the rewrite does
 not loop.
