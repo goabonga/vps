@@ -154,7 +154,7 @@ Deployment follows a plan, pull request, apply flow:
    repository is public: the output is stored in the private state bucket, and
    the pull request gives the `aws s3 cp` command to read it;
 3. merging that pull request is the go signal: the **ansible-apply**
-   workflow (`ansible-<env>-apply` GitHub environment) realigns `ansible/<env>` on `main`,
+   workflow (`ansible-<env>-apply` GitHub environment), once approved, realigns `ansible/<env>` on `main`,
    computes the version, runs the playbook for real, bumps `ansible-<env>`
    with a signed release commit, fast-forwards `main` onto it (so the
    release commit and tag come back onto `main`), moves `ansible/<env>` to
