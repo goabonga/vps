@@ -238,8 +238,8 @@ Only signed commits should reach `main`. The rulesets in
 `.github/rulesets/` protect `main` (pull request, the `lint`, `syntax`, `collection`,
 `workflows`, `audit`, `infra-fmt`, `infra-test`, `infra-docs`, `multicz` and `signatures` checks, signed commits, no
 force push or deletion) and the
-`ansible/*` branches (pull request, signed commits, no force push or
-deletion). Repository admins bypass them, so the pipelines can push
+`ansible/*` and `terragrunt/*` branches (pull request, signed commits, no force
+push or deletion). Repository admins bypass them, so the pipelines can push
 releases with the personal access token.
 
 Apply them (idempotent) with `gh`; this needs a plan that supports rulesets
