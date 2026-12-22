@@ -18,6 +18,11 @@ dependencies = [
 dev = [
     "ansible-lint>=25",
 ]
+# Pinned exactly, with its own dependencies locked in uv.lock: the pipelines run
+# it next to the GH_PAT token and the GPG key.
+release = [
+    "multicz==1.10.1",
+]
 
 [tool.uv]
 package = false

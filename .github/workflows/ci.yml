@@ -151,11 +151,13 @@ jobs:
         with:
           enable-cache: true
           cache-suffix: ${{ github.job }}
+      - name: Install multicz
+        run: uv sync --frozen --inexact --only-group release
       - name: Validate multicz config
         shell: bash
-        run: uv tool run multicz validate --strict 2>&1 | tee multicz.txt
+        run: uv run --no-sync multicz validate --strict 2>&1 | tee multicz.txt
       - name: Release plan
-        run: uv tool run multicz plan --summary "$GITHUB_STEP_SUMMARY"
+        run: uv run --no-sync multicz plan --summary "$GITHUB_STEP_SUMMARY"
       - name: Summary
         if: always()
         env:
