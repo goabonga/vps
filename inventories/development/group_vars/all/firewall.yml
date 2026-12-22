@@ -1,0 +1,10 @@
+---
+# The firewall of the development VM: SSH and the VPN are open to everyone, and what
+# comes through the VPN is not filtered.
+firewall_enabled: true
+firewall_tcp_ports:
+  - 22
+firewall_udp_ports:
+  - 1194
+firewall_trusted_interfaces:
+  - tun0
