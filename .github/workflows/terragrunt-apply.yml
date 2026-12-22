@@ -138,6 +138,13 @@ jobs:
         id: align
         run: |
           set -euo pipefail
+          # Another merge replaced this deployment while it
+          # waited: its own run takes over. Applying here could not be recorded.
+          current=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
+          if [ "$current" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::${GITHUB_REF_NAME} moved on: this run is outdated, nothing was applied"
+            exit 1
+          fi
           # Merging the deployment pull request is only the go signal. GitHub
           # recreates the commits of a rebase or squash merge (unsigned, and
           # as duplicates of the ones on main), so the branch is realigned on
