@@ -197,8 +197,10 @@ signed release commit per deployment. Nothing needs re-signing.
   any other host key, so update it after reinstalling the VPS.
 - Secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the
   `ansible-production-plan` environment, to store the full check output in the
-  state bucket (see [infra/README.md](infra/README.md)). Without them the plan
-  still runs, but its output is not stored.
+  state bucket. They are created by the bootstrap and written by
+  `infra/scripts/push-secrets.sh` (see
+  [infra/README.md](infra/README.md#credentials-of-the-pipelines)). Without them
+  the plan still runs, but its output is not stored.
 - Optional secrets `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` to sign release
   commits and tags. The committer then takes the identity of the key (its
   e-mail must be one of its uids and the public key added to your GitHub
