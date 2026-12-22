@@ -66,8 +66,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 
 - `version`: the `version` role (`roles/version/` and its line in
   `playbooks/site.yml`).
-- `sysctl`: the `sysctl` role (`roles/sysctl/` and its line in
-  `playbooks/site.yml`).
+- `sysctl`: the `sysctl` role (`roles/sysctl/`, its tests in `tests/sysctl/` and
+  its line in `playbooks/site.yml`).
 
 ## Checking a change
 
@@ -81,7 +81,17 @@ uv run ansible-playbook -i inventories/development --syntax-check goabonga.vps.s
 uv run --only-group release multicz validate --strict
 scripts/dev-vm.sh up
 uv run ansible-playbook -i inventories/development goabonga.vps.site
+uv run pytest --target development   # the tests of the roles
 ```
+
+The tests of a role are in `tests/<role>/test_<role>.py`, with pytest and
+testinfra: they run the role on a real kernel, look at the host, and put back what
+they changed. Add the path of a test file, or `-k <words>`, to run only some. They
+live outside of the roles: the collection does not ship them.
+
+The ci finds them by itself, and runs each role on its own runner, a virtual
+machine that the tests may change. The `roles` check sums them up, so a role with
+tests needs no change in the workflow nor in the branch protection.
 
 ## Adding a role
 
@@ -92,11 +102,13 @@ commit of its own, in this order:
    default in `defaults/main.yml` for every variable the role owns. The
    commit also adds the scope to the "Roles" list of "Commit scopes".
 2. `feat(<role>): apply role in the site playbook`.
-3. `docs(<role>): document the role`, in the README.
-4. `feat(development): configure the <role> role`: the values in
+3. `test(<role>): ...`: `tests/<role>/test_<role>.py`, when the role does more than a
+   check in check mode can tell.
+4. `docs(<role>): document the role`, in the README.
+5. `feat(development): configure the <role> role`: the values in
    `inventories/development/group_vars/all/<role>.yml`. Try the role on the
    development VM (see "Checking a change") before going further.
-5. `feat(production): configure the <role> role`: the same in
+6. `feat(production): configure the <role> role`: the same in
    `inventories/production/group_vars/all/<role>.yml`.
 
 An environment file is only added when the defaults of the role do not fit.
@@ -114,7 +126,7 @@ deployment" in the [README](README.md).
 
 Every commit that reaches `main` must be signed. If a pull request fails the
 `signatures` check, ask the owner to add the `resign` label: the pipeline
-re-signs the commits. The `lint`, `syntax`, `collection`, `workflows`,
+re-signs the commits. The `lint`, `syntax`, `collection`, `roles`, `workflows`,
 `audit`, `infra-fmt`, `infra-test`, `infra-docs` and `multicz` checks must pass
 too (see "Branch protection and signed commits" in the [README](README.md)).
 

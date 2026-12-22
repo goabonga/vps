@@ -262,7 +262,7 @@ To add an environment:
 ## Branch protection and signed commits
 
 Only signed commits should reach `main`. The rulesets in
-`.github/rulesets/` protect `main` (pull request, the `lint`, `syntax`, `collection`,
+`.github/rulesets/` protect `main` (pull request, the `lint`, `syntax`, `collection`, `roles`,
 `workflows`, `audit`, `infra-fmt`, `infra-test`, `infra-docs`, `multicz` and `signatures` checks, signed commits, no
 force push or deletion) and the
 `ansible/*` and `terragrunt/*` branches (pull request, signed commits, no force
