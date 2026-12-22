@@ -153,9 +153,8 @@ jobs:
           set +e
           # The version this deployment would get, as the apply will pass it.
           DEPLOYMENT_VERSION=$(scripts/next-ansible-version.sh "$ENV")
-          uv run --no-sync ansible-playbook -i "inventories/${ENV}" \
-            goabonga.vps.site --check --diff \
-            -e "deployment_version=${DEPLOYMENT_VERSION}" > "plan-${ENV}.txt" 2>&1
+          scripts/ansible-check.sh "$ENV" "$DEPLOYMENT_VERSION" "changes-${ENV}.json" \
+            > "plan-${ENV}.txt" 2>&1
           rc=$?
           if [ -z "$DEPLOYMENT_VERSION" ]; then rc=1; fi
           # `ansible-playbook` exits 0 even when check mode reports
@@ -280,6 +279,9 @@ jobs:
           REGION=$(yq -r '.remote_state.region' "$CONFIG")
           ENDPOINT=$(yq -r '.remote_state.endpoint' "$CONFIG")
           KEY="plans/ansible-${ENV_NAME}/${RUN_ID}/plan.txt"
+          # changes.json is what the apply compares its own check with.
+          aws s3 cp "changes-${ENV_NAME}.json" "s3://${BUCKET}/${KEY%/*}/changes.json" \
+            --endpoint-url "$ENDPOINT" --region "$REGION" --only-show-errors
           aws s3 cp "plan-${ENV_NAME}.txt" "s3://${BUCKET}/${KEY}" \
             --endpoint-url "$ENDPOINT" --region "$REGION" --only-show-errors
           {
