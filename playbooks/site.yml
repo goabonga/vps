@@ -6,3 +6,4 @@
     - goabonga.vps.version
     - goabonga.vps.sysctl
     - goabonga.vps.ssh
+    - goabonga.vps.openvpn
