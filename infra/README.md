@@ -17,6 +17,7 @@ ovh/root.hcl                # root: ovh provider, S3 backend (OVHcloud Object St
 ovh/vps/terragrunt.hcl      # the VPS unit
 scripts/bootstrap.sh        # creates the state storage and migrates its own state
 scripts/env.sh              # loads .env and checks the required variables
+scripts/push-secrets.sh     # copies the credentials of the pipelines to GitHub
 Makefile                    # fmt, fmt-check and test of the modules
 ```
 
