@@ -14,7 +14,8 @@
 # The PR shows the plan summary and the commits and files not deployed yet. The
 # full plan holds resource attributes: it is stored in the private state bucket
 # (plans/terragrunt-<env>/<run id>/plan.txt), never in the PR, a log or an
-# artifact. Pull requests and issues are created with the GH_PAT personal access
+# artifact. A digest of its changes is stored next to it (changes.json).
+# Pull requests and issues are created with the GH_PAT personal access
 # token, never with github-actions[bot].
 
 name: terragrunt-plan
@@ -132,8 +133,10 @@ jobs:
           set +e
           # The units are shared by the environments: ENV selects the
           # configuration (infra/configs/<env>/config.yaml) and the state key.
+          plans="${RUNNER_TEMP}/plans"
           terragrunt --non-interactive --no-color --working-dir infra/ovh \
-            run --all -- plan -detailed-exitcode -no-color -input=false \
+            run --all --out-dir "$plans" --json-out-dir "$plans" \
+            -- plan -detailed-exitcode -no-color -input=false \
             > "plan-${ENV}.txt" 2>&1
           rc=$?
           # Keep what OpenTofu printed: no color, no Terragrunt log prefix.
@@ -160,6 +163,11 @@ jobs:
             echo "::error::terragrunt plan exited with code ${rc}"
           elif [ "$rc" -eq 2 ] || [ "$drift" -eq 1 ]; then code=2
           else code=0; fi
+          # What the plan would change, without the values.
+          if [ "$code" -ne 1 ] && ! infra/scripts/plan-digest.sh "$plans" > "changes-${ENV}.json"; then
+            code=1
+            echo "::error::cannot summarize the changes of the plan"
+          fi
           {
             echo "exit_code=$code"
             echo "drift=$drift"
@@ -244,8 +252,11 @@ jobs:
           BUCKET=$(yq -r '.remote_state.bucket' "$CONFIG")
           REGION=$(yq -r '.remote_state.region' "$CONFIG")
           ENDPOINT=$(yq -r '.remote_state.endpoint' "$CONFIG")
-          KEY="plans/terragrunt-${ENV_NAME}/${RUN_ID}/plan.txt"
+          PREFIX="plans/terragrunt-${ENV_NAME}/${RUN_ID}"
+          KEY="${PREFIX}/plan.txt"
           aws s3 cp "plan-${ENV_NAME}.txt" "s3://${BUCKET}/${KEY}" \
+            --endpoint-url "$ENDPOINT" --region "$REGION" --only-show-errors
+          aws s3 cp "changes-${ENV_NAME}.json" "s3://${BUCKET}/${PREFIX}/changes.json" \
             --endpoint-url "$ENDPOINT" --region "$REGION" --only-show-errors
           {
             echo "bucket=$BUCKET"

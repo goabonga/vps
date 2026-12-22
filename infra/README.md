@@ -18,6 +18,7 @@ ovh/vps/terragrunt.hcl      # the VPS unit
 scripts/bootstrap.sh        # creates the state storage and migrates its own state
 scripts/env.sh              # loads .env and checks the required variables
 scripts/push-secrets.sh     # copies the credentials of the pipelines to GitHub
+scripts/plan-digest.sh      # summarizes the changes of a plan, to compare two plans
 Makefile                    # fmt, fmt-check and test of the modules
 ```
 
