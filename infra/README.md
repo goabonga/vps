@@ -263,6 +263,10 @@ the one shown by the merged pull request:
   merge on `terragrunt/<env>` and starts **terragrunt-plan**, which opens a new
   pull request to review.
 
+When the stored plan cannot be read for another reason (access refused, storage
+unavailable), it tries again for a minute, then fails with the error code and
+keeps the merge: run the failed job again.
+
 The comparison uses `changes.json`, stored next to `plan.txt`: the address and
 the actions of each change, and a hash of their values. A push to
 `terragrunt/<env>` without a deployment pull request is refused the same way.
