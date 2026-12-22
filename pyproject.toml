@@ -20,6 +20,13 @@ dev = [
     "pytest>=8",
     "pytest-testinfra>=10",
 ]
+# The checkers of the ci that are not used by the project itself. Locked in
+# uv.lock like the rest: a new release cannot break the ci nor run in it unseen.
+ci = [
+    "actionlint-py>=1.7",
+    "pip-audit>=2.10",
+    "zizmor>=1.33",
+]
 # Pinned exactly, with its own dependencies locked in uv.lock: the pipelines run
 # it next to the GH_PAT token and the GPG key.
 release = [
