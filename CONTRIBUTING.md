@@ -127,6 +127,9 @@ see what a branch runs:
 scripts/changed-tests.py origin/main
 ```
 
+The `application` check tests every service of `application/`, its image and its chart, when
+something changed there. A new service with the same files needs no change in the workflows.
+
 The checkers of the ci (`actionlint`, `zizmor`, `pip-audit`) are the `ci` dependency
 group, locked in `uv.lock`. Run them with `uv run --only-group ci <tool>`, and update
 them with `uv lock --upgrade-package <package>`.
@@ -165,7 +168,7 @@ deployment" in the [README](README.md).
 Every commit that reaches `main` must be signed. If a pull request fails the
 `signatures` check, ask the owner to add the `resign` label: the pipeline
 re-signs the commits. The `lint`, `syntax`, `collection`, `roles`, `workflows`,
-`kubernetes`, `audit`, `infra-fmt`, `infra-test`, `infra-docs` and `multicz` checks must
+`kubernetes`, `application`, `audit`, `infra-fmt`, `infra-test`, `infra-docs` and `multicz` checks must
 pass too (see "Branch protection and signed commits" in the [README](README.md)).
 
 ## Reporting bugs and asking for features
