@@ -1,10 +1,14 @@
 ---
-# The firewall of the VPS: SSH and the VPN are open to everyone, and what comes through
-# the VPN is not filtered. The rules were tried on the development VM first.
+# The firewall of the VPS: SSH, the web and the VPN are open to everyone. What comes
+# through the VPN or from the containers of the cluster (lxc*) is not filtered. The rules
+# were tried on the development VM first.
 firewall_enabled: true
 firewall_tcp_ports:
   - 22
+  - 80
+  - 443
 firewall_udp_ports:
   - 1194
 firewall_trusted_interfaces:
   - tun0
+  - lxc*
