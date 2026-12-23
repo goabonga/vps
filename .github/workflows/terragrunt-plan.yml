@@ -152,8 +152,8 @@ jobs:
             # shellcheck disable=SC2086
             git diff --quiet "origin/terragrunt/${ENV}" HEAD -- $paths || drift=1
             # shellcheck disable=SC2086
-            git log --format='- %h %s' "origin/terragrunt/${ENV}..HEAD" -- $paths \
-              | head -n 30 > "commits-${ENV}.txt"
+            git log --max-count=30 --format='- %h %s' "origin/terragrunt/${ENV}..HEAD" -- $paths \
+              > "commits-${ENV}.txt"
             # shellcheck disable=SC2086
             git diff --stat "origin/terragrunt/${ENV}" HEAD -- $paths > "stat-${ENV}.txt"
           fi
