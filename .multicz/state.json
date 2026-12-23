@@ -1,12 +1,17 @@
 {
   "version": 1,
-  "git_head": "0c7538372fa07689448c0dca4b921ed35c0100e3",
-  "git_head_short": "0c75383",
-  "timestamp": "2026-12-23T02:13:39Z",
+  "git_head": "571f3e132910ad60bacd9c0d1fb4ca0218d0426a",
+  "git_head_short": "571f3e1",
+  "timestamp": "2026-12-23T14:10:34Z",
   "components": {
-    "ansible-production": {
-      "version": "0.5.0",
-      "tag": "ansible-production-v0.5.0",
+    "collection": {
+      "version": "0.8.0",
+      "tag": "collection-v0.8.0",
+      "tag_sha": null
+    },
+    "kubernetes": {
+      "version": "0.1.0",
+      "tag": "kubernetes-v0.1.0",
       "tag_sha": null
     }
   }

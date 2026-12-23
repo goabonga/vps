@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0] - 2026-12-23
+
+### Added
+
+- **kubernetes**: describe Flux and the network of the clusters (`1719f73`)
+- **cilium**: install what the kubernetes directory describes (`61ef538`)
+- **flux**: install it once and leave its upgrades to Flux (`bbd08ee`)
+
 ## [0.7.0] - 2026-12-23
 
 ### Added
