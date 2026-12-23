@@ -2,6 +2,36 @@
 
 All notable changes to this component are documented here.
 
+## [0.5.0] - 2026-12-23
+
+### Added
+
+- **kubernetes**: add openbao, which keeps the secrets (`cf10c59`)
+- **development**: run openbao (`01cc1e4`)
+- **kubernetes**: add external-secrets, which copies the secrets (`38856d1`)
+- **development**: run external-secrets (`49930f5`)
+- **kubernetes**: add the namespace of the monitoring (`ec1b147`)
+- **development**: run the namespace of the monitoring (`20bf6bf`)
+- **kubernetes**: add prometheus and the rules of its alerts (`b0917c0`)
+- **development**: run prometheus (`393be33`)
+- **kubernetes**: add loki, which keeps the logs (`8e8122a`)
+- **development**: run loki (`62d5238`)
+- **kubernetes**: serve the measures of the cilium agent (`5a91006`)
+- **kubernetes**: add alloy, which collects the logs and the measures (`a5cfcd3`)
+- **development**: run alloy (`e58c893`)
+- **kubernetes**: add grafana and its dashboards (`8ca9646`)
+- **development**: run grafana (`5e500f0`)
+- **kubernetes**: add the namespace of the application (`829d826`)
+- **development**: run the namespace of the application (`7ec859d`)
+- **kubernetes**: add the api behind the public gateway (`9bad426`)
+- **development**: give the gateway the name of the api (`6ad8896`)
+- **development**: run the api (`e7a57d6`)
+- **kubernetes**: add the page behind the public gateway (`a915c3c`)
+- **development**: give the gateway the second name of the page (`0df1d23`)
+- **development**: run the page (`ff587fe`)
+- **kubernetes**: add the worker (`a6319d9`)
+- **development**: run the worker (`4cbd3b7`)
+
 ## [0.4.0] - 2026-12-23
 
 ### Added
