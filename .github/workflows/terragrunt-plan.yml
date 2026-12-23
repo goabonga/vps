@@ -271,6 +271,9 @@ jobs:
         if: steps.terragrunt.outputs.exit_code == '2'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
+          # They sign the commit of the pull request.
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
           ENV_NAME: ${{ matrix.env }}
           PLAN_BUCKET: ${{ steps.store.outputs.bucket }}
           PLAN_KEY: ${{ steps.store.outputs.key }}
@@ -293,18 +296,9 @@ jobs:
             exit 1
           fi
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          # The pull request head is the last commit of main that is not a
-          # release commit: those carry [skip ci], and GitHub skips the push
-          # workflows (the apply) when the head of the merge is such a commit.
-          HEAD_SHA=$(git log -1 --format=%H --invert-grep --grep='^chore(release)' HEAD)
           HEAD_BRANCH="plan/terragrunt-${ENV_NAME}"
-          if gh api "repos/${{ github.repository }}/git/ref/heads/${HEAD_BRANCH}" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/${{ github.repository }}/git/refs/heads/${HEAD_BRANCH}" \
-              -f sha="$HEAD_SHA" -F force=true --silent
-          else
-            gh api -X POST "repos/${{ github.repository }}/git/refs" \
-              -f ref="refs/heads/${HEAD_BRANCH}" -f sha="$HEAD_SHA" --silent
-          fi
+          PR_TITLE="terragrunt(${ENV_NAME}): apply pending infrastructure changes"
+          scripts/plan-branch.sh "$BASE" "$HEAD_BRANCH" HEAD "$PR_TITLE"
 
           # Counts only, summed over the units: no Terragrunt output in the issue.
           # grep finds nothing when the plan is empty (only the commits are
@@ -363,7 +357,7 @@ jobs:
           PR_NUMBER=$(gh pr list --base "$BASE" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
           if [ -z "$PR_NUMBER" ]; then
             PR_URL=$(gh pr create --base "$BASE" --head "$HEAD_BRANCH" \
-              --title "terragrunt(${ENV_NAME}): apply pending infrastructure changes" \
+              --title "$PR_TITLE" \
               --assignee "$ASSIGNEE" --body-file "$PR_FILE")
             PR_NUMBER=${PR_URL##*/}
           else
