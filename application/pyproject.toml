@@ -20,8 +20,18 @@ members = ["api"]
 dev = [
     "httpx>=0.29.0",
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["api"]
 addopts = ["--import-mode=importlib"]
+
+[tool.ruff]
+# Where the packages of the workspace are imported from.
+src = ["*/src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+# The line length is enforced by the formatter.
+ignore = ["E501"]

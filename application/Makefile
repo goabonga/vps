@@ -20,3 +20,15 @@ run-api: ## Serve the api on http://127.0.0.1:8000, with reload.
 .PHONY: test
 test: ## Run the unit and functional tests.
 	$(UV) run --all-packages pytest
+
+.PHONY: format
+format: ## Format the sources.
+	$(UV) run --all-packages ruff format .
+
+.PHONY: format-check
+format-check: ## Check the format of the sources.
+	$(UV) run --all-packages ruff format --check .
+
+.PHONY: lint
+lint: ## Analyse the sources.
+	$(UV) run --all-packages ruff check .
