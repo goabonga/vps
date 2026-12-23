@@ -1,0 +1,10 @@
+---
+# The application: each of its services is a component of its own. Its routes may use the
+# public gateway.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vps
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    public-gateway: allowed
