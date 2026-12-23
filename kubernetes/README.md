@@ -24,6 +24,7 @@ CHANGELOG.md                            # written by multicz
 | `cert-manager` | certificates: cert-manager asks for them and renews them, trust-manager copies the authorities to trust into the namespaces |
 | `gateway` | the entrance from the Internet, at the address of the server, with its certificate |
 | `letsencrypt` | the issuers of the certificates that browsers trust |
+| `step-ca` | the internal authority: it signs the certificates that the services prove themselves with, for 24 hours at most |
 
 ## From main to a cluster
 
@@ -81,6 +82,39 @@ provider: the owner only creates the records, once, and they must all point at t
 
 In development, no name is public: the certificate is self-signed. `tests/gateway` runs the
 same steps as production with Pebble, the test server of Let's Encrypt.
+
+## The internal authority
+
+Each environment has its own root. Its key never enters the cluster nor Git: step-ca only
+holds an intermediate, which can only sign the names of the cluster and of `goabonga.com`.
+Before an environment runs `step-ca`, make its authority once, from the computer that keeps
+the root. It needs the [command of Smallstep](https://smallstep.com/docs/step-cli/installation):
+
+```sh
+KUBECTL="ssh <host> sudo k3s kubectl" scripts/step-ca.py init <env>
+```
+
+It asks for a password for the root key, puts the Secrets of step-ca in the cluster, and
+prints two public settings: put `step_ca_root` in `environments/<env>/step-ca.yaml`. Until
+then step-ca does not start, and the deployment of an environment that lists it fails. Run
+again, the script changes nothing.
+
+- **Back up** `~/.local/share/goabonga-vps/step-ca/<env>/` and its password. In a new
+  cluster, `init` makes a new intermediate from this root, and nothing else has to trust
+  something new.
+- **Every two years**, before the intermediate expires, sign another one:
+  `scripts/step-ca.py renew <env>`.
+
+| Who asks | How it proves itself | Names it can get |
+| --- | --- | --- |
+| `services` | a key that only the namespace `cert-manager` has | `<service>.<namespace>.svc`, in the namespaces that `config/ca.json` lists |
+| `devices` | ACME: it answers under this name | the ones under `step_ca_devices`, to serve only: not to call a service |
+
+The common name of a certificate must be one of its DNS names, for both: Redis and PostgreSQL
+know their callers by it.
+
+No device reaches step-ca yet: only the namespace `cert-manager` does. step-ca does not ask
+its callers for a certificate, since they come to get one: they prove themselves as above.
 
 ## Upgrading a component
 
