@@ -14,7 +14,7 @@ spec:
     - {{ toYaml . | indent 6 | trim }}
       toPorts:
         - ports:
-            - port: "8000"
+            - port: {{ ternary "8443" "8000" $.Values.mtls.enabled | quote }}
               protocol: TCP
     {{- else }}
     # Nothing calls the service.

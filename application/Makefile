@@ -79,6 +79,9 @@ chart-lint: ## Check the charts and what they render.
 		$(HELM) lint --strict --quiet $$chart || exit 1; \
 		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true || exit 1; \
 		$(HELM) template test $$chart --set ciliumNetworkPolicy.enabled=true > /dev/null || exit 1; \
+		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true \
+			--set mtls.enabled=true --set mtls.secretName=test \
+			--set "mtls.allowedDnsNames={client.test.svc}" || exit 1; \
 	done
 
 DOCKER ?= docker
