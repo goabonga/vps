@@ -235,6 +235,42 @@ changelog = "application/ssr/charts/vps-ssr/CHANGELOG.md"
 [[components.chart-ssr.artifacts]]
 type = "helm"
 ref = "oci://ghcr.io/goabonga/charts/vps-ssr:{version}"
+# --- run: the background worker of the application, a container image -----
+[components.run]
+paths = [
+    "application/run/src/**",
+    "application/run/pyproject.toml",
+    "application/run/Dockerfile",
+]
+bump_files = [
+    { file = "application/run/pyproject.toml", key = "project.version" },
+    { file = "application/run/src/vps_run/__init__.py", key = 'regex:__version__\s*=\s*"([^"]+)"' },
+]
+changelog = "application/run/CHANGELOG.md"
+# uv.lock records the version of every package of the workspace.
+post_bump = ["uv lock --project application"]
+
+# A release of the worker changes the image that its chart deploys, which releases the chart.
+[[components.run.mirrors]]
+file = "application/run/charts/vps-run/Chart.yaml"
+key = "appVersion"
+changelog_format = "Deploy the run image `{upstream_version}`"
+
+[[components.run.artifacts]]
+type = "docker"
+ref = "ghcr.io/goabonga/vps-run:{version}"
+
+# --- chart-run: the Helm chart of the worker, an OCI artifact ------------
+[components.chart-run]
+paths = ["application/run/charts/vps-run/**"]
+bump_files = [
+    { file = "application/run/charts/vps-run/Chart.yaml", key = "version" },
+]
+changelog = "application/run/charts/vps-run/CHANGELOG.md"
+
+[[components.chart-run.artifacts]]
+type = "helm"
+ref = "oci://ghcr.io/goabonga/charts/vps-run:{version}"
 
 # --- infra: the Terragrunt wiring and the state storage unit -------------
 [components.infra]
