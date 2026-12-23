@@ -21,6 +21,7 @@ CHANGELOG.md                            # written by multicz
 | `flux` | Flux itself: the controllers that read Git and OCI repositories, apply files and install Helm charts |
 | `gateway-api` | the standard definitions of the Gateway API, at the release that Cilium supports |
 | `cilium` | the network of the cluster, its network policies, its load balancers and its gateways |
+| `cert-manager` | certificates: cert-manager asks for them and renews them, trust-manager copies the authorities to trust into the namespaces |
 
 ## From main to a cluster
 
@@ -53,6 +54,7 @@ the digest is what gets installed, and a test checks that it is the one of the t
 
 - **Cilium**: one minor version at a time, with the release of the Gateway API that it
   supports. When an upgrade fails, Flux goes back to the previous release.
+- **cert-manager**, trust-manager: change the digests of the images in `release.yaml` too.
 - **Flux**: it upgrades itself. If it does not work anymore afterwards, put the previous
   version back here, then install it again with the role:
 
