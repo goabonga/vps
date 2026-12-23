@@ -149,8 +149,14 @@ def cilium_files():
 
 @pytest.fixture(scope="session")
 def flux_files():
-    """The options that make the flux role install what kubernetes/ describes."""
+    """The options that make the flux role install what kubernetes/ describes, and follow nothing.
+
+    The inventory of the development VM names a repository and its keys, that a test must ask
+    for.
+    """
     return {
+        "flux_repository": "",
+        "flux_public_keys": [],
         "flux_url": component("flux/source.yaml")["url"],
         "flux_digest": component("flux/source.yaml")["ref"]["digest"],
         "flux_patches": component("flux/release.yaml")["patches"],
