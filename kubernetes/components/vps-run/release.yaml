@@ -1,0 +1,29 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vps-run
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: vps-run
+  releaseName: vps-run
+  targetNamespace: vps
+  storageNamespace: vps
+  upgrade:
+    # A failed upgrade goes back to the previous release, and is not tried again until
+    # these files change.
+    remediation:
+      retries: 0
+      remediateLastFailure: true
+      strategy: rollback
+  values:
+    mtls:
+      enabled: true
+      secretName: run-tls
+    # Nothing calls the worker. It only reaches the DNS and Redis.
+    ciliumNetworkPolicy:
+      enabled: true

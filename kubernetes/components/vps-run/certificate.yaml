@@ -1,0 +1,26 @@
+---
+# What the worker proves itself with to Redis, which knows it by its common name.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: run
+  namespace: vps
+spec:
+  secretName: run-tls
+  duration: 24h
+  renewBefore: 8h
+  commonName: run.vps.svc
+  dnsNames:
+    - run.vps.svc
+    - run.vps.svc.cluster.local
+  usages:
+    - server auth
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal
