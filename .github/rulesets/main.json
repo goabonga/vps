@@ -58,6 +58,9 @@
             "context": "kubernetes"
           },
           {
+            "context": "application"
+          },
+          {
             "context": "workflows"
           },
           {
