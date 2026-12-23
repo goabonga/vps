@@ -133,8 +133,8 @@ jobs:
           uv run --no-sync python scripts/kubernetes-render.py "$TAG" "$ENV_NAME" > released.yaml
           pending=false
           diff -u --label deployed --label "$TAG" deployed.yaml released.yaml > plan.diff || pending=true
-          git log --format='- %h %s' --invert-grep --grep='^chore(release)' "origin/${BASE}..${TAG}" -- kubernetes \
-            | head -n 30 > commits.txt
+          git log --max-count=30 --format='- %h %s' --invert-grep --grep='^chore(release)' "origin/${BASE}..${TAG}" -- kubernetes \
+            > commits.txt
           {
             echo "tag=$TAG"
             echo "pending=$pending"
