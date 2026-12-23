@@ -68,7 +68,8 @@ make test-images   # runs the functional tests against them
 
 Its chart, `api/charts/vps-api`, deploys the image of its `appVersion`. With
 `ciliumNetworkPolicy.enabled`, a pod only accepts calls on its port from the pods of its
-namespace, and only reaches the DNS of the cluster.
+namespace, and only reaches the DNS of the cluster. It can also have the mutual TLS described
+below.
 
 ## The page
 
@@ -87,11 +88,22 @@ On another origin, `CORS_ORIGINS` of the api must name the one of the page. The
 Its image is built as the one of the api, after the web app. Its chart, `ssr/charts/vps-ssr`,
 takes `API_URL` from `apiUrl`, and has the same network policy.
 
-With `mtls.enabled`, a [ghostunnel](https://ghostunnel.dev) sidecar serves the port of the
-service in HTTPS, and refuses a client without a certificate of the same authority that has one
-of the names of `mtls.allowedDnsNames`. `mtls.secretName` is the secret with `tls.crt`,
-`tls.key` and `ca.crt`: a renewed certificate is used within a minute, without a restart. The
-probes of the kubelet, which has no certificate, use another port, in clear.
+It can also have the mutual TLS described below.
+
+## Mutual TLS
+
+The charts of the api and of the ssr have the same settings. With `mtls.enabled`, a
+[ghostunnel](https://ghostunnel.dev) sidecar serves the port of the service in HTTPS, and the
+service itself only listens inside its pod. `mtls.secretName` is the secret with `tls.crt`,
+`tls.key` and `ca.crt`: a renewed certificate is used within a minute, without a restart.
+
+- `mtls.allowedDnsNames` lists who may call: a client without a certificate of the same
+  authority that has one of these names is refused. An empty list is an error.
+- `mtls.forGateway` is for a service that the gateway of Cilium calls. The gateway checks the
+  certificate of the service, but has none to show: the sidecar asks for none, and the network
+  policy, which must be enabled, only lets the gateway in.
+
+The probes of the kubelet, which has no certificate, use another port, in clear.
 
 ## Versions
 
