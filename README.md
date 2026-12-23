@@ -76,6 +76,12 @@ traffic of the devices to the Internet does not go through it. The keys and the 
 are in `/etc/openvpn/goabonga-vps` only: without a copy of it, a lost host means
 creating the devices again.
 
+## Cluster
+
+What runs in the k3s cluster is described in `kubernetes/`, with its own version. The
+roles install its network and Flux in a new cluster, then Flux applies the directory. See
+[kubernetes/README.md](kubernetes/README.md).
+
 ## Infrastructure
 
 The OVHcloud resources (the VPS and the storage of the Terraform state) are
