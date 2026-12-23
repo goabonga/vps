@@ -4,15 +4,17 @@
 """Tests of the kubernetes/ directory: Flux applies it to a new cluster, as in production."""
 
 import json
+import os
 import subprocess
 import urllib.request
 from pathlib import Path
 
 import pytest
 import yaml
-from served import PORT, WORK, eventually, serve
+from served import GIT, PORT, WORK, eventually, serve
 
-DIRECTORY = Path(__file__).resolve().parents[2] / "kubernetes"
+ROOT = Path(__file__).resolve().parents[2]
+DIRECTORY = ROOT / "kubernetes"
 ENVIRONMENTS = sorted(path.name for path in (DIRECTORY / "environments").iterdir())
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 
@@ -158,3 +160,37 @@ def test_flux_runs_only_what_is_needed(applied):
 def test_the_cluster_accepts_every_environment(applied, environment):
     directory = f"{WORK}/repository/kubernetes/environments/{environment}"
     applied.kubectl(f"apply --dry-run=server --validate=strict --kustomize {directory}")
+
+
+@pytest.fixture
+def wait(shell):
+    """Runs what the pipeline runs to know whether the cluster runs a commit."""
+
+    def run(commit, seconds):
+        command = [ROOT / "scripts" / "kubernetes-wait.py", commit, str(seconds)]
+        environment = {**os.environ, "KUBECTL": f"{shell} /usr/local/bin/k3s kubectl"}
+        return subprocess.run(command, env=environment, capture_output=True, text=True, check=False)
+
+    return run
+
+
+def test_the_wait_ends_once_the_change_runs(applied, wait):
+    """Flux is ready before it sees a commit: the wait must not stop at that."""
+    host = applied.host
+    release = f"{WORK}/repository/kubernetes/components/cilium/release.yaml"
+    host.check_output(f"sed -i 's/^    operator:$/&\\n      annotations: {{waited: \"yes\"}}/' {release}")
+    host.check_output(f"{GIT} commit -qa -Strusted@example.com -m 'a test'")
+    run = wait(host.check_output(f"{GIT} rev-parse HEAD"), 300)
+    assert run.returncode == 0, run.stdout + run.stderr
+    operator = "deployment/cilium-operator -o jsonpath={.metadata.annotations.waited}"
+    assert applied.kubectl(f"-n kube-system get {operator}") == "yes"
+
+
+def test_the_wait_fails_when_flux_refuses_the_commit(applied, wait):
+    """As the commits that GitHub makes when it merges a pull request."""
+    applied.host.check_output(f"{GIT} commit -q --allow-empty --no-gpg-sign -m 'a test'")
+    refused = applied.host.check_output(f"{GIT} rev-parse HEAD")
+    run = wait(refused, 15)
+    assert run.returncode == 1
+    assert "GitRepository/cluster" in run.stdout
+    assert refused not in applied.kubectl("-n flux-system get kustomization/cluster -o json")

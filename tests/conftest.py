@@ -69,6 +69,17 @@ def host(target):
     )
 
 
+@pytest.fixture(scope="session")
+def shell(target):
+    """The start of a command that runs the rest on the host, for the scripts that need one."""
+    if target == "runner":
+        return "sudo"
+    address = yaml.safe_load((INVENTORY / "hosts.yml").read_text())["all"]["hosts"]["vps"]["ansible_host"]
+    connection = yaml.safe_load((INVENTORY / "group_vars" / "all" / "main.yml").read_text())
+    key = connection["ansible_ssh_private_key_file"].replace("{{ inventory_dir }}", str(INVENTORY))
+    return f"ssh -i {key} {connection['ansible_ssh_common_args']} {connection['ansible_user']}@{address} sudo"
+
+
 # Stops a cluster with its containers, and leaves its files.
 STOP_CLUSTER = """
 systemctl disable --now k3s.service 2>/dev/null
