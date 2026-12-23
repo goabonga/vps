@@ -24,3 +24,4 @@ resources:
   - grafana.yaml
   - vps.yaml
   - vps-api.yaml
+  - vps-ssr.yaml
