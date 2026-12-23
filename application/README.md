@@ -7,6 +7,7 @@ workspace of its own, apart from the tools that deploy the server.
 | --- | --- | --- |
 | `api` | `api/` | the HTTP API (FastAPI), under `/api` |
 | `ssr` | `ssr/` | the server of the page (FastAPI and Jinja) |
+| `run` | `run/` | the background worker (Celery), which takes its tasks from Redis |
 
 The page itself is the web app of `web/` (React, TypeScript): it has no image of its own, the
 one of the ssr embeds its build.
@@ -24,6 +25,13 @@ cd application
 make install
 make run-api    # http://127.0.0.1:8000, its documentation is on /api/docs
 make run-web    # http://127.0.0.1:5173, the web app alone, which calls run-api
+```
+
+The worker needs a Redis, which `compose.yaml` runs with Docker:
+
+```sh
+make run-redis
+make run-run    # in another terminal
 ```
 
 `make help` lists the other targets. Before proposing a change:
@@ -62,7 +70,7 @@ none by default.
 Its image has no shell and no package manager, and does not run as root:
 
 ```sh
-make images        # builds vps-api:test and vps-ssr:test
+make images        # builds vps-api:test, vps-ssr:test and vps-run:test
 make test-images   # runs the functional tests against them
 ```
 
@@ -93,10 +101,41 @@ of the names of `mtls.allowedDnsNames`. `mtls.secretName` is the secret with `tl
 `tls.key` and `ca.crt`: a renewed certificate is used within a minute, without a restart. The
 probes of the kubelet, which has no certificate, use another port, in clear.
 
+## The worker
+
+It has one task, `vps-run.version`, which gives the name and the version of the worker:
+enough to know that the queue works. No service sends it yet.
+
+| Variable | Value |
+| --- | --- |
+| `REDIS_URL` | the Redis of the queue and of the results, `redis://127.0.0.1:6379/0` by default |
+| `REDIS_TLS_CA_FILE` | the authority that signed the certificate of Redis |
+| `REDIS_TLS_CERT_FILE`, `REDIS_TLS_KEY_FILE` | the certificate of the worker and its key |
+| `WORKER_CONCURRENCY` | how many tasks at the same time, 1 by default |
+
+With an address in `rediss://`, the worker checks the certificate and the name of Redis. It
+reads the files again at each new connection, so a renewed certificate needs no restart. TLS
+only checks certificates when a connection opens: one that is open stays open, even after
+the end of its certificate, until Redis or the worker closes it.
+
+It has no port, so its probes read a file that the worker touches every 5 seconds while it
+listens to its queue:
+
+- without a connection to Redis, it is not ready, but it is alive: it tries again by itself;
+- when the file is older than 60 seconds, the worker is stuck and Kubernetes restarts it.
+
+Its functional tests use the `redis-server` of the machine, or Docker when there is none.
+`make test-images` runs them against the image.
+
+Its chart, `run/charts/vps-run`, deploys the image of its `appVersion`. `mtls.enabled` mounts
+the secret `mtls.secretName` (`tls.crt`, `tls.key`, `ca.crt`) and connects to Redis with it.
+With `ciliumNetworkPolicy.enabled`, nothing reaches a pod, and it only reaches the DNS of the
+cluster and Redis.
+
 ## Versions
 
 multicz gives each service and each chart its own version, tag and changelog: `api-v*`,
-`chart-api-v*`, `ssr-v*`, `chart-ssr-v*`, and `web-v*`. A release of a service also releases
+`chart-api-v*`, `ssr-v*`, `chart-ssr-v*`, `run-v*`, `chart-run-v*` and `web-v*`. A release of a service also releases
 its chart, which deploys it. A release of the web app releases the ssr, which embeds it.
 
 The `release` workflow then publishes what `multicz.toml` declares for them: the images on
