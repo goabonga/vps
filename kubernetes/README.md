@@ -31,6 +31,7 @@ CHANGELOG.md                            # written by multicz
 | `cloudnative-pg` | the operator that runs PostgreSQL, limited to the namespace `postgresql` |
 | `postgresql` | the database of the application, one instance |
 | `openbao` | the secrets of the applications, each one read with the certificate of its application |
+| `external-secrets` | copies the secrets of an application from OpenBao into its namespace |
 
 ## From main to a cluster
 
@@ -250,6 +251,65 @@ of the worker in.
 The components `cloudnative-pg` and `postgresql` stay when their files go away. Deleting the
 `Cluster` object by hand deletes the data.
 
+## External Secrets
+
+An application that `components/openbao/config/applications` lists, and that has its
+certificate `<service>-tls`, asks for its secrets with two objects in its namespace. The store
+connects to OpenBao with this certificate, so it only reads `kv/<namespace>/<service>/`:
+
+```yaml
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: <service>
+  namespace: <namespace>
+spec:
+  provider:
+    vault:
+      server: https://openbao.openbao.svc:8200
+      path: kv
+      version: v2
+      caProvider:
+        type: ConfigMap
+        name: internal-ca
+        key: ca.crt
+      auth:
+        cert:
+          vaultRole: <service>.<namespace>
+          clientCert:
+            name: <service>-tls
+            key: tls.crt
+          secretRef:
+            name: <service>-tls
+            key: tls.key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: <service>
+  namespace: <namespace>
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    kind: SecretStore
+    name: <service>
+  data:
+    - secretKey: <key of the Secret "<service>">
+      remoteRef:
+        key: <namespace>/<service>/<name>
+        property: value
+```
+
+A new value is copied within the interval, and a renewed certificate is used at the next
+one, without a restart. When OpenBao does not answer, what is already copied stays.
+
+The controller may read and write the Secrets of every namespace: this is its work, and the
+rights of Kubernetes cannot narrow it. It has no certificate of its own, so it reads nothing
+in OpenBao for itself, and the network only lets it reach OpenBao and the API server.
+Two calls are not in mutual TLS: the probes of the kubelet, and the ones of the API server to
+the webhook, in TLS without a certificate of the caller. The metrics are in clear, so nothing
+can reach them.
+
 ## Upgrading a component
 
 Change `tag` and `digest` (`commit` for a source in Git) together in its `source.yaml`:
@@ -263,6 +323,7 @@ the digest is what gets installed, and a test checks that it is the one of the t
   `step-issuer-definitions/source.yaml`.
 - **Redis**: its image is in `release.yaml`. It restarts: the worker waits, then connects
   again.
+- **external-secrets**: change the two digests of its image in `release.yaml` too.
 - **Flux**: it upgrades itself. If it does not work anymore afterwards, put the previous
   version back here, then install it again with the role:
 
