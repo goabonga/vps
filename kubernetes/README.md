@@ -65,6 +65,9 @@ the digest is what gets installed, and a test checks that it is the one of the t
 1. Create `components/<name>/`, with a version pinned by a digest or a commit.
 2. Add `environments/<env>/<name>.yaml` to each environment that runs it, and list it in
    the `kustomization.yaml` of the environment. `dependsOn` names what must be ready first.
+3. Test it in `tests/<name>/test_<name>.py`: `run_components("<name>")` applies it in a new
+   cluster, with only what it waits for, and gives the repository that Flux follows. The ci
+   finds the test by itself, and runs it on a runner of its own.
 
 ## Adding an environment to the pipeline
 
