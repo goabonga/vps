@@ -19,7 +19,7 @@ service:
   port: 8000
 
 # Mutual TLS: a ghostunnel sidecar serves the port of the service in HTTPS, and only accepts the
-# clients whose certificate has one of the given DNS names. The api then listens on 127.0.0.1
+# clients whose certificate has one of the DNS names of allowedDnsNames, which cannot be empty. The api then listens on 127.0.0.1
 # only.
 mtls:
   enabled: false
@@ -27,6 +27,10 @@ mtls:
   # certificate is read again every minute.
   secretName: ""
   allowedDnsNames: []
+  # For the gateway of Cilium, which checks the certificate of the service but has none to show:
+  # the sidecar asks its clients for no certificate, and allowedDnsNames must be empty. The
+  # network policy must be enabled, and then only lets the gateway in.
+  forGateway: false
   image:
     repository: docker.io/ghostunnel/ghostunnel
     # The digest is what runs, the tag tells which release it is: change them together.
@@ -49,6 +53,7 @@ ciliumNetworkPolicy:
   # The default is every pod of the namespace. For the gateways of Cilium:
   #   - fromEntities:
   #       - ingress
+  # With mtls.forGateway, it is always this one.
   ingress:
     - fromEndpoints:
         - {}

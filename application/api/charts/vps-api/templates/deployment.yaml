@@ -21,6 +21,9 @@ spec:
       automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if and .Values.mtls.forGateway (not .Values.mtls.enabled) }}
+      {{- fail "mtls.forGateway needs mtls.enabled" }}
+      {{- end }}
       containers:
         - name: api
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -81,10 +84,20 @@ spec:
             - --listen=0.0.0.0:8443
             - --target=127.0.0.1:8000
             - --target-status=http://127.0.0.1:8000/api/health
+            {{- if .Values.mtls.forGateway }}
+            {{- if .Values.mtls.allowedDnsNames }}
+            {{- fail "mtls.allowedDnsNames must be empty with mtls.forGateway, which asks for no certificate" }}
+            {{- end }}
+            {{- if not .Values.ciliumNetworkPolicy.enabled }}
+            {{- fail "mtls.forGateway needs ciliumNetworkPolicy.enabled: nothing else tells who calls" }}
+            {{- end }}
+            - --disable-authentication
+            {{- else }}
             {{- range .Values.mtls.allowedDnsNames }}
             - --allow-dns={{ . }}
             {{- else }}
             {{- fail "mtls.allowedDnsNames must name the clients" }}
+            {{- end }}
             {{- end }}
           ports:
             - name: https
