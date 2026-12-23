@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0] - 2026-12-23
+
+### Added
+
+- **flux**: add role applying what a repository describes (`5533dc7`)
+- **flux**: apply role in the site playbook (`8bc7452`)
+
 ## [0.6.0] - 2026-12-23
 
 ### Added
