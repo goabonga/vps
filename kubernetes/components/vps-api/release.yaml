@@ -1,0 +1,34 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vps-api
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: vps-api
+  releaseName: vps-api
+  targetNamespace: vps
+  storageNamespace: vps
+  upgrade:
+    # A failed upgrade goes back to the previous release, and is not tried again until
+    # these files change.
+    remediation:
+      retries: 0
+      remediateLastFailure: true
+      strategy: rollback
+  values:
+    # The service is api.vps.svc, as its certificate says.
+    fullnameOverride: api
+    corsOrigins: ${api_cors_origins}
+    # Only the gateway calls the api. It has no certificate to show: the network policy is
+    # what keeps everything else out.
+    mtls:
+      enabled: true
+      secretName: api-tls
+      forGateway: true
+    ciliumNetworkPolicy:
+      enabled: true
