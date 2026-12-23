@@ -1,0 +1,39 @@
+---
+# The only directory of the server that Alloy sees: the journal of the system, read-only. As
+# a volume that is declared here, and not by the pod, the namespace still refuses every pod
+# that asks for a directory of the server.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: monitoring-journal
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    name: journal
+    namespace: monitoring
+  hostPath:
+    path: /var/log/journal
+    # Ubuntu makes it when it is installed. Without it, the logs of the system would be
+    # missing until the server restarts, but not the rest.
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: journal
+  namespace: monitoring
+spec:
+  accessModes:
+    - ReadOnlyMany
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: ""
+  volumeName: monitoring-journal
