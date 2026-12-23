@@ -3,6 +3,6 @@ name: vps-ssr
 description: "Server of the web app of the application."
 type: application
 # Version of the chart, bumped by multicz.
-version: 0.1.0
+version: 0.2.0
 # Version of the image the chart deploys, mirrored by multicz from the ssr.
 appVersion: "0.1.0"

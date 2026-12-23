@@ -2,6 +2,17 @@
 
 All notable changes to this component are documented here.
 
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- **kubernetes**: add the cert-manager component (`cf43115`)
+- **development**: run cert-manager (`d8758c0`)
+- **kubernetes**: add the gateway component (`2fde131`)
+- **development**: run gateway (`44962f0`)
+- **kubernetes**: add the letsencrypt component (`fdfba62`)
+- **development**: run letsencrypt (`ee4b423`)
+
 ## [0.1.1] - 2026-12-23
 
 ### Fixed

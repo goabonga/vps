@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- **chart-ssr**: serve the gateway in TLS without a client certificate (`8fedac0`)
+
 ## [0.1.0] - 2026-12-23
 
 ### Added
