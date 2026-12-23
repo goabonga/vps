@@ -1,0 +1,6 @@
+{{ .Chart.Name }} {{ .Chart.AppVersion }} is deployed as {{ include "vps-ssr.fullname" . }}.
+
+Reach it from your machine:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "vps-ssr.fullname" . }} 8000:{{ .Values.service.port }}
+  curl http://127.0.0.1:8000/health
