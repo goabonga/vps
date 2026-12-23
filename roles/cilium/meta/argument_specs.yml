@@ -1,0 +1,35 @@
+---
+argument_specs:
+  main:
+    short_description: Give the k3s cluster of the host its network
+    description:
+      - Installs the definitions of the Gateway API and Cilium in the cluster that the
+        C(k3s) role runs. Cilium provides the network of the containers, the services,
+        the network policies, the load balancers and the Gateway API.
+      - They are installed once. When the cluster has Cilium already, the role changes
+        nothing, whatever the variables, and only checks that the node is ready.
+      - With the default values the role does nothing.
+    options:
+      cilium_enabled:
+        type: bool
+        default: false
+        description:
+          - Whether the role installs Cilium when the cluster does not have it.
+      cilium_version:
+        type: str
+        default: 1.20.6
+        description:
+          - The release of Cilium to install.
+      cilium_checksum:
+        type: str
+        default: f7039072dc5b78e038aa6327deb37f6e74f9a0a659b9a2113e9616aab750d46a
+        description:
+          - The SHA-256 of the chart of this release.
+      cilium_interfaces:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The interfaces that reach the services of the cluster. They may not exist yet.
+          - A final C(+) matches every name that starts the same way.
+          - Empty, Cilium takes the ones that have a route to the outside.
