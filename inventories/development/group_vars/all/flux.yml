@@ -1,0 +1,3 @@
+---
+# Flux runs in the cluster of the development VM. It does not follow a repository yet.
+flux_enabled: true
