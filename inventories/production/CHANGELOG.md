@@ -2,6 +2,22 @@
 
 All notable changes to this component are documented here.
 
+## [0.4.0] - 2026-12-23
+
+### Added
+
+- **production**: configure the k3s role (`8f4bd50`)
+- **production**: open the firewall to the web and the containers (`3482364`)
+- **production**: set the kernel parameter that Cilium locks (`45ec8e7`)
+- **production**: configure the cilium role (`af492b5`)
+
+### Upstream: collection (v0.4.0 → v0.6.0)
+
+- feat(k3s): add role running a cluster of one node (4bec2ff)
+- feat(k3s): apply role in the site playbook (4ba51da)
+- feat(cilium): add role giving the cluster its network (85a3f15)
+- feat(cilium): apply role in the site playbook (74ab0b2)
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
