@@ -1,0 +1,25 @@
+---
+# For the environments without a public name.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: self-signed
+  namespace: gateway
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: public
+  namespace: gateway
+spec:
+  secretName: public-tls
+  dnsNames: ${gateway_names}
+  issuerRef:
+    kind: Issuer
+    name: ${gateway_issuer}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
