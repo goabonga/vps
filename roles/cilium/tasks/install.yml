@@ -8,28 +8,55 @@
       register: cilium_directory
       changed_when: false
 
-    - name: Download what the installation needs
+    - name: Download the description of the chart
+      ansible.builtin.get_url:
+        url: "{{ cilium_registry }}/manifests/{{ cilium_digest }}"
+        headers:
+          Accept: application/vnd.oci.image.manifest.v1+json
+        dest: "{{ cilium_directory.path }}/manifest.json"
+        checksum: "{{ cilium_digest }}"
+        owner: root
+        group: root
+        mode: "0600"
+        timeout: 60
+      changed_when: false
+
+    - name: Read it
+      ansible.builtin.slurp:
+        src: "{{ cilium_directory.path }}/manifest.json"
+      register: cilium_manifest
+
+    - name: Download the chart and Helm
       ansible.builtin.get_url:
         url: "{{ item.url }}"
         dest: "{{ cilium_directory.path }}/{{ item.name }}"
-        checksum: sha256:{{ item.checksum }}
+        checksum: "{{ item.checksum }}"
         owner: root
         group: root
         mode: "0600"
         timeout: 60
       changed_when: false
       loop:
-        - name: gateway-api.yaml
-          url: "{{ cilium_gateway_api_url }}"
-          checksum: "{{ cilium_gateway_api_checksum }}"
+        - name: cilium.tgz
+          url: "{{ cilium_registry }}/blobs/{{ cilium_chart }}"
+          checksum: "{{ cilium_chart }}"
         - name: helm.tar.gz
           url: "{{ cilium_helm_url }}"
-          checksum: "{{ cilium_helm_checksum }}"
-        - name: cilium.tgz
-          url: https://helm.cilium.io/cilium-{{ cilium_version }}.tgz
-          checksum: "{{ cilium_checksum }}"
+          checksum: sha256:{{ cilium_helm_checksum }}
       loop_control:
         label: "{{ item.name }}"
+      vars:
+        cilium_chart: "{{ (cilium_manifest.content | b64decode | from_json).layers[0].digest }}"
+
+    # Git checks that it receives what the commit names.
+    - name: Download the definitions of the Gateway API
+      ansible.builtin.command:
+        argv: "{{ ['git', '-C', cilium_directory.path] + item }}"
+      changed_when: false
+      loop:
+        - [init, --quiet, gateway-api]
+        - [-C, gateway-api, fetch, --quiet, --depth=1, "{{ cilium_gateway_api_url }}", "{{ cilium_gateway_api_commit }}"]
+        - [-C, gateway-api, checkout, --quiet, FETCH_HEAD]
 
     - name: Extract Helm
       ansible.builtin.unarchive:
@@ -39,8 +66,8 @@
       changed_when: false
 
     - name: Write the values of the chart
-      ansible.builtin.template:
-        src: values.yaml.j2
+      ansible.builtin.copy:
+        content: "{{ cilium_values | to_nice_yaml }}"
         dest: "{{ cilium_directory.path }}/values.yaml"
         owner: root
         group: root
@@ -50,7 +77,7 @@
     # Before Cilium, which looks for them when it starts.
     - name: Install the definitions of the Gateway API
       ansible.builtin.command:
-        cmd: "{{ cilium_kubectl }} apply --server-side --filename {{ cilium_directory.path }}/gateway-api.yaml"
+        cmd: "{{ cilium_kubectl }} apply --server-side --kustomize {{ cilium_directory.path }}/gateway-api/config/crd"
       changed_when: false
 
     - name: Install the chart

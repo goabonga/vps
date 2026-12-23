@@ -2,9 +2,8 @@
 # Internal: not meant to be overridden.
 cilium_kubectl: /usr/local/bin/k3s kubectl
 
-# The definitions of the Gateway API, at the release that this version of Cilium supports.
-cilium_gateway_api_url: https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.1/standard-install.yaml
-cilium_gateway_api_checksum: 24d931f22abd8e40c973264319ead7cfa09d0fb7716b7ab1ee2ff174cb063a73
+# Where the registry serves over HTTPS what cilium_url names.
+cilium_registry: "{{ cilium_url | regex_replace('^oci://([^/]+)/', 'https://\\1/v2/') }}"
 
 # Only used to install the chart, then removed.
 cilium_helm_url: https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz

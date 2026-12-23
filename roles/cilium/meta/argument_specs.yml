@@ -7,7 +7,8 @@ argument_specs:
         C(k3s) role runs. Cilium provides the network of the containers, the services,
         the network policies, the load balancers and the Gateway API.
       - They are installed once. When the cluster has Cilium already, the role changes
-        nothing, whatever the variables, and only checks that the node is ready.
+        nothing, whatever the variables, and only checks that the node is ready. Flux
+        can then take it over and upgrade it.
       - With the default values the role does nothing.
     options:
       cilium_enabled:
@@ -15,21 +16,30 @@ argument_specs:
         default: false
         description:
           - Whether the role installs Cilium when the cluster does not have it.
-      cilium_version:
+      cilium_url:
         type: str
-        default: 1.20.6
+        default: ""
         description:
-          - The release of Cilium to install.
-      cilium_checksum:
+          - The address of the chart, such as C(oci://quay.io/cilium/charts/cilium). The
+            registry must serve it without a token. Required to install.
+      cilium_digest:
         type: str
-        default: f7039072dc5b78e038aa6327deb37f6e74f9a0a659b9a2113e9616aab750d46a
+        default: ""
         description:
-          - The SHA-256 of the chart of this release.
-      cilium_interfaces:
-        type: list
-        elements: str
-        default: []
+          - The chart to install, as its digest, such as C(sha256:...). Required to install.
+      cilium_values:
+        type: dict
+        default: {}
         description:
-          - The interfaces that reach the services of the cluster. They may not exist yet.
-          - A final C(+) matches every name that starts the same way.
-          - Empty, Cilium takes the ones that have a route to the outside.
+          - The values of the chart.
+      cilium_gateway_api_url:
+        type: str
+        default: ""
+        description:
+          - The HTTPS address of the Git repository of the Gateway API. Required to install.
+      cilium_gateway_api_commit:
+        type: str
+        default: ""
+        description:
+          - The commit of this repository whose standard definitions are installed. Required
+            to install.

@@ -119,11 +119,12 @@ def machine(without_cluster):
 
 
 @pytest.fixture(scope="module")
-def cilium(run_role, machine):
+def cilium(run_role, machine, cilium_files):
     main = machine.check_output("ip -4 route show default | awk '{print $5; exit}'")
 
     def run(check=False, **options):
-        variables = {"cilium_enabled": True, "cilium_interfaces": [main, "veth-cil+", "not-there-yet"], **options}
+        values = {**cilium_files["cilium_values"], "devices": [main, "veth-cil+", "not-there-yet"]}
+        variables = {"cilium_enabled": True, **cilium_files, "cilium_values": values, **options}
         return run_role("cilium", variables, check=check)
 
     return run
@@ -185,11 +186,12 @@ def test_does_nothing_unless_enabled(cilium):
 @pytest.mark.parametrize(
     ("options", "message"),
     [
-        ({"cilium_version": "latest"}, "cilium_version must look like"),
-        ({"cilium_checksum": "abc"}, "cilium_checksum be the SHA-256"),
-        ({"cilium_interfaces": ["+"]}, "Not the name of an interface"),
+        ({"cilium_url": "https://quay.io/cilium"}, "cilium_url must be the address"),
+        ({"cilium_gateway_api_url": "gateway-api"}, "the HTTPS address of a repository"),
+        ({"cilium_digest": "latest"}, "cilium_digest must be the digest"),
+        ({"cilium_gateway_api_commit": "main"}, "the 40 characters of a commit"),
     ],
-    ids=["version", "checksum", "every interface"],
+    ids=["chart address", "repository address", "digest", "commit"],
 )
 def test_refuses_an_invalid_variable(cilium, options, message):
     run = cilium(**options)
@@ -213,7 +215,7 @@ def test_the_cluster_works(cluster):
 def test_never_changes_an_installed_cilium(cluster, cilium):
     """Another program may have taken it over, at another release."""
     before = cluster.get("-n kube-system daemonset cilium")["metadata"]["generation"]
-    run = cilium(cilium_version="1.0.0", cilium_checksum="0" * 64, cilium_interfaces=[])
+    run = cilium(cilium_digest="sha256:" + "0" * 64, cilium_values={})
     assert not run.failed
     assert run.changed == 0
     assert cluster.get("-n kube-system daemonset cilium")["metadata"]["generation"] == before

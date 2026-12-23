@@ -3,12 +3,13 @@
 # the role leaves the cluster untouched.
 cilium_enabled: false
 
-# The release of Cilium and the SHA-256 of its chart, which
-# https://helm.cilium.io/index.yaml gives. Change them together.
-cilium_version: 1.20.6
-cilium_checksum: f7039072dc5b78e038aa6327deb37f6e74f9a0a659b9a2113e9616aab750d46a
+# What to install in a cluster that does not have Cilium: the address of its chart, such
+# as oci://quay.io/cilium/charts/cilium, its digest, such as sha256:..., and its values.
+cilium_url: ""
+cilium_digest: ""
+cilium_values: {}
 
-# The interfaces that reach the services of the cluster, such as the one of a VPN. A
-# final + matches every name that starts the same way. Empty, Cilium takes the ones that
-# have a route to the outside.
-cilium_interfaces: []
+# The Git repository of the Gateway API, and its commit whose definitions this release of
+# Cilium supports.
+cilium_gateway_api_url: ""
+cilium_gateway_api_commit: ""

@@ -24,6 +24,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 INVENTORY = ROOT / "inventories" / "development"
+COMPONENTS = ROOT / "kubernetes" / "components"
 
 
 @dataclass
@@ -113,6 +114,26 @@ def without_cluster(host):
     host.check_output(f"rm -r {aside} && systemctl daemon-reload")
     if "/etc/systemd/system/k3s.service" in before:
         host.check_output("systemctl enable --now k3s.service")
+
+
+def component(path):
+    """A file of kubernetes/components/, whose variables are left as they are."""
+    return yaml.safe_load((COMPONENTS / path).read_text())["spec"]
+
+
+@pytest.fixture(scope="session")
+def cilium_files():
+    """The options that make the cilium role install what kubernetes/ describes.
+
+    Cilium takes the interfaces that have a route to the outside.
+    """
+    return {
+        "cilium_url": component("cilium/source.yaml")["url"],
+        "cilium_digest": component("cilium/source.yaml")["ref"]["digest"],
+        "cilium_gateway_api_url": component("gateway-api/source.yaml")["url"],
+        "cilium_gateway_api_commit": component("gateway-api/source.yaml")["ref"]["commit"],
+        "cilium_values": {**component("cilium/release.yaml")["values"], "devices": []},
+    }
 
 
 @pytest.fixture(scope="session")
