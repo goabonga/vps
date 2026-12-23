@@ -1,0 +1,26 @@
+---
+# What the ssr proves itself with to the gateway.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ssr
+  namespace: vps
+spec:
+  secretName: ssr-tls
+  duration: 24h
+  renewBefore: 8h
+  commonName: ssr.vps.svc
+  dnsNames:
+    - ssr.vps.svc
+    - ssr.vps.svc.cluster.local
+  usages:
+    - server auth
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal
