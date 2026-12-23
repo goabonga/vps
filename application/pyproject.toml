@@ -19,6 +19,7 @@ members = ["api"]
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
@@ -35,3 +36,6 @@ src = ["*/src"]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 # The line length is enforced by the formatter.
 ignore = ["E501"]
+
+[tool.mypy]
+strict = true
