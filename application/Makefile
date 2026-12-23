@@ -100,11 +100,17 @@ images: ## Build the image of each service, vps-<service>:test.
 		$(DOCKER) build --file $$file --tag vps-$$(dirname $$file):test . || exit 1; \
 	done
 
-# Run as in the cluster: without any right, and unable to write in the image.
+# Run as in the cluster: without any right, and unable to write in the image. A service that
+# exposes no port cannot be called: its tests run the image themselves, <SERVICE>_IMAGE.
 .PHONY: test-images
 test-images: ## Run the functional tests of each service against its image.
 	@for file in */Dockerfile; do \
 		service=$$(dirname $$file); \
+		if ! grep -q '^EXPOSE' $$file; then \
+			env "$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
+				$(UV) run --all-packages pytest $$service/tests/functional || exit 1; \
+			continue; \
+		fi; \
 		id=$$($(DOCKER) run --detach --read-only --cap-drop ALL --publish 127.0.0.1::8000 vps-$$service:test) || exit 1; \
 		url=http://$$($(DOCKER) port $$id 8000/tcp); \
 		curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors $$url && \
