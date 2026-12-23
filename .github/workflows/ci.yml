@@ -88,6 +88,8 @@ jobs:
           uv run --no-sync ansible-galaxy collection install dist/*.tar.gz -p "$RUNNER_TEMP/collections"
           echo "Content of the tarball:"
           tar tzf dist/*.tar.gz
+      - name: Test what the collection holds
+        run: uv run --no-sync pytest tests/collection -q
       - name: Summary
         if: always()
         env:
