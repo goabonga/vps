@@ -7,3 +7,4 @@ resources:
   - gateway-api.yaml
   - cilium.yaml
   - cert-manager.yaml
+  - gateway.yaml
