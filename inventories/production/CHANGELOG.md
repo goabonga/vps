@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.7.0] - 2026-12-23
+
+### Added
+
+- **production**: make Flux follow the deployed releases (`5385cf9`)
+
 ## [0.6.0] - 2026-12-23
 
 ### Added
