@@ -1,0 +1,28 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: cert-manager
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/gateway
+  prune: true
+  wait: true
+  # The certificate may wait for the public names to point here: the rest does not.
+  healthCheckExprs:
+    - apiVersion: cert-manager.io/v1
+      kind: Certificate
+      current: "true"
+  postBuild:
+    substitute:
+      # Reserved names, that no authority can check.
+      gateway_names: '["vps.test", "www.vps.test", "api.vps.test"]'
+      gateway_issuer: self-signed

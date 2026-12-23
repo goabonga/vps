@@ -1,0 +1,151 @@
+---
+# Asks for certificates, renews them, and puts them in secrets.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cert-manager
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: cert-manager
+  releaseName: cert-manager
+  targetNamespace: cert-manager
+  storageNamespace: cert-manager
+  values:
+    crds:
+      enabled: true
+      # Removing the definitions would remove every certificate with them.
+      keep: true
+    # It would approve any request: approver-policy only approves what a policy allows.
+    disableAutoApproval: true
+    global:
+      leaderElection:
+        namespace: cert-manager
+    config:
+      # HTTP-01 challenges go through a gateway.
+      gatewayAPI:
+        enabled: true
+    image:
+      tag: v1.22.0
+      digest: sha256:cf1702d844d598bb53e8a4dd4effe4f841b3794859283f82fb8f450dd0e46802
+    resources:
+      requests:
+        cpu: 10m
+        memory: 80Mi
+      limits:
+        memory: 192Mi
+    webhook:
+      image:
+        tag: v1.22.0
+        digest: sha256:22153db422d5069ee492b77d62891e4b8b9ab9dd11f18eaee0ff24d4af89ee5b
+      resources:
+        requests:
+          cpu: 10m
+          memory: 40Mi
+        limits:
+          memory: 96Mi
+    cainjector:
+      image:
+        tag: v1.22.0
+        digest: sha256:bdadc8b553f396f148ad62586b573f8faf47a1e4fc4891114374e1ac387aa7ca
+      resources:
+        requests:
+          cpu: 10m
+          memory: 40Mi
+        limits:
+          memory: 192Mi
+    acmesolver:
+      image:
+        tag: v1.22.0
+        digest: sha256:e2ee200a9dbff9adc03965c64177513412deae42f7a5b838f75567b58c5b9cbb
+    startupapicheck:
+      image:
+        tag: v1.22.0
+        digest: sha256:311055fc234654f6a1fa2d2ab3056e4e50c78bd5bad8874122da53ff19cb151b
+      resources:
+        requests:
+          cpu: 10m
+          memory: 24Mi
+        limits:
+          memory: 96Mi
+---
+# Approves the requests that a CertificateRequestPolicy allows, and no other one. Each
+# component brings the policy of its certificates.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: approver-policy
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  dependsOn:
+    - name: cert-manager
+  chartRef:
+    kind: OCIRepository
+    name: approver-policy
+  releaseName: approver-policy
+  targetNamespace: cert-manager
+  storageNamespace: cert-manager
+  values:
+    crds:
+      enabled: true
+      keep: true
+    image:
+      tag: v0.29.0
+      digest: sha256:b516dba9e41d8e29957fa8f16479fb109741f7d3f418ef6aa2b47221dfdd5ef3
+    app:
+      # The issuers that it may approve requests for.
+      approveSignerNames:
+        - issuers.cert-manager.io/*
+        - stepclusterissuers.certmanager.step.sm/internal
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+---
+# Copies the certificates of the authorities to trust into the namespaces. Its sources are
+# in the namespace cert-manager.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: trust-manager
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  dependsOn:
+    - name: approver-policy
+  chartRef:
+    kind: OCIRepository
+    name: trust-manager
+  releaseName: trust-manager
+  targetNamespace: cert-manager
+  storageNamespace: cert-manager
+  values:
+    crds:
+      enabled: true
+      keep: true
+    app:
+      webhook:
+        tls:
+          # The policy of its own certificate.
+          approverPolicy:
+            enabled: true
+    # Only the authorities that are named: not the ones that browsers trust.
+    defaultPackage:
+      enabled: false
+    image:
+      tag: v0.26.0
+      digest: sha256:783afe31d39f122a811b96ac3aedab9f358488088df21622ae5b057b4a38b5c2
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        memory: 128Mi

@@ -1,0 +1,122 @@
+---
+# Keeps the measures, answers questions about them, and watches its rules.
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  # Alloy reads its measures there, with its certificate.
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/scheme: https
+spec:
+  selector:
+    app.kubernetes.io/name: prometheus
+  ports:
+    - name: https
+      port: 9090
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: prometheus
+spec:
+  serviceName: prometheus
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: prometheus
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: prometheus
+          # No shell in this variant.
+          image: docker.io/prom/prometheus:v3.17.0-distroless@sha256:da69494562e9fa47571082e3f58f1441f39c5056095f374105ba71480a32245e
+          args:
+            - --config.file=/etc/prometheus/prometheus.yaml
+            - --storage.tsdb.path=/prometheus
+            - --web.config.file=/etc/prometheus/web.yaml
+            - --web.external-url=https://prometheus.monitoring.svc:9090
+            - --web.enable-remote-write-receiver
+          ports:
+            - name: https
+              containerPort: 9090
+          # The kubelet has no certificate: it only sees that the port is open. The other
+          # probe asks Prometheus, with its own certificate, whether it has read its data.
+          startupProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 5
+            failureThreshold: 60
+          # Each look leaves a line in the logs: not too often.
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 60
+          readinessProbe:
+            exec:
+              command:
+                - /bin/promtool
+                - check
+                - ready
+                - --url=https://localhost:9090
+                - --http.config.file=/etc/prometheus/probe.yaml
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+            - name: tls
+              mountPath: /tls
+            - name: data
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus
+        - name: tls
+          projected:
+            sources:
+              - secret:
+                  name: prometheus-tls
+                  items:
+                    - key: tls.crt
+                      path: tls.crt
+                    - key: tls.key
+                      path: tls.key
+              - configMap:
+                  name: internal-ca
+  # The volume stays when this goes away.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 4Gi

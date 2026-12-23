@@ -2,6 +2,13 @@
 
 All notable changes to this component are documented here.
 
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- **chart-api**: accept only the given clients with mutual TLS (`304bd01`)
+- **chart-api**: serve the gateway in TLS without a client certificate (`67b0aac`)
+
 ## [0.1.0] - 2026-12-23
 
 ### Added

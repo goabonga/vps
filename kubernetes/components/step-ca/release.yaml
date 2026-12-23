@@ -1,0 +1,154 @@
+---
+# Plain files instead of the chart of step-ca: it makes the authority in the cluster, root
+# key included, or wants its keys in its values. Here they are Secrets that
+# scripts/step-ca.py makes: without them, step-ca does not start.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: step-ca-root
+  namespace: step-ca
+binaryData:
+  # Public, and different in each environment.
+  ca.crt: "${step_ca_root}"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: step-ca
+  namespace: step-ca
+spec:
+  selector:
+    app.kubernetes.io/name: step-ca
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: step-ca
+  namespace: step-ca
+spec:
+  serviceName: step-ca
+  # Its database is a directory: only one can run.
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: step-ca
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: step-ca
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # step-ca reads the key of a provisioner in its configuration only.
+        - name: config
+          image: &image docker.io/smallstep/step-ca:0.31.0@sha256:6ff9152b060fda4002b866be24f483d2ec306e73ddcf5be7a6b0dea0c4da296a
+          command:
+            - sh
+            - -ec
+            - >-
+              sed -e "s|@key@|$(cat /provisioner/key)|"
+              -e "s|@encrypted-key@|$(cat /provisioner/encrypted-key)|"
+              /config/files/ca.json > /run/step-ca/ca.json
+          resources: &resources
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          securityContext: &security
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              # The program of the image asks for it, and would not start without.
+              add:
+                - NET_BIND_SERVICE
+          volumeMounts:
+            - name: run
+              mountPath: /run/step-ca
+            - name: files
+              mountPath: /config/files
+            - name: provisioner
+              mountPath: /provisioner
+      containers:
+        - name: step-ca
+          image: *image
+          command:
+            - step-ca
+            - --password-file=/config/intermediate/password
+            - /run/step-ca/ca.json
+          env:
+            - name: GOMEMLIMIT
+              value: 80MiB
+          ports:
+            - name: https
+              containerPort: 9000
+          startupProbe:
+            httpGet: &health
+              path: /health
+              port: https
+              scheme: HTTPS
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: *health
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: *health
+            periodSeconds: 5
+            failureThreshold: 3
+          resources: *resources
+          securityContext: *security
+          volumeMounts:
+            - name: run
+              mountPath: /run/step-ca
+            - name: files
+              mountPath: /config/files
+            - name: root
+              mountPath: /config/root
+            - name: intermediate
+              mountPath: /config/intermediate
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: files
+          configMap:
+            name: step-ca-config
+        - name: root
+          configMap:
+            name: step-ca-root
+        - name: intermediate
+          secret:
+            secretName: step-ca-intermediate
+            defaultMode: 288 # 0440: for the group of the program
+        - name: provisioner
+          secret:
+            secretName: step-ca-provisioner
+            defaultMode: 288 # 0440: for the group of the program
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi

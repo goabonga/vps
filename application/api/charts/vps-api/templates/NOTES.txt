@@ -3,4 +3,9 @@
 Reach it from your machine:
 
   kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "vps-api.fullname" . }} 8000:{{ .Values.service.port }}
+{{- if .Values.mtls.enabled }}
+
+It only answers in HTTPS, to {{ ternary "the gateway of Cilium" "the clients that mtls.allowedDnsNames lists" .Values.mtls.forGateway }}.
+{{- else }}
   curl http://127.0.0.1:8000/api/health
+{{- end }}

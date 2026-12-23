@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# What the services need on a development machine: the queue of the worker. It is reached
+# from this machine only, without any certificate, and keeps nothing.
+services:
+  redis:
+    image: docker.io/library/redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    command: ["redis-server", "--save", ""]
+    ports:
+      - 127.0.0.1:6379:6379

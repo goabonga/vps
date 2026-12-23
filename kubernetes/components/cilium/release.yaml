@@ -29,6 +29,9 @@ spec:
     k8sServicePort: 6443
     operator:
       replicas: 1
+    # What the agent measures: Alloy reads it on the server.
+    prometheus:
+      enabled: true
     # The network that k3s gives to the containers.
     ipam:
       operator:

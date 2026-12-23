@@ -62,6 +62,13 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   documentation.
 - `api`: the HTTP API (`application/api/`, without its chart).
 - `chart-api`: the Helm chart of the api (`application/api/charts/`).
+- `web`: the web app (`application/web/`), which the image of the ssr embeds.
+- `ssr`: the server that renders the page of the web app (`application/ssr/`, without its
+  chart).
+- `chart-ssr`: the Helm chart of the ssr (`application/ssr/charts/`).
+- `run`: the background worker (`application/run/`).
+- `run`: the background worker (`application/run/`, without its chart).
+- `chart-run`: the Helm chart of the worker (`application/run/charts/`).
 
 ### Infrastructure
 

@@ -6,3 +6,23 @@ resources:
   - flux.yaml
   - gateway-api.yaml
   - cilium.yaml
+  - cert-manager.yaml
+  - gateway.yaml
+  - letsencrypt.yaml
+  - step-ca.yaml
+  - step-issuer-definitions.yaml
+  - step-issuer.yaml
+  - redis.yaml
+  - cloudnative-pg.yaml
+  - postgresql.yaml
+  - openbao.yaml
+  - external-secrets.yaml
+  - monitoring.yaml
+  - prometheus.yaml
+  - loki.yaml
+  - alloy.yaml
+  - grafana.yaml
+  - vps.yaml
+  - vps-api.yaml
+  - vps-ssr.yaml
+  - vps-run.yaml

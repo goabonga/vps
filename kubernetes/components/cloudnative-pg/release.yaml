@@ -1,0 +1,32 @@
+---
+# Creates the database, upgrades it, and makes it read its certificates again when they are
+# renewed.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cloudnative-pg
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: cloudnative-pg
+  releaseName: cloudnative-pg
+  targetNamespace: postgresql
+  storageNamespace: postgresql
+  values:
+    image:
+      tag: 1.31.0@sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e
+    config:
+      # Only the databases of its namespace.
+      clusterWide: false
+      data:
+        # A new operator does not restart the database.
+        ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES: "true"
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 160Mi

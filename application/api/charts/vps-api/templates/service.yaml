@@ -8,8 +8,8 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: http
+      targetPort: {{ ternary "https" "http" .Values.mtls.enabled }}
       protocol: TCP
-      name: http
+      name: {{ ternary "https" "http" .Values.mtls.enabled }}
   selector:
     {{- include "vps-api.selectorLabels" . | nindent 4 }}

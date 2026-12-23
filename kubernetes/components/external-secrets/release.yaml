@@ -1,0 +1,92 @@
+---
+# Copies secrets from OpenBao into the namespaces that ask for them.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: external-secrets
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: external-secrets
+  releaseName: external-secrets
+  targetNamespace: external-secrets
+  storageNamespace: external-secrets
+  # The chart always installs the definitions of the generators, which make secrets instead
+  # of reading them. All are removed but generatorstates (no other one starts with "ge"): the
+  # controller always watches it, and stops after 2 minutes without it.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: CustomResourceDefinition
+              name: ([^g]|g[^e]).*\.generators\.external-secrets\.io
+            patch: |
+              $patch: delete
+              apiVersion: apiextensions.k8s.io/v1
+              kind: CustomResourceDefinition
+              metadata:
+                name: unused
+  values:
+    image:
+      tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
+    # Only the copy of a secret, from a store of its own namespace: a store of the whole
+    # cluster would give the secrets of an application to the others.
+    crds:
+      createClusterExternalSecret: false
+      createClusterGenerator: false
+      createClusterPushSecret: false
+      createClusterSecretStore: false
+      createPushSecret: false
+      # Removing the definitions would remove every copied secret with them.
+      annotations:
+        helm.sh/resource-policy: keep
+    processClusterExternalSecret: false
+    processClusterGenerator: false
+    processClusterPushSecret: false
+    processClusterStore: false
+    processPushSecret: false
+    openshiftFinalizers: false
+    extraArgs:
+      # Nothing is written in generatorstates, but the controller watches it all the same.
+      enable-generator-state: "false"
+    rbac:
+      # Nobody logs in to OpenBao with a service account.
+      serviceAccountTokenCreate: false
+      servicebindings:
+        create: false
+      aggregateToView: false
+      aggregateToEdit: false
+      aggregateToAdmin: false
+    livenessProbe:
+      enabled: true
+    readinessProbe:
+      enabled: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        memory: 128Mi
+    # cert-manager makes the certificate of the webhook: see certificate.yaml.
+    certController:
+      create: false
+    webhook:
+      # It stops when its certificate ends within this time, 90 days by default. It must stay
+      # shorter than the renewBefore of certificate.yaml.
+      lookaheadInterval: 1h
+      certCheckInterval: 1m
+      image:
+        tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
+      certManager:
+        enabled: true
+        cert:
+          create: false
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 96Mi

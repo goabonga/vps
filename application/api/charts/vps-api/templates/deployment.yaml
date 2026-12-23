@@ -21,15 +21,34 @@ spec:
       automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if and .Values.mtls.forGateway (not .Values.mtls.enabled) }}
+      {{- fail "mtls.forGateway needs mtls.enabled" }}
+      {{- end }}
       containers:
         - name: api
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
+          {{- if .Values.mtls.enabled }}
+          # Only the sidecar reaches it.
+          args: ["vps_api.main:app", "--host", "127.0.0.1", "--port", "8000"]
+          {{- end }}
           env:
             - name: CORS_ORIGINS
               value: {{ join "," .Values.corsOrigins | quote }}
+          {{- if .Values.mtls.enabled }}
+          # The kubelet cannot reach 127.0.0.1 in the pod: the check runs in the container. The
+          # sidecar tells whether the pod is ready.
+          livenessProbe:
+            exec:
+              command:
+                - /usr/bin/python3
+                - -c
+                - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/api/health", timeout=4)
+            periodSeconds: 30
+            timeoutSeconds: 5
+          {{- else }}
           ports:
             - name: http
               containerPort: 8000
@@ -42,12 +61,75 @@ spec:
             httpGet:
               path: /api/health
               port: http
+          {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+        {{- if .Values.mtls.enabled }}
+        - name: mtls
+          image: "{{ .Values.mtls.image.repository }}:{{ .Values.mtls.image.tag }}@{{ .Values.mtls.image.digest }}"
+          imagePullPolicy: {{ .Values.mtls.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          args:
+            - --cert=/tls/tls.crt
+            - --key=/tls/tls.key
+            - --cacert=/tls/ca.crt
+            - --timed-reload=60s
+            - --shutdown-timeout=20s
+            - --status=http://0.0.0.0:6060
+            - server
+            - --listen=0.0.0.0:8443
+            - --target=127.0.0.1:8000
+            - --target-status=http://127.0.0.1:8000/api/health
+            {{- if .Values.mtls.forGateway }}
+            {{- if .Values.mtls.allowedDnsNames }}
+            {{- fail "mtls.allowedDnsNames must be empty with mtls.forGateway, which asks for no certificate" }}
+            {{- end }}
+            {{- if not .Values.ciliumNetworkPolicy.enabled }}
+            {{- fail "mtls.forGateway needs ciliumNetworkPolicy.enabled: nothing else tells who calls" }}
+            {{- end }}
+            - --disable-authentication
+            {{- else }}
+            {{- range .Values.mtls.allowedDnsNames }}
+            - --allow-dns={{ . }}
+            {{- else }}
+            {{- fail "mtls.allowedDnsNames must name the clients" }}
+            {{- end }}
+            {{- end }}
+          ports:
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+            # In clear, for the kubelet, which has no certificate: the state of the sidecar and
+            # of the api. No service nor network policy opens it to anything else.
+            - name: status
+              containerPort: 6060
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: https
+          readinessProbe:
+            httpGet:
+              path: /_status
+              port: status
+          resources:
+            {{- toYaml .Values.mtls.resources | nindent 12 }}
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+        {{- end }}
       volumes:
+        {{- if .Values.mtls.enabled }}
+        - name: tls
+          secret:
+            secretName: {{ required "mtls.secretName must name the secret of the certificate" .Values.mtls.secretName }}
+            # Read by the group of the pod.
+            defaultMode: 0440
+        {{- end }}
         # The root filesystem is read-only.
         - name: tmp
           emptyDir: {}

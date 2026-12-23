@@ -1,22 +1,12 @@
 {
   "version": 1,
-  "git_head": "439926e2f2e2f72f5c44f73bc842cc77baeefe4c",
-  "git_head_short": "439926e",
-  "timestamp": "2026-12-23T18:21:55Z",
+  "git_head": "26f16cd39633a35fdcab8f4f3e2a60dfbebba493",
+  "git_head_short": "26f16cd",
+  "timestamp": "2026-12-23T21:46:30Z",
   "components": {
     "kubernetes": {
-      "version": "0.1.1",
-      "tag": "kubernetes-v0.1.1",
-      "tag_sha": null
-    },
-    "api": {
-      "version": "0.1.0",
-      "tag": "api-v0.1.0",
-      "tag_sha": null
-    },
-    "chart-api": {
-      "version": "0.1.0",
-      "tag": "chart-api-v0.1.0",
+      "version": "0.5.0",
+      "tag": "kubernetes-v0.5.0",
       "tag_sha": null
     }
   }
