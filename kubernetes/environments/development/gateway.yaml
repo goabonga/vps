@@ -23,6 +23,6 @@ spec:
       current: "true"
   postBuild:
     substitute:
-      # A reserved name, that no authority can check.
-      gateway_names: '["vps.test"]'
+      # Reserved names, that no authority can check.
+      gateway_names: '["vps.test", "api.vps.test"]'
       gateway_issuer: self-signed

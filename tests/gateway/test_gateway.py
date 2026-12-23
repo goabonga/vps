@@ -23,7 +23,7 @@ NAME = "vps.test"
 SERVER = "https://pebble.acmetest.svc.cluster.local:14000/dir"
 FILES = "/root/goabonga-vps-acme-test"
 SETTINGS = {
-    "gateway": {"gateway_issuer": "letsencrypt-production"},
+    "gateway": {"gateway_issuer": "letsencrypt-production", "gateway_names": json.dumps([NAME])},
     "letsencrypt": {"letsencrypt_staging_server": SERVER, "letsencrypt_production_server": SERVER},
 }
 CONFIGURATION = {
