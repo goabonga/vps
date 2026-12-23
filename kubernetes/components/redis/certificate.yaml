@@ -1,0 +1,27 @@
+---
+# What Redis answers with, and what its own probes call it with.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: redis
+  namespace: redis
+spec:
+  secretName: redis-tls
+  # The user of the probes in redis.conf.
+  commonName: redis.redis.svc
+  dnsNames:
+    - redis.redis.svc
+    - redis.redis.svc.cluster.local
+  usages:
+    - server auth
+    - client auth
+  duration: 24h
+  renewBefore: 8h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal
