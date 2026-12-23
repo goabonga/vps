@@ -1,6 +1,6 @@
 {
   "name": "vps-web",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Web page of the application.",
   "license": "MIT",
   "private": true,

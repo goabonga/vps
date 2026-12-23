@@ -3,7 +3,7 @@
 
 [project]
 name = "vps-ssr"
-version = "0.0.0"
+version = "0.1.0"
 description = "Server of the web app: renders its page and serves its assets."
 requires-python = ">=3.13"
 license = "MIT"
