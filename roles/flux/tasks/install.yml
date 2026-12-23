@@ -1,0 +1,66 @@
+---
+- name: Install Flux from a temporary directory
+  block:
+    - name: Create the directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .flux
+      register: flux_directory
+      changed_when: false
+
+    - name: Download Flux
+      ansible.builtin.get_url:
+        url: "{{ flux_url }}"
+        dest: "{{ flux_directory.path }}/flux.tar.gz"
+        checksum: sha256:{{ flux_checksum }}
+        owner: root
+        group: root
+        mode: "0600"
+        timeout: 60
+      changed_when: false
+
+    - name: Extract it
+      ansible.builtin.unarchive:
+        src: "{{ flux_directory.path }}/flux.tar.gz"
+        dest: "{{ flux_directory.path }}"
+        remote_src: true
+      changed_when: false
+
+    # The program has the files of its own release: nothing else is downloaded.
+    - name: Write the files of the installation
+      ansible.builtin.command:
+        argv:
+          - "{{ flux_directory.path }}/flux"
+          - install
+          - --export
+          - --version=v{{ flux_version }}
+          - --components={{ flux_components | join(',') }}
+      environment:
+        HOME: "{{ flux_directory.path }}"
+      register: flux_files
+      changed_when: false
+
+    - name: Apply them
+      ansible.builtin.command:
+        cmd: "{{ flux_kubectl }} apply --server-side --force-conflicts --filename -"
+        stdin: "{{ flux_files.stdout }}"
+      changed_when: true
+  always:
+    - name: Remove the directory
+      ansible.builtin.file:
+        path: "{{ flux_directory.path }}"
+        state: absent
+      changed_when: false
+      when: flux_directory.path is defined
+
+- name: Wait for Flux to run
+  ansible.builtin.command:
+    cmd: "{{ flux_kubectl }} --namespace flux-system rollout status deployment/{{ item }} --timeout=300s"
+  changed_when: false
+  loop: "{{ flux_components }}"
+
+# Only now: an installation that stopped halfway starts again at the next run.
+- name: Remember the installed release
+  ansible.builtin.command:
+    cmd: "{{ flux_kubectl }} annotate namespace flux-system {{ flux_mark }}={{ flux_version }} --overwrite"
+  changed_when: false

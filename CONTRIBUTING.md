@@ -78,6 +78,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   `playbooks/site.yml`).
 - `cilium`: the `cilium` role (`roles/cilium/`, its tests in `tests/cilium/` and its
   line in `playbooks/site.yml`).
+- `flux`: the `flux` role (`roles/flux/`, its tests in `tests/flux/` and its line in
+  `playbooks/site.yml`).
 
 ## Checking a change
 

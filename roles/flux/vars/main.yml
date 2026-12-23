@@ -1,0 +1,13 @@
+---
+# Internal: not meant to be overridden.
+flux_kubectl: /usr/local/bin/k3s kubectl
+flux_url: https://github.com/fluxcd/flux2/releases/download/v{{ flux_version }}/flux_{{ flux_version }}_linux_amd64.tar.gz
+
+# What reads the repository, applies its files, and installs the Helm charts they name.
+flux_components:
+  - source-controller
+  - kustomize-controller
+  - helm-controller
+
+# Written on the namespace once the installation is over.
+flux_mark: goabonga.vps/flux
