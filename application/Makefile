@@ -48,14 +48,17 @@ test: ## Run the unit and functional tests.
 .PHONY: format
 format: ## Format the sources.
 	$(UV) run --all-packages ruff format .
+	$(call npm-run,format)
 
 .PHONY: format-check
 format-check: ## Check the format of the sources.
 	$(UV) run --all-packages ruff format --check .
+	$(call npm-run,format-check)
 
 .PHONY: lint
 lint: ## Analyse the sources.
 	$(UV) run --all-packages ruff check .
+	$(call npm-run,lint)
 
 .PHONY: typecheck
 typecheck: ## Check the types of the sources and of the tests.
