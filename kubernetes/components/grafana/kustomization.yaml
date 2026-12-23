@@ -1,0 +1,22 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - certificate.yaml
+  - deployment.yaml
+  - policies.yaml
+# The name of a ConfigMap follows its content: a change of a file starts a new pod.
+configMapGenerator:
+  - name: grafana
+    files:
+      - grafana.ini
+      - datasources.yaml
+      - dashboards.yaml
+  - name: grafana-dashboards
+    files:
+      - dashboards/certificates.json
+      - dashboards/cluster.json
+      - dashboards/flux.json
+      - dashboards/logs.json
+      - dashboards/node.json
