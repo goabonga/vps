@@ -1,0 +1,28 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vps-ssr
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: vps
+    - name: gateway
+    - name: step-issuer
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/vps-ssr
+  prune: true
+  wait: true
+  postBuild:
+    substitute:
+      ssr_name: vps.test
+      # It leads to the first one.
+      ssr_redirected_name: www.vps.test
+      # Where the browser finds the api, which must accept the origin of the page
+      # (api_cors_origins, in vps-api.yaml).
+      ssr_api_url: https://api.vps.test
