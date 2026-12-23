@@ -32,6 +32,10 @@ install: ## Install the workspace in .venv, and the web app in web/node_modules.
 run-api: ## Serve the api on http://127.0.0.1:8000, with reload.
 	$(UV) run --all-packages uvicorn vps_api.main:app --reload --port 8000
 
+.PHONY: run-ssr
+run-ssr: build-web ## Serve the page on http://127.0.0.1:8001; API_URL is its api.
+	WEB_DIST=web/dist $(UV) run --all-packages uvicorn vps_ssr.main:app --reload --port 8001
+
 .PHONY: run-web
 run-web: ## Serve the web app on http://127.0.0.1:5173, with the api of run-api.
 	$(NPM) --prefix web run dev
