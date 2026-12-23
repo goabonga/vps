@@ -33,6 +33,10 @@
 # `kubernetes-<env>` is what runs in the cluster of an environment, bumped only once Flux
 # applied a release of `kubernetes` there.
 #
+# The `application/` directory has one component per service, its container image, and one
+# per Helm chart (`chart-<service>`). Only what is shipped counts: not the tests, nor
+# uv.lock, which the services share.
+#
 # Adding an environment: create inventories/<env>/ (hosts.yml and
 # group_vars/all/{main,ansible}.yml), copy the ansible-production component
 # below and create a `ansible/<env>` branch from `main`.
@@ -139,6 +143,43 @@ paths = ["kubernetes/environments/production/CHANGELOG.md"]
 changelog = "kubernetes/environments/production/CHANGELOG.md"
 post_bump = ["scripts/format-changelog.sh kubernetes/environments/production/CHANGELOG.md"]
 depends_on = ["kubernetes"]
+
+# --- api: the HTTP API of the application, a container image --------------
+[components.api]
+paths = [
+    "application/api/src/**",
+    "application/api/pyproject.toml",
+    "application/api/Dockerfile",
+]
+bump_files = [
+    { file = "application/api/pyproject.toml", key = "project.version" },
+    { file = "application/api/src/vps_api/__init__.py", key = 'regex:__version__\s*=\s*"([^"]+)"' },
+]
+changelog = "application/api/CHANGELOG.md"
+# uv.lock records the version of every package of the workspace.
+post_bump = ["uv lock --project application"]
+
+# A release of the api changes the image that its chart deploys, which releases the chart.
+[[components.api.mirrors]]
+file = "application/api/charts/vps-api/Chart.yaml"
+key = "appVersion"
+changelog_format = "Deploy the api image `{upstream_version}`"
+
+[[components.api.artifacts]]
+type = "docker"
+ref = "ghcr.io/goabonga/vps-api:{version}"
+
+# --- chart-api: the Helm chart of the api, an OCI artifact ---------------
+[components.chart-api]
+paths = ["application/api/charts/vps-api/**"]
+bump_files = [
+    { file = "application/api/charts/vps-api/Chart.yaml", key = "version" },
+]
+changelog = "application/api/charts/vps-api/CHANGELOG.md"
+
+[[components.chart-api.artifacts]]
+type = "helm"
+ref = "oci://ghcr.io/goabonga/charts/vps-api:{version}"
 
 # --- infra: the Terragrunt wiring and the state storage unit -------------
 [components.infra]
