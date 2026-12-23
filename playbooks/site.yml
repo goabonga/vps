@@ -10,3 +10,4 @@
     - goabonga.vps.openvpn
     - goabonga.vps.k3s
     - goabonga.vps.cilium
+    - goabonga.vps.flux
