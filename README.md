@@ -97,6 +97,7 @@ The repository follows the standard Ansible layout:
 ansible.cfg
 inventories/<env>/hosts.yml           # hosts of the environment
 inventories/<env>/group_vars/all/     # variables (main.yml, ansible.yml)
+inventories/signing-key.asc           # public key of the pipelines, that Flux trusts
 inventories/<env>/requirements.yml    # collection release pinned for the environment
 inventories/<env>/CHANGELOG.md        # what each deployment shipped
 playbooks/site.yml                    # entry point
@@ -154,6 +155,9 @@ from Conventional Commits (see `multicz.toml`):
   every push to `main`, tagged `collection-v<version>`;
 - `kubernetes` (what Flux applies in the clusters, `kubernetes/`) is released the same
   way, tagged `kubernetes-v<version>`;
+- `kubernetes-<env>` tracks the release of `kubernetes/` that runs in the cluster of an
+  environment, and is bumped only once Flux applied it, with the changelog of what was
+  deployed in `kubernetes/environments/<env>/CHANGELOG.md`;
 - `ansible-<env>` tracks what is applied on an environment
   (`inventories/<env>/`) and is bumped only after a successful apply. Its
   version is the `deployment_version` variable of
@@ -223,7 +227,7 @@ To see it on the development VM, once the collection is installed:
 scripts/ansible-check.sh development test /tmp/changes.json
 ```
 
-The Ansible and Terragrunt applies run one at a time, in a common queue: each
+The Ansible, Terragrunt and Kubernetes applies run one at a time, in a common queue: each
 pushes its release commit to `main`, which rejects the second of two at once.
 
 Use any merge method for the deploy pull request. GitHub recreates the
@@ -231,6 +235,39 @@ commits of a *rebase and merge* (unsigned, with new hashes), but the apply
 throws them away: `ansible/<env>` is always rebuilt from `main`, so both
 branches only hold the original signed commits, no duplicate, plus one
 signed release commit per deployment. Nothing needs re-signing.
+
+### What runs in the clusters
+
+Flux deploys `kubernetes/`, Ansible does not. The cluster of the VPS follows the branch
+`kubernetes/production`, which only holds deployed releases (the development VM follows
+`main`):
+
+1. once **release** succeeded on `main`, the **kubernetes-plan** workflow compares the last
+   `kubernetes-v*` tag with `kubernetes/<env>`: the objects that Flux applies in this
+   environment (`scripts/kubernetes-render.py`), not the files. When they differ, it opens
+   a tracking issue and a pull request into `kubernetes/<env>`, with the diff. A release
+   that changes nothing for the environment opens nothing, and goes with the next one;
+2. merging that pull request is the go signal: the **kubernetes-apply** workflow
+   (`kubernetes-<env>-apply` GitHub environment), once approved, moves `kubernetes/<env>`
+   to the signed commit of the release;
+3. it waits, for 15 minutes at most, until Flux runs exactly this release
+   (`scripts/kubernetes-wait.py`). The API of the cluster is not open to the Internet: it
+   reads it through ssh, on the host;
+4. it bumps `kubernetes-<env>` with a signed release commit on `main`, publishes the GitHub
+   release `kubernetes-<env>-v<version>` and closes the issue. `kubernetes/<env>` stays on
+   the deployed release.
+
+Between the merge and the approval nothing changes in the cluster: Flux refuses the commits
+that GitHub creates, which the key of the pipelines did not sign.
+
+When another release, with other objects, came before the approval, nothing is deployed: the
+merge is undone and a new pull request opens. When Flux fails, nothing is recorded:
+
+- after a passing problem, run the failed job again;
+- otherwise fix `kubernetes/` on `main`: the next release opens its own pull request.
+
+The branch is not moved back. A failed upgrade of Cilium goes back to the previous release
+by itself.
 
 ### One-time setup
 
@@ -271,9 +308,15 @@ signed release commit per deployment. Nothing needs re-signing.
   deployment shows up as a pending pull request:
   `git push origin "$(git rev-list --max-parents=0 main)":refs/heads/ansible/production`,
   and protect it so only the owner can trigger an apply.
+- Secrets `VPS_HOST`, `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`, with the same values, in the
+  `kubernetes-production-apply` environment.
+- Create the branch that Flux follows once, at a release:
+  `git push origin 'kubernetes-v0.1.0^{commit}:refs/heads/kubernetes/production'`. The
+  `production` inventory reads the versions of Cilium and Flux there, for a new cluster.
 - GitHub environments: `.github/environments/` holds one file per environment,
   with the branches allowed to use it (`ansible/*` for
-  `ansible-production-apply`, `main` for `ansible-production-plan`) and the users
+  `ansible-production-apply`, `kubernetes/*` for `kubernetes-production-apply`, `main` for
+  `ansible-production-plan`) and the users
   who must approve its jobs (the owner, for the applies). Create or update them
   (idempotent) with `gh`, before adding their secrets, which stay manual:
 
@@ -302,7 +345,7 @@ Only signed commits should reach `main`. The rulesets in
 `.github/rulesets/` protect `main` (pull request, the `lint`, `syntax`, `collection`, `roles`,
 `kubernetes`, `workflows`, `audit`, `infra-fmt`, `infra-test`, `infra-docs`, `multicz` and `signatures` checks, signed commits, no
 force push or deletion) and the
-`ansible/*` and `terragrunt/*` branches (pull request, signed commits, no force
+`ansible/*`, `terragrunt/*` and `kubernetes/*` branches (pull request, signed commits, no force
 push or deletion). Repository admins bypass them, so the pipelines can push
 releases with the personal access token.
 
