@@ -65,6 +65,7 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `web`: the web app (`application/web/`), which the image of the ssr embeds.
 - `ssr`: the server that renders the page of the web app (`application/ssr/`, without its
   chart).
+- `chart-ssr`: the Helm chart of the ssr (`application/ssr/charts/`).
 
 ### Infrastructure
 
