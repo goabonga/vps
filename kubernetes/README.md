@@ -27,6 +27,7 @@ CHANGELOG.md                            # written by multicz
 | `step-ca` | the internal authority: it signs the certificates that the services prove themselves with, for 24 hours at most |
 | `step-issuer-definitions` | the definitions of the issuers of step-issuer |
 | `step-issuer` | the issuer `internal`: it has step-ca sign the requests of cert-manager, for each namespace its own names |
+| `redis` | the queue of the worker of the application |
 
 ## From main to a cluster
 
@@ -169,6 +170,23 @@ certificaterequest` says why.
 An `Issuer` that a namespace makes for itself is not covered: a component that needs another
 issuer brings its policy.
 
+## The queue
+
+`redis.redis.svc:6379` only speaks TLS, and only to who shows a certificate of the internal
+authority. The common name of this certificate is the user of Redis: `run.vps.svc` for the
+worker. There is no password. Another name can do nothing, and the network only lets the pods
+of the worker in.
+
+- To let another service in, add its user to `config/redis.conf` and its pods to
+  `network.yaml`.
+- The worker cannot empty, stop or change Redis.
+- Each change is written on the volume every second. When its 64 MB are full, a new task is
+  refused with an error: none is dropped.
+- Redis only reads its certificate when it is told to: its liveness probe does so every 30
+  seconds. The connections that are open stay open.
+- The probes run in the container with the certificate of Redis itself. Nothing talks to
+  Redis without mutual TLS.
+
 ## Upgrading a component
 
 Change `tag` and `digest` (`commit` for a source in Git) together in its `source.yaml`:
@@ -180,6 +198,8 @@ the digest is what gets installed, and a test checks that it is the one of the t
   `release.yaml` too.
 - **step-issuer**: its image is in `step-issuer/release.yaml`, its definitions in
   `step-issuer-definitions/source.yaml`.
+- **Redis**: its image is in `release.yaml`. It restarts: the worker waits, then connects
+  again.
 - **Flux**: it upgrades itself. If it does not work anymore afterwards, put the previous
   version back here, then install it again with the role:
 
