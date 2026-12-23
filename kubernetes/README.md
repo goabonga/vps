@@ -37,6 +37,7 @@ CHANGELOG.md                            # written by multicz
 | `loki` | the logs of the cluster, kept for 14 days |
 | `alloy` | what collects the logs and the measures of the server and of every service |
 | `grafana` | the pages that show the measures and the logs |
+| `vps` | the namespace of the application, closed by default, whose routes may use the public gateway |
 
 ## From main to a cluster
 
