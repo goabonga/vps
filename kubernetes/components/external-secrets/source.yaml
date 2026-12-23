@@ -1,0 +1,17 @@
+---
+# The chart of External Secrets. The digest is what is installed, the tag tells which
+# release it is: change them together, and the image in release.yaml with them.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: external-secrets
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: oci://ghcr.io/external-secrets/charts/external-secrets
+  ref:
+    tag: 3.0.0
+    digest: sha256:5dd124b65ae97d5196aab684427b79ee55d513036839d7e44a940d95c3ef3f86
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
