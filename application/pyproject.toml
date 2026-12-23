@@ -15,3 +15,13 @@ package = false
 
 [tool.uv.workspace]
 members = ["api"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["api"]
+addopts = ["--import-mode=importlib"]
