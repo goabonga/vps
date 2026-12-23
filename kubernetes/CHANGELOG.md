@@ -2,6 +2,16 @@
 
 All notable changes to this component are documented here.
 
+## [0.4.0] - 2026-12-23
+
+### Added
+
+- **kubernetes**: add redis, the queue of the worker (`55eeb60`)
+- **development**: run redis (`cb0fc60`)
+- **kubernetes**: add the operator that runs PostgreSQL (`e1f9a0c`)
+- **kubernetes**: add PostgreSQL, opened by certificates only (`ec1c4d5`)
+- **development**: run postgresql (`98a5c59`)
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

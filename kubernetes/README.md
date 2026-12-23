@@ -1,5 +1,5 @@
 # kubernetes
-| version 0.3.0
+| version 0.4.0
 
 What runs in the k3s cluster of each environment. Flux reads this directory from Git,
 applies it, and undoes what somebody changes by hand in the cluster.
