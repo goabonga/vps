@@ -125,17 +125,17 @@ jobs:
             application=false
           fi
           echo "application=$application" | tee -a "$GITHUB_OUTPUT"
-          # A role is tested when it has a tests/<role>/test_<role>.py.
+          # A role, or a component of kubernetes/, is tested when it has a
+          # tests/<name>/test_<name>.py.
           found=0
           tested=()
           {
             echo "## discover-roles"
             echo
-            echo "| Role | Tests |"
+            echo "| Role or component | Tests |"
             echo "| --- | --- |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for dir in roles/*/; do
-            role=$(basename "$dir")
+          for role in $(printf '%s\n' roles/*/ kubernetes/components/*/ | xargs -n 1 basename | sort -u); do
             if [ ! -f "tests/${role}/test_${role}.py" ]; then
               echo "| \`${role}\` | none |" >> "$GITHUB_STEP_SUMMARY"
               continue
