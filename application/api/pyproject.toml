@@ -3,7 +3,7 @@
 
 [project]
 name = "vps-api"
-version = "0.0.0"
+version = "0.1.0"
 description = "HTTP API of the application."
 requires-python = ">=3.13"
 license = "MIT"

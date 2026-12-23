@@ -3,6 +3,6 @@ name: vps-api
 description: "HTTP API of the application."
 type: application
 # Version of the chart, bumped by multicz.
-version: 0.0.0
+version: 0.1.0
 # Version of the image the chart deploys, mirrored by multicz from the api.
-appVersion: "0.0.0"
+appVersion: "0.1.0"
