@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+UV ?= uv
+
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show the targets.
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Install the workspace and its development tools in .venv.
+	$(UV) sync --locked --all-packages
+
+.PHONY: run-api
+run-api: ## Serve the api on http://127.0.0.1:8000, with reload.
+	$(UV) run --all-packages uvicorn vps_api.main:app --reload --port 8000
