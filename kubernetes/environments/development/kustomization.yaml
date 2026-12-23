@@ -18,3 +18,4 @@ resources:
   - openbao.yaml
   - external-secrets.yaml
   - monitoring.yaml
+  - prometheus.yaml
