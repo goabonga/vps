@@ -105,6 +105,7 @@ jobs:
     outputs:
       roles: ${{ steps.list.outputs.roles }}
       kubernetes: ${{ steps.list.outputs.kubernetes }}
+      application: ${{ steps.list.outputs.application }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -119,6 +120,11 @@ jobs:
           set -euo pipefail
           selected=$(python3 scripts/changed-tests.py "$BASE_SHA")
           echo "kubernetes=$(jq 'index("kubernetes") != null' <<< "$selected")" | tee -a "$GITHUB_OUTPUT"
+          application=true
+          if [ -n "$BASE_SHA" ] && git diff --quiet "${BASE_SHA}...HEAD" -- application/ .github/workflows/ci.yml; then
+            application=false
+          fi
+          echo "application=$application" | tee -a "$GITHUB_OUTPUT"
           # A role is tested when it has a tests/<role>/test_<role>.py.
           found=0
           tested=()
@@ -223,6 +229,38 @@ jobs:
         env:
           JOB_STATUS: ${{ job.status }}
         run: scripts/summary.sh "kubernetes" "$JOB_STATUS" --file kubernetes.txt --tail 60
+
+  application:
+    name: application
+    # Every service of application/, its image and its chart. This job runs code that it
+    # downloads: it has no secret and publishes nothing.
+    needs: [discover-roles]
+    if: needs.discover-roles.outputs.application == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+          cache-dependency-glob: application/uv.lock
+      - name: Check and test the sources
+        shell: bash
+        run: |
+          make -C application install
+          make -C application format-check lint typecheck test 2>&1 | tee application.txt
+      - name: Check the charts
+        run: make -C application chart-lint
+      - name: Build and test the images
+        shell: bash
+        run: make -C application images test-images 2>&1 | tee -a application.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "application" "$JOB_STATUS" --file application.txt --tail 40
 
   workflows:
     name: workflows
