@@ -16,3 +16,7 @@ install: ## Install the workspace and its development tools in .venv.
 .PHONY: run-api
 run-api: ## Serve the api on http://127.0.0.1:8000, with reload.
 	$(UV) run --all-packages uvicorn vps_api.main:app --reload --port 8000
+
+.PHONY: test
+test: ## Run the unit and functional tests.
+	$(UV) run --all-packages pytest
