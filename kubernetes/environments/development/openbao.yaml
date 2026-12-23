@@ -1,0 +1,23 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: openbao
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: step-issuer
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/openbao
+  # Its data would go away with it.
+  prune: false
+  wait: true
+  postBuild:
+    substitute:
+      # One, once "scripts/openbao.py init development" made its key: without it, the pod waits.
+      openbao_replicas: "1"
