@@ -38,6 +38,7 @@ CHANGELOG.md                            # written by multicz
 | `alloy` | what collects the logs and the measures of the server and of every service |
 | `grafana` | the pages that show the measures and the logs |
 | `vps` | the namespace of the application, closed by default, whose routes may use the public gateway |
+| `vps-api` | the api of the application, behind the public gateway |
 
 ## From main to a cluster
 
@@ -74,9 +75,13 @@ To publish a service:
    refused.
 2. Add an `HTTPRoute` with its host names, and `parentRefs: [{name: public, namespace: gateway}]`.
 3. Let the gateway in: a `CiliumNetworkPolicy` that allows the entity `ingress`.
-4. For TLS up to the service, add a `BackendTLSPolicy` with its name and a ConfigMap of its
-   authority. Cilium 1.20 then checks the certificate of the service, but has none of its
-   own to show: a service that asks its callers for one must take this call apart.
+4. Add a `BackendTLSPolicy` with the name of the service, `<service>.<namespace>.svc`, and the
+   ConfigMap `internal-ca`. The gateway then calls it in TLS, and answers 503 when its
+   certificate has another name or another authority. `components/vps-api/route.yaml` is an
+   example.
+
+This call is not in mutual TLS: the gateway of Cilium 1.20 has no certificate to show. The
+network policy is what proves that the gateway calls: it must let nothing else in.
 
 The names of the certificate are the variable `gateway_names` of the environment.
 
@@ -441,6 +446,20 @@ which has the name `grafana.monitoring.svc` and comes from the internal authorit
 - Its own measures are off: anyone who reaches its port could read them without a login.
 - It sends nothing to the Internet and downloads nothing: its network policy only opens the two
   sources and the DNS.
+
+## The api
+
+`api.goabonga.com` in production, `api.vps.test` in development. The gateway is the only one
+that reaches it, in TLS: neither the other pods of its namespace nor the ones of another can.
+
+- `api_cors_origins`, in `environments/<env>/vps-api.yaml`, lists the pages that may call it
+  from a browser.
+- A ghostunnel sidecar holds its certificate, and serves a renewed one within a few minutes,
+  without a restart. The api itself only listens inside its pod.
+- Not in mutual TLS: the call of the gateway, as above, and the probes of the kubelet, which
+  read the state of the sidecar on a port that no service nor network policy opens.
+- To deploy a release, change the tag and the digest of its chart together in
+  `components/vps-api/source.yaml`: the chart deploys the image of the same release.
 
 ## Upgrading a component
 
