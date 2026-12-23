@@ -1,0 +1,25 @@
+---
+# What Grafana serves, and what it shows to Prometheus and Loki.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: grafana
+spec:
+  secretName: grafana-tls
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal
+  commonName: grafana.monitoring.svc
+  dnsNames:
+    - grafana.monitoring.svc
+    - grafana.monitoring.svc.cluster.local
+  usages:
+    - server auth
+    - client auth
+  duration: 24h
+  renewBefore: 8h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always

@@ -1,0 +1,185 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  labels: &labels
+    app.kubernetes.io/name: grafana
+spec:
+  replicas: 1
+  # What Grafana writes goes away with the pod: two of them would not share their sessions.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: *labels
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        runAsGroup: 472
+        fsGroup: 472
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # The password of the administrator lives as long as the pod, in its memory: no
+        # Secret holds it, and nothing prints it. The README tells how to read it.
+        - name: password
+          # The digest is what runs, the tag tells which release it is: change them together.
+          image: &grafana docker.io/grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+          command:
+            - sh
+            - -euc
+            - |
+              umask 077
+              for name in admin-password secret-key; do
+                head -c 32 /dev/urandom | base64 | tr -d '\n=' > "/run/secrets/grafana/$name"
+              done
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 16Mi
+          volumeMounts:
+            - name: password
+              mountPath: /run/secrets/grafana
+      containers:
+        - name: grafana
+          image: *grafana
+          command:
+            - grafana
+            - server
+            - --homepath=/usr/share/grafana
+            - --config=/etc/grafana/grafana.ini
+          securityContext: *locked
+          ports:
+            - name: https
+              containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: https
+              scheme: HTTPS
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: https
+              scheme: HTTPS
+            periodSeconds: 30
+            failureThreshold: 5
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: https
+              scheme: HTTPS
+            periodSeconds: 3
+            failureThreshold: 60
+          resources:
+            requests:
+              cpu: 50m
+              memory: 160Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: settings
+              mountPath: /etc/grafana/grafana.ini
+              subPath: grafana.ini
+            - name: settings
+              mountPath: /etc/grafana/provisioning/datasources/datasources.yaml
+              subPath: datasources.yaml
+            - name: settings
+              mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml
+              subPath: dashboards.yaml
+            - name: dashboards
+              mountPath: /etc/grafana/dashboards
+            - name: password
+              mountPath: /run/secrets/grafana
+              readOnly: true
+            - name: tls
+              mountPath: /run/tls
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/grafana
+            - name: tmp
+              mountPath: /tmp
+        # Grafana reads the certificate of a data source once, at its start. These two read
+        # it again when it is renewed, and check the name of the server. Only the containers
+        # of the pod reach them.
+        - name: prometheus
+          image: &ghostunnel docker.io/ghostunnel/ghostunnel:v1.12.0-distroless@sha256:ad682888ab92d159c569eab690c86fbe2bfd408c0e066532d92412f8a05269be
+          args:
+            - client
+            - --listen=127.0.0.1:9090
+            - --target=prometheus.monitoring.svc:9090
+            - &cert --cert=/run/tls/tls.crt
+            - &key --key=/run/tls/tls.key
+            - &cacert --cacert=/run/tls/ca.crt
+            - &reload --timed-reload=1m
+          securityContext: *locked
+          resources: &small
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 48Mi
+          volumeMounts: &tls
+            - name: tls
+              mountPath: /run/tls
+              readOnly: true
+        - name: loki
+          image: *ghostunnel
+          args:
+            - client
+            - --listen=127.0.0.1:3100
+            - --target=loki.monitoring.svc:3100
+            - *cert
+            - *key
+            - *cacert
+            - *reload
+          securityContext: *locked
+          resources: *small
+          volumeMounts: *tls
+      volumes:
+        - name: settings
+          configMap:
+            name: grafana
+        - name: dashboards
+          configMap:
+            name: grafana-dashboards
+        - name: password
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: tls
+          secret:
+            secretName: grafana-tls
+            defaultMode: 288 # 0440
+        - name: data
+          emptyDir:
+            sizeLimit: 512Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+spec:
+  selector:
+    app.kubernetes.io/name: grafana
+  ports:
+    - name: https
+      port: 3000
+      targetPort: https
