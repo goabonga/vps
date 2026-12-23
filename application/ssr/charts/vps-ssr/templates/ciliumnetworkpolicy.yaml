@@ -10,7 +10,7 @@ spec:
     matchLabels:
       {{- include "vps-ssr.selectorLabels" . | nindent 6 }}
   ingress:
-    {{- range .Values.ciliumNetworkPolicy.ingress }}
+    {{- range ternary (list (dict "fromEntities" (list "ingress"))) .Values.ciliumNetworkPolicy.ingress .Values.mtls.forGateway }}
     - {{ toYaml . | indent 6 | trim }}
       toPorts:
         - ports:
