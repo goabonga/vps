@@ -28,6 +28,8 @@ CHANGELOG.md                            # written by multicz
 | `step-issuer-definitions` | the definitions of the issuers of step-issuer |
 | `step-issuer` | the issuer `internal`: it has step-ca sign the requests of cert-manager, for each namespace its own names |
 | `redis` | the queue of the worker of the application |
+| `cloudnative-pg` | the operator that runs PostgreSQL, limited to the namespace `postgresql` |
+| `postgresql` | the database of the application, one instance |
 
 ## From main to a cluster
 
@@ -186,6 +188,31 @@ of the worker in.
   seconds. The connections that are open stay open.
 - The probes run in the container with the certificate of Redis itself. Nothing talks to
   Redis without mutual TLS.
+
+## The database
+
+`postgresql.postgresql.svc:5432` has one database, `vps`, whose owner is the role `vps`.
+
+- **Only TLS, only certificates.** A client gives a certificate of the internal authority.
+  PostgreSQL reads its common name, that `pg_ident` maps to the role: `api.vps.svc` and
+  `run.vps.svc`. A new client is added to `pg_ident` in `components/postgresql/cluster.yaml`, and
+  to the network policy in `policies.yaml`.
+- **No password opens it.** The operator still makes one for the owner, in the secret
+  `postgresql-app`: PostgreSQL refuses it. The superuser only works from inside of the pod:
+
+  ```sh
+  kubectl -n postgresql exec -it postgresql-1 -c postgres -- psql vps
+  ```
+
+- **Renewed certificates** are read without a restart. A connection that is open stays open.
+- **What has no mutual TLS:** the API server calls the webhook of the operator, which has a
+  certificate but asks for none, and the kubelet probes the pods. The operator reads the state
+  of the database over TLS, and both know the certificate of the other.
+- **There is no backup yet.** The data is on the disk of the server, and nowhere else. The
+  operator can send backups and the log of the changes to a bucket.
+
+The components `cloudnative-pg` and `postgresql` stay when their files go away. Deleting the
+`Cluster` object by hand deletes the data.
 
 ## Upgrading a component
 
