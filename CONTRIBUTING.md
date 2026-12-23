@@ -56,6 +56,10 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `kubernetes`: the `kubernetes/` directory, which Flux applies in the clusters, its plan and
   apply workflows and what they need to run, and the tests in `tests/kubernetes/`.
 
+### Application
+
+- `api`: the HTTP API (`application/api/`).
+
 ### Infrastructure
 
 - `infra`: the `infra/` directory: the Terragrunt wiring (`infra/ovh/`), the
