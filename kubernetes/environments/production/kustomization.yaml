@@ -22,3 +22,4 @@ resources:
   - loki.yaml
   - alloy.yaml
   - grafana.yaml
+  - vps.yaml
