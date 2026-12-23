@@ -30,6 +30,7 @@ CHANGELOG.md                            # written by multicz
 | `redis` | the queue of the worker of the application |
 | `cloudnative-pg` | the operator that runs PostgreSQL, limited to the namespace `postgresql` |
 | `postgresql` | the database of the application, one instance |
+| `openbao` | the secrets of the applications, each one read with the certificate of its application |
 
 ## From main to a cluster
 
@@ -171,6 +172,41 @@ certificaterequest` says why.
 
 An `Issuer` that a namespace makes for itself is not covered: a component that needs another
 issuer brings its policy.
+## OpenBao
+
+OpenBao answers only to a certificate of the internal authority, and gives a secret only to
+the application it belongs to: the certificate of `<service>.<namespace>.svc` reads
+`kv/<namespace>/<service>/*`, and nothing else. Its common name must be this name too.
+`components/openbao/config/applications` lists the applications: a change there gives or
+takes back the access, and restarts OpenBao for a few seconds.
+
+There is no root token, no password and no user interface. Its pod manages it with its own
+certificate: whoever may run a command in the namespace `openbao`, or issue a certificate
+there, has its rights.
+
+Once per environment, after its internal authority, make its keys on your computer:
+
+```sh
+export KUBECTL="ssh <host> sudo k3s kubectl"
+scripts/openbao.py init <env>   # then set openbao_replicas to "1" in the environment
+scripts/openbao.py init <env>   # again once OpenBao runs, for the recovery key
+```
+
+They are in `~/.local/share/goabonga-vps/openbao/<env>/`, not encrypted: keep a copy out of
+the server. `seal.key` unlocks OpenBao when it starts, and the cluster has it in a Secret.
+Without it, the data and its backups are lost. `recovery.key` gives a root token back to who
+lost access.
+
+To write a secret, which is asked for and never shown:
+
+```sh
+scripts/openbao.py put <namespace>/<service> <name>
+```
+
+A renewed certificate is used within 2 minutes, without a restart. One call has no
+certificate: the kubelet opens a connection to the port, to know that OpenBao is alive.
+Alloy reads the measures with its certificate, without any right on the secrets. The
+standard output has the audit log, with the values hashed: the kubelet limits its size.
 
 ## The queue
 
