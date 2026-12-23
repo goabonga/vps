@@ -1,0 +1,22 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: grafana
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: monitoring
+    - name: step-issuer
+    # Its sidecars stop when they do not find these two services.
+    - name: prometheus
+    - name: loki
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/grafana
+  prune: true
+  wait: true
