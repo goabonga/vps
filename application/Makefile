@@ -3,6 +3,10 @@
 
 UV ?= uv
 
+# The sources and the tests of each Python service.
+PYTHON := $(dir $(wildcard */pyproject.toml))
+PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON)))
+
 .DEFAULT_GOAL := help
 
 .PHONY: help
@@ -35,7 +39,7 @@ lint: ## Analyse the sources.
 
 .PHONY: typecheck
 typecheck: ## Check the types of the sources and of the tests.
-	@for folder in */src */tests; do \
+	@for folder in $(PYTHON_FOLDERS); do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
 
