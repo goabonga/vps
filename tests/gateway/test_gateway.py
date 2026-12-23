@@ -160,12 +160,15 @@ def test_http_goes_to_https_without_a_certificate(gateway):
 
 
 def test_the_name_is_proved_through_the_gateway(certified):
-    shown = certified.host.check_output(
-        f"openssl s_client -connect {certified.address}:443 -servername {NAME} < /dev/null 2>/dev/null"
-        " | openssl x509 -noout -issuer -ext subjectAltName"
-    )
-    assert "Pebble" in shown
-    assert f"DNS:{NAME}" in shown
+    def shown():
+        return certified.host.run(
+            f"openssl s_client -connect {certified.address}:443 -servername {NAME} < /dev/null 2>/dev/null"
+            " | openssl x509 -noout -issuer -ext subjectAltName"
+        ).stdout
+
+    # The gateway serves the certificate a little after it is ready.
+    assert eventually(lambda: "Pebble" in shown()), shown()
+    assert f"DNS:{NAME}" in shown()
     # Nothing of the challenge is left behind.
     assert eventually(lambda: not certified.cluster.get("-n gateway pods"))
     assert certified.call(f"http://{NAME}/") == f"301 https://{NAME}:443/"
