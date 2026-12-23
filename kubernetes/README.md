@@ -22,6 +22,7 @@ CHANGELOG.md                            # written by multicz
 | `gateway-api` | the standard definitions of the Gateway API, at the release that Cilium supports |
 | `cilium` | the network of the cluster, its network policies, its load balancers and its gateways |
 | `cert-manager` | certificates: cert-manager asks for them and renews them, trust-manager copies the authorities to trust into the namespaces |
+| `gateway` | the entrance from the Internet, at the address of the server, with its certificate |
 
 ## From main to a cluster
 
@@ -46,6 +47,23 @@ the roles installed, without a restart of Cilium, and the roles never change it 
 
 A component that the cluster cannot run without has `prune: false`: it stays in the
 cluster when its files are removed from here.
+
+## The public gateway
+
+The Gateway `public`, in the namespace `gateway`, listens on the ports 80 and 443 of the
+server. The port 80 only redirects to HTTPS, and answers the challenges of the authority.
+
+To publish a service:
+
+1. Give its namespace the label `public-gateway: allowed`. The routes of the other ones are
+   refused.
+2. Add an `HTTPRoute` with its host names, and `parentRefs: [{name: public, namespace: gateway}]`.
+3. Let the gateway in: a `CiliumNetworkPolicy` that allows the entity `ingress`.
+4. For TLS up to the service, add a `BackendTLSPolicy` with its name and a ConfigMap of its
+   authority. Cilium 1.20 then checks the certificate of the service, but has none of its
+   own to show: a service that asks its callers for one must take this call apart.
+
+The names of the certificate are the variable `gateway_names` of the environment.
 
 ## Upgrading a component
 
