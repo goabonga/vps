@@ -14,10 +14,11 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["api", "ssr"]
+members = ["api", "run", "ssr"]
 
 [dependency-groups]
 dev = [
+    "celery-types>=0.26.0",
     "httpx>=0.29.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
