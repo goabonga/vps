@@ -13,3 +13,5 @@ resources:
   - step-issuer-definitions.yaml
   - step-issuer.yaml
   - redis.yaml
+  - cloudnative-pg.yaml
+  - postgresql.yaml
