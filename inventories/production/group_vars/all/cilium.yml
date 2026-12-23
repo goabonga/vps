@@ -1,0 +1,7 @@
+---
+# The network of the cluster of the VPS. Its services are reached from the Internet
+# (ens3) and through the VPN. It was tried on the development VM first.
+cilium_enabled: true
+cilium_interfaces:
+  - ens3
+  - tun0
