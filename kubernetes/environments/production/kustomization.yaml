@@ -17,3 +17,4 @@ resources:
   - postgresql.yaml
   - openbao.yaml
   - external-secrets.yaml
+  - monitoring.yaml
