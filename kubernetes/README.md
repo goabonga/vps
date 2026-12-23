@@ -21,10 +21,12 @@ CHANGELOG.md                            # written by multicz
 | `flux` | Flux itself: the controllers that read Git and OCI repositories, apply files and install Helm charts |
 | `gateway-api` | the standard definitions of the Gateway API, at the release that Cilium supports |
 | `cilium` | the network of the cluster, its network policies, its load balancers and its gateways |
-| `cert-manager` | certificates: cert-manager asks for them and renews them, trust-manager copies the authorities to trust into the namespaces |
+| `cert-manager` | certificates: cert-manager asks for them and renews them, approver-policy refuses the ones that no policy allows, trust-manager copies the authorities to trust into the namespaces |
 | `gateway` | the entrance from the Internet, at the address of the server, with its certificate |
 | `letsencrypt` | the issuers of the certificates that browsers trust |
 | `step-ca` | the internal authority: it signs the certificates that the services prove themselves with, for 24 hours at most |
+| `step-issuer-definitions` | the definitions of the issuers of step-issuer |
+| `step-issuer` | the issuer `internal`: it has step-ca sign the requests of cert-manager, for each namespace its own names |
 
 ## From main to a cluster
 
@@ -95,9 +97,9 @@ KUBECTL="ssh <host> sudo k3s kubectl" scripts/step-ca.py init <env>
 ```
 
 It asks for a password for the root key, puts the Secrets of step-ca in the cluster, and
-prints two public settings: put `step_ca_root` in `environments/<env>/step-ca.yaml`. Until
-then step-ca does not start, and the deployment of an environment that lists it fails. Run
-again, the script changes nothing.
+prints two public settings: put `step_ca_root` in `environments/<env>/step-ca.yaml`, and both
+in `step-issuer.yaml`. Until then step-ca does not start, and the deployment of an environment
+that lists it fails. Run again, the script changes nothing.
 
 - **Back up** `~/.local/share/goabonga-vps/step-ca/<env>/` and its password. In a new
   cluster, `init` makes a new intermediate from this root, and nothing else has to trust
@@ -113,17 +115,71 @@ again, the script changes nothing.
 The common name of a certificate must be one of its DNS names, for both: Redis and PostgreSQL
 know their callers by it.
 
-No device reaches step-ca yet: only the namespace `cert-manager` does. step-ca does not ask
-its callers for a certificate, since they come to get one: they prove themselves as above.
+No device reaches step-ca yet: only step-issuer does. step-ca does not ask its callers for a
+certificate, since they come to get one: they prove themselves as above.
+
+### The certificate of a service
+
+The Flux Kustomization of the service has `step-issuer` in its `dependsOn`: the issuer then
+works, and the root is in the ConfigMap `internal-ca`, key `ca.crt`, of every namespace.
+
+```yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: <service>
+  namespace: <namespace>
+spec:
+  secretName: <service>-tls
+  duration: 24h
+  renewBefore: 8h
+  commonName: <service>.<namespace>.svc
+  dnsNames:
+    - <service>.<namespace>.svc
+    - <service>.<namespace>.svc.cluster.local
+  usages:
+    - server auth
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal
+```
+
+The secret holds `tls.crt`, `tls.key` and the root in `ca.crt`. The service must read them
+again when they change, every 16 hours. In a test, `run_components("<service>")` makes the
+authority when the service needs it: there is nothing to add.
+
+### Which certificates are signed
+
+cert-manager signs nothing by itself: approver-policy only approves what a
+`CertificateRequestPolicy` allows, and only for the requests that cert-manager writes. A
+request that a policy refuses is denied, one that no policy covers waits. `kubectl describe
+certificaterequest` says why.
+
+- `internal`: only `<service>.<namespace>.svc`, in the namespace that asks, and what the
+  example above has. A namespace cannot get the name of the service of another one.
+- `gateway`: the names of the public gateway, from the issuer of the environment.
+- `trust-manager-policy`: the certificate of trust-manager.
+
+An `Issuer` that a namespace makes for itself is not covered: a component that needs another
+issuer brings its policy.
 
 ## Upgrading a component
 
-Change `tag` and `digest` (`commit` for the Gateway API) together in its `source.yaml`:
+Change `tag` and `digest` (`commit` for a source in Git) together in its `source.yaml`:
 the digest is what gets installed, and a test checks that it is the one of the tag.
 
 - **Cilium**: one minor version at a time, with the release of the Gateway API that it
   supports. When an upgrade fails, Flux goes back to the previous release.
-- **cert-manager**, trust-manager: change the digests of the images in `release.yaml` too.
+- **cert-manager**, approver-policy, trust-manager: change the digests of the images in
+  `release.yaml` too.
+- **step-issuer**: its image is in `step-issuer/release.yaml`, its definitions in
+  `step-issuer-definitions/source.yaml`.
 - **Flux**: it upgrades itself. If it does not work anymore afterwards, put the previous
   version back here, then install it again with the role:
 
