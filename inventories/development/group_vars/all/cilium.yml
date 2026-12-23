@@ -1,0 +1,7 @@
+---
+# The network of the cluster of the development VM. Its services are reached from
+# outside and through the VPN.
+cilium_enabled: true
+cilium_interfaces:
+  - enp+
+  - tun0
