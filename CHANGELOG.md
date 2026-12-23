@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0] - 2026-12-23
+
+### Added
+
+- **cilium**: add role giving the cluster its network (`85a3f15`)
+- **cilium**: apply role in the site playbook (`74ab0b2`)
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

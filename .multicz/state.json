@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "git_head": "8f4bd50a8f6a8cd296d95aa0109f986b1e1aade8",
-  "git_head_short": "8f4bd50",
-  "timestamp": "2026-12-23T00:25:03Z",
+  "git_head": "af492b5bd5ee6c67941fc5690c5d6b34f035919b",
+  "git_head_short": "af492b5",
+  "timestamp": "2026-12-23T00:48:03Z",
   "components": {
     "collection": {
-      "version": "0.5.0",
-      "tag": "collection-v0.5.0",
+      "version": "0.6.0",
+      "tag": "collection-v0.6.0",
       "tag_sha": null
     }
   }
