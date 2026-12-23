@@ -5,11 +5,13 @@
 
 import copy
 import importlib.util
+import json
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMIT, OTHER = "a" * 40, "b" * 40
@@ -115,7 +117,11 @@ def test_the_objects_hold_the_settings_of_the_environment(render):
     for environment in ("development", "production"):
         objects = render(environment)
         assert "kubernetes/components/cilium" in objects
-        assert "${" not in "".join(objects.values())
+        for manifest in yaml.safe_load_all("---\n".join(objects.values())):
+            # Flux leaves the variables of such an object as they are: a script has its own.
+            annotations = manifest["metadata"].get("annotations", {})
+            if annotations.get("kustomize.toolkit.fluxcd.io/substitute") != "disabled":
+                assert "${" not in json.dumps(manifest)
     assert render("development") != render("production")
 
 
