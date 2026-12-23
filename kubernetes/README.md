@@ -36,6 +36,7 @@ CHANGELOG.md                            # written by multicz
 | `prometheus` | the measures and the alert rules, with kube-state-metrics for the state of Flux |
 | `loki` | the logs of the cluster, kept for 14 days |
 | `alloy` | what collects the logs and the measures of the server and of every service |
+| `grafana` | the pages that show the measures and the logs |
 
 ## From main to a cluster
 
@@ -409,6 +410,36 @@ Not in mutual TLS:
 - Flux (8080), Cilium (9962 to 9964), and cert-manager, approver-policy and trust-manager
   (9402): they serve their measures in clear, and cannot ask for a certificate;
 - its own port 12345, for the probes of the kubelet. No network policy opens it.
+
+## Grafana
+
+Everything comes from `components/grafana/`: the settings, the two sources and the
+dashboards of the node, the cluster, Flux, the certificates and the logs. **A change made in
+its pages is refused or lost**: export a dashboard, then add its file to `dashboards/` and to
+the `kustomization.yaml`.
+
+Nothing outside of the cluster reaches it yet. To open it, with the access to the cluster:
+
+```sh
+kubectl -n monitoring exec deployment/grafana -c grafana -- \
+  cat /run/secrets/grafana/admin-password; echo
+kubectl -n monitoring port-forward service/grafana 3000
+```
+
+Then log in as `admin` on <https://localhost:3000>. The browser warns about the certificate,
+which has the name `grafana.monitoring.svc` and comes from the internal authority.
+
+- The password is made when the pod starts and lives in its memory: no Secret holds it, and a
+  new pod has a new one. The sessions and the preferences go away with the pod too: there is
+  no volume.
+- Grafana reads the certificate of a source at its start only. Two ghostunnel sidecars
+  call Prometheus and Loki in its place, read a renewed certificate every minute, and check
+  the name of the server.
+- Not in mutual TLS: Grafana serves HTTPS and asks for the password, not for a certificate.
+  The kubelet calls `/api/health`, which needs no login.
+- Its own measures are off: anyone who reaches its port could read them without a login.
+- It sends nothing to the Internet and downloads nothing: its network policy only opens the two
+  sources and the DNS.
 
 ## Upgrading a component
 
