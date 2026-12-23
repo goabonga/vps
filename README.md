@@ -292,7 +292,7 @@ To add an environment:
 
 Only signed commits should reach `main`. The rulesets in
 `.github/rulesets/` protect `main` (pull request, the `lint`, `syntax`, `collection`, `roles`,
-`workflows`, `audit`, `infra-fmt`, `infra-test`, `infra-docs`, `multicz` and `signatures` checks, signed commits, no
+`kubernetes`, `workflows`, `audit`, `infra-fmt`, `infra-test`, `infra-docs`, `multicz` and `signatures` checks, signed commits, no
 force push or deletion) and the
 `ansible/*` and `terragrunt/*` branches (pull request, signed commits, no force
 push or deletion). Repository admins bypass them, so the pipelines can push
