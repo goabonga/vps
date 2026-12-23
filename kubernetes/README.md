@@ -39,6 +39,7 @@ CHANGELOG.md                            # written by multicz
 | `grafana` | the pages that show the measures and the logs |
 | `vps` | the namespace of the application, closed by default, whose routes may use the public gateway |
 | `vps-api` | the api of the application, behind the public gateway |
+| `vps-ssr` | the page of the application, behind the public gateway, and the server that renders it |
 
 ## From main to a cluster
 
@@ -460,6 +461,18 @@ that reaches it, in TLS: neither the other pods of its namespace nor the ones of
   read the state of the sidecar on a port that no service nor network policy opens.
 - To deploy a release, change the tag and the digest of its chart together in
   `components/vps-api/source.yaml`: the chart deploys the image of the same release.
+
+## The page
+
+`goabonga.com` in production, `vps.test` in development. `www.` in front of either only leads
+there: the page has one origin, the one that the api accepts. The ssr renders it, and the
+gateway is the only one that reaches the ssr, in TLS, as for the api.
+
+- `ssr_api_url`, in `environments/<env>/vps-ssr.yaml`, is where the browser finds the api. The
+  page can call nothing else, and `api_cors_origins`, in `vps-api.yaml`, must name its
+  address: without both, it shows the api as unavailable.
+- `ssr_name` and `ssr_redirected_name` must be in `gateway_names`, in `gateway.yaml`.
+- Its certificate, and what is not in mutual TLS, are as for the api.
 
 ## Upgrading a component
 
