@@ -2,6 +2,19 @@
 
 All notable changes to this component are documented here.
 
+## [0.6.0] - 2026-12-23
+
+### Added
+
+- **cilium**: install what the kubernetes directory describes (`61ef538`)
+- **flux**: install it once and leave its upgrades to Flux (`bbd08ee`)
+
+### Upstream: collection (v0.7.0 → v0.8.0)
+
+- feat(kubernetes): describe Flux and the network of the clusters (1719f73)
+- feat(cilium): install what the kubernetes directory describes (61ef538)
+- feat(flux): install it once and leave its upgrades to Flux (bbd08ee)
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
