@@ -6,3 +6,4 @@ resources:
   - flux.yaml
   - gateway-api.yaml
   - cilium.yaml
+  - cert-manager.yaml
