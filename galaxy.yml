@@ -15,24 +15,11 @@ tags:
   - vps
 dependencies:
   ansible.posix: ">=2.0.0"
-build_ignore:
-  - .ansible
-  - .dev
-  - .multicz
-  - .pytest_cache
-  - .github
-  - .gitignore
-  - .venv
-  - collections
-  - CONTRIBUTING.md
-  - SECURITY.md
-  - .python-version
-  - ansible.cfg
-  - infra
-  - inventories
-  - kubernetes
-  - multicz.toml
-  - pyproject.toml
-  - scripts
-  - tests
-  - uv.lock
+# Only what is listed here is in the collection: a new directory of the repository stays out.
+manifest:
+  omit_default_directives: true
+  directives:
+    - include README.md LICENSE CHANGELOG.md
+    - include meta/runtime.yml
+    - recursive-include playbooks *.yml
+    - recursive-include roles **
