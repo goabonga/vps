@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0] - 2026-12-23
+
+### Added
+
+- **k3s**: add role running a cluster of one node (`4bec2ff`)
+- **k3s**: apply role in the site playbook (`4ba51da`)
+
 ## [0.4.0] - 2026-12-22
 
 ### Added
