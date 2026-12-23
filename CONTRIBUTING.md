@@ -40,7 +40,7 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   what they need to run.
 - `github`: the GitHub repository settings and the ci workflow
   (`.github/rulesets/`, `.github/environments/`, branch protection, `ci.yml`,
-  `scripts/summary.sh`).
+  `scripts/summary.sh`, `scripts/changed-tests.py` and its tests in `tests/ci/`).
 
 ### Environments
 
@@ -109,6 +109,16 @@ live outside of the roles: the collection does not ship them.
 The ci finds them by itself, and runs each role on its own runner, a virtual
 machine that the tests may change. The `roles` check sums them up, so a role with
 tests needs no change in the workflow nor in the branch protection.
+
+A pull request only runs the tests that its files need: the ones of the changed role, and
+the ones that use it (the tests of `cilium` also run `k3s` and `firewall`).
+`scripts/changed-tests.py` reads this in the tests, so there is nothing to declare. A file
+it does not know, such as `uv.lock`, runs them all, and so does `main` before a release. To
+see what a branch runs:
+
+```sh
+scripts/changed-tests.py origin/main
+```
 
 The checkers of the ci (`actionlint`, `zizmor`, `pip-audit`) are the `ci` dependency
 group, locked in `uv.lock`. Run them with `uv run --only-group ci <tool>`, and update
