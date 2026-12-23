@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
-"""Tests of cert-manager and trust-manager, with an authority made here."""
+"""Tests of cert-manager, approver-policy and trust-manager, with an authority made here."""
 
 import json
 
@@ -18,14 +18,28 @@ apiVersion: v1
 kind: Namespace
 metadata: {name: certtest}
 ---
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata: {name: certtest-root}
+spec:
+  allowed: {isCA: true, commonName: {value: certtest}}
+  selector: {issuerRef: {kind: Issuer, name: root}, namespace: {matchNames: [certtest]}}
+---
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata: {name: certtest}
+spec:
+  allowed: {dnsNames: {values: [web.certtest.svc]}, usages: [server auth, client auth]}
+  selector: {issuerRef: {kind: Issuer, name: certtest}, namespace: {matchNames: [certtest]}}
+---
 apiVersion: cert-manager.io/v1
 kind: Issuer
-metadata: {name: root, namespace: cert-manager}
+metadata: {name: root, namespace: certtest}
 spec: {selfSigned: {}}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
-metadata: {name: certtest, namespace: cert-manager}
+metadata: {name: certtest, namespace: certtest}
 spec:
   isCA: true
   commonName: certtest
@@ -34,8 +48,8 @@ spec:
   issuerRef: {name: root}
 ---
 apiVersion: cert-manager.io/v1
-kind: ClusterIssuer
-metadata: {name: certtest}
+kind: Issuer
+metadata: {name: certtest, namespace: certtest}
 spec: {ca: {secretName: certtest}}
 ---
 apiVersion: trust.cert-manager.io/v1alpha1
@@ -53,7 +67,7 @@ spec:
   dnsNames: [web.certtest.svc]
   usages: [server auth, client auth]
   privateKey: {algorithm: ECDSA, rotationPolicy: Always}
-  issuerRef: {kind: ClusterIssuer, name: certtest}
+  issuerRef: {name: certtest}
 """
 
 
@@ -79,7 +93,13 @@ def certificate(running):
 def test_the_pods_have_only_what_they_need(running):
     pods = running.get("-n cert-manager pods")
     names = {pod["metadata"]["labels"]["app.kubernetes.io/name"] for pod in pods}
-    assert names == {"cert-manager", "webhook", "cainjector", "trust-manager"}
+    assert names == {
+        "cert-manager",
+        "webhook",
+        "cainjector",
+        "cert-manager-approver-policy",
+        "trust-manager",
+    }
     for container in (container for pod in pods for container in pod["spec"]["containers"]):
         assert "@sha256:" in container["image"]
         assert container["resources"]["limits"]["memory"]
@@ -123,7 +143,34 @@ def test_a_wrong_certificate_is_refused(running):
     assert "webhook.cert-manager.io" in result.stderr
 
 
-@pytest.mark.parametrize("service", ["cert-manager-webhook:443", "trust-manager:443", "cert-manager:9402"])
+def test_only_what_a_policy_allows_is_signed(running, certificate):
+    """The default approver is off: a request without a policy waits, and is never signed."""
+    wanted = AUTHORITY.split("---")[-1]
+    other = wanted.replace("web", "other")
+    free = wanted.replace("web", "free").replace("issuerRef: {name: certtest}", "issuerRef: {name: free}")
+    issuer = "apiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata: {name: free, namespace: certtest}\nspec: {selfSigned: {}}"
+    running.host.check_output(f"{KUBECTL} apply -f - <<'YAML'\n{issuer}\n---\n{free}\n---\n{other}\nYAML")
+
+    def conditions(name):
+        key = "cert-manager.io/certificate-name"
+        requests = running.get("-n certtest certificaterequests")
+        of_name = [r for r in requests if r["metadata"]["annotations"][key] == name]
+        return {c["type"]: c["status"] for r in of_name for c in r.get("status", {}).get("conditions", [])}
+
+    assert eventually(lambda: conditions("other").get("Denied") == "True"), conditions("other")
+    assert not {"Approved", "Denied"} & conditions("free").keys()
+    assert not running.kubectl("-n certtest get secret other-tls free-tls --ignore-not-found -o name")
+
+
+@pytest.mark.parametrize(
+    "service",
+    [
+        "cert-manager-webhook:443",
+        "cert-manager-approver-policy:443",
+        "trust-manager:443",
+        "cert-manager:9402",
+    ],
+)
 def test_the_other_pods_cannot_call_it(running, service):
     host, port = service.split(":")
     command = f"connect {host}.cert-manager.svc.cluster.local:{port} --timeout=3s"
