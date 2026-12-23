@@ -71,6 +71,10 @@ jobs:
     needs: [gate]
     if: needs.gate.outputs.signed == 'true'
     runs-on: ubuntu-24.04
+    outputs:
+      commit: ${{ steps.artifacts.outputs.commit }}
+      images: ${{ steps.artifacts.outputs.images }}
+      charts: ${{ steps.artifacts.outputs.charts }}
     steps:
       # Everything the pipelines create (commits, tags, releases, PRs,
       # issues) is authored with the GH_PAT personal access token, never
@@ -160,6 +164,26 @@ jobs:
           if [ "$GPG_AVAILABLE" = "true" ]; then SIGN_FLAG="--sign"; fi
           # shellcheck disable=SC2086
           uv run --no-sync multicz bump $ARGS --commit --tag --push $SIGN_FLAG --output json | tee bump-result.json
+      - name: List the images and the charts to publish
+        id: artifacts
+        if: steps.plan.outputs.has_bumps == 'true'
+        env:
+          ARGS: ${{ steps.plan.outputs.args }}
+        run: |
+          set -euo pipefail
+          # What multicz.toml declares for the released components: [{component, type, ref}].
+          uv run --no-sync multicz artifacts --all --output json > artifacts.json
+          list() {
+            jq -c --arg type "$1" --arg released "$ARGS " '
+              [to_entries[] | .key as $component
+               | select($released | contains("--component \($component) "))
+               | .value.artifacts[] | select(.type == $type) | {component: $component, ref: .ref}]' artifacts.json
+          }
+          {
+            echo "commit=$(jq -r '.git.commit' bump-result.json)"
+            echo "images=$(list docker)"
+            echo "charts=$(list helm)"
+          } | tee -a "$GITHUB_OUTPUT"
       - name: Create GitHub Releases
         # `bump` only tags and pushes. `--target` pins each release to the
         # release commit explicitly.
@@ -183,3 +207,89 @@ jobs:
             NOTE="Released: $(jq -r '[.git.tags[] | "`" + . + "`"] | join(", ")' bump-result.json)."
           fi
           scripts/summary.sh "release" "$JOB_STATUS" --note "$NOTE"
+
+  images:
+    name: images
+    # Builds what the next job publishes. A build runs code that it downloads: this job has
+    # no secret, and no right to publish.
+    needs: [release]
+    if: >-
+      !cancelled() && needs.release.outputs.images != '' &&
+      needs.release.outputs.images != '[]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.release.outputs.commit }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+      - name: Build and test the images
+        run: make -C application images test-images
+      - name: Save the released images
+        env:
+          IMAGES: ${{ needs.release.outputs.images }}
+        run: |
+          set -euo pipefail
+          jq -r '.[] | "\(.component) \(.ref)"' <<< "$IMAGES" | while read -r service ref; do
+            docker tag "vps-${service}:test" "$ref"
+          done
+          jq -r '.[].ref' <<< "$IMAGES" | xargs docker save --output images.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: images.tar
+          retention-days: 7
+
+  publish:
+    name: publish
+    # The only job that may write packages. It runs nothing of what it publishes.
+    needs: [release, images]
+    if: >-
+      !cancelled() && contains(fromJSON('["success", "skipped"]'), needs.images.result) &&
+      needs.release.outputs.charts != '' &&
+      (needs.release.outputs.images != '[]' || needs.release.outputs.charts != '[]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write # pushes the images and the charts to ghcr.io
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.release.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.images.result == 'success'
+        with:
+          name: images
+      - name: Publish the images, then the charts that deploy them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGES: ${{ needs.release.outputs.images }}
+          CHARTS: ${{ needs.release.outputs.charts }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          echo "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if [ "$IMAGES" != "[]" ]; then
+            docker load --input images.tar
+            jq -r '.[].ref' <<< "$IMAGES" | while read -r ref; do
+              docker push "$ref"
+              echo "$ref" >> published.txt
+            done
+          fi
+          # chart-<service> is in application/<service>/charts/<name>, and its reference is
+          # oci://<registry>/<name>:<version>.
+          jq -r '.[] | "\(.component) \(.ref)"' <<< "$CHARTS" | while read -r component ref; do
+            chart=${ref%:*}
+            name=${chart##*/}
+            helm package "application/${component#chart-}/charts/${name}" --destination charts
+            helm push "charts/${name}-${ref##*:}.tgz" "${chart%/*}"
+            echo "$ref" >> published.txt
+          done
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "publish" "$JOB_STATUS" --file published.txt
