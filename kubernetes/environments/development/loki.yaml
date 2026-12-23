@@ -1,0 +1,20 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: loki
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: monitoring
+    - name: step-issuer
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/loki
+  # Its volume holds the logs.
+  prune: false
+  wait: true
