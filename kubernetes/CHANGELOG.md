@@ -2,6 +2,20 @@
 
 All notable changes to this component are documented here.
 
+## [0.3.0] - 2026-12-23
+
+### Added
+
+- **kubernetes**: add step-ca, the internal authority (`51c4be2`)
+- **development**: run step-ca (`1bd5e27`)
+- **kubernetes**: sign only the certificates that a policy allows (`a336414`)
+- **kubernetes**: add step-issuer and the issuer internal (`379f933`)
+- **development**: run step-issuer (`159bc78`)
+
+### Fixed
+
+- **kubernetes**: let only step-issuer call step-ca (`a6584d2`)
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
