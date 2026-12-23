@@ -1,7 +1,15 @@
 ---
-# The network of the cluster of the VPS. Its services are reached from the Internet
-# (ens3) and through the VPN. It was tried on the development VM first.
+# The network of the cluster of the VPS. The role only installs it in a new cluster, from
+# the files that Flux applies.
 cilium_enabled: true
-cilium_interfaces:
-  - ens3
-  - tun0
+cilium_files: "{{ inventory_dir }}/../../kubernetes"
+cilium_url: "{{ (lookup('ansible.builtin.file', cilium_files ~ '/components/cilium/source.yaml') | from_yaml).spec.url }}"
+cilium_digest: "{{ (lookup('ansible.builtin.file', cilium_files ~ '/components/cilium/source.yaml') | from_yaml).spec.ref.digest }}"
+cilium_gateway_api_url: "{{ (lookup('ansible.builtin.file', cilium_files ~ '/components/gateway-api/source.yaml') | from_yaml).spec.url }}"
+cilium_gateway_api_commit: "{{ (lookup('ansible.builtin.file', cilium_files ~ '/components/gateway-api/source.yaml') | from_yaml).spec.ref.commit }}"
+cilium_devices: >-
+  {{ (lookup('ansible.builtin.file', cilium_files ~ '/environments/production/cilium.yaml')
+      | from_yaml).spec.postBuild.substitute.cilium_devices }}
+cilium_values: >-
+  {{ (lookup('ansible.builtin.file', cilium_files ~ '/components/cilium/release.yaml')
+      | replace('${cilium_devices}', cilium_devices) | from_yaml).spec['values'] }}

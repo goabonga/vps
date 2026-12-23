@@ -54,9 +54,9 @@ def flux(run_role, without_cluster):
 
 
 @pytest.fixture(scope="module")
-def cluster(run_role, without_cluster, flux):
+def cluster(run_role, without_cluster, cilium_files, flux):
     assert not run_role("k3s", {"k3s_enabled": True}).failed
-    assert not run_role("cilium", {"cilium_enabled": True, "cilium_interfaces": []}).failed
+    assert not run_role("cilium", {"cilium_enabled": True, **cilium_files}).failed
     run = flux()
     assert not run.failed
     assert run.changed == 1
