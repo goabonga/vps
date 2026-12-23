@@ -40,6 +40,7 @@ CHANGELOG.md                            # written by multicz
 | `vps` | the namespace of the application, closed by default, whose routes may use the public gateway |
 | `vps-api` | the api of the application, behind the public gateway |
 | `vps-ssr` | the page of the application, behind the public gateway, and the server that renders it |
+| `vps-run` | the worker of the application, which takes its tasks from the queue |
 
 ## From main to a cluster
 
@@ -473,6 +474,21 @@ gateway is the only one that reaches the ssr, in TLS, as for the api.
   address: without both, it shows the api as unavailable.
 - `ssr_name` and `ssr_redirected_name` must be in `gateway_names`, in `gateway.yaml`.
 - Its certificate, and what is not in mutual TLS, are as for the api.
+
+## The worker
+
+It takes its tasks from Redis, and puts their results there. Nothing calls it: it listens on no
+port. It only reaches the DNS of the cluster and Redis, not the database nor the Internet: a
+task that needs more adds it to `ciliumNetworkPolicy.egress` in `components/vps-run/release.yaml`,
+which replaces the rule of Redis too.
+
+- It shows the certificate of `run.vps.svc` to Redis, and checks the one of Redis. A renewed
+  certificate is used at the next connection, without a restart. A connection that is open
+  stays open.
+- While Redis is away, it is not ready but is not restarted: it connects again by itself.
+- Not in mutual TLS: only the DNS. The probes of the kubelet run a command in its container.
+- To deploy a release, change the tag and the digest of its chart together in
+  `components/vps-run/source.yaml`: the chart deploys the image of the same release.
 
 ## Upgrading a component
 
