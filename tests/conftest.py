@@ -75,6 +75,12 @@ systemctl kill --signal=KILL kubepods.slice 2>/dev/null
 pkill -KILL -f '/var/lib/rancher/k3s/data/[^/]*/bin/[c]ontainerd-shim'
 sleep 1
 awk '$2 ~ "^/(run/k3s|run/netns/cni-|var/lib/kubelet)" {print $2}' /proc/mounts | sort -r | xargs -r umount -l
+# What Cilium leaves: its interfaces, its programs in the kernel and its rules.
+ip -o link | grep -oE '(cilium_[a-z]+|lxc[0-9a-z_]+)@?' | tr -d @ | sort -u | xargs -r -n 1 ip link del 2>/dev/null
+rm -rf /sys/fs/bpf/cilium /sys/fs/bpf/tc /run/cilium/state /etc/sysctl.d/99-zzz-override_cilium.conf
+for family in iptables ip6tables; do
+  if $family-save | grep -q CILIUM; then $family-save | grep -v CILIUM | $family-restore; fi
+done
 rm -rf /run/k3s /run/netns/cni-*
 true
 """
