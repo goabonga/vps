@@ -1,5 +1,5 @@
 ---
-# step-ca calls nobody, and only cert-manager calls it. The probes of the kubelet come from
+# step-ca calls nobody, and only step-issuer calls it. The probes of the kubelet come from
 # the node, which Cilium always lets in.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -16,5 +16,8 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: cert-manager
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: step-issuer
       ports:
         - port: https
