@@ -58,7 +58,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 
 ### Application
 
-- `api`: the HTTP API (`application/api/`).
+- `api`: the HTTP API (`application/api/`, without its chart).
+- `chart-api`: the Helm chart of the api (`application/api/charts/`).
 
 ### Infrastructure
 
