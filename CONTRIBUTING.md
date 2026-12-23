@@ -53,8 +53,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 
 ### Cluster
 
-- `kubernetes`: the `kubernetes/` directory, which Flux applies in the clusters, and its
-  tests in `tests/kubernetes/`.
+- `kubernetes`: the `kubernetes/` directory, which Flux applies in the clusters, its plan and
+  apply workflows and what they need to run, and the tests in `tests/kubernetes/`.
 
 ### Infrastructure
 
