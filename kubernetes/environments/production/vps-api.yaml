@@ -1,0 +1,25 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vps-api
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: vps
+    - name: gateway
+    - name: step-issuer
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/vps-api
+  prune: true
+  wait: true
+  postBuild:
+    substitute:
+      api_name: api.goabonga.com
+      # The pages that may call it.
+      api_cors_origins: '["https://goabonga.com"]'
