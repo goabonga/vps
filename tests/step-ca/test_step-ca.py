@@ -34,7 +34,7 @@ def client(namespace, password=False):
         ],
     }
     root = {"name": "root", "configMap": {"name": "test-root"}}
-    labels = {"app": "client"}
+    labels = {"app": "client", "app.kubernetes.io/name": "step-issuer"}
     return {
         "apiVersion": "v1",
         "kind": "Pod",
@@ -158,7 +158,7 @@ def test_refuses_a_longer_certificate(authority):
     assert authority.ask("api.vps.svc", extra="--not-after 48h").rc != 0
 
 
-def test_only_cert_manager_reaches_it(authority):
+def test_only_step_issuer_reaches_it(authority):
     assert "ok" in authority.run(HEALTH).stdout
     assert authority.run(HEALTH, namespace="default").rc != 0
 
