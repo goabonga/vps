@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 import testinfra
 import yaml
+from authority import Authority
 from cluster import follow, install
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -172,12 +173,18 @@ def cluster(run_role, without_cluster, cilium_files, flux_files):
 
 
 @pytest.fixture(scope="module")
-def run_components(cluster, run_role, flux_files):
+def internal_authority(shell, tmp_path_factory):
+    """The authority of the cluster, made by the first run_components() that needs step-ca."""
+    return Authority(tmp_path_factory.mktemp("authority"), shell)
+
+
+@pytest.fixture(scope="module")
+def run_components(cluster, run_role, flux_files, internal_authority):
     """Applies components of kubernetes/, and what they need, in the cluster.
 
     with run_components("cilium", settings={"cilium": {"cilium_devices": "[eth0]"}}) as repository:
     """
-    return partial(follow, cluster, run_role, flux_files)
+    return partial(follow, cluster, run_role, flux_files, internal_authority)
 
 
 @pytest.fixture(scope="session")

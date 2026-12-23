@@ -70,6 +70,8 @@ def suites(root):
         for call in re.findall(r"run_components\(([^)]*)\)", text):
             uses |= needs(root, ["flux", "gateway-api", "cilium", *re.findall(r"""["']([\w-]+)["']""", call)])
             uses |= {"k3s", "cilium", "flux", "cluster.py", "served.py"}
+        if "component/step-ca" in uses:
+            uses |= {"authority.py", "scripts/step-ca.py"}
     return found
 
 
