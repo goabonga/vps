@@ -43,6 +43,7 @@ build-web: ## Build the web app in web/dist.
 .PHONY: test
 test: ## Run the unit and functional tests.
 	$(UV) run --all-packages pytest
+	$(call npm-run,test)
 
 .PHONY: format
 format: ## Format the sources.
