@@ -51,6 +51,10 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `development`: `inventories/development/` and the script creating its
   local VM.
 
+### Cluster
+
+- `kubernetes`: the `kubernetes/` directory, which Flux applies in the clusters.
+
 ### Infrastructure
 
 - `infra`: the `infra/` directory: the Terragrunt wiring (`infra/ovh/`), the

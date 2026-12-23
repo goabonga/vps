@@ -30,6 +30,7 @@ build_ignore:
   - ansible.cfg
   - infra
   - inventories
+  - kubernetes
   - multicz.toml
   - pyproject.toml
   - scripts

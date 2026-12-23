@@ -1,0 +1,8 @@
+---
+# What runs in the cluster of this environment, one file each.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - flux.yaml
+  - gateway-api.yaml
+  - cilium.yaml
