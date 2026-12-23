@@ -30,6 +30,8 @@
 #
 # The `kubernetes/` directory (what Flux applies in the clusters) is a library with a
 # version of its own, `kubernetes`, released on every push to `main` too.
+# `kubernetes-<env>` is what runs in the cluster of an environment, bumped only once Flux
+# applied a release of `kubernetes` there.
 #
 # Adding an environment: create inventories/<env>/ (hosts.yml and
 # group_vars/all/{main,ansible}.yml), copy the ansible-production component
@@ -122,10 +124,21 @@ depends_on = ["collection"]
 # --- kubernetes: what Flux applies in the clusters, a library too --------
 [components.kubernetes]
 paths = ["kubernetes/**"]
+# Written when a release is deployed: not part of a release.
+exclude_paths = ["kubernetes/environments/production/CHANGELOG.md"]
 bump_files = [
     { file = "kubernetes/README.md", key = "regex:\\| version (\\S+)" },
 ]
 changelog = "kubernetes/CHANGELOG.md"
+
+# --- kubernetes-production: what runs in the cluster, not a library ------
+# Bumped only once Flux applied a release, never by the generic release. Its files belong
+# to `kubernetes`, which it deploys: only the changelog is its own.
+[components.kubernetes-production]
+paths = ["kubernetes/environments/production/CHANGELOG.md"]
+changelog = "kubernetes/environments/production/CHANGELOG.md"
+post_bump = ["scripts/format-changelog.sh kubernetes/environments/production/CHANGELOG.md"]
+depends_on = ["kubernetes"]
 
 # --- infra: the Terragrunt wiring and the state storage unit -------------
 [components.infra]
