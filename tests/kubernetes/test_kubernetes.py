@@ -5,7 +5,10 @@
 
 import json
 import os
+import re
 import subprocess
+import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -16,11 +19,12 @@ from served import GIT, WORK
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / "kubernetes"
 ENVIRONMENTS = sorted(path.name for path in (DIRECTORY / "environments").iterdir())
-MANIFEST = "application/vnd.oci.image.manifest.v1+json"
-
-
-def spec(path):
-    return yaml.safe_load((DIRECTORY / path).read_text())["spec"]
+MANIFESTS = "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json"
+SOURCES = [
+    source
+    for path in sorted(DIRECTORY.glob("components/*/source.yaml"))
+    for source in yaml.safe_load_all(path.read_text())
+]
 
 
 def test_every_environment_applies_all_its_files():
@@ -30,29 +34,39 @@ def test_every_environment_applies_all_its_files():
         assert sorted(listed) == sorted(path.name for path in directory.glob("*.yaml") if path.name != "kustomization.yaml")
 
 
-@pytest.mark.parametrize("name", ["cilium", "flux"])
-def test_the_digest_is_the_one_of_the_tag(name):
-    """Only the digest is installed: a tag changed alone would change nothing."""
-    source = spec(f"components/{name}/source.yaml")
-    ref = source["ref"]
-    registry, repository = source["url"].removeprefix("oci://").split("/", 1)
-    headers = {"Accept": MANIFEST}
-    if name == "flux":
-        url = f"https://{registry}/token?scope=repository:{repository}:pull"
-        with urllib.request.urlopen(url, timeout=30) as answer:
-            headers["Authorization"] = f"Bearer {json.load(answer)['token']}"
-    request = urllib.request.Request(f"https://{registry}/v2/{repository}/manifests/{ref['tag']}", headers=headers)
-    with urllib.request.urlopen(request, timeout=30) as answer:
-        assert answer.headers["Docker-Content-Digest"] == ref["digest"]
+def digest(url, tag):
+    """The digest that a registry has for a tag, asked without an account."""
+    registry, repository = url.removeprefix("oci://").split("/", 1)
+    registry = {"docker.io": "registry-1.docker.io"}.get(registry, registry)
+    address = f"https://{registry}/v2/{repository}/manifests/{tag}"
+    headers = {"Accept": MANIFESTS}
+    try:
+        answer = urllib.request.urlopen(urllib.request.Request(address, headers=headers), timeout=30)
+    except urllib.error.HTTPError as error:
+        if error.code != 401:
+            raise
+        asked = dict(re.findall(r'(\w+)="([^"]*)"', error.headers["WWW-Authenticate"]))
+        query = urllib.parse.urlencode({"service": asked.get("service", ""), "scope": f"repository:{repository}:pull"})
+        with urllib.request.urlopen(f"{asked['realm']}?{query}", timeout=30) as token:
+            headers["Authorization"] = f"Bearer {json.load(token)['token']}"
+        answer = urllib.request.urlopen(urllib.request.Request(address, headers=headers), timeout=30)
+    with answer:
+        return answer.headers["Docker-Content-Digest"]
 
 
-def test_the_commit_is_the_one_of_the_tag():
-    source = spec("components/gateway-api/source.yaml")
-    tag = f"refs/tags/{source['ref']['tag']}"
-    command = ["git", "ls-remote", source["url"], tag, f"{tag}^{{}}"]
+@pytest.mark.parametrize("source", SOURCES, ids=lambda source: source["metadata"]["name"])
+def test_what_is_installed_is_what_the_tag_says(source):
+    """Only the digest, or the commit, is installed: a tag changed alone would change nothing."""
+    url, ref = source["spec"]["url"], source["spec"]["ref"]
+    if source["kind"] == "OCIRepository":
+        assert digest(url, ref["tag"]) == ref["digest"]
+        return
+    assert source["kind"] == "GitRepository", "a source of this kind has no digest"
+    tag = f"refs/tags/{ref['tag']}"
+    command = ["git", "ls-remote", url, tag, f"{tag}^{{}}"]
     found = subprocess.run(command, capture_output=True, text=True, check=True, timeout=60).stdout
     # The last line is the commit, also when the tag is an object of its own.
-    assert found.splitlines()[-1].split()[0] == source["ref"]["commit"]
+    assert found.splitlines()[-1].split()[0] == ref["commit"]
 
 
 @pytest.fixture(scope="module")
