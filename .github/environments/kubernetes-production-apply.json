@@ -1,0 +1,10 @@
+{
+  "name": "kubernetes-production-apply",
+  "branches": [
+    "kubernetes/*"
+  ],
+  "reviewers": [
+    "goabonga"
+  ],
+  "prevent_self_review": false
+}
