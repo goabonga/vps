@@ -8,42 +8,69 @@
       register: flux_directory
       changed_when: false
 
-    - name: Download Flux
+    # The registry gives a token to anybody.
+    - name: Ask for the right to read the files
+      ansible.builtin.uri:
+        url: "{{ flux_token_url }}"
+        timeout: 60
+      register: flux_token
+      changed_when: false
+
+    - name: Download their description
       ansible.builtin.get_url:
-        url: "{{ flux_url }}"
-        dest: "{{ flux_directory.path }}/flux.tar.gz"
-        checksum: sha256:{{ flux_checksum }}
+        url: "{{ flux_registry }}/manifests/{{ flux_digest }}"
+        headers:
+          Accept: application/vnd.oci.image.manifest.v1+json
+          Authorization: Bearer {{ flux_token.json.token }}
+        unredirected_headers: [Authorization]
+        dest: "{{ flux_directory.path }}/manifest.json"
+        checksum: "{{ flux_digest }}"
         owner: root
         group: root
         mode: "0600"
         timeout: 60
       changed_when: false
 
-    - name: Extract it
+    - name: Read it
+      ansible.builtin.slurp:
+        src: "{{ flux_directory.path }}/manifest.json"
+      register: flux_manifest
+
+    - name: Download the files
+      ansible.builtin.get_url:
+        url: "{{ flux_registry }}/blobs/{{ flux_layer }}"
+        headers:
+          Authorization: Bearer {{ flux_token.json.token }}
+        unredirected_headers: [Authorization]
+        dest: "{{ flux_directory.path }}/flux.tar.gz"
+        checksum: "{{ flux_layer }}"
+        owner: root
+        group: root
+        mode: "0600"
+        timeout: 60
+      changed_when: false
+      vars:
+        flux_layer: "{{ (flux_manifest.content | b64decode | from_json).layers[0].digest }}"
+
+    - name: Extract them
       ansible.builtin.unarchive:
         src: "{{ flux_directory.path }}/flux.tar.gz"
         dest: "{{ flux_directory.path }}"
         remote_src: true
       changed_when: false
 
-    # The program has the files of its own release: nothing else is downloaded.
-    - name: Write the files of the installation
-      ansible.builtin.command:
-        argv:
-          - "{{ flux_directory.path }}/flux"
-          - install
-          - --export
-          - --version=v{{ flux_version }}
-          - --components={{ flux_components | join(',') }}
-      environment:
-        HOME: "{{ flux_directory.path }}"
-      register: flux_files
+    - name: Write how to change them
+      ansible.builtin.copy:
+        content: "{{ {'resources': ['gotk-components.yaml'], 'patches': flux_patches} | to_nice_yaml }}"
+        dest: "{{ flux_directory.path }}/kustomization.yaml"
+        owner: root
+        group: root
+        mode: "0600"
       changed_when: false
 
     - name: Apply them
       ansible.builtin.command:
-        cmd: "{{ flux_kubectl }} apply --server-side --force-conflicts --filename -"
-        stdin: "{{ flux_files.stdout }}"
+        cmd: "{{ flux_kubectl }} apply --server-side --force-conflicts --kustomize {{ flux_directory.path }}"
       changed_when: true
   always:
     - name: Remove the directory
@@ -58,9 +85,3 @@
     cmd: "{{ flux_kubectl }} --namespace flux-system rollout status deployment/{{ item }} --timeout=300s"
   changed_when: false
   loop: "{{ flux_components }}"
-
-# Only now: an installation that stopped halfway starts again at the next run.
-- name: Remember the installed release
-  ansible.builtin.command:
-    cmd: "{{ flux_kubectl }} annotate namespace flux-system {{ flux_mark }}={{ flux_version }} --overwrite"
-  changed_when: false

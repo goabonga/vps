@@ -6,34 +6,38 @@
     - name: Check the variables
       ansible.builtin.include_tasks: validate.yml
 
-    - name: Look for the release that the cluster runs
+    - name: Look for Flux in the cluster
       ansible.builtin.command:
         argv:
           - /bin/sh
           - -c
-          - "{{ flux_kubectl }} get namespace flux-system --ignore-not-found --output json"
-      register: flux_namespace
+          - "{{ flux_kubectl }} --namespace flux-system get deployments --output name"
+      register: flux_found
       changed_when: false
       check_mode: false
       # In check mode, the cluster may not be there yet.
-      failed_when: flux_namespace.rc != 0 and not ansible_check_mode
+      failed_when: flux_found.rc != 0 and not ansible_check_mode
 
-    - name: Compare it with the wanted one
+    # Once it is there, Flux upgrades itself: its release is not looked at.
+    - name: Compare it with what must run
       ansible.builtin.set_fact:
-        flux_missing: "{{ (flux_namespace.stdout | default('{}', true) | from_json).metadata.annotations[flux_mark] | default('') != flux_version }}"
+        flux_wanted: >-
+          {{ flux_repair | bool or
+             flux_components | map('regex_replace', '^', 'deployment.apps/')
+             | difference(flux_found.stdout_lines) | length > 0 }}
 
     - name: Show that Flux would be installed
       ansible.builtin.debug:
-        msg: The cluster does not run Flux {{ flux_version }}.
+        msg: Flux would be installed.
       changed_when: true
       when:
-        - flux_missing
+        - flux_wanted | bool
         - ansible_check_mode
 
     - name: Install Flux
       ansible.builtin.include_tasks: install.yml
       when:
-        - flux_missing
+        - flux_wanted | bool
         - not ansible_check_mode
 
     - name: Follow the repository

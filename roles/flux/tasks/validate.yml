@@ -1,11 +1,13 @@
 ---
 # Everything is checked before the cluster is touched.
-- name: Check the release
+- name: Check what to install
   ansible.builtin.assert:
     that:
-      - flux_version is match('^[0-9]+[.][0-9]+[.][0-9]+\\Z')
-      - flux_checksum is match('^[0-9a-f]{64}\\Z')
-    fail_msg: flux_version must look like 1.2.3, and flux_checksum be the SHA-256 of its archive.
+      - flux_url is match('^oci://[A-Za-z0-9.:-]+/[A-Za-z0-9._/-]+\\Z')
+      - flux_digest is match('^sha256:[0-9a-f]{64}\\Z')
+    fail_msg: >-
+      flux_url must be the address of the files of Flux, such as oci://..., and
+      flux_digest must be the digest of the files of Flux, such as sha256:...
     quiet: true
 
 - name: Check the repository

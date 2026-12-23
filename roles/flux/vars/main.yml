@@ -1,13 +1,13 @@
 ---
 # Internal: not meant to be overridden.
 flux_kubectl: /usr/local/bin/k3s kubectl
-flux_url: https://github.com/fluxcd/flux2/releases/download/v{{ flux_version }}/flux_{{ flux_version }}_linux_amd64.tar.gz
+# Where the registry serves over HTTPS what flux_url names, and gives the right to read it.
+flux_registry: "{{ flux_url | regex_replace('^oci://([^/]+)/', 'https://\\1/v2/') }}"
+flux_token_url: "{{ flux_url | regex_replace('^oci://([^/]+)/(.+)$', 'https://\\1/token?scope=repository:\\2:pull') }}"
 
-# What reads the repository, applies its files, and installs the Helm charts they name.
+# What must run for Flux to work: it reads the repository, applies its files, and installs
+# the Helm charts they name.
 flux_components:
   - source-controller
   - kustomize-controller
   - helm-controller
-
-# Written on the namespace once the installation is over.
-flux_mark: goabonga.vps/flux

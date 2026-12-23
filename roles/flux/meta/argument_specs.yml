@@ -3,8 +3,9 @@ argument_specs:
   main:
     short_description: Run Flux in the k3s cluster of the host
     description:
-      - Installs the given release of Flux in the cluster that the C(k3s) role runs, and
-        updates it when the release changes.
+      - Installs Flux in the cluster that the C(k3s) role runs. It is installed once. When
+        the cluster has Flux already, the role leaves its release alone, so that Flux can
+        upgrade itself.
       - Flux then applies the files of one directory of a Git repository, and removes from
         the cluster what is removed from them. It only reads the repository, which must
         be public, so it needs no credentials.
@@ -18,16 +19,29 @@ argument_specs:
         description:
           - Whether the role runs Flux.
           - Setting it back to false leaves Flux in place.
-      flux_version:
+      flux_url:
         type: str
-        default: 2.10.2
+        default: ""
         description:
-          - The release of Flux.
-      flux_checksum:
+          - The address of the files of Flux, such as C(oci://ghcr.io/fluxcd/flux-manifests).
+            The registry must give a token to anybody, as C(ghcr.io) does. Required.
+      flux_digest:
         type: str
-        default: bb8d4e122bbd22224ecbbd519e0ef65d74e2468410f4293ad56926d1db769544
+        default: ""
         description:
-          - The SHA-256 of the C(linux_amd64) archive of this release.
+          - The files to install, as their digest, such as C(sha256:...). Required.
+      flux_patches:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - The Kustomize patches to apply to these files.
+      flux_repair:
+        type: bool
+        default: false
+        description:
+          - Installs these files again, over a Flux that does not work anymore. Meant for
+            one run, on the command line.
       flux_repository:
         type: str
         default: ""

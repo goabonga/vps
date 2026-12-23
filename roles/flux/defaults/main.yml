@@ -3,10 +3,16 @@
 # cluster untouched.
 flux_enabled: false
 
-# The release of Flux and the SHA-256 of its "linux_amd64" archive, both from the page of
-# the release: https://github.com/fluxcd/flux2/releases. Change them together.
-flux_version: 2.10.2
-flux_checksum: bb8d4e122bbd22224ecbbd519e0ef65d74e2468410f4293ad56926d1db769544
+# What to install in a cluster that does not have Flux: the address of its files, such as
+# oci://ghcr.io/fluxcd/flux-manifests, their digest, such as sha256:..., and the Kustomize
+# patches to apply to them.
+flux_url: ""
+flux_digest: ""
+flux_patches: []
+
+# Installs these files again over a Flux that does not work anymore. Only for one run, on
+# the command line: -e flux_repair=true
+flux_repair: false
 
 # The public repository and the directory that describe what the cluster runs. Without a
 # repository, Flux runs and applies nothing.

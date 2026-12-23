@@ -137,6 +137,16 @@ def cilium_files():
 
 
 @pytest.fixture(scope="session")
+def flux_files():
+    """The options that make the flux role install what kubernetes/ describes."""
+    return {
+        "flux_url": component("flux/source.yaml")["url"],
+        "flux_digest": component("flux/source.yaml")["ref"]["digest"],
+        "flux_patches": component("flux/release.yaml")["patches"],
+    }
+
+
+@pytest.fixture(scope="session")
 def collection():
     """Installs the collection of the working tree."""
     subprocess.run([ROOT / "scripts" / "install-collection.sh", "local"], cwd=ROOT, check=True)
