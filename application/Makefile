@@ -48,3 +48,27 @@ chart-lint: ## Check the charts and what they render.
 		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true || exit 1; \
 		$(HELM) template test $$chart --set ciliumNetworkPolicy.enabled=true > /dev/null || exit 1; \
 	done
+
+DOCKER ?= docker
+
+.PHONY: images
+images: ## Build the image of each service, vps-<service>:test.
+	@for file in */Dockerfile; do \
+		$(DOCKER) build --file $$file --tag vps-$$(dirname $$file):test . || exit 1; \
+	done
+
+# Run as in the cluster: without any right, and unable to write in the image.
+.PHONY: test-images
+test-images: ## Run the functional tests of each service against its image.
+	@for file in */Dockerfile; do \
+		service=$$(dirname $$file); \
+		id=$$($(DOCKER) run --detach --read-only --cap-drop ALL --publish 127.0.0.1::8000 vps-$$service:test) || exit 1; \
+		url=http://$$($(DOCKER) port $$id 8000/tcp); \
+		curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors $$url && \
+			env "$$(echo $$service | tr a-z A-Z)_BASE_URL=$$url" \
+			$(UV) run --all-packages pytest $$service/tests/functional; \
+		status=$$?; \
+		if [ $$status -ne 0 ]; then $(DOCKER) logs $$id; fi; \
+		$(DOCKER) rm --force $$id > /dev/null; \
+		if [ $$status -ne 0 ]; then exit $$status; fi; \
+	done
