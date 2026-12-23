@@ -12,4 +12,7 @@ ssr/Dockerfile
 web/tests/
 web/node_modules/
 web/dist/
+!run/
+run/tests/
+run/Dockerfile
 **/__pycache__/
