@@ -23,6 +23,7 @@ CHANGELOG.md                            # written by multicz
 | `cilium` | the network of the cluster, its network policies, its load balancers and its gateways |
 | `cert-manager` | certificates: cert-manager asks for them and renews them, trust-manager copies the authorities to trust into the namespaces |
 | `gateway` | the entrance from the Internet, at the address of the server, with its certificate |
+| `letsencrypt` | the issuers of the certificates that browsers trust |
 
 ## From main to a cluster
 
@@ -64,6 +65,22 @@ To publish a service:
    own to show: a service that asks its callers for one must take this call apart.
 
 The names of the certificate are the variable `gateway_names` of the environment.
+
+### Let's Encrypt
+
+Let's Encrypt checks each name by asking a page on the port 80. It needs no access to the DNS
+provider: the owner only creates the records, once, and they must all point at the server.
+
+- Until then, the certificate waits and HTTPS does not answer. The rest of the deployment goes
+  on. cert-manager asks for the page itself first, and does not ask Let's Encrypt to check a
+  name before this works: a missing record does not use up its limits.
+- To try with its test service, which has higher limits, set `gateway_issuer` to
+  `letsencrypt-staging`. Browsers refuse its certificates.
+- The accounts have no email address. Let's Encrypt sends no warning before a certificate
+  expires.
+
+In development, no name is public: the certificate is self-signed. `tests/gateway` runs the
+same steps as production with Pebble, the test server of Let's Encrypt.
 
 ## Upgrading a component
 
