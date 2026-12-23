@@ -72,6 +72,9 @@ typecheck: ## Check the types of the sources and of the tests.
 	$(call npm-run,typecheck)
 
 HELM ?= helm
+# A service that the gateway calls. Without one of these values, a chart must refuse to render.
+GATEWAY := --set mtls.enabled=true --set mtls.secretName=test --set mtls.forGateway=true \
+	--set ciliumNetworkPolicy.enabled=true
 
 .PHONY: chart-lint
 chart-lint: ## Check the charts and what they render.
@@ -82,6 +85,15 @@ chart-lint: ## Check the charts and what they render.
 		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true \
 			--set mtls.enabled=true --set mtls.secretName=test \
 			--set "mtls.allowedDnsNames={client.test.svc}" || exit 1; \
+		if grep -q '^  forGateway:' $$chart/values.yaml; then \
+			$(HELM) lint --strict --quiet $$chart $(GATEWAY) || exit 1; \
+			for refused in "mtls.forGateway=false" "ciliumNetworkPolicy.enabled=false" \
+				"mtls.enabled=false" "mtls.allowedDnsNames={client.test.svc}"; do \
+				if $(HELM) template test $$chart $(GATEWAY) --set "$$refused" > /dev/null 2>&1; then \
+					echo "$$chart: $$refused must be refused"; exit 1; \
+				fi; \
+			done; \
+		fi; \
 	done
 
 DOCKER ?= docker
