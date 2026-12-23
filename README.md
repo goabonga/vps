@@ -189,7 +189,7 @@ Deployment follows a plan, pull request, apply flow:
    the released `main`;
 2. if the dry run reports changes, or if `main` differs from
    `ansible/<env>` on the deployed paths, a tracking issue and a pull
-   request from `plan/ansible-<env>` (the last non-release commit of `main`) into
+   request from `plan/ansible-<env>` (one commit, with the files of `main`) into
    `ansible/<env>` are opened (both assigned to
    the `DEPLOY_ASSIGNEE` user). The issue only lists what is pending (check
    mode and commits not deployed yet); the pull request starts with a
