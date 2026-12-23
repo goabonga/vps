@@ -18,6 +18,28 @@ service:
   type: ClusterIP
   port: 8000
 
+# Mutual TLS: a ghostunnel sidecar serves the port of the service in HTTPS, and only accepts the
+# clients whose certificate has one of the given DNS names. The api then listens on 127.0.0.1
+# only.
+mtls:
+  enabled: false
+  # A secret with tls.crt, tls.key and ca.crt, the authority of the clients. A renewed
+  # certificate is read again every minute.
+  secretName: ""
+  allowedDnsNames: []
+  image:
+    repository: docker.io/ghostunnel/ghostunnel
+    # The digest is what runs, the tag tells which release it is: change them together.
+    tag: v1.12.0-distroless
+    digest: sha256:ad682888ab92d159c569eab690c86fbe2bfd408c0e066532d92412f8a05269be
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
+
 # A CiliumNetworkPolicy for the pods (it needs the Cilium CNI). Once
 # enabled, only the traffic listed here is allowed, beside the DNS of the
 # cluster.
