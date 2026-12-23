@@ -12,6 +12,8 @@ license-files = ["LICENSE"]
 authors = [{ name = "Chris", email = "goabonga@pm.me" }]
 dependencies = [
     "ansible-core>=2.18",
+    # ansible-galaxy needs it to build a collection from the manifest of galaxy.yml.
+    "distlib>=0.4",
 ]
 
 [dependency-groups]
