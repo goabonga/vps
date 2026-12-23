@@ -31,6 +31,8 @@ jobs:
       - name: ansible-lint
         shell: bash
         run: uv run --no-sync ansible-lint 2>&1 | tee ansible-lint.txt
+      - name: Test what the ci chooses to run
+        run: uv run --no-sync pytest tests/ci -q
       - name: Summary
         if: always()
         env:
