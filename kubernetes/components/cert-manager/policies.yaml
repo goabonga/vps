@@ -39,6 +39,7 @@ spec:
         operator: In
         values:
           - webhook
+          - cert-manager-approver-policy
           - trust-manager
   ingress:
     - fromEntities:

@@ -19,6 +19,8 @@ spec:
       enabled: true
       # Removing the definitions would remove every certificate with them.
       keep: true
+    # It would approve any request: approver-policy only approves what a policy allows.
+    disableAutoApproval: true
     global:
       leaderElection:
         namespace: cert-manager
@@ -70,6 +72,42 @@ spec:
         limits:
           memory: 96Mi
 ---
+# Approves the requests that a CertificateRequestPolicy allows, and no other one. Each
+# component brings the policy of its certificates.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: approver-policy
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  dependsOn:
+    - name: cert-manager
+  chartRef:
+    kind: OCIRepository
+    name: approver-policy
+  releaseName: approver-policy
+  targetNamespace: cert-manager
+  storageNamespace: cert-manager
+  values:
+    crds:
+      enabled: true
+      keep: true
+    image:
+      tag: v0.29.0
+      digest: sha256:b516dba9e41d8e29957fa8f16479fb109741f7d3f418ef6aa2b47221dfdd5ef3
+    app:
+      # The issuers that it may approve requests for.
+      approveSignerNames:
+        - issuers.cert-manager.io/*
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+---
 # Copies the certificates of the authorities to trust into the namespaces. Its sources are
 # in the namespace cert-manager.
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -81,7 +119,7 @@ spec:
   interval: 1h
   timeout: 5m
   dependsOn:
-    - name: cert-manager
+    - name: approver-policy
   chartRef:
     kind: OCIRepository
     name: trust-manager
@@ -92,6 +130,12 @@ spec:
     crds:
       enabled: true
       keep: true
+    app:
+      webhook:
+        tls:
+          # The policy of its own certificate.
+          approverPolicy:
+            enabled: true
     # Only the authorities that are named: not the ones that browsers trust.
     defaultPackage:
       enabled: false

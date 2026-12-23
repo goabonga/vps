@@ -1,5 +1,5 @@
 ---
-# The charts of cert-manager and trust-manager. The digest is what is installed, the tag
+# The charts of cert-manager, approver-policy and trust-manager. The digest is what is installed, the tag
 # tells which release it is: change them together, and the images in release.yaml with them.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
@@ -12,6 +12,21 @@ spec:
   ref:
     tag: v1.22.0
     digest: sha256:dbc23aaa355e78f3c7e0d4d0fdeb677935bcd5d999b02675d05ee57a7c134016
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: approver-policy
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: oci://quay.io/jetstack/charts/cert-manager-approver-policy
+  ref:
+    tag: v0.29.0
+    digest: sha256:cae8441d605c6df06d7bb65538b82c0c47f032a1c594239ae31dc8932d4de832
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
