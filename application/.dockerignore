@@ -1,0 +1,8 @@
+# Everything is ignored but what the images are built from.
+*
+!pyproject.toml
+!uv.lock
+!api/
+api/tests/
+api/Dockerfile
+**/__pycache__/
