@@ -9,3 +9,4 @@
     - goabonga.vps.firewall
     - goabonga.vps.openvpn
     - goabonga.vps.k3s
+    - goabonga.vps.cilium
