@@ -48,8 +48,8 @@ none by default.
 Its image has no shell and no package manager, and does not run as root:
 
 ```sh
-docker build --file api/Dockerfile --tag vps-api .
-docker run --rm --read-only --publish 127.0.0.1:8000:8000 vps-api
+make images        # builds vps-api:test
+make test-images   # runs the functional tests against it
 ```
 
 Its chart, `api/charts/vps-api`, deploys the image of its `appVersion`. With
@@ -60,3 +60,6 @@ namespace, and only reaches the DNS of the cluster.
 
 multicz gives each service and each chart its own version, tag and changelog: `api-v*` and
 `chart-api-v*`. A release of the api also releases its chart, which deploys it.
+
+The `release` workflow then publishes what `multicz.toml` declares for them: the image on
+`ghcr.io/goabonga/vps-api`, and the chart on `oci://ghcr.io/goabonga/charts/vps-api`.
