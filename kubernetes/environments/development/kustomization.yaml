@@ -16,3 +16,4 @@ resources:
   - cloudnative-pg.yaml
   - postgresql.yaml
   - openbao.yaml
+  - external-secrets.yaml
