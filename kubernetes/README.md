@@ -35,6 +35,7 @@ CHANGELOG.md                            # written by multicz
 | `monitoring` | the namespace of what measures the server and keeps its logs, closed by default |
 | `prometheus` | the measures and the alert rules, with kube-state-metrics for the state of Flux |
 | `loki` | the logs of the cluster, kept for 14 days |
+| `alloy` | what collects the logs and the measures of the server and of every service |
 
 ## From main to a cluster
 
@@ -358,6 +359,56 @@ kubectl -n monitoring exec prometheus-0 -- promtool query instant \
   of the sidecar on a port that no service nor network policy opens.
 - To upgrade it, change the tag and the digest of its image together. Change the format of its
   data by a new entry in `schema_config`, never by editing one that has data.
+
+## Alloy
+
+One Alloy collects everything, and sends the logs to Loki and the measures to Prometheus with
+the certificate of `alloy.monitoring.svc`. It reads a renewed certificate without a restart,
+and tells nothing to its vendor.
+
+It runs without root nor any privilege. What it can read:
+
+| What | How | Why |
+| --- | --- | --- |
+| `/var/log/journal` of the server, read-only | a volume, with the group `adm` | the logs of the system and of k3s |
+| the logs of every pod | the API of Kubernetes | their files can only be read by root |
+| the list of the pods and of the services | the API of Kubernetes | to find what to collect |
+| the measures of the kubelet and of the containers | the kubelet, port 10250 | memory, processor and network of each container |
+| the processor, the memory and the disk of the server | `/proc` and `/sys` of its own container | they show the whole server |
+
+Ubuntu makes `/var/log/journal` when it is installed, and only then keeps its journal on the
+disk. If a server does not have it, Kubernetes makes it empty, and the logs of the system
+arrive once the server has restarted: `ls /var/log/journal` must show a directory.
+
+**It can read the logs of every pod**: a service must never write a secret in its logs.
+
+To have the measures of a service collected, every 60 seconds:
+
+1. Serve them in mutual TLS, and accept the name `alloy.monitoring.svc`.
+2. Let the pods `app.kubernetes.io/name: alloy` of the namespace `monitoring` in, in its
+   network policy.
+3. Annotate its Service with `prometheus.io/scrape: "true"` and `prometheus.io/scheme: https`.
+   `prometheus.io/port` and `prometheus.io/path` are only needed when they are not the port of
+   the Service and `/metrics`.
+
+`components/alloy/files/config.alloy` only keeps the series that a dashboard or an alert can
+use. A measure of the server, of Kubernetes, of Flux, of cert-manager, of Cilium, of Loki or
+of Prometheus that is missing must be added to its list there.
+
+step-ca is not measured: it can only serve its measures in clear, and they only count the
+certificates that it signs or refuses. cert-manager tells which certificate is not ready, and
+approver-policy which requests it denies.
+
+Nothing is lost while Loki or Prometheus is away: the logs wait in their files, the measures on
+the volume of Alloy, for about two hours. The last lines that Alloy read can be lost when it
+stops while Loki is away too.
+
+Not in mutual TLS:
+
+- the API of Kubernetes and the kubelet: Alloy checks their certificate and shows a token;
+- Flux (8080), Cilium (9962 to 9964), and cert-manager, approver-policy and trust-manager
+  (9402): they serve their measures in clear, and cannot ask for a certificate;
+- its own port 12345, for the probes of the kubelet. No network policy opens it.
 
 ## Upgrading a component
 
