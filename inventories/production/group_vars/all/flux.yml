@@ -1,3 +1,8 @@
 ---
-# Flux runs in the cluster of the VPS. It does not follow a repository yet.
+# Flux runs in the cluster of the VPS. It does not follow a repository yet. The role
+# installs it in a new cluster, from the files that Flux applies.
 flux_enabled: true
+flux_files: "{{ inventory_dir }}/../../kubernetes/components/flux"
+flux_url: "{{ (lookup('ansible.builtin.file', flux_files ~ '/source.yaml') | from_yaml).spec.url }}"
+flux_digest: "{{ (lookup('ansible.builtin.file', flux_files ~ '/source.yaml') | from_yaml).spec.ref.digest }}"
+flux_patches: "{{ (lookup('ansible.builtin.file', flux_files ~ '/release.yaml') | from_yaml).spec.patches }}"

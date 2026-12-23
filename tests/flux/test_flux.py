@@ -46,9 +46,9 @@ class Cluster:
 
 
 @pytest.fixture(scope="module")
-def flux(run_role, without_cluster):
+def flux(run_role, without_cluster, flux_files):
     def run(check=False, **options):
-        return run_role("flux", {"flux_enabled": True, **options}, check=check)
+        return run_role("flux", {"flux_enabled": True, **flux_files, **options}, check=check)
 
     return run
 
@@ -102,7 +102,8 @@ def test_does_nothing_unless_enabled(flux):
 @pytest.mark.parametrize(
     ("options", "message"),
     [
-        ({"flux_version": "latest"}, "flux_version must look like"),
+        ({"flux_url": "https://ghcr.io/fluxcd"}, "flux_url must be the address"),
+        ({"flux_digest": "latest"}, "flux_digest must be the digest"),
         ({"flux_repository": "https://user:password@example.com/a"}, "without credentials"),
         ({"flux_repository": "https://example.com/a", "flux_path": "../a"}, "flux_path a directory"),
         ({"flux_repository": "https://example.com/a", "flux_path": "a"}, "must hold the public PGP keys"),
@@ -115,7 +116,7 @@ def test_does_nothing_unless_enabled(flux):
             "must hold the public PGP keys",
         ),
     ],
-    ids=["version", "credentials", "path", "no key", "private key"],
+    ids=["address", "digest", "credentials", "path", "no key", "private key"],
 )
 def test_refuses_an_invalid_variable(flux, options, message):
     run = flux(**options)
@@ -145,12 +146,27 @@ def test_runs_only_what_is_needed(cluster, flux):
     assert cluster.host.run("ls -d /tmp/*.flux /root/.ansible/tmp/*.flux").stdout == ""
 
 
-def test_an_interrupted_installation_starts_again(cluster, flux):
-    cluster.kubectl("annotate namespace flux-system goabonga.vps/flux-")
+def test_installs_what_is_missing(cluster, flux):
     cluster.kubectl(f"{NAMESPACE} delete deployment helm-controller")
     assert flux(check=True).changed == 1
     assert not flux().failed
     assert cluster.run(f"{NAMESPACE} get deployment helm-controller").rc == 0
+
+
+def test_leaves_the_installed_release_alone_unless_asked_to_repair(cluster, flux):
+    """Flux upgrades itself: the role must not put an older release back."""
+    image = "jsonpath='{.spec.template.spec.containers[0].image}'"
+    read = f"{NAMESPACE} get deployment helm-controller -o {image}"
+    wanted = cluster.kubectl(read)
+    broken = "example.invalid/flux:none"
+    cluster.kubectl(f"{NAMESPACE} set image deployment/helm-controller manager={broken}")
+    run = flux()
+    assert not run.failed
+    assert run.changed == 0
+    assert broken in cluster.kubectl(read)
+    assert flux(check=True, flux_repair=True).changed == 1
+    assert not flux(flux_repair=True).failed
+    assert cluster.kubectl(read) == wanted
 
 
 def test_applies_the_directory_and_follows_its_changes(cluster, repository, followed):
