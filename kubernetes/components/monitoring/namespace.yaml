@@ -1,0 +1,9 @@
+---
+# What measures the server and the cluster, and keeps their logs: each program is a
+# component of its own.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
