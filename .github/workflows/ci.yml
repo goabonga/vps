@@ -102,14 +102,23 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       roles: ${{ steps.list.outputs.roles }}
+      kubernetes: ${{ steps.list.outputs.kubernetes }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: 0
       - id: list
         shell: bash
+        env:
+          # Empty on main, where every test runs before a release.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          set -euo pipefail
+          selected=$(python3 scripts/changed-tests.py "$BASE_SHA")
+          echo "kubernetes=$(jq 'index("kubernetes") != null' <<< "$selected")" | tee -a "$GITHUB_OUTPUT"
           # A role is tested when it has a tests/<role>/test_<role>.py.
+          found=0
           tested=()
           {
             echo "## discover-roles"
@@ -119,22 +128,28 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           for dir in roles/*/; do
             role=$(basename "$dir")
-            if [ -f "tests/${role}/test_${role}.py" ]; then
+            if [ ! -f "tests/${role}/test_${role}.py" ]; then
+              echo "| \`${role}\` | none |" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            found=1
+            if jq -e --arg role "$role" 'index($role) != null' <<< "$selected" > /dev/null; then
               tested+=("$role")
               echo "| \`${role}\` | \`tests/${role}/\` |" >> "$GITHUB_STEP_SUMMARY"
             else
-              echo "| \`${role}\` | none |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| \`${role}\` | not needed: nothing it uses changed |" >> "$GITHUB_STEP_SUMMARY"
             fi
           done
-          if [ "${#tested[@]}" -eq 0 ]; then
+          if [ "$found" -eq 0 ]; then
             echo "::error::no role has tests"
             exit 1
           fi
-          echo "roles=$(printf '%s\n' "${tested[@]}" | jq -R . | jq -sc .)" | tee -a "$GITHUB_OUTPUT"
+          echo "roles=$(jq -cn '$ARGS.positional' --args "${tested[@]}")" | tee -a "$GITHUB_OUTPUT"
 
   role:
     name: role (${{ matrix.role }})
     needs: [discover-roles]
+    if: needs.discover-roles.outputs.roles != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -175,13 +190,19 @@ jobs:
         env:
           DISCOVERED: ${{ needs.discover-roles.result }}
           TESTED: ${{ needs.role.result }}
+          ROLES: ${{ needs.discover-roles.outputs.roles }}
         run: |
-          echo "discover-roles: ${DISCOVERED}, role: ${TESTED}" | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$DISCOVERED" = "success" ] && [ "$TESTED" = "success" ]
+          echo "discover-roles: ${DISCOVERED}, role: ${TESTED}, to test: ${ROLES}" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$DISCOVERED" = "success" ] || exit 1
+          if [ "$ROLES" = "[]" ]; then exit 0; fi
+          [ "$TESTED" = "success" ]
 
   kubernetes:
     name: kubernetes
-    # Flux applies kubernetes/ to a cluster that this runner really runs.
+    # Flux applies kubernetes/ to a cluster that this runner really runs. Skipped, it counts
+    # as passed: the roles check fails when discover-roles did.
+    needs: [discover-roles]
+    if: needs.discover-roles.outputs.kubernetes == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
