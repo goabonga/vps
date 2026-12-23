@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "git_head": "422f4ed019f643660b58713e71171968d09c447c",
-  "git_head_short": "422f4ed",
-  "timestamp": "2026-12-23T01:50:07Z",
+  "git_head": "0c7538372fa07689448c0dca4b921ed35c0100e3",
+  "git_head_short": "0c75383",
+  "timestamp": "2026-12-23T02:13:39Z",
   "components": {
-    "collection": {
-      "version": "0.7.0",
-      "tag": "collection-v0.7.0",
+    "ansible-production": {
+      "version": "0.5.0",
+      "tag": "ansible-production-v0.5.0",
       "tag_sha": null
     }
   }

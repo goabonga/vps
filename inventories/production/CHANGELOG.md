@@ -2,6 +2,17 @@
 
 All notable changes to this component are documented here.
 
+## [0.5.0] - 2026-12-23
+
+### Added
+
+- **production**: configure the flux role (`422f4ed`)
+
+### Upstream: collection (v0.6.0 → v0.7.0)
+
+- feat(flux): add role applying what a repository describes (5533dc7)
+- feat(flux): apply role in the site playbook (8bc7452)
+
 ## [0.4.0] - 2026-12-23
 
 ### Added
