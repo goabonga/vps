@@ -1,0 +1,62 @@
+---
+# The issuer of the certificates that the services prove themselves with.
+apiVersion: certmanager.step.sm/v1beta1
+kind: StepClusterIssuer
+metadata:
+  name: internal
+spec:
+  url: https://step-ca.step-ca.svc
+  # Also the ca.crt of every certificate.
+  caBundle: "${step_ca_root}"
+  provisioner:
+    name: services
+    kid: "${step_ca_key_id}"
+    passwordFile: /password/password
+---
+# The first certificate: once it is signed, the issuer works. It is renewed as the ones of the
+# services, and shows as they do when the issuer does not work anymore.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: step-issuer
+  namespace: cert-manager
+spec:
+  secretName: step-issuer-tls
+  duration: 24h
+  renewBefore: 8h
+  dnsNames:
+    - step-issuer.cert-manager.svc
+  usages:
+    - server auth
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal
+---
+# Where trust-manager reads the root.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: step-ca-root
+  namespace: cert-manager
+binaryData:
+  ca.crt: "${step_ca_root}"
+---
+# The root, in the ConfigMap internal-ca of every namespace.
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: internal-ca
+spec:
+  sources:
+    - configMap:
+        name: step-ca-root
+        key: ca.crt
+  target:
+    configMap:
+      key: ca.crt

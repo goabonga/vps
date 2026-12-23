@@ -1,0 +1,21 @@
+---
+# The definitions of step-issuer, apart from it: the cluster must know them before it accepts
+# an issuer. The commit is what is installed, the tag tells which release it is: change them
+# together, and the image of step-issuer with them.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: step-issuer
+  namespace: flux-system
+spec:
+  interval: 24h
+  timeout: 5m
+  url: https://github.com/smallstep/step-issuer
+  ref:
+    tag: v0.12.1
+    commit: 15513974fb1ed5e33b74886e9b6a8008dff6da6b
+  ignore: |
+    /*
+    !/config
+    /config/*
+    !/config/crd

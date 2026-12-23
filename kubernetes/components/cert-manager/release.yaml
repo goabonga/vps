@@ -101,6 +101,7 @@ spec:
       # The issuers that it may approve requests for.
       approveSignerNames:
         - issuers.cert-manager.io/*
+        - stepclusterissuers.certmanager.step.sm/internal
     resources:
       requests:
         cpu: 10m
