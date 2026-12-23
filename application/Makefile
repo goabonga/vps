@@ -32,3 +32,9 @@ format-check: ## Check the format of the sources.
 .PHONY: lint
 lint: ## Analyse the sources.
 	$(UV) run --all-packages ruff check .
+
+.PHONY: typecheck
+typecheck: ## Check the types of the sources and of the tests.
+	@for folder in */src */tests; do \
+		$(UV) run --all-packages mypy $$folder || exit 1; \
+	done
