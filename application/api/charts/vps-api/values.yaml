@@ -1,0 +1,64 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/goabonga/vps-api
+  pullPolicy: IfNotPresent
+  # Defaults to the appVersion of the chart.
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Origins of the pages allowed to call the api from another origin
+# (CORS_ORIGINS). Empty when the page and the api share a host.
+corsOrigins: []
+
+service:
+  type: ClusterIP
+  port: 8000
+
+# A CiliumNetworkPolicy for the pods (it needs the Cilium CNI). Once
+# enabled, only the traffic listed here is allowed, beside the DNS of the
+# cluster.
+ciliumNetworkPolicy:
+  enabled: false
+  # Who may call the service: Cilium ingress rules, restricted to its port.
+  # The default is every pod of the namespace. For the gateways of Cilium:
+  #   - fromEntities:
+  #       - ingress
+  ingress:
+    - fromEndpoints:
+        - {}
+  # More Cilium egress rules (toEndpoints, toFQDNs, toCIDR...).
+  egress: []
+
+# The image runs as a fixed nonroot user (65532).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# The api does not talk to the Kubernetes API.
+automountServiceAccountToken: false
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

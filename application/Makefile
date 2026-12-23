@@ -38,3 +38,13 @@ typecheck: ## Check the types of the sources and of the tests.
 	@for folder in */src */tests; do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
+
+HELM ?= helm
+
+.PHONY: chart-lint
+chart-lint: ## Check the charts and what they render.
+	@for chart in */charts/*; do \
+		$(HELM) lint --strict --quiet $$chart || exit 1; \
+		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true || exit 1; \
+		$(HELM) template test $$chart --set ciliumNetworkPolicy.enabled=true > /dev/null || exit 1; \
+	done
