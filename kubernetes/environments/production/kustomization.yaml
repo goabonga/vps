@@ -9,3 +9,4 @@ resources:
   - cert-manager.yaml
   - gateway.yaml
   - letsencrypt.yaml
+  - step-ca.yaml
