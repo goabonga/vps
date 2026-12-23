@@ -1,0 +1,45 @@
+# What matters on one server. Nothing sends these alerts yet: they are seen in Prometheus,
+# and in Grafana.
+groups:
+  - name: server
+    rules:
+      - alert: MeasuresMissing
+        expr: absent(node_memory_MemAvailable_bytes)
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: Nothing measures the server anymore, the other alerts are blind.
+      - alert: DiskAlmostFull
+        expr: >-
+          node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"}
+          / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs"} < 0.15
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of {{ $labels.mountpoint }} is left."
+      - alert: MemoryAlmostFull
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the memory is left."
+  - name: cluster
+    rules:
+      # A certificate is renewed long before its end: two hours late, something is broken.
+      - alert: CertificateNotRenewed
+        expr: time() - certmanager_certificate_renewal_timestamp_seconds > 2 * 3600
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The certificate {{ $labels.name }} is late by {{ $value | humanizeDuration }}."
+      - alert: FluxNotReady
+        expr: gotk_resource_info{ready!="True", suspended!="true"} == 1
+        for: 20m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.customresource_kind }} {{ $labels.name }} of Flux is not ready."

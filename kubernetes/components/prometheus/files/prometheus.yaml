@@ -1,0 +1,16 @@
+# There is nothing to scrape here: alloy collects every measure, those of Prometheus
+# included, and writes them.
+global:
+  evaluation_interval: 1m
+storage:
+  tsdb:
+    # The first limit that is reached removes the oldest measures. The storage class of k3s
+    # does not enforce the size of a volume: this one does.
+    retention:
+      time: 15d
+      size: 2GB
+    # After an outage, alloy sends what it kept, which is older than the last results of
+    # the rules.
+    out_of_order_time_window: 2h
+rule_files:
+  - /etc/prometheus/rules.yaml
