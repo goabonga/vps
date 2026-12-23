@@ -15,6 +15,8 @@ endef
 PYTHON := $(dir $(wildcard */pyproject.toml))
 PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON)))
 
+DOCKER ?= docker
+
 .DEFAULT_GOAL := help
 
 .PHONY: help
@@ -43,6 +45,14 @@ run-web: ## Serve the web app on http://127.0.0.1:5173, with the api of run-api.
 .PHONY: build-web
 build-web: ## Build the web app in web/dist.
 	$(NPM) --prefix web run build
+
+.PHONY: run-redis
+run-redis: ## Run the Redis of compose.yaml on 127.0.0.1:6379.
+	$(DOCKER) compose up redis
+
+.PHONY: run-run
+run-run: ## Run the worker, on the Redis of 127.0.0.1:6379.
+	$(UV) run --all-packages celery --app vps_run.app worker --loglevel INFO
 
 .PHONY: test
 test: ## Run the unit and functional tests.
@@ -95,8 +105,6 @@ chart-lint: ## Check the charts and what they render.
 			done; \
 		fi; \
 	done
-
-DOCKER ?= docker
 
 .PHONY: images
 images: ## Build the image of each service, vps-<service>:test.
