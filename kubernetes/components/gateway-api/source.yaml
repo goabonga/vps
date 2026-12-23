@@ -1,0 +1,20 @@
+---
+# The definitions of the Gateway API, at the release that the version of Cilium supports.
+# The commit is what is installed, the tag tells which release it is: change them together.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: gateway-api
+  namespace: flux-system
+spec:
+  interval: 24h
+  timeout: 5m
+  url: https://github.com/kubernetes-sigs/gateway-api
+  ref:
+    tag: v1.6.1
+    commit: 8bb74df00e56ec8f944d48c25e6c1c9c2f6848e3
+  ignore: |
+    /*
+    !/config
+    /config/*
+    !/config/crd

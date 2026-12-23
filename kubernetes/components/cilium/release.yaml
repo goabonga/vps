@@ -1,0 +1,43 @@
+---
+# The release that the cilium role installed, because nothing runs in the cluster without
+# a network, Flux included. Flux takes it over and upgrades it.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cilium
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: cilium
+  releaseName: cilium
+  targetNamespace: kube-system
+  storageNamespace: kube-system
+  upgrade:
+    # A failed upgrade goes back to the previous release, and is not tried again until
+    # these files change.
+    remediation:
+      retries: 0
+      remediateLastFailure: true
+      strategy: rollback
+  values:
+    # One node, which has no kube-proxy: Cilium reaches the API without a service.
+    kubeProxyReplacement: true
+    k8sServiceHost: 127.0.0.1
+    k8sServicePort: 6443
+    operator:
+      replicas: 1
+    # The network that k3s gives to the containers.
+    ipam:
+      operator:
+        clusterPoolIPv4PodCIDRList:
+          - 10.42.0.0/16
+    # The interfaces that reach the services of the cluster: each environment has its own.
+    devices: ${cilium_devices}
+    gatewayAPI:
+      enabled: true
+    # A load balancer can have the address of the node.
+    nodeIPAM:
+      enabled: true
