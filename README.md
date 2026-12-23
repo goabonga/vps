@@ -152,6 +152,8 @@ from Conventional Commits (see `multicz.toml`):
 
 - `collection` (roles, playbooks, plugins, `galaxy.yml`) is released on
   every push to `main`, tagged `collection-v<version>`;
+- `kubernetes` (what Flux applies in the clusters, `kubernetes/`) is released the same
+  way, tagged `kubernetes-v<version>`;
 - `ansible-<env>` tracks what is applied on an environment
   (`inventories/<env>/`) and is bumped only after a successful apply. Its
   version is the `deployment_version` variable of
