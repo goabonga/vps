@@ -89,6 +89,9 @@ managed with Terragrunt and OpenTofu in `infra/`, with their own plan, pull
 request and apply pipelines (`terragrunt-plan` and `terragrunt-apply`, on the
 `terragrunt/<env>` branches). See [infra/README.md](infra/README.md).
 
+The application for the cluster is in `application/`, with its own tools. See
+[application/README.md](application/README.md).
+
 ## Usage
 
 The repository follows the standard Ansible layout:
