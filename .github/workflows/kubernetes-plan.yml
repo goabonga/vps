@@ -1,0 +1,268 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Compares the last release of kubernetes/ with what is deployed in every cluster that
+# the pipelines deploy, once ci and release succeeded on `main`.
+#
+# The branch `kubernetes/<env>`, which Flux follows, says what is deployed. When the
+# release changes an object of the environment, a pull request into that branch and a
+# tracking issue are opened. Merging it (then approving the run) triggers
+# kubernetes-apply.yml. A release that changes nothing for the environment opens nothing:
+# it goes with the next one.
+#
+# Only files are compared: the cluster is not reached, and the diff holds nothing that
+# the repository does not. Pull requests and issues are created with the GH_PAT
+# personal access token, never with github-actions[bot].
+
+name: kubernetes-plan
+
+on: # zizmor: ignore[dangerous-triggers]
+  # After the release workflow (itself chained after ci) succeeded on main.
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: kubernetes-plan-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  discover-envs:
+    name: discover-envs
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read # reads the jobs of the release run
+    outputs:
+      envs: ${{ steps.list.outputs.envs }}
+      released: ${{ steps.release.outputs.released }}
+    steps:
+      # The release run succeeds with its release job skipped when main holds
+      # unsigned commits: resign-main moves main and starts a new chain, which
+      # ends with its own plan.
+      - name: Check that the release was not held back
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          released=true
+          if [ -n "$RUN_ID" ]; then
+            conclusion=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs" \
+              --jq '.jobs[] | select(.name == "release") | .conclusion')
+            if [ "$conclusion" = "skipped" ]; then
+              released=false
+              echo "Release held back (unsigned commits): the next chain plans." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "released=$released" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - id: list
+        run: |
+          set -euo pipefail
+          # An environment is deployed by the pipelines when its apply has a GitHub
+          # environment; the others (the development VM follows main) are out of their reach.
+          envs=$(for d in kubernetes/environments/*/; do
+            env=$(basename "$d")
+            if [ -f ".github/environments/kubernetes-${env}-apply.json" ]; then echo "$env"; fi
+          done | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          echo "envs=$envs" >> "$GITHUB_OUTPUT"
+          {
+            echo "## discover-envs"
+            echo
+            echo "Environments of \`kubernetes/environments/\` deployed by the pipelines:"
+            echo "$envs" | jq -r '.[] | "- `" + . + "`"'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  plan:
+    name: plan (${{ matrix.env }})
+    needs: [discover-envs]
+    if: needs.discover-envs.outputs.released == 'true' && needs.discover-envs.outputs.envs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        env: ${{ fromJson(needs.discover-envs.outputs.envs) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require GH_PAT
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -z "$GH_PAT" ]; then
+            echo "::error::the GH_PAT secret (personal access token) is required"
+            exit 1
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          # GitHub only gives this workflow a read-only cache: saving fails with
+          # a warning, so there is never anything to restore.
+          enable-cache: false
+      - run: uv sync --frozen --no-dev
+
+      - name: Compare the last release with what is deployed
+        id: compare
+        env:
+          ENV_NAME: ${{ matrix.env }}
+        run: |
+          set -euo pipefail
+          BASE="kubernetes/${ENV_NAME}"
+          if ! git rev-parse --verify -q "origin/${BASE}" > /dev/null; then
+            echo "::error::branch ${BASE} does not exist on origin - create it once from a release (see README.md)"
+            exit 1
+          fi
+          TAG=$(git tag --list 'kubernetes-v*' --merged HEAD --sort=-version:refname | head -n1)
+          if [ -z "$TAG" ]; then echo "::error::kubernetes/ was never released"; exit 1; fi
+          uv run --no-sync python scripts/kubernetes-render.py "origin/${BASE}" "$ENV_NAME" > deployed.yaml
+          uv run --no-sync python scripts/kubernetes-render.py "$TAG" "$ENV_NAME" > released.yaml
+          pending=false
+          diff -u --label deployed --label "$TAG" deployed.yaml released.yaml > plan.diff || pending=true
+          git log --format='- %h %s' --invert-grep --grep='^chore(release)' "origin/${BASE}..${TAG}" -- kubernetes \
+            | head -n 30 > commits.txt
+          {
+            echo "tag=$TAG"
+            echo "pending=$pending"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "## Plan: \`${ENV_NAME}\`"
+            echo
+            if [ "$pending" = "true" ]; then
+              echo "> [!IMPORTANT]"
+              echo "> **Deployment pending.** \`${TAG}\` changes what runs in the cluster: merge its pull request to deploy it."
+              echo
+              echo '```diff'
+              head -c 60000 plan.diff
+              echo '```'
+            else
+              echo "> [!NOTE]"
+              echo "> **Nothing to deploy.** \`${TAG}\` holds the objects that \`${BASE}\` already holds."
+              # A merge that nobody approved leaves on the branch commits that Flux refuses.
+              if [ -z "$(git tag --list 'kubernetes-v*' --points-at "origin/${BASE}")" ]; then
+                echo
+                echo "\`${BASE}\` is not at a release: a merged deployment waits for its approval, or for its run to be started again."
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the deploy issue and pull request
+        if: steps.compare.outputs.pending == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          ENV_NAME: ${{ matrix.env }}
+          TAG: ${{ steps.compare.outputs.tag }}
+          # Who the deploy pull request and issue are assigned to (repository
+          # variable DEPLOY_ASSIGNEE); defaults to the owner of GH_PAT.
+          ASSIGNEE: ${{ vars.DEPLOY_ASSIGNEE }}
+          # Who is asked to review the deploy pull request (repository
+          # variable DEPLOY_REVIEWER); defaults to the assignee.
+          REVIEWER: ${{ vars.DEPLOY_REVIEWER }}
+        run: |
+          set -euo pipefail
+          ASSIGNEE=${ASSIGNEE:-@me}
+          REVIEWER=${REVIEWER:-$ASSIGNEE}
+          if [ "$REVIEWER" = "@me" ]; then REVIEWER=$(gh api user --jq .login); fi
+          BASE="kubernetes/${ENV_NAME}"
+          # The pull request head is the last commit of the release that is not a
+          # release commit: those carry [skip ci], and GitHub skips the push
+          # workflows (the apply) when the head of the merge is such a commit.
+          HEAD_SHA=$(git log -1 --format=%H --invert-grep --grep='^chore(release)' "$TAG")
+          HEAD_BRANCH="plan/kubernetes-${ENV_NAME}"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${HEAD_BRANCH}" > /dev/null 2>&1; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/${HEAD_BRANCH}" \
+              -f sha="$HEAD_SHA" -F force=true --silent
+          else
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/heads/${HEAD_BRANCH}" -f sha="$HEAD_SHA" --silent
+          fi
+
+          # What is pending: shared by the issue and the pull request.
+          {
+            echo "A deployment of \`${TAG}\` in the cluster of **${ENV_NAME}** is pending."
+            if [ -s commits.txt ]; then
+              echo
+              echo "Commits not deployed yet:"
+              echo
+              cat commits.txt
+            fi
+          } > summary.md
+
+          # The tracking issue comes first so that the pull request can
+          # reference it. The apply closes it: a pull request into a non-default
+          # branch cannot.
+          TITLE="kubernetes(${ENV_NAME}): pending deployment"
+          ISSUE=$(gh issue list --state open --json number,title \
+            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
+          if [ -z "$ISSUE" ]; then
+            ISSUE_URL=$(gh issue create --title "$TITLE" --body-file summary.md --assignee "$ASSIGNEE")
+            ISSUE=${ISSUE_URL##*/}
+          else
+            gh issue edit "$ISSUE" --body-file summary.md --add-assignee "$ASSIGNEE"
+          fi
+
+          {
+            echo "Tracking issue: #${ISSUE}"
+            echo
+            cat summary.md
+            echo
+            echo "What changes in the objects that Flux applies:"
+            echo
+            # A pull request holds 65536 characters.
+            echo '```diff'
+            head -c 50000 plan.diff
+            echo '```'
+            if [ "$(wc -c < plan.diff)" -gt 50000 ]; then
+              echo
+              echo "The diff is cut: the rest is in the changed files."
+            fi
+          } > pull-request.md
+          PR_TITLE="kubernetes(${ENV_NAME}): deploy ${TAG}"
+          PR_NUMBER=$(gh pr list --base "$BASE" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$PR_NUMBER" ]; then
+            PR_URL=$(gh pr create --base "$BASE" --head "$HEAD_BRANCH" \
+              --title "$PR_TITLE" --assignee "$ASSIGNEE" --body-file pull-request.md)
+            PR_NUMBER=${PR_URL##*/}
+          else
+            gh pr edit "$PR_NUMBER" --title "$PR_TITLE" --body-file pull-request.md --add-assignee "$ASSIGNEE"
+          fi
+          # GitHub refuses a review request addressed to the pull request's
+          # author: do not fail the run on it.
+          if ! gh pr edit "$PR_NUMBER" --add-reviewer "$REVIEWER"; then
+            echo "::warning::could not request a review from ${REVIEWER} (is it the author of the pull request?)"
+          fi
+
+      - name: Close the stale deploy issue and pull request
+        if: steps.compare.outputs.pending == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          ENV_NAME: ${{ matrix.env }}
+        run: |
+          set -euo pipefail
+          BASE="kubernetes/${ENV_NAME}"
+          PR_NUMBER=$(gh pr list --base "$BASE" --head "plan/kubernetes-${ENV_NAME}" --state open --json number --jq '.[0].number // empty')
+          # Without a pull request, an open issue is about a merged deployment that did
+          # not end: its apply closes it.
+          if [ -z "$PR_NUMBER" ]; then exit 0; fi
+          gh pr comment "$PR_NUMBER" --body "The last release changes nothing in the cluster anymore - closing."
+          gh pr close "$PR_NUMBER"
+          TITLE="kubernetes(${ENV_NAME}): pending deployment"
+          ISSUE=$(gh issue list --state open --json number,title \
+            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
+          if [ -n "$ISSUE" ]; then
+            gh issue close "$ISSUE" --comment "No pending changes anymore - closing."
+          fi
