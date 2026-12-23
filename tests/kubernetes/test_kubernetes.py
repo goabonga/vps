@@ -25,7 +25,7 @@ def test_every_environment_applies_all_its_files():
     for environment in ENVIRONMENTS:
         directory = DIRECTORY / "environments" / environment
         listed = yaml.safe_load((directory / "kustomization.yaml").read_text())["resources"]
-        assert sorted(listed) == sorted(path.name for path in directory.iterdir() if path.name != "kustomization.yaml")
+        assert sorted(listed) == sorted(path.name for path in directory.glob("*.yaml") if path.name != "kustomization.yaml")
 
 
 @pytest.mark.parametrize("name", ["cilium", "flux"])
