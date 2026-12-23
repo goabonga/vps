@@ -1,0 +1,3 @@
+---
+# Flux runs in the cluster of the VPS. It does not follow a repository yet.
+flux_enabled: true
