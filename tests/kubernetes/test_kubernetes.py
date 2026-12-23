@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from served import GIT, PORT, WORK, eventually, serve
+from served import GIT, WORK
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / "kubernetes"
@@ -55,42 +55,6 @@ def test_the_commit_is_the_one_of_the_tag():
     assert found.splitlines()[-1].split()[0] == source["ref"]["commit"]
 
 
-class Cluster:
-    def __init__(self, host):
-        self.host = host
-
-    def kubectl(self, command):
-        return self.host.check_output(f"/usr/local/bin/k3s kubectl {command}")
-
-    def get(self, what):
-        return json.loads(self.kubectl(f"get {what} -o json"))["items"]
-
-    def states(self):
-        """What Flux says of each object it applies."""
-        found = {}
-        for item in self.get("-n flux-system kustomizations,helmreleases"):
-            conditions = item.get("status", {}).get("conditions", [])
-            ready = next((c for c in conditions if c["type"] == "Ready"), {"status": "Unknown", "message": ""})
-            name = f"{item['kind']}/{item['metadata']['name']}"
-            found[name] = "ready" if ready["status"] == "True" else ready["message"] or "not started"
-        return found
-
-
-@pytest.fixture(scope="module")
-def cluster(run_role, without_cluster, cilium_files, flux_files):
-    """What the roles install, before Flux follows anything."""
-    host = without_cluster
-    main = host.check_output("ip -4 route show default | awk '{print $5; exit}'")
-    values = {**cilium_files["cilium_values"], "devices": [main]}
-    assert not run_role("k3s", {"k3s_enabled": True}).failed
-    assert not run_role("cilium", {"cilium_enabled": True, **cilium_files, "cilium_values": values}).failed
-    assert not run_role("flux", {"flux_enabled": True, **flux_files}).failed
-    cluster = Cluster(host)
-    cluster.main = main
-    cluster.kubectl("-n kube-system rollout status deployment/coredns --timeout=180s")
-    return cluster
-
-
 @pytest.fixture(scope="module")
 def network(cluster):
     """The containers of Cilium before Flux takes it over."""
@@ -106,37 +70,9 @@ def network(cluster):
 
 
 @pytest.fixture(scope="module")
-def applied(cluster, network, run_role, flux_files):
-    """The cluster once Flux applied the development environment, with the interface of this host."""
-    host = cluster.host
-    with serve(host) as repository:
-        for path in sorted(path for path in DIRECTORY.rglob("*") if path.is_file()):
-            content = path.read_text()
-            if path.match("environments/*/cilium.yaml"):
-                environment = yaml.safe_load(content)
-                environment["spec"]["postBuild"]["substitute"]["cilium_devices"] = json.dumps([cluster.main])
-                content = yaml.safe_dump(environment)
-            target = f"{WORK}/repository/kubernetes/{path.relative_to(DIRECTORY)}"
-            host.check_output(f"mkdir -p {Path(target).parent} && cat > {target} <<'FILE'\n{content}\nFILE")
-        key = repository.key("trusted")
-        repository.commit_all()
-        jsonpath = "jsonpath='{.items[0].status.addresses[?(@.type==\"InternalIP\")].address}'"
-        address = cluster.kubectl(f"get nodes -o {jsonpath}").strip("'")
-        run = run_role(
-            "flux",
-            {
-                "flux_enabled": True,
-                **flux_files,
-                "flux_repository": f"http://{address}:{PORT}/repository/.git",
-                "flux_path": "kubernetes/environments/development",
-                "flux_public_keys": [key],
-            },
-        )
-        assert not run.failed
-        # Flux, the Gateway API and Cilium, each with what it applies in turn.
-        eventually(lambda: len(cluster.states()) == 7 and set(cluster.states().values()) == {"ready"}, 420)
-        assert cluster.states() == dict.fromkeys(cluster.states(), "ready")
-        assert len(cluster.states()) == 7
+def applied(cluster, network, run_components):
+    """The cluster once Flux applied what every environment needs."""
+    with run_components():
         yield cluster
 
 
