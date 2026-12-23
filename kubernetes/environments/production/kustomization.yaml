@@ -10,3 +10,5 @@ resources:
   - gateway.yaml
   - letsencrypt.yaml
   - step-ca.yaml
+  - step-issuer-definitions.yaml
+  - step-issuer.yaml
