@@ -1,0 +1,60 @@
+---
+argument_specs:
+  main:
+    short_description: Run Flux in the k3s cluster of the host
+    description:
+      - Installs the given release of Flux in the cluster that the C(k3s) role runs, and
+        updates it when the release changes.
+      - Flux then applies the files of one directory of a Git repository, and removes from
+        the cluster what is removed from them. It only reads the repository, which must
+        be public, so it needs no credentials.
+      - Flux refuses the files when their commit is not signed by a given key. The cluster
+        then keeps what it has.
+      - With the default values the role does nothing.
+    options:
+      flux_enabled:
+        type: bool
+        default: false
+        description:
+          - Whether the role runs Flux.
+          - Setting it back to false leaves Flux in place.
+      flux_version:
+        type: str
+        default: 2.10.2
+        description:
+          - The release of Flux.
+      flux_checksum:
+        type: str
+        default: bb8d4e122bbd22224ecbbd519e0ef65d74e2468410f4293ad56926d1db769544
+        description:
+          - The SHA-256 of the C(linux_amd64) archive of this release.
+      flux_repository:
+        type: str
+        default: ""
+        description:
+          - The HTTP address of the repository.
+          - Empty, Flux applies nothing. Emptying it leaves the repository of a previous
+            run in place.
+      flux_branch:
+        type: str
+        default: main
+        description:
+          - The branch that Flux follows.
+      flux_tag:
+        type: str
+        default: ""
+        description:
+          - The tag that Flux follows instead of the branch, to apply one version only.
+      flux_path:
+        type: str
+        default: ""
+        description:
+          - The directory to apply, from the root of the repository. Required with a
+            repository.
+      flux_public_keys:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The public PGP keys that sign the commits, each as an ASCII-armored block.
+            Required with a repository.

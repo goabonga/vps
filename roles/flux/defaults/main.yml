@@ -1,0 +1,22 @@
+---
+# Runs Flux in the k3s cluster of the host. While it is false, the role leaves the
+# cluster untouched.
+flux_enabled: false
+
+# The release of Flux and the SHA-256 of its "linux_amd64" archive, both from the page of
+# the release: https://github.com/fluxcd/flux2/releases. Change them together.
+flux_version: 2.10.2
+flux_checksum: bb8d4e122bbd22224ecbbd519e0ef65d74e2468410f4293ad56926d1db769544
+
+# The public repository and the directory that describe what the cluster runs. Without a
+# repository, Flux runs and applies nothing.
+flux_repository: ""
+flux_path: ""
+
+# What Flux follows in the repository: a branch, or a tag when there is one.
+flux_branch: main
+flux_tag: ""
+
+# The public PGP keys that sign the commits, required with a repository: Flux refuses
+# files whose commit is not signed by one of them.
+flux_public_keys: []
