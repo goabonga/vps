@@ -1,0 +1,14 @@
+---
+# Gives the k3s cluster of the host its network and its entrances. While it is false,
+# the role leaves the cluster untouched.
+cilium_enabled: false
+
+# The release of Cilium and the SHA-256 of its chart, which
+# https://helm.cilium.io/index.yaml gives. Change them together.
+cilium_version: 1.20.6
+cilium_checksum: f7039072dc5b78e038aa6327deb37f6e74f9a0a659b9a2113e9616aab750d46a
+
+# The interfaces that reach the services of the cluster, such as the one of a VPN. A
+# final + matches every name that starts the same way. Empty, Cilium takes the ones that
+# have a route to the outside.
+cilium_interfaces: []

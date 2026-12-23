@@ -1,0 +1,39 @@
+---
+- name: Manage Cilium
+  when: cilium_enabled | bool
+  become: true
+  block:
+    - name: Check the variables
+      ansible.builtin.include_tasks: validate.yml
+
+    - name: Look for Cilium in the cluster
+      ansible.builtin.command:
+        argv:
+          - /bin/sh
+          - -c
+          - "{{ cilium_kubectl }} --namespace kube-system get daemonset cilium --output name --ignore-not-found"
+      register: cilium_found
+      changed_when: false
+      check_mode: false
+      # In check mode, the cluster may not be there yet.
+      failed_when: cilium_found.rc != 0 and not ansible_check_mode
+
+    - name: Show that Cilium would be installed
+      ansible.builtin.debug:
+        msg: The cluster does not have Cilium.
+      changed_when: true
+      when:
+        - not cilium_found.stdout
+        - ansible_check_mode
+
+    - name: Install Cilium
+      ansible.builtin.include_tasks: install.yml
+      when:
+        - not cilium_found.stdout
+        - not ansible_check_mode
+
+    - name: Wait for the node to be ready
+      ansible.builtin.command:
+        cmd: "{{ cilium_kubectl }} wait node --all --for=condition=Ready --timeout=300s"
+      changed_when: false
+      when: not ansible_check_mode

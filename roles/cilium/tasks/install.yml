@@ -1,0 +1,77 @@
+---
+- name: Install Cilium from a temporary directory
+  block:
+    - name: Create the directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .cilium
+      register: cilium_directory
+      changed_when: false
+
+    - name: Download what the installation needs
+      ansible.builtin.get_url:
+        url: "{{ item.url }}"
+        dest: "{{ cilium_directory.path }}/{{ item.name }}"
+        checksum: sha256:{{ item.checksum }}
+        owner: root
+        group: root
+        mode: "0600"
+        timeout: 60
+      changed_when: false
+      loop:
+        - name: gateway-api.yaml
+          url: "{{ cilium_gateway_api_url }}"
+          checksum: "{{ cilium_gateway_api_checksum }}"
+        - name: helm.tar.gz
+          url: "{{ cilium_helm_url }}"
+          checksum: "{{ cilium_helm_checksum }}"
+        - name: cilium.tgz
+          url: https://helm.cilium.io/cilium-{{ cilium_version }}.tgz
+          checksum: "{{ cilium_checksum }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Extract Helm
+      ansible.builtin.unarchive:
+        src: "{{ cilium_directory.path }}/helm.tar.gz"
+        dest: "{{ cilium_directory.path }}"
+        remote_src: true
+      changed_when: false
+
+    - name: Write the values of the chart
+      ansible.builtin.template:
+        src: values.yaml.j2
+        dest: "{{ cilium_directory.path }}/values.yaml"
+        owner: root
+        group: root
+        mode: "0600"
+      changed_when: false
+
+    # Before Cilium, which looks for them when it starts.
+    - name: Install the definitions of the Gateway API
+      ansible.builtin.command:
+        cmd: "{{ cilium_kubectl }} apply --server-side --filename {{ cilium_directory.path }}/gateway-api.yaml"
+      changed_when: false
+
+    - name: Install the chart
+      ansible.builtin.command:
+        argv:
+          - "{{ cilium_directory.path }}/linux-amd64/helm"
+          - install
+          - cilium
+          - "{{ cilium_directory.path }}/cilium.tgz"
+          - --kubeconfig=/etc/rancher/k3s/k3s.yaml
+          - --namespace=kube-system
+          - --values={{ cilium_directory.path }}/values.yaml
+      environment:
+        HELM_CACHE_HOME: "{{ cilium_directory.path }}/cache"
+        HELM_CONFIG_HOME: "{{ cilium_directory.path }}/config"
+        HELM_DATA_HOME: "{{ cilium_directory.path }}/data"
+      changed_when: true
+  always:
+    - name: Remove the directory
+      ansible.builtin.file:
+        path: "{{ cilium_directory.path }}"
+        state: absent
+      changed_when: false
+      when: cilium_directory.path is defined
