@@ -138,8 +138,11 @@ def test_check_mode_works_before_the_cluster_exists(flux):
 
 
 def test_runs_only_what_is_needed(cluster, flux):
-    names = {item["metadata"]["name"] for item in cluster.get(f"{NAMESPACE} deployments")["items"]}
+    deployments = cluster.get(f"{NAMESPACE} deployments")["items"]
+    names = {item["metadata"]["name"] for item in deployments}
     assert names == {"source-controller", "kustomize-controller", "helm-controller"}
+    # Each event sent to a controller that is not there would cost 15 seconds.
+    assert "notification-controller" not in json.dumps([item["spec"]["template"] for item in deployments])
     run = flux()
     assert not run.failed
     assert run.changed == 0

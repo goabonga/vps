@@ -26,6 +26,17 @@ spec:
         - op: add
           path: /spec/template/spec/containers/0/args/-
           value: --feature-gates=DisableChartDigestTracking=true
+    # The notification-controller is not installed: a controller that sends it its events
+    # waits about 15 seconds for each one.
+    - target:
+        kind: Deployment
+        name: (source-controller|kustomize-controller|helm-controller)
+      patch: |
+        - op: test
+          path: /spec/template/spec/containers/0/args/0
+          value: --events-addr=http://notification-controller.$(RUNTIME_NAMESPACE).svc.cluster.local./
+        - op: remove
+          path: /spec/template/spec/containers/0/args/0
     # What reads the repository, applies its files and installs charts: the rest is unused.
     - target:
         kind: Deployment
