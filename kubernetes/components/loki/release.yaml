@@ -1,0 +1,154 @@
+---
+# Plain files instead of the chart of Loki: one process needs none of its gateway, caches,
+# canary and object storage. The digests are what is installed, the tags tell which releases
+# they are: change them together.
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  namespace: monitoring
+  # Alloy reads its measures there, with its certificate.
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/scheme: https
+spec:
+  selector:
+    app.kubernetes.io/name: loki
+  ports:
+    - name: https
+      port: 3100
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: loki
+  namespace: monitoring
+spec:
+  serviceName: loki
+  # Its data are files: only one can run.
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: loki
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: loki
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Loki writes what it has in memory before it stops.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: loki
+          image: docker.io/grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+          args:
+            - -config.file=/etc/loki/loki.yaml
+          env:
+            - name: GOMEMLIMIT
+              value: 300MiB
+          # The kubelet cannot reach 127.0.0.1 in the pod, and the image has no shell: the
+          # sidecar answers for Loki.
+          startupProbe: &probe
+            httpGet:
+              path: /_status
+              port: 6060
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            <<: *probe
+            periodSeconds: 30
+            failureThreshold: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 352Mi
+          securityContext: &security
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /etc/loki
+            - name: data
+              mountPath: /loki
+            - name: tmp
+              mountPath: /tmp
+        # Mutual TLS. Loki reads a renewed certificate by itself, but accepts every client of
+        # the authority: ghostunnel also checks who calls. Each of the two clients could do
+        # what the other does: ghostunnel does not see the paths.
+        - name: mtls
+          image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless@sha256:ad682888ab92d159c569eab690c86fbe2bfd408c0e066532d92412f8a05269be
+          args:
+            - --cert=/tls/tls.crt
+            - --key=/tls/tls.key
+            - --cacert=/tls/ca.crt
+            - --timed-reload=60s
+            - --shutdown-timeout=20s
+            - --status=http://0.0.0.0:6060
+            - server
+            - --listen=0.0.0.0:8443
+            - --target=127.0.0.1:3100
+            - --target-status=http://127.0.0.1:3100/ready
+            - --allow-dns=alloy.monitoring.svc
+            - --allow-dns=grafana.monitoring.svc
+          ports:
+            - name: https
+              containerPort: 8443
+            # In clear, for the kubelet, which has no certificate: the state of the sidecar
+            # and of Loki. No service nor network policy opens it to anything else.
+            - name: status
+              containerPort: 6060
+          livenessProbe:
+            tcpSocket:
+              port: https
+          readinessProbe:
+            httpGet:
+              path: /_status
+              port: status
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+          securityContext: *security
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: loki
+        - name: tls
+          secret:
+            secretName: loki-tls
+            # Read by the group of the pod.
+            defaultMode: 288 # 0440
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
