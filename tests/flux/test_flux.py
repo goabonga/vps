@@ -10,36 +10,9 @@ import json
 import time
 
 import pytest
+from served import PORT, eventually, serve
 
-WORK = "/root/goabonga-vps-flux-test"
-PORT = 18083
-GIT = f"GNUPGHOME={WORK}/gpg git -C {WORK}/repository"
 NAMESPACE = "-n flux-system"
-
-# Serves the repositories of a directory over HTTP, with the program of git.
-SERVER = """
-import http.server, os, subprocess, sys
-class Handler(http.server.BaseHTTPRequestHandler):
-    def answer(self):
-        path, _, query = self.path.partition("?")
-        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        env = dict(os.environ, GIT_PROJECT_ROOT=sys.argv[2], GIT_HTTP_EXPORT_ALL="1", PATH_INFO=path,
-                   QUERY_STRING=query, REQUEST_METHOD=self.command,
-                   CONTENT_TYPE=self.headers.get("Content-Type", ""), CONTENT_LENGTH=str(len(body)),
-                   HTTP_CONTENT_ENCODING=self.headers.get("Content-Encoding", ""),
-                   GIT_PROTOCOL=self.headers.get("Git-Protocol", ""))
-        out = subprocess.run(["git", "http-backend"], input=body, env=env, stdout=subprocess.PIPE).stdout
-        head, _, content = out.partition(b"\\r\\n\\r\\n")
-        fields = dict(line.split(": ", 1) for line in head.decode().split("\\r\\n"))
-        self.send_response(int(fields.pop("Status", "200").split()[0]))
-        for name, value in fields.items():
-            self.send_header(name, value)
-        self.send_header("Content-Length", str(len(content)))
-        self.end_headers()
-        self.wfile.write(content)
-    do_GET = do_POST = answer
-http.server.ThreadingHTTPServer(("0.0.0.0", int(sys.argv[1])), Handler).serve_forever()
-"""
 
 
 class Cluster:
@@ -72,41 +45,6 @@ class Cluster:
             self.kubectl(f"{NAMESPACE} annotate {kind} cluster reconcile.fluxcd.io/requestedAt={now} --overwrite")
 
 
-class Repository:
-    """The repository that Flux follows."""
-
-    def __init__(self, host):
-        self.host = host
-
-    def key(self, name):
-        gpg = f"GNUPGHOME={WORK}/gpg gpg --batch --quiet"
-        self.host.check_output(f"{gpg} --passphrase '' --quick-gen-key {name}@example.com ed25519 sign never")
-        return self.host.check_output(f"{gpg} --armor --export {name}@example.com")
-
-    def commit(self, value, signer="trusted", directory="wanted"):
-        """Changes the value, or removes it, in a commit signed by the given key, or not signed."""
-        path = f"{WORK}/repository/{directory}"
-        manifest = (
-            "apiVersion: v1\nkind: ConfigMap\n"
-            f"metadata: {{name: fluxtest, namespace: default}}\ndata: {{value: {value}}}"
-        )
-        content = f"cat > {path}/value.yaml <<'YAML'\n{manifest}\nYAML"
-        self.host.check_output(f"mkdir -p {path} && touch {path}/.keep")
-        self.host.check_output(content if value else f"rm {path}/value.yaml")
-        sign = f"-S{signer}@example.com" if signer else "--no-gpg-sign"
-        self.host.check_output(f"{GIT} add -A && {GIT} commit -q {sign} -m 'a test'")
-
-    def tag(self, name):
-        self.host.check_output(f"{GIT} tag {name}")
-
-
-def eventually(check, timeout=90):
-    deadline = time.monotonic() + timeout
-    while not check() and time.monotonic() < deadline:
-        time.sleep(1)
-    return check()
-
-
 @pytest.fixture(scope="module")
 def flux(run_role, without_cluster):
     def run(check=False, **options):
@@ -127,16 +65,8 @@ def cluster(run_role, without_cluster, flux):
 
 @pytest.fixture(scope="module")
 def repository(cluster):
-    host = cluster.host
-    host.check_output(f"mkdir -m 700 {WORK} {WORK}/gpg && git init -q -b main {WORK}/repository")
-    host.check_output(f"{GIT} config user.name test && {GIT} config user.email trusted@example.com")
-    host.check_output(f"cat > {WORK}/server.py <<'PYTHON'\n{SERVER}\nPYTHON")
-    host.check_output(
-        f"systemd-run --quiet --collect --unit=fluxtest-git --setenv=HOME=/root python3 {WORK}/server.py {PORT} {WORK}"
-    )
-    yield Repository(host)
-    host.run("systemctl stop fluxtest-git")
-    host.run(f"GNUPGHOME={WORK}/gpg gpgconf --kill all; rm -r {WORK}")
+    with serve(cluster.host) as repository:
+        yield repository
 
 
 @pytest.fixture(scope="module")
