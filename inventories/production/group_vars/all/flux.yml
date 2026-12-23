@@ -1,8 +1,18 @@
 ---
-# Flux runs in the cluster of the VPS. It does not follow a repository yet. The role
-# installs it in a new cluster, from the files that Flux applies.
+# Flux runs in the cluster of the VPS, and applies the release that kubernetes-apply put on
+# the branch kubernetes/production. The role installs it in a new cluster, from the files
+# of that same branch: git fetch brings them.
 flux_enabled: true
-flux_files: "{{ inventory_dir }}/../../kubernetes/components/flux"
-flux_url: "{{ (lookup('ansible.builtin.file', flux_files ~ '/source.yaml') | from_yaml).spec.url }}"
-flux_digest: "{{ (lookup('ansible.builtin.file', flux_files ~ '/source.yaml') | from_yaml).spec.ref.digest }}"
-flux_patches: "{{ (lookup('ansible.builtin.file', flux_files ~ '/release.yaml') | from_yaml).spec.patches }}"
+flux_files: git -C {{ inventory_dir | quote }} show origin/kubernetes/production:kubernetes/components/flux
+flux_url: "{{ (lookup('ansible.builtin.pipe', flux_files ~ '/source.yaml') | from_yaml).spec.url }}"
+flux_digest: "{{ (lookup('ansible.builtin.pipe', flux_files ~ '/source.yaml') | from_yaml).spec.ref.digest }}"
+flux_patches: "{{ (lookup('ansible.builtin.pipe', flux_files ~ '/release.yaml') | from_yaml).spec.patches }}"
+
+flux_repository: https://github.com/goabonga/vps
+flux_path: kubernetes/environments/production
+flux_branch: kubernetes/production
+
+# The public half of the key with which the pipelines sign the commits of main:
+# 588ED0DFE205A43D, also at https://github.com/goabonga.gpg
+flux_public_keys:
+  - "{{ lookup('ansible.builtin.file', inventory_dir ~ '/../signing-key.asc') }}"
