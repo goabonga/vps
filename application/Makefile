@@ -2,6 +2,14 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
 UV ?= uv
+NPM ?= npm
+
+# Runs a script of each package.json.
+define npm-run
+	@for file in */package.json; do \
+		$(NPM) --prefix $$(dirname $$file) run --silent $(1) || exit 1; \
+	done
+endef
 
 # The sources and the tests of each Python service.
 PYTHON := $(dir $(wildcard */pyproject.toml))
@@ -14,12 +22,23 @@ help: ## Show the targets.
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
 
 .PHONY: install
-install: ## Install the workspace and its development tools in .venv.
+install: ## Install the workspace in .venv, and the web app in web/node_modules.
 	$(UV) sync --locked --all-packages
+	@for file in */package.json; do \
+		$(NPM) --prefix $$(dirname $$file) ci --no-audit --no-fund || exit 1; \
+	done
 
 .PHONY: run-api
 run-api: ## Serve the api on http://127.0.0.1:8000, with reload.
 	$(UV) run --all-packages uvicorn vps_api.main:app --reload --port 8000
+
+.PHONY: run-web
+run-web: ## Serve the web app on http://127.0.0.1:5173, with the api of run-api.
+	$(NPM) --prefix web run dev
+
+.PHONY: build-web
+build-web: ## Build the web app in web/dist.
+	$(NPM) --prefix web run build
 
 .PHONY: test
 test: ## Run the unit and functional tests.
@@ -42,6 +61,7 @@ typecheck: ## Check the types of the sources and of the tests.
 	@for folder in $(PYTHON_FOLDERS); do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
+	$(call npm-run,typecheck)
 
 HELM ?= helm
 
