@@ -32,6 +32,8 @@ CHANGELOG.md                            # written by multicz
 | `postgresql` | the database of the application, one instance |
 | `openbao` | the secrets of the applications, each one read with the certificate of its application |
 | `external-secrets` | copies the secrets of an application from OpenBao into its namespace |
+| `monitoring` | the namespace of what measures the server and keeps its logs, closed by default |
+| `prometheus` | the measures and the alert rules, with kube-state-metrics for the state of Flux |
 
 ## From main to a cluster
 
@@ -309,6 +311,38 @@ in OpenBao for itself, and the network only lets it reach OpenBao and the API se
 Two calls are not in mutual TLS: the probes of the kubelet, and the ones of the API server to
 the webhook, in TLS without a certificate of the caller. The metrics are in clear, so nothing
 can reach them.
+
+## Measures and alerts
+
+Prometheus stores the measures, answers questions about them and watches the rules of
+`components/prometheus/files/rules.yaml`. **It scrapes nothing**: alloy collects every
+measure, those of Prometheus and of kube-state-metrics included, and writes them to
+`https://prometheus.monitoring.svc:9090/api/v1/write`.
+
+- It keeps 15 days of measures, or 2 GB: the first limit that is reached counts. Its volume
+  stays when the component is removed.
+- It only answers to a certificate of the internal authority with the name of alloy or of
+  grafana. Each of them may both read and write: Prometheus cannot tell the two apart.
+- kube-state-metrics (`https://kube-state-metrics.monitoring.svc:8443/metrics`) says whether
+  each object of Flux is ready, and nothing else. It only answers to alloy.
+- **Nothing sends the alerts yet**: they are only seen in Prometheus and in Grafana.
+
+| Alert | When |
+| --- | --- |
+| `MeasuresMissing` | nothing measures the server for 10 minutes |
+| `DiskAlmostFull` | less than 15% of a disk is left for 15 minutes |
+| `MemoryAlmostFull` | less than 10% of the memory is left for 10 minutes |
+| `CertificateNotRenewed` | a certificate should have been renewed two hours ago |
+| `FluxNotReady` | an object of Flux is not ready for 20 minutes |
+
+Two calls have no certificate: the kubelet only checks that a port is open, and
+kube-state-metrics shows its token, not a certificate, to the API of Kubernetes. To ask a
+question by hand, with the certificate of Prometheus itself:
+
+```sh
+kubectl -n monitoring exec prometheus-0 -- promtool query instant \
+  --http.config.file=/etc/prometheus/probe.yaml https://localhost:9090 'ALERTS'
+```
 
 ## Upgrading a component
 
