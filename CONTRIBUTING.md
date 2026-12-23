@@ -40,7 +40,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   what they need to run.
 - `github`: the GitHub repository settings and the ci workflow
   (`.github/rulesets/`, `.github/environments/`, branch protection, `ci.yml`,
-  `scripts/summary.sh`, `scripts/changed-tests.py` and its tests in `tests/ci/`).
+  `scripts/summary.sh`, `scripts/plan-branch.sh`, `scripts/changed-tests.py` and their
+  tests in `tests/ci/`).
 
 ### Environments
 
