@@ -1,0 +1,64 @@
+---
+# What step-issuer needs, and less than what its project gives it: it reads no Secret of the
+# cluster, since its password is a file, and it approves nothing.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: step-issuer
+  namespace: cert-manager
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: step-issuer
+rules:
+  - apiGroups:
+      - cert-manager.io
+    resources:
+      - certificaterequests
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - cert-manager.io
+    resources:
+      - certificaterequests/status
+    verbs:
+      - update
+  - apiGroups:
+      - certmanager.step.sm
+    resources:
+      - stepclusterissuers
+      - stepissuers
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - certmanager.step.sm
+    resources:
+      - stepclusterissuers/status
+      - stepissuers/status
+    verbs:
+      - update
+  - apiGroups:
+      - ""
+    resources:
+      - events
+    verbs:
+      - create
+      - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: step-issuer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: step-issuer
+subjects:
+  - kind: ServiceAccount
+    name: step-issuer
+    namespace: cert-manager
