@@ -267,6 +267,8 @@ jobs:
           # GPG key.
           uv export --frozen --no-emit-project --no-hashes --all-groups -o requirements.txt
           uv run --no-sync pip-audit -r requirements.txt --no-deps --disable-pip 2>&1 | tee audit.txt
+          uv export --project application --frozen --all-packages --no-emit-workspace --no-hashes -o application.txt
+          uv run --no-sync pip-audit -r application.txt --no-deps --disable-pip 2>&1 | tee -a audit.txt
       - name: Summary
         if: always()
         env:
