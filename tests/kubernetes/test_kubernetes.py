@@ -152,8 +152,10 @@ def test_flux_takes_cilium_over_without_a_restart(applied, network):
 
 
 def test_flux_runs_only_what_is_needed(applied):
-    names = {item["metadata"]["name"] for item in applied.get("-n flux-system deployments")}
+    deployments = applied.get("-n flux-system deployments")
+    names = {item["metadata"]["name"] for item in deployments}
     assert names == {"source-controller", "kustomize-controller", "helm-controller"}
+    assert "notification-controller" not in json.dumps([item["spec"]["template"] for item in deployments])
 
 
 @pytest.mark.parametrize("environment", ENVIRONMENTS)
