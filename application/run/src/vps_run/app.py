@@ -11,6 +11,8 @@ from collections.abc import Mapping
 
 from celery import Celery
 
+from vps_run.beat import Beat
+
 DEFAULT_URL = "redis://127.0.0.1:6379/0"
 QUEUE = "vps-run"
 
@@ -58,6 +60,7 @@ def create_app(environment: Mapping[str, str]) -> Celery:
         result_expires=3600,
         worker_concurrency=int(environment.get("WORKER_CONCURRENCY") or 1),
     )
+    app.steps["consumer"].add(Beat)
     return app
 
 
