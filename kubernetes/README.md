@@ -34,6 +34,7 @@ CHANGELOG.md                            # written by multicz
 | `external-secrets` | copies the secrets of an application from OpenBao into its namespace |
 | `monitoring` | the namespace of what measures the server and keeps its logs, closed by default |
 | `prometheus` | the measures and the alert rules, with kube-state-metrics for the state of Flux |
+| `loki` | the logs of the cluster, kept for 14 days |
 
 ## From main to a cluster
 
@@ -343,6 +344,20 @@ question by hand, with the certificate of Prometheus itself:
 kubectl -n monitoring exec prometheus-0 -- promtool query instant \
   --http.config.file=/etc/prometheus/probe.yaml https://localhost:9090 'ALERTS'
 ```
+
+## Loki
+
+`loki.monitoring.svc:3100` is one process with its data in files, on a volume of the server.
+
+- Only a client with the certificate of `alloy.monitoring.svc` or `grafana.monitoring.svc` can
+  call it: Loki cannot check a name, so a ghostunnel sidecar does it. Both can read and write.
+- The compactor deletes what is older than `retention_period`, about two hours later. The size
+  of the volume is not enforced by k3s: Loki refuses more than 1 MB of logs per second instead.
+- Alloy reads its measures on the same port, with the same certificate.
+- Not in mutual TLS: the probes of the kubelet, which has no certificate. They read the state
+  of the sidecar on a port that no service nor network policy opens.
+- To upgrade it, change the tag and the digest of its image together. Change the format of its
+  data by a new entry in `schema_config`, never by editing one that has data.
 
 ## Upgrading a component
 
