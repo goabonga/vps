@@ -93,3 +93,8 @@ def test_a_component_runs_the_tests_of_those_that_wait_for_it(select, repository
     assert changed("kubernetes/environments/production/top.yaml") == ["kubernetes", "top"]
     assert changed("kubernetes/components/other/release.yaml") == ["kubernetes", "other"]
     assert changed("kubernetes/components/cilium/release.yaml") == ["base", "kubernetes", "other", "top"]
+
+
+@pytest.mark.parametrize("path", ["tests/authority.py", "scripts/step-ca.py"])
+def test_the_authority_runs_the_tests_that_need_it(select, path):
+    assert set(select(path)) & {"step-ca", "cert-manager", "cilium", "kubernetes"} == {"step-ca"}

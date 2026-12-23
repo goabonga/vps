@@ -62,13 +62,15 @@ def install(host, run_role, cilium_files, flux_files):
 
 
 @contextmanager
-def follow(cluster, run_role, flux_files, *names, settings=None, seconds=420):
+def follow(cluster, run_role, flux_files, authority, *names, settings=None, seconds=420):
     """Makes Flux apply the given components and what they need, until everything is ready.
 
     `settings` replaces some of the variables of a component: {"cilium": {"name": "value"}}.
+    `authority` makes the internal authority, when a component needs step-ca.
     """
     names = with_needs(*names)
-    settings = {"cilium": {"cilium_devices": json.dumps([cluster.main])}, **(settings or {})}
+    made = authority.settings() if "step-ca" in names else {}
+    settings = {"cilium": {"cilium_devices": json.dumps([cluster.main])}, **made, **(settings or {})}
     host = cluster.host
     with serve(host) as repository:
         for path in sorted(path for path in DIRECTORY.rglob("*") if path.is_file()):

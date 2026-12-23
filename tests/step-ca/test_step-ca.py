@@ -4,26 +4,18 @@
 """Tests of the step-ca component, with an authority that scripts/step-ca.py makes here."""
 
 import base64
-import hashlib
-import io
 import json
-import os
 import re
 import subprocess
-import tarfile
-import urllib.request
 from pathlib import Path
 
 import pytest
-import yaml
 from served import eventually
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "step-ca.py"
 DEVICES = "vpn.dev.goabonga.com"
-STEP = "https://github.com/smallstep/cli/releases/download/v0.31.0/step_linux_0.31.0_amd64.tar.gz"
-STEP_DIGEST = "a7e13726efa8782f3d5459174dacf602ab3514b9431f2d42a6a75950b7685e5f"
 REQUEST = "--csr --no-password --insecure --force"
+HEALTH = "curl -sS --max-time 5 --cacert /root-ca/ca.crt https://step-ca.step-ca.svc/health"
 RELEASE = ROOT / "kubernetes" / "components" / "step-ca" / "release.yaml"
 IMAGE = re.search(r"&image (\S+)", RELEASE.read_text())[1]
 
@@ -42,26 +34,24 @@ def client(namespace, password=False):
         ],
     }
     root = {"name": "root", "configMap": {"name": "test-root"}}
+    labels = {"app": "client"}
     return {
         "apiVersion": "v1",
         "kind": "Pod",
-        "metadata": {"name": "client", "namespace": namespace, "labels": {"app": "client"}},
+        "metadata": {"name": "client", "namespace": namespace, "labels": labels},
         "spec": {"containers": [container], "volumes": [root, *([volume] if password else [])]},
     }
 
 
-class Authority:
-    def __init__(self, cluster, directory, command, shell):
-        self.cluster = cluster
-        self.directory = directory
-        self.environment = {**os.environ, "STEP": command, "KUBECTL": f"{shell} /usr/local/bin/k3s kubectl"}
+class Client:
+    """What calls step-ca as step-issuer does, and what its script made."""
 
-    def script(self, action, directory=None):
-        password = self.directory / "password"
-        password.write_text("only for this test")
-        command = [SCRIPT, action, "development", "--directory", directory or self.directory / "root"]
-        command += ["--root-password-file", password]
-        return subprocess.run(command, env=self.environment, capture_output=True, text=True, check=False)
+    def __init__(self, cluster, authority):
+        self.cluster = cluster
+        self.made = authority
+        self.directory = authority.directory
+        self.script = authority.script
+        self.step = str(authority.command)
 
     def apply(self, *items):
         content = json.dumps({"apiVersion": "v1", "kind": "List", "items": items})
@@ -94,26 +84,16 @@ class Authority:
         return json.loads(self.run("step certificate inspect tls.crt --format json").stdout)
 
     def ready(self):
-        """Waits for the pod that runs what the StatefulSet wants."""
+        """Waits for the pod that runs what the StatefulSet wants, and for the network to know it."""
         self.cluster.kubectl("-n step-ca rollout status statefulset/step-ca --timeout=120s")
+        assert eventually(lambda: "ok" in self.run(HEALTH).stdout), self.run(HEALTH).stderr
 
 
 @pytest.fixture(scope="module")
-def authority(cluster, run_components, shell, tmp_path_factory):
-    directory = tmp_path_factory.mktemp("authority")
-    with urllib.request.urlopen(STEP, timeout=120) as answer:
-        archive = answer.read()
-    assert hashlib.sha256(archive).hexdigest() == STEP_DIGEST
-    with tarfile.open(fileobj=io.BytesIO(archive)) as files:
-        program = next(item for item in files if item.name.endswith("/bin/step"))
-        (directory / "step").write_bytes(files.extractfile(program).read())
-    (directory / "step").chmod(0o700)
-    authority = Authority(cluster, directory, str(directory / "step"), shell)
-    run = authority.script("init")
-    assert run.returncode == 0, run.stderr
-    authority.printed = run.stdout
-    root = yaml.safe_load(run.stdout)["step_ca_root"]
-    with run_components("step-ca", settings={"step-ca": {"step_ca_root": root, "step_ca_devices": DEVICES}}):
+def authority(cluster, run_components, internal_authority):
+    with run_components("step-ca"):
+        authority = Client(cluster, internal_authority)
+        root = internal_authority.settings()["step-ca"]["step_ca_root"]
         for namespace in ("cert-manager", "default"):
             config = {
                 "apiVersion": "v1",
@@ -179,9 +159,8 @@ def test_refuses_a_longer_certificate(authority):
 
 
 def test_only_cert_manager_reaches_it(authority):
-    health = "curl -s --max-time 5 --cacert /root-ca/ca.crt https://step-ca.step-ca.svc/health"
-    assert "ok" in authority.run(health).stdout
-    assert authority.run(health, namespace="default").rc != 0
+    assert "ok" in authority.run(HEALTH).stdout
+    assert authority.run(HEALTH, namespace="default").rc != 0
 
 
 def test_the_root_key_is_not_in_the_cluster(authority):
@@ -200,7 +179,7 @@ def test_the_root_key_is_not_in_the_cluster(authority):
     (authority.directory / "password-of-key").write_bytes(intermediate["password"])
     (authority.directory / "key").write_bytes(intermediate["tls.key"])
     (authority.directory / "certificate").write_bytes(intermediate["tls.crt"])
-    step = authority.environment["STEP"]
+    step = authority.step
     public = [step, "crypto", "key", "public", authority.directory / "key"]
     public += ["--password-file", authority.directory / "password-of-key"]
     of_key = subprocess.run(public, capture_output=True, check=True).stdout
@@ -211,8 +190,8 @@ def test_the_root_key_is_not_in_the_cluster(authority):
 
 
 def test_the_script_never_prints_a_secret(authority):
-    run = authority.script("init")
-    shown = authority.printed + run.stdout + run.stderr
+    authority.script("init")
+    shown = authority.made.printed
     for name, content in authority.secrets().items():
         if name.startswith(("step-ca/", "cert-manager/step")):
             assert not [key for key, value in content.items() if key not in ("tls.crt", "key") and value.decode() in shown]
@@ -220,9 +199,9 @@ def test_the_script_never_prints_a_secret(authority):
 
 def test_the_script_changes_nothing_that_exists(authority, tmp_path):
     before = authority.secrets()
-    run = authority.script("init")
-    assert run.returncode == 0, run.stderr
-    assert run.stdout == authority.printed
+    runs = [authority.script("init") for _ in range(2)]
+    assert [run.returncode for run in runs] == [0, 0], runs[0].stderr
+    assert runs[0].stdout == runs[1].stdout
     assert authority.secrets() == before
     # Another root, as on another computer.
     run = authority.script("init", directory=tmp_path / "another")
