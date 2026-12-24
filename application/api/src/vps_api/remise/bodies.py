@@ -29,6 +29,7 @@ def _not_empty(text: str) -> str:
 OneLine = AfterValidator(_line)
 NotEmpty = AfterValidator(_not_empty)
 Name = Annotated[str, Field(max_length=80), OneLine, NotEmpty]
+Label = Annotated[str, Field(max_length=40), OneLine, NotEmpty]
 Person = Annotated[str, Field(max_length=60), OneLine]
 Note = Annotated[str, Field(max_length=300), OneLine]
 Phone = Annotated[str, Field(max_length=24, pattern=r"^[0-9+(). -]*$"), OneLine]
@@ -44,6 +45,10 @@ class NewShed(BaseModel):
 class ItemBody(BaseModel):
     name: Name
     stock: Count
+
+
+class CrateBody(BaseModel):
+    label: Label
 
 
 class HoldBody(BaseModel):

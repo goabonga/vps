@@ -11,9 +11,10 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from vps_api.remise import access
 from vps_api.remise.bodies import DepartureBody, LoanBody, ReturnBody
 from vps_api.remise.limits import problem
-from vps_bdd.models.remise import PROMISE, Handover, Hold, Item, Line, Loan, Shed
+from vps_bdd.models.remise import PROMISE, Crate, Handover, Hold, Item, Line, Loan, Shed
 
 UNUSED = timedelta(days=365)
 # After the return, the people are forgotten, then the loan.
@@ -71,6 +72,14 @@ def close(session: Session, loan: Loan) -> None:
     """Gives back what a loan promised, before it went."""
     session.execute(update(Line).where(Line.loan_id == loan.id).values(held=0))
     loan.closed_at = func.now()
+
+
+def new_crate(key: str, item_id: UUID, label: str) -> Crate:
+    crate_id = uuid4()
+    tag = access.tag_of(key, crate_id)
+    return Crate(
+        id=crate_id, item_id=item_id, label=label, tag_hash=access.hash_of(tag)
+    )
 
 
 def lock_items(session: Session, shed: UUID, items: Sequence[UUID]) -> dict[UUID, Item]:

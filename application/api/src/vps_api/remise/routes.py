@@ -2,7 +2,8 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """The routes of remise, under /api/remise.
 
-The keeper has the key of the link of the shed.
+The keeper has the key of the link of the shed. A borrower has nothing: the QR code of a crate
+only opens the signature of what was just counted.
 """
 
 from datetime import date, datetime, timedelta
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 from vps_api.database import DatabaseSession
 from vps_api.remise import access, shelf, store
 from vps_api.remise.bodies import (
+    CrateBody,
     Day,
     DepartureBody,
     ExtendBody,
@@ -29,7 +31,7 @@ from vps_api.remise.bodies import (
     SignatureBody,
 )
 from vps_api.remise.limits import Limiter, Rate, problem
-from vps_bdd.models.remise import Handover, Hold, Item, Line, Loan, Shed
+from vps_bdd.models.remise import Crate, Handover, Hold, Item, Line, Loan, Shed
 
 router = APIRouter(prefix="/api/remise", tags=["remise"])
 
@@ -40,6 +42,7 @@ WRITES = Rate(1200, 3600)
 
 MAX_SHEDS = 5_000
 MAX_ITEMS = 80
+MAX_CRATES = 200
 MAX_HOLDS = 300
 # How long a loan can last, and how far it can be promised.
 LONGEST = timedelta(days=62)
@@ -168,6 +171,14 @@ def read_shed(shed: CurrentShed, session: DatabaseSession) -> dict[str, Any]:
         .order_by(Hold.since, Hold.id)
     ):
         holds.setdefault(hold.item_id, []).append(hold)
+    crates: dict[UUID, list[Crate]] = {}
+    for crate in session.scalars(
+        select(Crate)
+        .join(Item, Item.id == Crate.item_id)
+        .where(Item.shed_id == shed.id)
+        .order_by(Crate.label, Crate.id)
+    ):
+        crates.setdefault(crate.item_id, []).append(crate)
     ended = (
         select(Loan.id)
         .where(Loan.shed_id == shed.id, Loan.closed_at.is_not(None))
@@ -222,6 +233,10 @@ def read_shed(shed: CurrentShed, session: DatabaseSession) -> dict[str, Any]:
                         "loan_id": str(hold.loan_id) if hold.loan_id else None,
                     }
                     for hold in holds.get(item.id, [])
+                ],
+                "crates": [
+                    {"id": str(crate.id), "label": crate.label}
+                    for crate in crates.get(item.id, [])
                 ],
             }
             for item in items
@@ -318,6 +333,60 @@ def delete_item(item_id: UUID, shed: CurrentShed, session: DatabaseSession) -> R
     session.delete(item)
     session.commit()
     return Response(status_code=204)
+
+
+@router.post("/items/{item_id}/crates", status_code=201)
+def add_crate(
+    item_id: UUID,
+    body: CrateBody,
+    shed: CurrentShed,
+    key: Key,
+    session: DatabaseSession,
+) -> dict[str, str]:
+    item = _item(session, shed, item_id)
+    there = select(func.count(Crate.id)).join(Item).where(Item.shed_id == shed.id)
+    if session.scalars(there).one() >= MAX_CRATES:
+        raise problem(409, "too_many", f"a shed has {MAX_CRATES} labels at most")
+    crate = store.new_crate(key, item.id, body.label)
+    session.add(crate)
+    session.commit()
+    return {"id": str(crate.id)}
+
+
+@router.delete("/crates/{crate_id}", status_code=204)
+def delete_crate(
+    crate_id: UUID, shed: CurrentShed, session: DatabaseSession
+) -> Response:
+    """The printed code opens nothing any more."""
+    crate = session.get(Crate, crate_id)
+    if crate is None:
+        raise problem(404, "unknown_crate", "there is no such label")
+    _item(session, shed, crate.item_id)
+    session.delete(crate)
+    session.commit()
+    return Response(status_code=204)
+
+
+@router.get("/labels")
+def read_labels(
+    shed: CurrentShed, key: Key, session: DatabaseSession
+) -> list[dict[str, str]]:
+    """What to print on the crates, with the secret of each QR code."""
+    rows = session.execute(
+        select(Crate.id, Crate.label, Item.name)
+        .join(Item, Item.id == Crate.item_id)
+        .where(Item.shed_id == shed.id)
+        .order_by(func.lower(Item.name), Crate.label, Crate.id)
+    )
+    return [
+        {
+            "id": str(row.id),
+            "label": row.label,
+            "item": row.name,
+            "tag": access.tag_of(key, row.id),
+        }
+        for row in rows
+    ]
 
 
 @router.post("/holds", status_code=204)
@@ -502,7 +571,7 @@ def cancel_loan(loan_id: UUID, shed: CurrentShed, session: DatabaseSession) -> R
 def record_departure(
     loan_id: UUID, body: DepartureBody, shed: CurrentShed, session: DatabaseSession
 ) -> Response:
-    """What was counted at the door."""
+    """What was counted at the door. The QR codes of its crates then open the signature."""
     shed_id = shed.id
     loan = store.lock_loan(session, shed_id, loan_id)
     today = store.today_of(session)
@@ -547,6 +616,19 @@ def _handover_of(session: Session, shed: Shed, handover_id: UUID) -> Handover:
     return handover
 
 
+@router.post("/handovers/{handover_id}/open", status_code=204)
+def open_signature(
+    handover_id: UUID, shed: CurrentShed, session: DatabaseSession
+) -> Response:
+    """Lets the QR codes of the crates open this signature again, for a while."""
+    handover = _handover_of(session, shed, handover_id)
+    if handover.signed_at:
+        raise problem(409, "already_signed", "this count is already signed")
+    handover.open_until = func.now() + store.SIGNING
+    session.commit()
+    return Response(status_code=204)
+
+
 @router.post("/handovers/{handover_id}/sign", status_code=204)
 def sign_at_the_counter(
     handover_id: UUID, body: SignatureBody, shed: CurrentShed, session: DatabaseSession
@@ -554,5 +636,93 @@ def sign_at_the_counter(
     """The borrower signs on the phone of the keeper."""
     handover = _handover_of(session, shed, handover_id)
     store.sign(session, handover, body.signer, body.remark, "counter")
+    session.commit()
+    return Response(status_code=204)
+
+
+def current_crate(
+    request: Request,
+    session: DatabaseSession,
+    limiter: Limits,
+    authorization: Secret = None,
+) -> Crate:
+    tag = access.bearer(authorization, access.CRATE)
+    crate = (
+        tag
+        and session.scalars(
+            select(Crate).where(Crate.tag_hash == access.hash_of(tag))
+        ).one_or_none()
+    )
+    if not crate:
+        limiter.hit("bad secret", address(request), BAD_SECRETS)
+        raise problem(401, "unknown_link", "this code opens nothing")
+    if request.method != "GET":
+        limiter.hit("write", str(crate.id), WRITES)
+    return crate
+
+
+CurrentCrate = Annotated[Crate, Depends(current_crate)]
+
+
+def _waiting(session: Session, crate: Crate) -> list[tuple[Handover, Loan]]:
+    """The counts to sign now, of the loans that hold what this crate holds."""
+    rows = session.execute(
+        select(Handover, Loan)
+        .join(Loan, Loan.id == Handover.loan_id)
+        .join(Line, Line.loan_id == Loan.id)
+        .where(
+            Line.item_id == crate.item_id,
+            Handover.signed_at.is_(None),
+            Handover.open_until > func.now(),
+        )
+        .order_by(Handover.done_at.desc())
+        .limit(10)
+    )
+    return [(handover, loan) for handover, loan in rows]
+
+
+@router.get("/crate")
+def read_crate(crate: CurrentCrate, session: DatabaseSession) -> dict[str, Any]:
+    """What somebody who scans a crate sees: nothing about any loan, but while the keeper waits
+    for a signature."""
+    item = session.get_one(Item, crate.item_id)
+    shed = session.get_one(Shed, item.shed_id)
+    return {
+        "shed": shed.name,
+        "item": item.name,
+        "label": crate.label,
+        "waiting": [
+            {
+                "id": str(handover.id),
+                "kind": handover.kind,
+                "borrower": loan.borrower,
+                "last_day": loan.last_day.isoformat(),
+                "lines": handover.lines,
+                "note": handover.note,
+            }
+            for handover, loan in _waiting(session, crate)
+        ],
+    }
+
+
+@router.post("/crate/{handover_id}/sign", status_code=204)
+def sign_from_a_crate(
+    handover_id: UUID,
+    body: SignatureBody,
+    crate: CurrentCrate,
+    session: DatabaseSession,
+) -> Response:
+    """The borrower signs on their own phone."""
+    handover = _locked_handover(session, handover_id)
+    held = select(Line.item_id).where(
+        Line.loan_id == (handover.loan_id if handover else None),
+        Line.item_id == crate.item_id,
+    )
+    if handover is None or session.scalars(held).first() is None:
+        raise problem(404, "unknown_handover", "there is no such count")
+    now = session.scalars(select(func.now())).one()
+    if handover.open_until <= now:
+        raise problem(409, "signature_closed", "the time to sign is over")
+    store.sign(session, handover, body.signer, body.remark, "crate")
     session.commit()
     return Response(status_code=204)
