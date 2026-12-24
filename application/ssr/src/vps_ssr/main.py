@@ -80,9 +80,10 @@ def create_app(settings: Settings) -> FastAPI:
             "styles": entry.get("css", []),
             "config": {"apiUrl": settings.api_url, "ssrVersion": __version__},
         }
-        # The page only loads its own files, and only calls its origin and the api.
+        # The page only loads its own files, and only calls its origin and the api. The
+        # images of an invoice come in the answer of the api, not from an address.
         policy = (
-            "default-src 'self'; base-uri 'none'; form-action 'none'; "
+            "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
             f"frame-ancestors 'none'; connect-src 'self' {settings.api_url}"
         )
         headers = {"Content-Security-Policy": policy.strip()}

@@ -57,6 +57,7 @@ def test_the_page_may_only_call_its_origin_and_the_api(web_dist: Path) -> None:
     policy = client.get("/").headers["content-security-policy"]
 
     assert "default-src 'self';" in policy
+    assert "img-src 'self' data:;" in policy
     assert policy.endswith("connect-src 'self' http://api.test")
 
 
