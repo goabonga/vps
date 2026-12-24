@@ -21,8 +21,8 @@ flowchart LR
 - **Grafana keeps nothing.** Its [sources and dashboards](../reference/components/grafana.md) come from
   Git, and its password changes with each pod.
 
-Five [alert rules](../reference/components/prometheus.md#alerts) watch the disk, the memory, the
-certificates, Flux and the collection itself. **Nothing sends them**: someone must look.
+Nine [alert rules](../reference/components/prometheus.md#alerts) watch the disk, the memory, the
+certificates, Flux, the backups and the collection itself. **Nothing sends them**: someone must look.
 
 ## What cannot be seen
 

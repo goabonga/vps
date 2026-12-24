@@ -20,8 +20,8 @@ measure and writes them to it.
 - It keeps 15 days of measures, or 2 GB: the first limit that is reached counts.
 - It only answers to a certificate with the name of alloy, of grafana, or its own. Alloy and
   Grafana may both read and write: Prometheus cannot tell the two apart.
-- kube-state-metrics says whether each object of Flux is ready, and nothing else. It only answers
-  to alloy.
+- kube-state-metrics says whether each object of Flux is ready and when the scheduled jobs succeeded, and
+  nothing else. It only answers to alloy.
 
 ## Alerts
 
@@ -35,6 +35,10 @@ measure and writes them to it.
 | `MemoryAlmostFull` | less than 10% of the memory is left for 10 minutes |
 | `CertificateNotRenewed` | a certificate should have been renewed two hours ago |
 | `FluxNotReady` | an object of Flux is not ready for 20 minutes |
+| `BackupTooOld` | the last copy of a backup that is turned on was made more than 12 minutes ago |
+| `BackupFailed` | a copy failed, after two tries |
+| `BackupSlow` | a copy takes more than a minute, for 15 minutes |
+| `BackupLarge` | a copy is bigger than 100 MiB, for 15 minutes |
 
 Not in mutual TLS: the kubelet only checks that a port is open, and kube-state-metrics shows its
 token to the API of Kubernetes.
