@@ -47,6 +47,7 @@ jobs:
     if: >-
       !startsWith(github.event.head_commit.message, 'chore(release): ')
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       env: ${{ steps.name.outputs.env }}
     steps:
@@ -63,6 +64,7 @@ jobs:
     name: apply (${{ needs.resolve-env.outputs.env }})
     needs: [resolve-env]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     # Its required reviewers are the second gate, on top of the protection of the branch.
     environment: kubernetes-${{ needs.resolve-env.outputs.env }}-apply
     outputs:
@@ -268,6 +270,7 @@ jobs:
     needs: [apply]
     if: failure() && needs.apply.outputs.replan == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       actions: write # starts kubernetes-plan
     steps:

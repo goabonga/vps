@@ -37,6 +37,7 @@ jobs:
   discover-envs:
     name: discover-envs
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       envs: ${{ steps.list.outputs.envs }}
     steps:
@@ -67,6 +68,7 @@ jobs:
       matrix:
         env: ${{ fromJson(needs.discover-envs.outputs.envs) }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     # Own GitHub Environment (own secrets), so that protecting the apply
     # environment with required reviewers does not block this automatic plan.
     environment: terragrunt-${{ matrix.env }}-plan

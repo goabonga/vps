@@ -186,6 +186,7 @@ jobs:
       needs.release.outputs.images != '' &&
       needs.release.outputs.images != '[]'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -233,6 +234,7 @@ jobs:
       needs.release.outputs.charts != '' &&
       (needs.release.outputs.images != '[]' || needs.release.outputs.charts != '[]')
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       packages: write # pushes the images and the charts to ghcr.io
@@ -299,6 +301,7 @@ jobs:
       matrix:
         image: ${{ fromJSON(needs.publish.outputs.images) }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       id-token: write # the identity that signs
       attestations: write # stores the attestations in this repository

@@ -27,6 +27,7 @@ jobs:
   token:
     name: token
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       issues: write # opens, updates and closes the renewal issue
     steps:
