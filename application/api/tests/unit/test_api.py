@@ -8,7 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vps_api import __version__
-from vps_api.main import create_app, origins_from_environment
+from vps_api.main import (
+    create_app,
+    origins_from_environment,
+    source_from_environment,
+)
 from vps_bdd.engine import create_engine, create_sessions
 
 # Nothing listens there.
@@ -80,3 +84,22 @@ def test_origins_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> N
 
     monkeypatch.setenv("CORS_ORIGINS", "http://a.test, http://b.test,")
     assert origins_from_environment() == ["http://a.test", "http://b.test"]
+
+
+@pytest.mark.parametrize(
+    ("value", "asked"), [("true", True), ("", False), ("1", False)]
+)
+def test_the_public_service_is_only_asked_when_it_is_set(
+    monkeypatch: pytest.MonkeyPatch, value: str, asked: bool
+) -> None:
+    monkeypatch.setenv("HUBEAU_ENABLED", value)
+
+    assert (source_from_environment() is not None) is asked
+
+
+def test_a_large_answer_is_compressed() -> None:
+    headers = {"Accept-Encoding": "gzip"}
+
+    response = client.get("/api/openapi.json", headers=headers)
+
+    assert response.headers["content-encoding"] == "gzip"
