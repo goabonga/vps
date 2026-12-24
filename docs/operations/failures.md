@@ -1,7 +1,7 @@
 # When a deployment fails
 
 First open the summary of the failed run: it says what was, or was not, applied. Then look for the case
-here.
+here. [A deployment is blocked](../runbooks/deployment-blocked.md) finds which step stopped.
 
 ## Nothing was applied, and a new pull request opens
 
@@ -38,7 +38,7 @@ kubectl -n <namespace> logs <pod> --all-containers
 | many components wait for `step-ca` | its Secrets are missing: `scripts/step-ca.py init`, see [Keys and certificates](certificates.md) |
 | a `Certificate` is not ready | `kubectl describe certificaterequest`: denied by a policy, or not covered by one |
 | the certificate of the gateway is not ready | a DNS record does not point at the server, or the port 80 does not answer |
-| `vps-bdd` failed, and `vps-api` waits for it | the logs of the migrations: see [When a migration fails](migrations.md#when-a-migration-fails) |
+| `vps-bdd` failed, and `vps-api` waits for it | the logs of the migrations: see [A migration failed](../runbooks/failed-migration.md) |
 | `ImagePullBackOff` | the registry refuses the server |
 | a pod is killed with `OOMKilled`, or reads the disk without end | its memory limit is too small: it must hold the program itself, and not only its data |
 
@@ -59,8 +59,7 @@ The tasks before the failure are applied, and nothing is recorded: the next plan
 missing. The changes of SSH and of the firewall protect themselves: when no new connection works, the
 server puts the previous settings back after two minutes.
 
-If you are locked out for good, OVHcloud offers a rescue mode and a console. The repository has no
-tested procedure for them.
+If you are locked out for good, see [SSH access is lost](../runbooks/ssh-lost.md).
 
 ## Terragrunt messages
 

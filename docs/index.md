@@ -23,6 +23,7 @@ flowchart LR
 | --- | --- |
 | new here | [Architecture](architecture/index.md), then the [decisions](decisions/index.md) |
 | the operator | [Operations](operations/index.md): deploy, repair, add, rotate, back up |
+| woken up by a problem | [Runbooks](runbooks/index.md), or the [PRA](continuity/disaster-recovery.md) when the server is lost |
 | about to change something | [Development](start/development.md), then [Add to the project](operations/extend.md) |
 | building your own | [First deployment](start/first-deployment.md) |
 | looking for one variable, version or script | [Reference](reference/index.md) |

@@ -25,7 +25,8 @@ measure and writes them to it.
 
 ## Alerts
 
-**Nothing sends them yet**: they are only seen in Prometheus and in Grafana.
+**Nothing sends them yet**: they are only seen in Prometheus and in Grafana. Each one has its
+[runbook](../../runbooks/index.md#which-alert-is-it).
 
 | Alert | When |
 | --- | --- |
