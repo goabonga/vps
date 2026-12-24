@@ -61,12 +61,8 @@ They are not encrypted, in `~/.local/share/goabonga-vps/openbao/<env>/`: see [Ba
 
 ## Renew a certificate now
 
-A certificate is made again when its Secret goes away. This is not a procedure of the repository, whose
-tests renew certificates in another way: not verified in production.
-
-```sh
-kubectl -n <namespace> delete secret <service>-tls
-```
+Ask cert-manager, as the tests do: [A certificate is not renewed](../runbooks/alert-certificate-not-renewed.md#steps),
+step 3. The previous one stays in place until the new one is signed. Not verified in production.
 
 ## Rotate a secret of an application
 
