@@ -95,6 +95,7 @@ GitHub made the merge commit, and Flux refuses what the key of the pipelines did
 | documentation, tests, ci | nothing |
 
 A commit whose type gives no version (`docs`, `test`, `ci`, `chore`...) makes no release.
+[Versions](../reference/versions.md) lists the components, and what multicz decides.
 
 A release of `kubernetes/` that changes nothing for production opens nothing, and goes with the next
 one. Development has no pipeline: its Flux applies each signed commit of `main` within a minute or so.

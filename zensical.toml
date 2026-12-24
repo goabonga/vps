@@ -84,6 +84,7 @@ nav = [
       "reference/components/vps-run.md",
     ] },
     { "Terraform modules" = "reference/modules.md" },
+    { "Versions" = "reference/versions.md" },
     { "GitHub" = "reference/github.md" },
     { "Scripts" = "reference/scripts.md" },
   ] },
