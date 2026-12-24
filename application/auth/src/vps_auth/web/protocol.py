@@ -38,7 +38,7 @@ from vps_auth.protocol.clients import DEVICE_GRANT, Client, authenticate
 from vps_auth.protocol.discovery import document
 from vps_auth.protocol.errors import ProtocolError, Untrusted
 from vps_auth.protocol.parameters import decode
-from vps_auth.protocol.redirects import add_parameters, is_registered
+from vps_auth.protocol.redirects import add_parameters, is_registered, origin
 from vps_auth.protocol.tokens import IDENTITY, InvalidToken, claims_of, jwks
 from vps_auth.service import CLIENT_ADDRESS, TooMany
 from vps_auth.sign_ins import end
@@ -51,6 +51,7 @@ from vps_auth.web.context import (
     answer_error,
     drop_cookie,
     page,
+    policy,
     redirect,
 )
 
@@ -383,24 +384,65 @@ def logout(ctx: Ctx) -> Response:
     try:
         values = decode(ctx.request.url.query)
         client, claims = read_logout(ctx, values)
-    except (ProtocolError, Untrusted):
-        return unreadable(ctx)
-    target = values.get("post_logout_redirect_uri", "")
-    allowed = client.post_logout_redirect_uris if client else frozenset()
-    if client is None and values.get("id_token_hint"):
-        target = ""
-    if target and not is_registered(target, allowed):
-        text = "The application gave an address that it did not declare."
-        return page(ctx, "error.html", 400, message=text)
-    if target and (state := values.get("state")):
-        target = add_parameters(target, {"state": state})
+        target = read_target(values, client)
+    except (ProtocolError, Untrusted) as error:
+        return no_logout(ctx, error)
     with ctx.service.sessions.begin() as db:
         found = ctx.signed_in(db)
         if found and (not claims or claims.get("sid") != str(found[0].id)):
-            return page(ctx, "logout.html")
-        if found:
-            end(ctx.service, db, found[0])
-            ctx.service.record(db, "sign-out", found[1].id, address=ctx.address)
+            asked = page(ctx, "logout.html", carried=urlencode(values))
+            if target:
+                # The answer to the form goes there.
+                name = "Content-Security-Policy"
+                asked.headers[name] = policy(f" {origin(target)}")
+            return asked
+        return close(ctx, db, found, target)
+
+
+@router.post("/logout/answer")
+def answer_logout(ctx: Ctx, content: Body) -> Response:
+    """The user said yes. The address of the application is checked again."""
+    form = ctx.form(content)
+    try:
+        values = decode(form.get("logout", ""))
+        target = read_target(values, read_logout(ctx, values)[0])
+    except (ProtocolError, Untrusted) as error:
+        return no_logout(ctx, error)
+    with ctx.service.sessions.begin() as db:
+        return close(ctx, db, ctx.signed_in(db), target)
+
+
+def no_logout(ctx: Context, error: Exception) -> Response:
+    """Section 4: after an error, the browser is sent nowhere."""
+    if isinstance(error, WrongTarget):
+        return page(ctx, "error.html", 400, message=str(error))
+    return unreadable(ctx)
+
+
+class WrongTarget(Untrusted):
+    pass
+
+
+def read_target(values: dict[str, str], client: Client | None) -> str:
+    """Section 3: only an address that the application declared. It named itself, or its
+    token did: without either, the user stays here."""
+    target = values.get("post_logout_redirect_uri", "")
+    if client is None and values.get("id_token_hint"):
+        return ""
+    allowed = client.post_logout_redirect_uris if client else frozenset()
+    if target and not is_registered(target, allowed):
+        raise WrongTarget("The application gave an address that it did not declare.")
+    if target and (state := values.get("state")):
+        return add_parameters(target, {"state": state})
+    return target
+
+
+def close(
+    ctx: Context, db: Session, found: tuple[SignIn, Account] | None, target: str = ""
+) -> Response:
+    if found:
+        end(ctx.service, db, found[0])
+        ctx.service.record(db, "sign-out", found[1].id, address=ctx.address)
     response = redirect(target) if target else page(ctx, "signed-out.html")
     drop_cookie(response, SESSION)
     return response

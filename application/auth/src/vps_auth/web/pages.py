@@ -53,7 +53,7 @@ from vps_auth.web.context import (
     redirect,
     set_cookie,
 )
-from vps_auth.web.protocol import accept, hinted, needs_factor, refuse, seen
+from vps_auth.web.protocol import accept, close, hinted, needs_factor, refuse, seen
 
 router = APIRouter()
 WRONG = "The email address or the password is not right."
@@ -650,12 +650,7 @@ def count_codes(db: Session, account: Account) -> int:
 def sign_out(ctx: Ctx, content: Body) -> Response:
     ctx.form(content)
     with ctx.service.sessions.begin() as db:
-        if found := ctx.signed_in(db):
-            end(ctx.service, db, found[0])
-            ctx.service.record(db, "sign-out", found[1].id, address=ctx.address)
-    response = page(ctx, "signed-out.html")
-    drop_cookie(response, SESSION)
-    return response
+        return close(ctx, db, ctx.signed_in(db))
 
 
 @router.post("/account/sessions")

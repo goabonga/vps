@@ -498,6 +498,48 @@ def test_the_user_goes_back_after_a_sign_out(world: World) -> None:
     assert browser.get("/logout", params=other).status_code == 400
 
 
+def test_who_says_yes_goes_back_to_the_application(world: World) -> None:
+    """RP-Initiated Logout, 2 and 3: without the token of this session, the user is asked."""
+    values = {
+        "client_id": "app",
+        "post_logout_redirect_uri": f"{APP}/bye",
+        "state": "b",
+    }
+    path = f"/logout?{urlencode(values)}"
+    browser = world.signed_in()
+    asked = browser.get(path)
+    assert "Sign out?" in asked.text
+    assert f"form-action 'self' {APP};" in asked.headers["content-security-policy"]
+    answer = browser.submit("/logout/answer", path)
+    assert answer.headers["location"] == f"{APP}/bye?state=b"
+    assert browser.get("/account").status_code == 303
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"post_logout_redirect_uri": "https://evil.test/"},
+        {"client_id": "ours"},
+        {"client_id": ""},
+        {"client_id": "unknown"},
+    ],
+)
+def test_the_answer_leads_to_a_declared_address_only(
+    world: World, changed: dict[str, str]
+) -> None:
+    values = {"client_id": "app", "post_logout_redirect_uri": f"{APP}/bye"}
+    browser = world.signed_in()
+    sent = urlencode({**values, **changed})
+    answer = browser.submit("/logout/answer", "/logout", logout=sent)
+    assert answer.status_code == 400
+    assert "location" not in answer.headers
+    assert browser.get("/account").status_code == 200
+    # Nor does another site answer for the user.
+    good = {"logout": urlencode(values), "csrf": "forged"}
+    assert browser.send_form("/logout/answer", **good).status_code == 403
+    assert browser.get("/account").status_code == 200
+
+
 def test_another_site_cannot_sign_somebody_out(world: World) -> None:
     browser = world.signed_in()
     world.open_account("other@mail.test", PASSWORD)
@@ -540,7 +582,8 @@ def test_a_hint_that_cannot_be_read_proves_nothing(world: World, hint: str) -> N
     answer = browser.get(path)
     assert "Sign out?" in answer.text
     assert browser.get("/account").status_code == 200
-    browser.submit("/account/sign-out", path)
+    answer = browser.submit("/logout/answer", path)
+    assert "You are signed out" in answer.text
     assert browser.get("/account").status_code == 303
     # Nobody is signed in: still no way to somewhere else.
     assert browser.get(path).status_code == 200
