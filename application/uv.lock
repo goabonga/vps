@@ -1639,6 +1639,7 @@ source = { editable = "api" }
 dependencies = [
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "jinja2" },
     { name = "sqlalchemy" },
     { name = "stripe" },
@@ -1650,6 +1651,7 @@ dependencies = [
 requires-dist = [
     { name = "cryptography", specifier = ">=51.0.0" },
     { name = "fastapi", specifier = ">=0.168.4" },
+    { name = "httpx", specifier = ">=0.29.0" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "stripe", specifier = ">=17.2.0" },

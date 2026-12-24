@@ -11,6 +11,7 @@ authors = [{ name = "Chris", email = "goabonga@pm.me" }]
 dependencies = [
     "cryptography>=51.0.0",
     "fastapi>=0.168.4",
+    "httpx>=0.29.0",
     "jinja2>=3.1.6",
     "sqlalchemy>=2.1.10",
     "stripe>=17.2.0",
