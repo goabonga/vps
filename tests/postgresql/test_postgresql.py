@@ -90,19 +90,41 @@ def client_pod(name, application):
     }
 
 
+def upgraded(cluster):
+    """Whether the database runs with its image and the one of the operator.
+
+    The operator replaces the pod after Flux is done: until then, the old one is still ready.
+    """
+    (operator,) = cluster.get("-n postgresql deployments")
+    pods = cluster.get("-n postgresql pods -l cnpg.io/cluster=postgresql,cnpg.io/podRole=instance")
+    wanted = {operator["spec"]["template"]["spec"]["containers"][0]["image"], specification("cluster.yaml", "Cluster")["imageName"]}
+    running = [
+        {container["image"] for container in pod["spec"]["initContainers"] + pod["spec"]["containers"]}
+        for pod in pods
+        if any(c["type"] == "Ready" and c["status"] == "True" for c in pod["status"].get("conditions", []))
+    ]
+    return running == [wanted]
+
+
 @pytest.fixture(scope="module")
-def database(cluster, run_components):
-    with run_components("postgresql", seconds=600):
+def database(cluster, run_components, psql):
+    def prepare():
+        """The clients, and what the application wrote before an upgrade."""
         apply(cluster, {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": "vps"}})
         for name, (application, identity) in CLIENTS.items():
             certify(cluster, name, identity)
             apply(cluster, client_pod(name, application))
         cluster.kubectl("-n vps wait pods --all --for=condition=Ready --timeout=120s")
+        run = psql("api", "create table before (value text); insert into before values ('kept')")
+        assert run.rc == 0, run.stderr
+
+    with run_components("postgresql", seconds=600, started=prepare):
+        assert eventually(lambda: upgraded(cluster), 600), cluster.kubectl("-n postgresql describe pods,clusters")
         yield cluster
 
 
 @pytest.fixture(scope="module")
-def psql(database):
+def psql(cluster):
     """Runs SQL from the pod of a client: psql("api", "select 1", sslmode="disable")."""
 
     def run(client, sql, certificate=True, user="vps", dbname="vps", **options):
@@ -110,7 +132,7 @@ def psql(database):
         if certificate:
             options |= {"sslcert": "/tls/tls.crt", "sslkey": "/tls/tls.key"}
         target = " ".join(f"{k}={v}" for k, v in {"host": SERVER, "user": user, "dbname": dbname, **options}.items())
-        return database.host.run(
+        return cluster.host.run(
             f"/usr/local/bin/k3s kubectl -n vps exec {client} -- "
             f'psql "{target}" --no-psqlrc --no-password --tuples-only --no-align --command "{sql}"'
         )
@@ -119,7 +141,7 @@ def psql(database):
 
 
 @pytest.fixture(scope="module")
-def written(psql):
+def written(database, psql):
     """What the application wrote."""
     run = psql("api", "create table kept (value text); insert into kept values ('first')")
     assert run.rc == 0, run.stderr
@@ -144,7 +166,11 @@ def test_the_application_reads_and_writes(psql, written):
     assert psql("api", "select value from kept").stdout.strip() == written
 
 
-def test_the_application_is_no_superuser(psql):
+def test_has_what_was_written_before_an_upgrade(database, psql):
+    assert psql("api", "select value from before").stdout.strip() == "kept"
+
+
+def test_the_application_is_no_superuser(database, psql):
     rights = "select rolsuper, rolcreaterole, rolcreatedb, rolreplication from pg_roles where rolname = current_user"
     assert psql("api", rights).stdout.strip() == "f|f|f|f"
 
@@ -162,7 +188,7 @@ def test_the_application_is_no_superuser(psql):
     ],
     ids=["no certificate", "another name", "in clear", "superuser", "other database", "copy", "another pod"],
 )
-def test_refuses(psql, client, options, message):
+def test_refuses(database, psql, client, options, message):
     run = psql(client, "select 1", **options)
     assert run.rc != 0
     assert message in run.stderr
