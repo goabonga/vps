@@ -3,6 +3,7 @@
 """The endpoints of OAuth 2.0 and OpenID Connect."""
 
 import re
+from dataclasses import replace
 from typing import Any
 from urllib.parse import urlencode
 
@@ -23,10 +24,12 @@ from vps_auth.grants import (
 from vps_auth.groups import roles_of
 from vps_auth.models import Account, Consent, SignIn
 from vps_auth.protocol.authorization import (
+    SINCE,
     AuthorizationRequest,
     Returned,
     SignedIn,
     check,
+    is_wrong_person,
     needs_consent,
     needs_sign_in,
     read_scopes,
@@ -107,17 +110,19 @@ def authorize(ctx: Ctx) -> Response:
     except ProtocolError:
         return unreadable(ctx)
     service, hint = ctx.service, hinted(ctx, asked)
+    if not hint:
+        # Nobody can satisfy one that cannot be read: it only asks for a sign-in.
+        asked = replace(asked, id_token_hint=None)
     with service.sessions.begin() as db:
         found = ctx.signed_in(db)
-        known = None
-        if found:
-            moment = int(found[0].authenticated_at.timestamp())
-            known = SignedIn(str(found[1].id), moment)
+        known = seen(found)
         now = int(service.now().timestamp())
         if needs_sign_in(asked, known, now, hint) or not found:
             if "none" in asked.prompts:
                 return refuse(ctx, asked, "login_required", "the user is not signed in")
-            return redirect(f"/sign-in?{urlencode({'request': again(asked)})}")
+            if is_wrong_person(asked, known, hint):
+                return refuse(ctx, asked, "login_required", "another user signed in")
+            return redirect(f"/sign-in?{urlencode({'request': again(asked, now)})}")
         sign_in, account = found
         methods = sign_in.methods
         if needs_factor(ctx, db, account, asked, methods):
@@ -133,6 +138,12 @@ def authorize(ctx: Ctx) -> Response:
                 return refuse(ctx, asked, "consent_required", "the user must accept")
             return redirect(f"/consent?{urlencode({'request': again(asked)})}")
         return accept(ctx, db, asked, sign_in)
+
+
+def seen(found: tuple[SignIn, Account] | None) -> SignedIn | None:
+    if found is None:
+        return None
+    return SignedIn(str(found[1].id), int(found[0].authenticated_at.timestamp()))
 
 
 def needs_factor(
@@ -159,10 +170,11 @@ def hinted(ctx: Context, asked: AuthorizationRequest) -> str | None:
     return str(claims["sub"]) if claims["aud"] == asked.client.id else ""
 
 
-def again(asked: AuthorizationRequest) -> str:
-    """The same request once the user has signed in: that part is done.
+def again(asked: AuthorizationRequest, since: int | None = None) -> str:
+    """The same request, for our pages.
 
-    max_age is not asked twice either: the ID token says when the user signed in.
+    prompt=login, and a max_age that is over, become the moment from which a sign-in counts:
+    asked again as they came, they would never be satisfied.
     """
     values = {
         "client_id": asked.client.id,
@@ -175,6 +187,8 @@ def again(asked: AuthorizationRequest) -> str:
         "nonce": asked.nonce,
         "login_hint": asked.login_hint,
         "acr_values": asked.acr_values,
+        "id_token_hint": asked.id_token_hint,
+        SINCE: str(since or asked.since or ""),
         "prompt": "consent" if "consent" in asked.prompts else None,
     }
     return urlencode({name: value for name, value in values.items() if value})

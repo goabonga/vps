@@ -16,6 +16,7 @@ PROMPTS = {"none", "login", "consent", "select_account"}
 # RFC 6749, appendix A.4 and A.5: printable ASCII.
 PRINTABLE = re.compile(r"[\x20-\x7e]*")
 LONGEST = 1024
+SINCE = "signed_in_since"
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,8 @@ class AuthorizationRequest:
     login_hint: str | None = None
     id_token_hint: str | None = None
     acr_values: str | None = None
+    # Ours, once a new sign-in was asked: the moment from which it counts.
+    since: int | None = None
 
     @property
     def wants_factor(self) -> bool:
@@ -66,6 +69,15 @@ def read_max_age(text: str | None) -> int | None:
     if not re.fullmatch(r"[0-9]{1,9}", text):
         raise ProtocolError("invalid_request", "max_age must be a number of seconds")
     return int(text)
+
+
+def read_since(text: str | None) -> int | None:
+    """Only our own pages write it: anything else is a parameter that is not known.
+
+    Who takes it away from the address of their browser could have taken away what it stands
+    for. The application then sees it in auth_time.
+    """
+    return int(text) if text and re.fullmatch(r"[0-9]{1,12}", text) else None
 
 
 def read_prompts(text: str | None) -> frozenset[str]:
@@ -140,6 +152,7 @@ def check_trusted(
         login_hint=parameters.get("login_hint"),
         id_token_hint=parameters.get("id_token_hint"),
         acr_values=parameters.get("acr_values"),
+        since=read_since(parameters.get(SINCE)),
     )
 
 
@@ -162,9 +175,24 @@ def needs_sign_in(
         return True
     if hinted is not None and hinted != signed_in.subject:
         return True
+    if request.since is not None and signed_in.authenticated_at < request.since:
+        return True
     return (
         request.max_age is not None
         and now - signed_in.authenticated_at > request.max_age
+    )
+
+
+def is_wrong_person(
+    request: AuthorizationRequest, signed_in: SignedIn | None, hinted: str | None
+) -> bool:
+    """OpenID Connect Core, 3.1.2.1: the one of id_token_hint was asked, another came."""
+    return (
+        signed_in is not None
+        and hinted is not None
+        and hinted != signed_in.subject
+        and request.since is not None
+        and signed_in.authenticated_at >= request.since
     )
 
 

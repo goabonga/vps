@@ -6,7 +6,7 @@ import base64
 import json
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import jwt
 import pytest
@@ -129,6 +129,42 @@ def test_a_hint_for_somebody_else_asks_again(world: World) -> None:
     assert "/sign-in" in other.get(authorize(id_token_hint=mine)).headers["location"]
     found = returned(other.get(authorize(id_token_hint="forged", prompt="none")))
     assert found["error"] == "login_required"
+
+
+def test_somebody_else_than_the_one_who_was_asked(world: World) -> None:
+    """id_token_hint: an error for the application, and never the code of another person."""
+    world.open_account("other@mail.test", PASSWORD)
+    mine = world.tokens(world.signed_in())["id_token"]
+    for email, expected in (("other@mail.test", "login_required"), (ME, None)):
+        browser = world.signed_in("other@mail.test")
+        world.clock.advance(minutes=1)
+        page = browser.get(authorize(id_token_hint=mine)).headers["location"]
+        entered = browser.submit("/sign-in", page, email=email, password=PASSWORD)
+        found = returned(browser.get(entered.headers["location"]))
+        assert found.get("error") == expected
+        assert ("code" in found) == (expected is None)
+
+
+@pytest.mark.parametrize("wanted", [{"prompt": "login"}, {"max_age": "60"}])
+def test_no_page_goes_around_a_new_sign_in(
+    world: World, wanted: dict[str, str]
+) -> None:
+    """OpenID Connect Core, 3.1.2.1, when the pages are asked in another order."""
+    browser = world.signed_in()
+    world.clock.advance(minutes=30)
+    asked = browser.get(authorize("app", **wanted)).headers["location"]
+    carried = asked.partition("?")[2]
+    first = authorize("app", **wanted).partition("?")[2]
+    for request in (carried, urlencode({"request": first})):
+        page = f"/consent?{request}"
+        answer = browser.submit("/consent", page, answer="accept").headers["location"]
+        assert answer.startswith("/authorize?")
+        assert browser.get(answer).headers["location"].startswith("/sign-in?")
+    # Once the person signed in, the same request goes on.
+    entered = browser.submit("/sign-in", asked, email=ME, password=PASSWORD)
+    page = browser.get(entered.headers["location"]).headers["location"]
+    assert page.startswith("/consent?")
+    assert "code" in returned(browser.submit("/consent", page, answer="accept"))
 
 
 def test_the_user_accepts_another_application_once(world: World) -> None:

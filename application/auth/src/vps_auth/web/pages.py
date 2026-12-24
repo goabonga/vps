@@ -34,7 +34,7 @@ from vps_auth.models import (
     RecoveryCode,
     SignIn,
 )
-from vps_auth.protocol.authorization import AuthorizationRequest
+from vps_auth.protocol.authorization import AuthorizationRequest, needs_sign_in
 from vps_auth.protocol.clients import digest
 from vps_auth.protocol.tokens import MULTIPLE
 from vps_auth.service import LINK_ADDRESS, MAIL_ADDRESS, MAIL_TO, PASSKEY_ADDRESS
@@ -53,7 +53,7 @@ from vps_auth.web.context import (
     redirect,
     set_cookie,
 )
-from vps_auth.web.protocol import accept, needs_factor, refuse
+from vps_auth.web.protocol import accept, hinted, needs_factor, refuse, seen
 
 router = APIRouter()
 WRONG = "The email address or the password is not right."
@@ -463,6 +463,10 @@ def consent(ctx: Ctx, content: Body) -> Response:
         found = ctx.signed_in(db)
         if found is None:
             return redirect(carry("/sign-in", request))
+        now = int(ctx.service.now().timestamp())
+        if needs_sign_in(asked, seen(found), now, hinted(ctx, asked)):
+            # The application wants a new sign-in, that this page does not replace.
+            return redirect(after(request))
         keep_consent(ctx, db, found[1], asked)
         if needs_factor(ctx, db, found[1], asked, found[0].methods):
             # It was lost since the page was shown, or the page was never asked for.
