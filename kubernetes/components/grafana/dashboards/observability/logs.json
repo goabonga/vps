@@ -1,6 +1,10 @@
 {
   "uid": "logs",
   "title": "Logs",
+  "description": "What the pods and the server write. Choose a namespace, or search for words.",
+  "tags": [
+    "observability"
+  ],
   "schemaVersion": 42,
   "editable": false,
   "refresh": "1m",
@@ -8,6 +12,7 @@
     "from": "now-1h",
     "to": "now"
   },
+  "links": [],
   "templating": {
     "list": [
       {
@@ -49,6 +54,7 @@
     {
       "type": "timeseries",
       "title": "Lines",
+      "description": "How many lines match, by namespace. Loki keeps 14 days.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -67,10 +73,38 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "noValue": "No line",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": 180000,
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "min": 0
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 120,
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -82,6 +116,7 @@
     {
       "type": "logs",
       "title": "Pods",
+      "description": "The lines of the pods, the last first.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -97,6 +132,12 @@
           "queryType": "range"
         }
       ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No line"
+        },
+        "overrides": []
+      },
       "options": {
         "showTime": true,
         "wrapLogMessage": true,
@@ -114,6 +155,7 @@
     {
       "type": "logs",
       "title": "Server",
+      "description": "The journal of the system and of k3s, the last first. The search applies here too, the namespace does not.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -129,6 +171,12 @@
           "queryType": "range"
         }
       ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No line"
+        },
+        "overrides": []
+      },
       "options": {
         "showTime": true,
         "wrapLogMessage": true,
