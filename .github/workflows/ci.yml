@@ -271,8 +271,7 @@ jobs:
 
   application-images:
     name: application (images)
-    # The images as they are published: each one alone, then all of them together. Once they are
-    # built, each step looks for something else: they all run, whatever the others find.
+    # The images as they are published: each one alone, then all of them together.
     needs: [changes]
     if: needs.changes.outputs.services == 'true'
     runs-on: ubuntu-24.04
@@ -287,50 +286,20 @@ jobs:
           cache-suffix: ${{ github.job }}
           cache-dependency-glob: application/uv.lock
       - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
-      - name: Build the images
-        id: build
-        run: make -C application images
-      - name: Test each image alone
-        shell: bash
-        run: make -C application test-images 2>&1 | tee images.txt
-      - name: Look for known vulnerabilities in the images
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        shell: bash
-        run: make -C application scan-images 2>&1 | tee -a images.txt
-      - name: Start the services together
-        id: stack
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: make -C application stack
-      - name: Test the services together
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        shell: bash
-        run: make -C application test-stack 2>&1 | tee -a images.txt
-      # ZAP only reaches the containers of this runner: see application/tests/compose.yaml.
-      - name: Look for the weaknesses of the page (OWASP ZAP)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        shell: bash
-        run: make -C application zap-page 2>&1 | tee zap.txt
-      - name: Attack every route of the api (OWASP ZAP)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        shell: bash
-        run: make -C application zap-api 2>&1 | tee -a zap.txt
-      - name: Show the logs of the services
-        if: failure()
-        run: docker compose --file application/tests/compose.yaml logs
+      - uses: ./.github/actions/test-images # zizmor: ignore[self-repository]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        if: ${{ !cancelled() }}
         with:
           name: zap
           path: application/.zap/*.html
           include-hidden-files: true
+          if-no-files-found: ignore
           retention-days: 7
       - name: Summary
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-        run: |
-          if [ -f zap.txt ]; then grep -v '^PASS' zap.txt >> images.txt; fi
-          scripts/summary.sh "application (images)" "$JOB_STATUS" --file images.txt --tail 60
+        run: scripts/summary.sh "application (images)" "$JOB_STATUS" --file images.txt --tail 60
 
   application:
     name: application
