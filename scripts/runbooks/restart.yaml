@@ -1,0 +1,17 @@
+# Restarts what a component runs. PostgreSQL is not here: its operator owns its pod.
+page: pod-restarts
+component:
+  alloy: {namespace: monitoring, workload: statefulset/alloy}
+  api: {namespace: vps, workload: deployment/api}
+  grafana: {namespace: monitoring, workload: deployment/grafana}
+  loki: {namespace: monitoring, workload: statefulset/loki}
+  openbao: {namespace: openbao, workload: statefulset/openbao}
+  prometheus: {namespace: monitoring, workload: statefulset/prometheus}
+  redis: {namespace: redis, workload: statefulset/redis}
+  run: {namespace: vps, workload: deployment/vps-run}
+  ssr: {namespace: vps, workload: deployment/ssr}
+  step-ca: {namespace: step-ca, workload: statefulset/step-ca}
+steps:
+  - read: kubectl -n <namespace> get <workload>
+  - change: kubectl -n <namespace> rollout restart <workload>
+  - wait: kubectl -n <namespace> rollout status <workload> --timeout=300s

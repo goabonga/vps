@@ -124,7 +124,7 @@ each one waits for and how long it may take:
 | --- | --- | --- | --- |
 | 1 | [Decide](#decide), and warn the users | | 10 min, estimated |
 | 2 | Reinstall Ubuntu 26.04 with the SSH key, or [order a new server](#a-new-server) | the login of OVHcloud | 15 min, estimated. The delivery of a new one is not known |
-| 3 | Write the new host key in `VPS_KNOWN_HOSTS`, in three environments | 2 | 10 min, estimated |
+| 3 | Write the new host key in `VPS_KNOWN_HOSTS`, in four environments | 2 | 10 min, estimated |
 | 4 | Put back the copy of the VPN **before** Ansible, which only makes the keys that are missing. Not verified | 2 | 5 min, estimated |
 | 5 | `gh workflow run ansible-plan`, merge, approve | 3 | 5 min for the plan and 9 for the apply on the server that already runs, measured. Longer on an empty one |
 | 6 | `scripts/step-ca.py init production` | 5: the API of the cluster | 5 min, estimated |
@@ -148,7 +148,7 @@ In addition, before step 3. The repository was never used with a second server: 
 1. Order the same offer (4 vCPU, 8 GB, 75 GB, Ubuntu 26.04). It gets **another name and other addresses**.
 2. Change the DNS records: `goabonga.com`, `www` and `api`, for IPv4 and IPv6. The old ones stay in the caches for the
    time that the records say.
-3. Change `VPS_HOST` and `VPS_KNOWN_HOSTS` in the three environments.
+3. Change `VPS_HOST` and `VPS_KNOWN_HOSTS` in the four environments.
 4. Look at the name of the network interface with `ip route show default`. If it is not `ens3`, change `cilium_devices` in
    `kubernetes/environments/production/cilium.yaml`, and deploy it: the gateway answers on the interfaces of this list.
 5. The devices of the VPN know the old address: each one needs its new profile, even if the keys were restored.

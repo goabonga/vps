@@ -23,6 +23,7 @@ The header of each file tells what it does.
 | [`.github/workflows/release.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/release.yml) | called by `main` |
 | [`.github/workflows/resign.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/resign.yml) | a pull request to `main` that gets a label |
 | [`.github/workflows/role-updates.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/role-updates.yml) | every week; on demand; a pull request to `main` |
+| [`.github/workflows/runbook.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/runbook.yml) | on demand |
 | [`.github/workflows/signatures.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/signatures.yml) | a pull request to `main` |
 | [`.github/workflows/terragrunt-apply.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/terragrunt-apply.yml) | a push to `terragrunt/*` |
 | [`.github/workflows/terragrunt-plan.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/terragrunt-plan.yml) | on demand; every week |
@@ -43,8 +44,8 @@ The steps that several workflows share are local actions:
 | [`.github/actions/setup-terraform-docs`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-terraform-docs) | Installs a pinned terraform-docs release after checking its checksum. | `ci`, `provider-updates` |
 | [`.github/actions/setup-terragrunt`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-terragrunt) | Installs a pinned Terragrunt release after checking its checksum. | `ci`, `provider-updates`, `terragrunt-apply`, `terragrunt-plan` |
 | [`.github/actions/setup-trivy`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-trivy) | Installs a pinned Trivy release after checking its checksum. | `ci`, `image-updates`, `kubernetes-updates`, `release` |
-| [`.github/actions/signing-key`](https://github.com/goabonga/vps/blob/main/.github/actions/signing-key) | Imports and unlocks the GPG key of the pipelines, and sets git to sign with it. | `ansible-apply`, `image-updates`, `kubernetes-apply`, `kubernetes-updates`, `main`, `provider-updates`, `release`, `role-updates`, `terragrunt-apply` |
-| [`.github/actions/ssh`](https://github.com/goabonga/vps/blob/main/.github/actions/ssh) | Writes the SSH key of the VPS and the host key that it must have. | `ansible-apply`, `ansible-plan`, `kubernetes-apply` |
+| [`.github/actions/signing-key`](https://github.com/goabonga/vps/blob/main/.github/actions/signing-key) | Imports and unlocks the GPG key of the pipelines, and sets git to sign with it. | `ansible-apply`, `image-updates`, `kubernetes-apply`, `kubernetes-updates`, `main`, `provider-updates`, `release`, `role-updates`, `runbook`, `terragrunt-apply` |
+| [`.github/actions/ssh`](https://github.com/goabonga/vps/blob/main/.github/actions/ssh) | Writes the SSH key of the VPS and the host key that it must have. | `ansible-apply`, `ansible-plan`, `kubernetes-apply`, `runbook` |
 | [`.github/actions/test-images`](https://github.com/goabonga/vps/blob/main/.github/actions/test-images) | Builds the images of the application, tests them, and scans them. | `ci`, `image-updates` |
 
 <!-- END -->
@@ -61,6 +62,7 @@ approve its jobs.
 | `ansible-production-apply` | `ansible/*` | the owner |
 | `ansible-production-plan` | `main` | nobody |
 | `kubernetes-production-apply` | `kubernetes/*` | the owner |
+| `runbooks-production` | `main` | the owner |
 | `terragrunt-production-apply` | `terragrunt/*` | the owner |
 | `terragrunt-production-plan` | `main` | nobody |
 
@@ -81,7 +83,7 @@ scripts/apply-environments.sh
 | `GH_PAT` | the repository | a personal access token that can write contents, pull requests, issues and workflows |
 | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | the repository | the key that signs the commits of the pipelines |
 | `ALERT_APP_PRIVATE_KEY` | the repository, optional | the key of a GitHub App that opens the issue about the token |
-| `VPS_HOST`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS` | `ansible-production-plan`, `ansible-production-apply`, `kubernetes-production-apply` | the address of the server, the key to connect, and the key that it must show |
+| `VPS_HOST`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS` | `ansible-production-plan`, `ansible-production-apply`, `kubernetes-production-apply`, `runbooks-production` | the address of the server, the key to connect, and the key that it must show |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | the plan and apply environments of Ansible and Terragrunt | the access of this pipeline to the bucket |
 | `OVH_CLIENT_ID`, `OVH_CLIENT_SECRET` | the plan and apply environments of Terragrunt | the service account of this pipeline at OVHcloud |
 
@@ -104,6 +106,7 @@ scripts/apply-environments.sh
 | --- | --- |
 | `DEPLOY_ASSIGNEE` | who the deployment issues and pull requests are assigned to, the owner of `GH_PAT` by default |
 | `DEPLOY_REVIEWER` | who is asked to review them, the assignee by default. GitHub refuses the author of the pull request |
+| `RUNBOOK_OPERATORS` | who may [run a runbook](../operations/run-a-runbook.md), besides the owner: logins, separated by commas. Optional |
 | `ALERT_APP_CLIENT_ID` | the client id of the GitHub App, optional |
 
 The App must be installed on this repository only, with the permission to write issues and no

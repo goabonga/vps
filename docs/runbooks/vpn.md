@@ -11,6 +11,7 @@ ssh vpn@<server> remove <device>
 | Identifier | `RB-vpn` |
 | Use it when | a device comes, goes, or is lost, or the VPN does not answer |
 | Who, access | whoever has a key of `openvpn_admin_keys`: by default the ones of the account `ubuntu` |
+| Pipeline | by hand: a profile is a secret, and `ssh vpn@<server>` already is one command |
 | Impact | the devices only. The site does not use the VPN, and SSH does not need it |
 | Duration | one minute for a device. 10 minutes for a server that does not answer, estimated |
 | Last verified | add, renew, remove and the cut at once: `tests/openvpn` |

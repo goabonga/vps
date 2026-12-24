@@ -1,0 +1,10 @@
+{
+  "name": "runbooks-production",
+  "branches": [
+    "main"
+  ],
+  "reviewers": [
+    "goabonga"
+  ],
+  "prevent_self_review": false
+}

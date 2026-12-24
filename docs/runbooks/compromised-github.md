@@ -8,6 +8,7 @@ tokens, close the other sessions, change the password and check the second facto
 | Identifier | `RB-compromised-github` |
 | Use it when | `GH_PAT` or a login leaked, or there is a commit, a run or a setting that nobody can explain |
 | Who, access | the owner of the GitHub account, with its second factor |
+| Pipeline | by hand: the pipelines are what is in doubt |
 | Impact | none for the visitors at once. No deployment until the end |
 | Duration | half a day to a day, estimated |
 | Last verified | never |

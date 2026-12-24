@@ -645,6 +645,33 @@ Usage:
     run, or only prints them.
 ```
 
+### runbook.py
+
+[`scripts/runbook.py`](https://github.com/goabonga/vps/blob/main/scripts/runbook.py)
+
+```text
+Runs a runbook of scripts/runbooks/ from the workflow `runbook`.
+
+Everything that somebody typed comes from the environment, and must be one of the values that the
+files allow. No command does: they are all in the files, and docs/runbooks/ shows the same ones.
+What is printed is public.
+
+  check  says whether this person may run this runbook, and what it needs. It needs no secret.
+  run    checks again, since GitHub can start one job again without the others, then runs it.
+         With DRY_RUN, it only reads, and prints what it would change.
+
+A file of scripts/runbooks/ holds the `page` of docs/runbooks/ that it automates, the values
+allowed for `component` with what they replace in the commands, `release: true` when it needs one,
+and either `steps` or a `script` that changes the repository. A step is a command to `read`, to
+`change`, or to `wait` for what was changed.
+
+Usage: scripts/runbook.py check|run
+  RUNBOOK, ENVIRONMENT, COMPONENT, RELEASE, DRY_RUN  what was asked for
+  RUNBOOK_OPERATORS  who may ask, besides the owner: logins, separated by commas
+  RUNBOOK_SSH        how to reach the server, such as "ssh ubuntu@<server>"
+  KUBECTL            instead of RUNBOOK_SSH: how to reach a cluster from here
+```
+
 ### step-ca.py
 
 [`scripts/step-ca.py`](https://github.com/goabonga/vps/blob/main/scripts/step-ca.py)

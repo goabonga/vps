@@ -46,6 +46,7 @@ nav = [
     "operations/certificates.md",
     "operations/backup.md",
     "operations/ovhcloud.md",
+    "operations/run-a-runbook.md",
   ] },
   { "Runbooks" = [
     "runbooks/index.md",
