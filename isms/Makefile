@@ -24,3 +24,7 @@ test: ## Run the tests: they build a sample.
 .PHONY: build
 build: ## Write the PDF files of a package, in build/<package>/.
 	$(RUN) scripts/documents.py build $(PACKAGE)
+
+.PHONY: indicators
+indicators: ## Measure the indicators with gh, and record them.
+	$(RUN) scripts/indicators.py --record

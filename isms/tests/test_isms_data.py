@@ -52,3 +52,9 @@ def test_a_nonconformity_names_what_exists_and_closes_with_a_proof():
         assert set(item["actions"]) <= names(load("risks")["actions"]), item["id"]
         assert item["severity"] in ("major", "minor", "observation"), item["id"]
         assert item["status"] != "closed" or item.get("evidence"), item["id"]
+
+
+def test_every_indicator_serves_an_objective():
+    data = load("objectives")
+    assert names(data["indicators"])
+    assert {item["objective"] for item in data["indicators"]} == names(data["objectives"])
