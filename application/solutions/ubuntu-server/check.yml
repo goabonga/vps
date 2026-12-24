@@ -1,0 +1,10 @@
+---
+# Reads the state of the server, and changes nothing:
+#   ansible-playbook check.yml
+- name: Check the server
+  hosts: all
+  become: true
+  vars:
+    ansible_user: "{{ admin_user }}"
+  roles:
+    - checks

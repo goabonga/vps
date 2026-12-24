@@ -1,0 +1,18 @@
+slug = "ubuntu-server"
+version = "1.0.0"
+title = "Hardened Ubuntu server"
+summary = "A new Ubuntu 24.04 server, closed and up to date in one command: SSH by key, firewall, security updates, kernel settings. It checks itself, and goes back if it locks you out."
+license = "MIT"
+free = true
+contents = [
+    "Two Ansible playbooks: prepare a new server, then harden it",
+    "An automatic way back if the SSH connection is lost",
+    "A playbook that checks the real state of the server, and changes nothing",
+    "The documentation: installation, settings, verification, update",
+]
+requirements = [
+    "An Ubuntu 24.04 server that you reach with SSH",
+    "Ansible (ansible-core 2.18 or later) on your computer, without any collection",
+    "An ed25519 SSH key",
+]
+docs = ["docs/installation.md", "docs/settings.md", "docs/verification.md", "docs/update.md"]

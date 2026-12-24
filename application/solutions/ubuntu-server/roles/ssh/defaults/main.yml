@@ -1,0 +1,12 @@
+---
+# By keyword of sshd_config. The first value that sshd reads counts, and the file of this role is
+# read before the others.
+ssh_settings:
+  PasswordAuthentication: "no"
+  KbdInteractiveAuthentication: "no"
+  PermitRootLogin: "no"
+  X11Forwarding: "no"
+  AllowAgentForwarding: "no"
+  MaxAuthTries: "3"
+  LoginGraceTime: "30"
+  ClientAliveInterval: "300"

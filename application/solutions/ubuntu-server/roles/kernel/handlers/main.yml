@@ -1,0 +1,4 @@
+---
+- name: Apply the settings of the kernel
+  ansible.builtin.command: sysctl --load=/etc/sysctl.d/90-harden.conf
+  changed_when: true

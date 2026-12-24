@@ -1,0 +1,33 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# keep: copies the settings of SSH and of the firewall. restore: puts them back.
+set -eu
+cd {{ net_directory }}
+
+keep() {
+  # A former countdown must not undo what comes now.
+  systemctl stop harden-rollback.timer 2>/dev/null || true
+  systemctl reset-failed harden-rollback.service 2>/dev/null || true
+  for file in {{ net_files | join(' ') }}; do
+    name=$(basename "$file")
+    rm -f "$name"
+    if [ -f "$file" ]; then cp -p "$file" "$name"; fi
+  done
+}
+
+restore() {
+  for file in {{ net_files | join(' ') }}; do
+    name=$(basename "$file")
+    if [ -f "$name" ]; then cp -p "$name" "$file"; else rm -f "$file"; fi
+  done
+  systemctl try-reload-or-restart ssh.service
+  # Only the table of this solution: the ones of other programs stay.
+  nft delete table inet harden 2>/dev/null || true
+  if [ -f harden.nft ]; then nft -f {{ net_firewall_file }}; fi
+}
+
+case "${1:-}" in
+  keep) keep ;;
+  restore) restore ;;
+  *) echo "usage: $0 keep|restore" >&2; exit 2 ;;
+esac

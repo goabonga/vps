@@ -1,0 +1,17 @@
+---
+# Else, the next line would close the only door.
+- name: Check that the account of Ansible is not root
+  ansible.builtin.assert:
+    that: ansible_user != 'root'
+    fail_msg: run bootstrap.yml first, then connect with admin_user
+    quiet: true
+
+- name: Install the settings of SSH
+  ansible.builtin.template:
+    src: harden.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-harden.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: sshd -t -f %s
+  notify: Reload SSH

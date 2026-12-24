@@ -1,0 +1,5 @@
+---
+- name: Apply the rules
+  ansible.builtin.systemd_service:
+    name: harden-firewall.service
+    state: reloaded

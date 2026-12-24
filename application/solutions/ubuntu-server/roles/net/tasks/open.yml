@@ -1,0 +1,32 @@
+---
+- name: Create the directory of the former settings
+  ansible.builtin.file:
+    path: "{{ net_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the script that goes back
+  ansible.builtin.template:
+    src: rollback.sh.j2
+    dest: "{{ net_directory }}/rollback.sh"
+    owner: root
+    group: root
+    mode: "0700"
+    validate: sh -n %s
+
+- name: Keep the current settings, and prepare to go back
+  ansible.builtin.command: "{{ net_directory }}/rollback.sh keep"
+  changed_when: false
+
+# If the connection is lost, nobody is there to stop it: the server goes back by itself.
+- name: Start the countdown
+  ansible.builtin.command:
+    argv:
+      - systemd-run
+      - --unit=harden-rollback
+      - "--on-active={{ net_delay | int }}"
+      - "{{ net_directory }}/rollback.sh"
+      - restore
+  changed_when: false
