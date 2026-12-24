@@ -56,6 +56,28 @@ API_BASE_URL=http://127.0.0.1:8000 uv run --all-packages pytest api/tests/functi
 SSR_BASE_URL=http://127.0.0.1:8001 uv run --all-packages pytest ssr/tests/functional
 ```
 
+## Testing the services together
+
+`tests/compose.yaml` runs the images of the api, of the page and of the worker with a Redis, with
+the rights that they have in the cluster. They only listen on this machine:
+
+```sh
+make images stack   # the page is on http://127.0.0.1:8001
+make test-stack     # the integration tests, tests/integration/: they need Chrome or Chromium
+make zap-page zap-api
+make scan-images    # needs trivy
+make stop-stack
+```
+
+- The integration tests open the page in a real browser, with and without the api, check which
+  origins the api accepts, and send a task to the worker through Redis.
+- [OWASP ZAP](https://www.zaproxy.org) looks at the page and its files (`zap-page`), then attacks
+  every route that the OpenAPI schema of the api describes (`zap-api`). A warning is a failure,
+  unless `tests/zap/` gives a reason to ignore its rule. A new route is attacked without any
+  change here. ZAP runs in a network without a way out: it only reaches these containers.
+- `scan-images` fails on a known vulnerability, high or critical, that has a fix, and on a secret
+  left in an image.
+
 ## The api
 
 | Path | Answer |
@@ -150,6 +172,6 @@ multicz gives each service and each chart its own version, tag and changelog: `a
 `chart-api-v*`, `ssr-v*`, `chart-ssr-v*`, `run-v*`, `chart-run-v*` and `web-v*`. A release of a service also releases
 its chart, which deploys it. A release of the web app releases the ssr, which embeds it.
 
-The `release` workflow then publishes what `multicz.toml` declares for them: the images on
+The `release` workflow then publishes what their `multicz.component.toml` declares: the images on
 `ghcr.io/goabonga/vps-<service>`, and the charts on
 `oci://ghcr.io/goabonga/charts/vps-<service>`.
