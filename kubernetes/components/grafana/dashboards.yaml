@@ -35,3 +35,10 @@ providers:
     disableDeletion: true
     options:
       path: /etc/grafana/dashboards/application
+  # Above the folders: the page to read first.
+  - name: home
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /etc/grafana/dashboards/home

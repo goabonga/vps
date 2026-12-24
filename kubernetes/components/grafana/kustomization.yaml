@@ -13,6 +13,9 @@ configMapGenerator:
       - grafana.ini
       - datasources.yaml
       - dashboards.yaml
+  - name: grafana-dashboards-home
+    files:
+      - dashboards/home/overview.json
   - name: grafana-dashboards-platform
     files:
       - dashboards/platform/certificates.json

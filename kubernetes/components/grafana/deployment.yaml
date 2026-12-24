@@ -103,6 +103,8 @@ spec:
             - name: settings
               mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml
               subPath: dashboards.yaml
+            - name: dashboards-home
+              mountPath: /etc/grafana/dashboards/home
             - name: dashboards-platform
               mountPath: /etc/grafana/dashboards/platform
             - name: dashboards-data
@@ -162,6 +164,9 @@ spec:
         - name: settings
           configMap:
             name: grafana
+        - name: dashboards-home
+          configMap:
+            name: grafana-dashboards-home
         - name: dashboards-platform
           configMap:
             name: grafana-dashboards-platform
