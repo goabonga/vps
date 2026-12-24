@@ -75,7 +75,7 @@ def clients() -> dict[str, Client]:
             API,
             "The API",
             digest(SECRETS[API]),
-            frozenset({f"{OURS}/none"}),
+            frozenset(),
             roles=frozenset({"reader", "editor"}),
             personal_tokens=True,
             token_scopes=frozenset({"read", "write"}),

@@ -307,7 +307,6 @@ def test_the_secret_of_basic_is_encoded_as_in_a_form() -> None:
     [
         {"id": "App"},
         {"id": ""},
-        {"redirect_uris": frozenset()},
         {"redirect_uris": frozenset({"https://app.test/*"})},
         {"post_logout_redirect_uris": frozenset({"http://app.test"})},
         {"backchannel_logout_uri": "http://app.test"},

@@ -31,6 +31,7 @@ class Client:
     id: str
     name: str
     secret_digest: str = field(repr=False)
+    # None for a service that only receives tokens.
     redirect_uris: frozenset[str]
     post_logout_redirect_uris: frozenset[str] = frozenset()
     backchannel_logout_uri: str = ""
@@ -50,8 +51,6 @@ class Client:
     def __post_init__(self) -> None:
         if not IDENTIFIER.fullmatch(self.id):
             raise ValueError(f"{self.id!r}: lowercase letters, digits and dashes")
-        if not self.redirect_uris:
-            raise ValueError(f"{self.id}: it needs an address to come back to")
         for uri in (*self.redirect_uris, *self.post_logout_redirect_uris):
             check_registered(uri)
         if self.backchannel_logout_uri:
