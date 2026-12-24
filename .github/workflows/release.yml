@@ -194,8 +194,11 @@ jobs:
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           enable-cache: false
-      - name: Build and test the images
-        run: make -C application images test-images
+      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
+      - name: Build and test the released images
+        env:
+          IMAGES: ${{ needs.release.outputs.images }}
+        run: make -C application images test-images SERVICES="$(jq -r 'map(.component) | join(" ")' <<< "$IMAGES")"
       - name: Save the released images
         env:
           IMAGES: ${{ needs.release.outputs.images }}
@@ -205,10 +208,20 @@ jobs:
             docker tag "vps-${service}:test" "$ref"
           done
           jq -r '.[].ref' <<< "$IMAGES" | xargs docker save --output images.tar
+      - name: List what each image holds (SBOM)
+        env:
+          IMAGES: ${{ needs.release.outputs.images }}
+        run: |
+          set -euo pipefail
+          jq -r '.[] | "\(.component) \(.ref)"' <<< "$IMAGES" | while read -r service ref; do
+            trivy image --quiet --format cyclonedx --output "${service}.cdx.json" "$ref"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: images
-          path: images.tar
+          path: |
+            images.tar
+            *.cdx.json
           retention-days: 7
 
   publish:
@@ -223,6 +236,8 @@ jobs:
     permissions:
       contents: read
       packages: write # pushes the images and the charts to ghcr.io
+    outputs:
+      images: ${{ steps.publish.outputs.images }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -233,6 +248,7 @@ jobs:
         with:
           name: images
       - name: Publish the images, then the charts that deploy them
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGES: ${{ needs.release.outputs.images }}
@@ -247,6 +263,14 @@ jobs:
               docker push "$ref"
               echo "$ref" >> published.txt
             done
+            # The digest that the registry gave to each: what the next job signs.
+            jq -c '.[]' <<< "$IMAGES" | while read -r image; do
+              name=$(jq -r '.ref | sub(":[^:/]*$"; "")' <<< "$image")
+              digest=$(docker image inspect "$(jq -r .ref <<< "$image")" \
+                | jq -r --arg name "$name" '.[0].RepoDigests[] | select(startswith($name + "@")) | sub(".*@"; "")')
+              jq -c --arg name "$name" --arg digest "$digest" '. + {name: $name, digest: $digest}' <<< "$image"
+            done | jq -cs . > digests.json
+            echo "images=$(cat digests.json)" | tee -a "$GITHUB_OUTPUT"
           fi
           # chart-<service> is in application/<service>/charts/<name>, and its reference is
           # oci://<registry>/<name>:<version>.
@@ -262,3 +286,34 @@ jobs:
         env:
           JOB_STATUS: ${{ job.status }}
         run: scripts/summary.sh "publish" "$JOB_STATUS" --file published.txt
+
+  attest:
+    name: attest (${{ matrix.image.component }})
+    # Signs where each image comes from (this repository, this commit, this workflow) and what it
+    # holds. Anyone can check both: gh attestation verify oci://<image> --repo <this repository>.
+    # The only job that gets an identity: it runs nothing of what it signs.
+    needs: [publish]
+    if: needs.publish.outputs.images != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.publish.outputs.images) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write # the identity that signs
+      attestations: write # stores the attestations in this repository
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+      - name: Sign where it comes from
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ matrix.image.name }}
+          subject-digest: ${{ matrix.image.digest }}
+      - name: Sign what it holds
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ matrix.image.name }}
+          subject-digest: ${{ matrix.image.digest }}
+          sbom-path: ${{ matrix.image.component }}.cdx.json

@@ -92,6 +92,8 @@ jobs:
     permissions:
       contents: read
       packages: write # pushes the images and the charts to ghcr.io
+      id-token: write # signs where the images come from
+      attestations: write
     uses: ./.github/workflows/release.yml # zizmor: ignore[self-repository]
     secrets:
       GH_PAT: ${{ secrets.GH_PAT }}
