@@ -89,4 +89,5 @@ pod is a short outage of its service, and a lost disk is a loss of the data: see
 | Deployed by | you | the pipelines, after an approval |
 
 Next: [network](network.md), [identity](identity.md), [secrets](secrets.md),
-[observability](observability.md), [data](data.md), [application](application.md).
+[observability](observability.md), [data](data.md), [application](application.md),
+[accounts](accounts.md).

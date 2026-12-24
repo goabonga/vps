@@ -13,6 +13,8 @@ a `multicz.component.toml`.
 | `collection` | [`multicz.toml`](https://github.com/goabonga/vps/blob/main/multicz.toml) | on `main` | nothing | nothing |
 | `api` | [`application/api/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/application/api/multicz.component.toml) | on `main` | `bdd` | `ghcr.io/goabonga/vps-api:<version>` |
 | `chart-api` | [`application/api/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/application/api/multicz.component.toml) | on `main` | `api` | `oci://ghcr.io/goabonga/charts/vps-api:<version>` |
+| `auth` | [`application/auth/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/application/auth/multicz.component.toml) | on `main` | `bdd` | `ghcr.io/goabonga/vps-auth:<version>` |
+| `chart-auth` | [`application/auth/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/application/auth/multicz.component.toml) | on `main` | `auth` | `oci://ghcr.io/goabonga/charts/vps-auth:<version>` |
 | `bdd` | [`application/bdd/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/application/bdd/multicz.component.toml) | on `main` | nothing | `ghcr.io/goabonga/vps-bdd:<version>` |
 | `chart-bdd` | [`application/bdd/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/application/bdd/multicz.component.toml) | on `main` | `bdd` | `oci://ghcr.io/goabonga/charts/vps-bdd:<version>` |
 | `run` | [`application/run/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/application/run/multicz.component.toml) | on `main` | `bdd` | `ghcr.io/goabonga/vps-run:<version>` |
