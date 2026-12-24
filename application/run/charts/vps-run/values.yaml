@@ -41,6 +41,21 @@ database:
             - port: "5432"
               protocol: TCP
 
+# Another process, that pauses the Spaces of Hugging Face that are billed for nobody, even when
+# the api does not work any more. It needs the database.
+watchdog:
+  enabled: false
+  # The same list as inference.compute.spaces of vps-api.
+  spaces: []
+  # A secret with the key admin-token.
+  existingSecret: ""
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
 # Mutual TLS with Redis and PostgreSQL. The secret holds tls.crt, tls.key and ca.crt, the
 # authority of both. The worker is only a client: it accepts no connection, so it has no list of
 # allowed names. A renewed secret is used at the next connection, without a restart: the
