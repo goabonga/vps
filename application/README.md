@@ -10,6 +10,9 @@ workspace of its own, apart from the tools that deploy the server.
 | `run` | `run/` | the background worker (Celery), which takes its tasks from Redis |
 | `bdd` | `bdd/` | the models (SQLAlchemy), the sessions and the migrations (Alembic) of the database |
 
+Together they run [Pied levé](docs/pied-leve.md), which repairs the plan of the volunteers of an
+event when somebody does not come.
+
 The page itself is the web app of `web/` (React, TypeScript): it has no image of its own, the
 one of the ssr embeds its build.
 
@@ -94,10 +97,12 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `/api/pied-leve/` | the events of [Pied levé](docs/pied-leve.md) |
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
-while it does not answer, the api is not ready, but Kubernetes does not restart it.
+while it does not answer, the api is not ready, but Kubernetes does not restart it. When it starts,
+then every hour, the api deletes the events that are over.
 
 Its image has no shell and no package manager, and does not run as root:
 
@@ -152,7 +157,8 @@ adds what they can ignore. What they use is removed by a later release, once not
 | `/assets/` | the files of the web app |
 | `/health` | `{"status": "ok"}`, for the probes of Kubernetes |
 
-The page shows the health and the version of the api, which the browser calls itself.
+The page opens an event of [Pied levé](docs/pied-leve.md), and shows the health and the version of
+the api at its end. The browser calls the api itself.
 `API_URL` is where it finds the api, such as `https://api.example.com`: empty, it is the origin
 of the page. The ssr writes it in the page when it answers, so the same image runs everywhere.
 On another origin, `CORS_ORIGINS` of the api must name the one of the page. The
