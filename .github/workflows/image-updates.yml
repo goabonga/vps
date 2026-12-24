@@ -1,0 +1,255 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Looks every day for updates of the images that application/ builds with, runs on and tests with.
+# It tests each one, and opens an issue and a pull request for it. scripts/image-updates.py tells
+# what is proposed, and when. Nothing is merged, published nor deployed.
+#
+#   find -> test (a runner for each update) -> publish
+#
+# A new image is the code of somebody else, and a build runs it. So the jobs are apart:
+#
+#   find     reads the registries, looks at what is in the images, and runs nothing of them.
+#   test     builds with the new image and runs it, in containers. No secret, a token that only
+#            reads, and nothing kept in the cache that the other workflows read.
+#   publish  has the GH_PAT token and the GPG key. It runs no image and no file of the test: it makes
+#            the changes again from main, checks that only the pins change, and reads the results
+#            as data.
+#
+# Every day, because a correction of the image that the services run on matters as soon as it
+# exists: the ci refuses every other change of the application until it is taken. Most days there is
+# nothing, and only find runs.
+#
+# A pull request that changes this pipeline runs find and test, and shows what publish would write.
+
+name: image-updates
+
+on:
+  schedule:
+    - cron: "52 3 * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: how many pull requests this run may open
+        type: number
+        default: 3
+      again:
+        description: test the updates that are already open again
+        type: boolean
+        default: false
+      dry_run:
+        description: test the updates, and only print what would be proposed
+        type: boolean
+        default: false
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/image-updates.yml
+      - .github/actions/setup-cosign/**
+      - .github/actions/test-images/**
+      - scripts/image-updates.py
+      - scripts/registry.py
+      - scripts/updates.py
+
+concurrency:
+  group: image-updates-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  find:
+    name: find
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read # what is already open or refused
+      pull-requests: read
+    outputs:
+      updates: ${{ steps.find.outputs.updates }}
+      sha256: ${{ steps.find.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0 # when each image was pinned
+          persist-credentials: false
+      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
+      - uses: ./.github/actions/setup-cosign # zizmor: ignore[self-repository]
+      - name: Look for updates
+        id: find
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIMIT: ${{ inputs.limit || 3 }}
+          AGAIN: ${{ inputs.again && '--again' || '' }}
+        run: |
+          scripts/image-updates.py find updates.json --limit "$LIMIT" ${AGAIN:+"$AGAIN"} \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            # A decision has nothing to test.
+            echo "updates=$(jq -c '[.updates[] | select(.kind != "decision")
+              | {id, name: (.id | sub(".*/"; "")), services, hosts: (.hosts | map("tests/\(.)") | join(" "))}]' updates.json)"
+            echo "sha256=$(sha256sum updates.json | cut -d ' ' -f 1)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: updates
+          path: updates.json
+          retention-days: 7
+
+  test:
+    name: test (${{ matrix.update.name }})
+    needs: [find]
+    if: needs.find.outputs.updates != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        update: ${{ fromJSON(needs.find.outputs.updates) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          # Other jobs would read what this one stores.
+          enable-cache: false
+      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: updates
+      - name: Use the new image
+        env:
+          ID: ${{ matrix.update.id }}
+        run: |
+          scripts/image-updates.py apply updates.json "$ID"
+          git diff
+      - uses: ./.github/actions/test-images # zizmor: ignore[self-repository]
+        if: matrix.update.services
+      # The sidecar of the charts runs in no image of the application: the components of the
+      # cluster that use it test it.
+      - name: Check the charts
+        id: charts
+        if: ${{ !cancelled() && !matrix.update.services }}
+        run: make -C application chart-lint
+      - name: Test it in a cluster
+        id: cluster
+        if: ${{ !cancelled() && !matrix.update.services && matrix.update.hosts != '' }}
+        shell: bash
+        env:
+          HOSTS: ${{ matrix.update.hosts }}
+        run: |
+          uv sync --frozen
+          read -ra hosts <<< "$HOSTS"
+          uv run --no-sync pytest "${hosts[@]}" --target runner -v 2>&1 | tee images.txt
+      - name: Write the results
+        if: ${{ !cancelled() && !matrix.update.services }}
+        env:
+          CHARTS: ${{ steps.charts.outcome }}
+          CLUSTER: ${{ steps.cluster.outcome }}
+        run: |
+          jq -n '{charts: env.CHARTS, cluster: env.CLUSTER}' | tee outcomes.json
+      - name: Name the results after the update
+        if: ${{ !cancelled() }}
+        env:
+          NAME: ${{ matrix.update.name }}
+        run: mv outcomes.json "result-${NAME}.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: result-${{ matrix.update.name }}
+          path: result-*.json
+          retention-days: 7
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          NAME: ${{ matrix.update.name }}
+        run: scripts/summary.sh "test (${NAME})" "$JOB_STATUS" --file images.txt --tail 60
+
+  # What publish would write, for a pull request, a branch or a trial.
+  preview:
+    name: preview
+    needs: [find, test]
+    if: ${{ !cancelled() && needs.find.result == 'success' && (github.ref != 'refs/heads/main' || inputs.dry_run) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read # looks for the issues and the pull requests that are open
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*"
+          # In one directory: a single artifact would not get one of its own.
+          merge-multiple: true
+          path: ${{ runner.temp }}/results
+      - name: Show what would be published
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA256: ${{ needs.find.outputs.sha256 }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "${SHA256}  ${RUNNER_TEMP}/results/updates.json" | sha256sum -c -
+          # The runner must not read the notes of a release as commands.
+          stop=$(openssl rand -hex 16)
+          echo "::stop-commands::${stop}"
+          scripts/image-updates.py publish "$RUNNER_TEMP/results/updates.json" "$RUNNER_TEMP/results" \
+            --dry-run --author "$OWNER"
+
+  publish:
+    name: publish
+    needs: [find, test]
+    # Also after a test that failed: the issue says it, and the pull request is a draft.
+    if: ${{ !cancelled() && needs.find.result == 'success' && github.ref == 'refs/heads/main' && !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*"
+          # In one directory: a single artifact would not get one of its own.
+          merge-multiple: true
+          path: ${{ runner.temp }}/results
+      - uses: ./.github/actions/signing-key # zizmor: ignore[self-repository]
+        with:
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Open or update the issues and the pull requests
+        shell: bash
+        env:
+          # Not the token of the workflow: the ci does not start for its pull requests.
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          # What find wrote, and not what an image could have put in its place.
+          SHA256: ${{ needs.find.outputs.sha256 }}
+          ASSIGNEE: ${{ vars.DEPLOY_ASSIGNEE }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::the GH_PAT secret (personal access token) is required"
+            exit 1
+          fi
+          echo "${SHA256}  ${RUNNER_TEMP}/results/updates.json" | sha256sum -c -
+          {
+            echo "## Issues and pull requests"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          scripts/image-updates.py publish "$RUNNER_TEMP/results/updates.json" "$RUNNER_TEMP/results" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
