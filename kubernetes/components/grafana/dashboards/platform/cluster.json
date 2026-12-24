@@ -12,7 +12,15 @@
     "from": "now-6h",
     "to": "now"
   },
-  "links": [],
+  "links": [
+    {
+      "type": "link",
+      "title": "Overview",
+      "url": "/d/overview",
+      "icon": "dashboard",
+      "keepTime": true
+    }
+  ],
   "templating": {
     "list": [
       {
