@@ -38,9 +38,21 @@ tests:
         values: 0x60
       - series: kube_cronjob_spec_suspend{cronjob="b-backup"}
         values: 1x60
+      - series: up{job="alertmanager"}
+        values: 1x60
+      - series: prometheus_notifications_errors_total{alertmanager="a"}
+        values: 0x60
+      - series: alertmanager_integrations
+        values: 1x60
+      # Refused once, then taken.
+      - series: alertmanager_notification_requests_failed_total{integration="email"}
+        values: 0x30 1x30
     promql_expr_test:
       - expr: count(ALERTS)
         eval_time: 1h
+        exp_samples: []
+      - expr: count(ALERTS{alertstate="firing"})
+        eval_time: 41m
         exp_samples: []
   - name: a server in trouble
     interval: 1m
@@ -59,6 +71,14 @@ tests:
         values: 1x240
       - series: gotk_resource_info{name="b"}
         values: 1x240
+      - series: up{job="alertmanager"}
+        values: 1x240
+      - series: prometheus_notifications_errors_total{alertmanager="a"}
+        values: 0+1x240
+      - series: alertmanager_integrations
+        values: 0x240
+      - series: alertmanager_notification_requests_failed_total{integration="email"}
+        values: 0+1x240
     promql_expr_test:
       - expr: count by (alertname) (ALERTS{alertstate="firing"})
         eval_time: 3h
@@ -71,11 +91,19 @@ tests:
             value: 1
           - labels: '{alertname="FluxNotReady"}'
             value: 2
+          - labels: '{alertname="AlertmanagerUnreachable"}'
+            value: 1
+          - labels: '{alertname="EmailFailing"}'
+            value: 1
+          - labels: '{alertname="EmailOff"}'
+            value: 1
   - name: backups in trouble
     interval: 1m
     input_series:
       - series: node_memory_MemAvailable_bytes
         values: 50x60
+      - series: up{job="alertmanager"}
+        values: 1x60
       # Its last copy was made at the start, and the next one failed.
       - series: kube_cronjob_created{cronjob="late-backup"}
         values: 0x60
@@ -129,4 +157,7 @@ tests:
         eval_time: 30m
         exp_samples:
           - labels: '{alertname="MeasuresMissing"}'
+            value: 1
+          # Its measures are missing too. The email only says the first one.
+          - labels: '{alertname="AlertmanagerUnreachable"}'
             value: 1

@@ -1,5 +1,5 @@
-# What matters on one server. Nothing sends these alerts yet: they are seen in Prometheus,
-# and in Grafana.
+# What matters on one server. Alertmanager sends these alerts, and the summary is what the
+# owner reads: it holds no secret and no personal data.
 groups:
   - name: server
     rules:
@@ -79,3 +79,27 @@ groups:
           severity: warning
         annotations:
           summary: "A copy of {{ $labels.namespace }} is {{ $value | humanize1024 }}B, and 1500 of them are kept."
+  # What an email cannot say when it is true: these are seen in Prometheus, and in Grafana.
+  - name: alerting
+    rules:
+      - alert: AlertmanagerUnreachable
+        expr: absent(up{job="alertmanager"} == 1) or increase(prometheus_notifications_errors_total[10m]) > 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: The alerts do not reach Alertmanager, no email can be sent.
+      - alert: EmailFailing
+        expr: increase(alertmanager_notification_requests_failed_total{integration="email"}[10m]) > 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The emails were refused {{ $value | printf \"%.0f\" }} times in 10 minutes."
+      - alert: EmailOff
+        expr: alertmanager_integrations == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: The alerts are not sent, no mail server is set.

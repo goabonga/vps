@@ -55,6 +55,9 @@ Nothing sends the alerts: [look at them](../operations/daily.md#look-at-the-aler
 | `BackupFailed` | warning | [A copy failed](alert-backup-failed.md) |
 | `BackupSlow` | warning | [A copy is slow](alert-backup-slow.md) |
 | `BackupLarge` | warning | [A copy is large](alert-backup-large.md) |
+| `AlertmanagerUnreachable` | critical | [The alerts do not reach Alertmanager](alert-alertmanager-unreachable.md) |
+| `EmailFailing` | critical | [The emails are refused](alert-email-failing.md) |
+| `EmailOff` | warning | [No mail server is set](alert-email-off.md) |
 
 ## Which task is due?
 

@@ -58,6 +58,9 @@ nav = [
       "runbooks/alert-backup-failed.md",
       "runbooks/alert-backup-slow.md",
       "runbooks/alert-backup-large.md",
+      "runbooks/alert-alertmanager-unreachable.md",
+      "runbooks/alert-email-failing.md",
+      "runbooks/alert-email-off.md",
     ] },
     { "Breakdowns" = [
       "runbooks/site-or-api-down.md",
