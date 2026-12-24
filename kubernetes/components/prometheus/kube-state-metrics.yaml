@@ -1,5 +1,6 @@
 ---
-# Tells whether each object of Flux is ready: its controllers do not measure it.
+# Tells whether each object of Flux is ready, which its controllers do not measure, and when the
+# scheduled jobs succeeded.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -27,6 +28,14 @@ rules:
       - ocirepositories
       - kustomizations
       - helmreleases
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - batch
+    resources:
+      - cronjobs
+      - jobs
     verbs:
       - list
       - watch
@@ -91,7 +100,8 @@ spec:
             # Its own measures, which nothing collects.
             - --telemetry-host=127.0.0.1
             - --tls-config=/etc/kube-state-metrics/web.yaml
-            - --custom-resource-state-only=true
+            - --resources=cronjobs,jobs
+            - --metric-allowlist=kube_cronjob_created,kube_cronjob_spec_suspend,kube_cronjob_status_last_successful_time,kube_job_failed,kube_job_status_completion_time,kube_job_status_start_time,gotk_resource_info
             - --custom-resource-state-config-file=/etc/kube-state-metrics/flux.yaml
           ports:
             - name: https
