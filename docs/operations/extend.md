@@ -190,6 +190,7 @@ files. A test checks that the ones of the `source.yaml` files agree with the reg
 
 A pipeline proposes the new releases of k3s and of Helm, which the roles pin:
 [Updates](updates.md#the-programs-of-the-roles).
+The steps are in [Update a component](../runbooks/update-component.md), and in [Update k3s](../runbooks/update-k3s.md).
 
 ## Add an environment
 

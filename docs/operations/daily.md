@@ -51,7 +51,7 @@ kubectl -n monitoring exec prometheus-0 -- promtool query instant \
   --http.config.file=/etc/prometheus/probe.yaml https://localhost:9090 'ALERTS'
 ```
 
-Look regularly: [nothing sends them](../limits.md).
+Look regularly: [nothing sends them](../limits.md). Each one has its [runbook](../runbooks/index.md#which-alert-is-it).
 
 ## Look into the database
 

@@ -23,6 +23,8 @@ The other devices stay connected whatever the command.
    device**: delete the file once it is imported.
 3. When the person leaves, or the device is lost, `remove` it.
 
+When the VPN does not answer, see its [runbook](../runbooks/vpn.md).
+
 This gives a network access, not a login: SSH still asks for a key, and the API of the cluster for a
 certificate.
 
