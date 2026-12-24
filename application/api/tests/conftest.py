@@ -9,6 +9,7 @@ import base64
 import email.policy
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -16,26 +17,37 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
+from datetime import timedelta
 from email import message_from_bytes
 from email.message import EmailMessage
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
 import uvicorn
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from vps_api.chevetre.accounts import digest, new_secret, now
 from vps_api.chevetre.package import build
-from vps_api.chevetre.settings import Settings, Stripe
+from vps_api.chevetre.settings import Plan, Settings, Stripe
 from vps_api.chevetre.signature import sign
+from vps_api.inference import engine as inference_engine
+from vps_api.inference import keeper, meter
+from vps_api.inference.catalogue import MODELS_HERE, Model, read
+from vps_api.inference.settings import Host
+from vps_api.inference.settings import Settings as InferenceSettings
 from vps_api.main import create_app
 from vps_bdd.engine import create_engine, create_sessions
+from vps_bdd.models.chevetre import Account, Order, SignedIn, Subscription
+from vps_bdd.models.inference import Space, Ticket, Usage
+from vps_bdd.spaces import Budget, Rules
 
 
 def wait_until_ready(url: str, process: subprocess.Popen[bytes]) -> None:
@@ -137,7 +149,7 @@ class Publisher:
             "Chevetre-Signature": base64.b64encode(signature).decode(),
         }
 
-    def send(self, client: httpx.Client, package: Path) -> httpx.Response:
+    def send(self, client: Any, package: Path) -> Any:
         return client.put(
             "/api/chevetre/packages",
             content=package.read_bytes(),
@@ -172,12 +184,14 @@ def settings(tmp_path: Path, publisher: Publisher) -> Settings:
     )
 
 
-def load_double() -> ModuleType:
-    """The double of Stripe, which is not part of a package."""
-    path = Path(__file__).resolve().parents[2] / "tests/integration/stripe_double.py"
-    spec = importlib.util.spec_from_file_location("stripe_double", path)
+def load_double(name: str = "stripe_double") -> ModuleType:
+    """The double of Stripe, or of Hugging Face, which are not part of a package."""
+    path = Path(__file__).resolve().parents[2] / f"tests/integration/{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
+    # Its dataclasses look for it there.
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -217,12 +231,10 @@ class Till:
             api_url=self.url,
         )
 
-    def deliver(self, client: TestClient, event: Any, **options: Any) -> httpx.Response:
+    def deliver(self, client: TestClient, event: Any, **options: Any) -> Any:
         body = json.dumps(event).encode()
         headers = {"Stripe-Signature": self.module.signature(body, **options)}
-        answer: httpx.Response = client.post(
-            "/api/chevetre/stripe", content=body, headers=headers
-        )
+        answer = client.post("/api/chevetre/stripe", content=body, headers=headers)
         return answer
 
     def deliver_all(self, client: TestClient) -> None:
@@ -333,7 +345,7 @@ class Shop:
     def customer(self, address: str) -> TestClient:
         return self.api.signed_in(address, **self.changes)
 
-    def order(self, client: TestClient, period: str = "month") -> httpx.Response:
+    def order(self, client: TestClient, period: str = "month") -> Any:
         body = {
             "period": period,
             "amount": 1900 if period == "month" else 19000,
@@ -341,7 +353,7 @@ class Shop:
             "accepts_terms": True,
             "as_business": False,
         }
-        answer: httpx.Response = client.post("/api/chevetre/checkout", json=body)
+        answer = client.post("/api/chevetre/checkout", json=body)
         return answer
 
     def pay(self, client: TestClient, period: str = "month") -> Any:
@@ -380,3 +392,243 @@ def reader(shop: Shop, package: Path) -> tuple[TestClient, Any]:
     client, subscription = shop.subscriber("you@customer.example")
     assert client.post("/api/chevetre/delivery").status_code == 200
     return client, subscription
+
+
+# The inference: the gateway on a port, and a double of Hugging Face on another one.
+
+CENT = 10_000
+
+
+class Server:
+    """An application on a port of this machine, in a thread."""
+
+    def __init__(self, app: Any, port: int) -> None:
+        self.url = f"http://127.0.0.1:{port}"
+        config = uvicorn.Config(app, port=port, log_level="error", lifespan="on")
+        self.server = uvicorn.Server(config)
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread.start()
+        while not self.server.started:
+            assert self.thread.is_alive()
+            time.sleep(0.01)
+
+    def close(self) -> None:
+        self.server.should_exit = True
+        self.thread.join(20)
+        assert not self.thread.is_alive()
+
+
+def until(true: Callable[[], Any], seconds: float = 10) -> Any:
+    """Waits for something to become true, and gives it."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if found := true():
+            return found
+        time.sleep(0.02)
+    raise AssertionError("it did not happen in time")
+
+
+class Gateway:
+    """The api, its customers, and Hugging Face behind it."""
+
+    def __init__(
+        self,
+        sessions: sessionmaker[Session],
+        settings: Settings,
+        port: Callable[[], int],
+        hub_module: ModuleType,
+    ) -> None:
+        self.sessions = sessions
+        self.port = port
+        self.double = hub_module.Double()
+        self.hub = Server(hub_module.create_app(self.double), port())
+        plans = (
+            Plan("small", "Small", 900, 9000, 1, 1000, "p_small", "p_small_year"),
+            Plan("large", "Large", 2900, 29000, 100, 1000, "p_large", "p_large_year"),
+        )
+        self.settings = replace(settings, plans=plans, mail_owner="owner@shop.example")
+        rich = 100_000 * CENT
+        self.inference = InferenceSettings(
+            hosts=tuple(self.host(name) for name in hub_module.NAMES),
+            budget=Budget(rich, rich, rich, rich),
+            hub=self.hub.url,
+            admin_token=hub_module.ADMIN,
+            call_token=hub_module.CALL,
+            wait=10,
+        )
+        self.servers: list[Server] = []
+        self.clients: list[httpx.Client] = []
+
+    def host(
+        self, name: str, catalogue: Mapping[str, Model] | None = None, **rules: Any
+    ) -> Host:
+        values = {"price": 30_000, "slots": 2, "idle": 1, "start": 20, "lease": 20}
+        models = (catalogue or read([MODELS_HERE])).values()
+        engine = next(one.engine for one in models if one.machine == name)
+        return Host(
+            Rules(name=name, **{**values, **rules}),
+            f"{self.hub.url}/run/{name}",
+            f"example/{name}",
+            "cpu-upgrade",
+            engine,
+        )
+
+    def rules(self, name: str, **rules: Any) -> None:
+        """Other rules for a Space, before the start."""
+        hosts = tuple(
+            self.host(name, **rules) if host.rules.name == name else host
+            for host in self.inference.hosts
+        )
+        self.inference = replace(self.inference, hosts=hosts)
+
+    def start(self, **changes: Any) -> Server:
+        """A process of the api. There may be several."""
+        app = create_app(
+            [PAGE], self.sessions, self.settings, replace(self.inference, **changes)
+        )
+        server = Server(app, self.port())
+        self.servers.append(server)
+        return server
+
+    @property
+    def url(self) -> str:
+        if not self.servers:
+            self.start()
+        return self.servers[0].url
+
+    def client(self, headers: dict[str, str]) -> httpx.Client:
+        client = httpx.Client(base_url=self.url, headers=headers, timeout=30)
+        self.clients.append(client)
+        return client
+
+    def account(self, email: str, plan: str = "large", status: str = "active") -> UUID:
+        """A customer who paid ten days ago, and asked for the service to begin."""
+        account, order = uuid4(), uuid4()
+        with self.sessions.begin() as session:
+            session.add(Account(id=account, email=email))
+            session.flush()
+            if plan:
+                session.add(
+                    Subscription(
+                        id=f"sub_{account}",
+                        account_id=account,
+                        status=status,
+                        price_id=f"p_{plan}",
+                        period="month",
+                        started_at=now() - timedelta(days=10),
+                        period_start=now() - timedelta(days=10),
+                        period_end=now() + timedelta(days=20),
+                        synced_at=now(),
+                    )
+                )
+                session.add(
+                    Order(
+                        id=order,
+                        account_id=account,
+                        plan=plan,
+                        period="month",
+                        amount=900,
+                        currency="eur",
+                        terms_version="1",
+                        as_business=False,
+                        stripe_subscription_id=f"sub_{account}",
+                        delivery_asked_at=now(),
+                    )
+                )
+        return account
+
+    def key(self, account: UUID, limit: int | None = None) -> tuple[UUID, str]:
+        with self.sessions.begin() as session:
+            key, secret = meter.new_key(session, account, "tests", limit)
+            return key.id, secret
+
+    def customer(self, email: str = "one@customer.example", **about: Any) -> Any:
+        """A program with a key of a new customer."""
+        _, secret = self.key(self.account(email, **about))
+        return self.client({"Authorization": f"Bearer {secret}"})
+
+    def browser(self, account: UUID) -> httpx.Client:
+        """The page, signed in."""
+        secret = new_secret()
+        with self.sessions.begin() as session:
+            session.add(
+                SignedIn(
+                    token_hash=digest(secret),
+                    account_id=account,
+                    expires_at=now() + timedelta(days=1),
+                )
+            )
+        return self.client(
+            {
+                "Cookie": f"__Host-chevetre={secret}",
+                "Origin": PAGE,
+                "X-Chevetre": "1",
+            }
+        )
+
+    def space(self, name: str) -> Space:
+        with self.sessions() as session:
+            return session.get_one(Space, name)
+
+    def usages(self) -> list[Usage]:
+        with self.sessions() as session:
+            return list(session.scalars(select(Usage).order_by(Usage.created_at)))
+
+    def waiting(self) -> int:
+        with self.sessions() as session:
+            return len(session.scalars(select(Ticket)).all())
+
+    def close(self) -> None:
+        for client in self.clients:
+            client.close()
+        for server in self.servers:
+            server.close()
+        self.hub.close()
+
+
+@pytest.fixture(scope="session")
+def hub_module() -> ModuleType:
+    return load_double("hub_double")
+
+
+@pytest.fixture
+def gateway(
+    sessions: sessionmaker[Session],
+    settings: Settings,
+    free_port: Callable[[], int],
+    hub_module: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[Gateway]:
+    monkeypatch.setattr(keeper, "TICK", 0.03)
+    monkeypatch.setattr(keeper, "QUESTIONS", 0.03)
+    monkeypatch.setattr(keeper, "LATE", 1)
+    monkeypatch.setattr(inference_engine, "ASK", 0.03)
+    made = Gateway(sessions, settings, free_port, hub_module)
+    yield made
+    made.close()
+
+
+@pytest.fixture(scope="session")
+def photo() -> bytes:
+    """A small JPEG, made by hand: the api has no library of pictures."""
+    return jpeg()
+
+
+def jpeg(
+    width: int = 640, height: int = 480, *segments: bytes, tail: bytes = b""
+) -> bytes:
+    """The structure of a JPEG. Its compressed data mean nothing."""
+
+    def segment(marker: int, data: bytes) -> bytes:
+        return bytes([0xFF, marker]) + (len(data) + 2).to_bytes(2, "big") + data
+
+    size = height.to_bytes(2, "big") + width.to_bytes(2, "big")
+    stream = io.BytesIO()
+    stream.write(b"\xff\xd8")
+    stream.write(segment(0xE0, b"JFIF\0\1\1\0\0\1\0\1\0\0"))
+    for one in segments:
+        stream.write(one)
+    stream.write(segment(0xC0, b"\x08" + size + b"\x03\x01\x22\0\x02\x11\1\x03\x11\1"))
+    stream.write(segment(0xDA, b"\x03\x01\0\x02\x11\x03\x11\0\x3f\0"))
+    stream.write(b"\x12\xff\0\x34" * 50 + tail + b"\xff\xd9")
+    return stream.getvalue()

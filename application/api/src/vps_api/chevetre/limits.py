@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """What protects a public service: how much a request holds, and how often it comes."""
 
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -22,6 +23,29 @@ LIMITS = {
     "/api/chevetre/stripe": MAX_EVENT,
     "/api/chevetre/packages": MAX_PACKAGE,
 }
+# The texts, then the pictures, of the inference.
+PATTERNS = (
+    (re.compile("/api/(v1|inference/try)/(embeddings|rerank)"), 1024 * 1024),
+    # The pictures come in the text of these ones.
+    (
+        re.compile("/api/(v1|inference/try)/(chat/completions|pipelines)"),
+        8 * 1024 * 1024,
+    ),
+    (
+        re.compile(r"/api/(v1|inference/try)/(images|jobs/[^/]+/pictures)/[^/]+"),
+        15 * 1024 * 1024 + 4096,
+    ),
+    (re.compile("/api/(v1|inference/try)/audio/transcriptions"), 20 * 1024 * 1024),
+)
+# What the large requests of a process may hold together. Its memory is small.
+MAX_HELD = 80 * 1024 * 1024
+
+
+def limit_of(path: str) -> int:
+    for pattern, limit in PATTERNS:
+        if pattern.fullmatch(path):
+            return limit
+    return LIMITS.get(path, MAX_REQUEST)
 
 
 def problem(status: int, code: str, message: str) -> HTTPException:
@@ -73,19 +97,27 @@ class BodyLimit:
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
+        self.held = 0
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        limit = LIMITS.get(scope["path"], MAX_REQUEST)
+        limit = limit_of(scope["path"])
         size = 0
 
         async def limited() -> Message:
             nonlocal size
             message = await receive()
-            size += len(message.get("body", b""))
+            came = len(message.get("body", b""))
+            size += came
+            self.held += came
             if size > limit:
                 raise problem(413, "too-large", f"more than {limit} bytes were sent")
+            if size > MAX_REQUEST and self.held > MAX_HELD:
+                raise problem(503, "busy", "too many large requests at once")
             return message
 
-        await self.app(scope, limited, send)
+        try:
+            await self.app(scope, limited, send)
+        finally:
+            self.held -= size
