@@ -5,6 +5,27 @@ the ones of `infra/scripts/` from `infra/`.
 
 <!-- BEGIN scripts -->
 
+### alert-email.py
+
+[`scripts/alert-email.py`](https://github.com/goabonga/vps/blob/main/scripts/alert-email.py)
+
+```text
+Gives the cluster the settings of the emails that its alerts send, and tries them.
+
+Nothing that is given is ever printed, nor kept on this computer: it goes to OpenBao.
+
+  set    asks for the mail server, its port, the sender, the recipient, the user and the
+         password, and shows none of them while they are typed. Without a terminal, reads them
+         as JSON on the standard input: host, port, from, to, username, password. Then restarts
+         Alertmanager, which uses them. Call it again to change them: all of them are asked.
+  test   has Alertmanager send an email that says that it is a test, then another one that says
+         that it is over, and tells whether the mail server took the first one.
+
+Usage: scripts/alert-email.py set|test
+  KUBECTL  how to reach the cluster, "kubectl" by default, for instance
+           "ssh <host> sudo k3s kubectl"
+```
+
 ### ansible-check.sh
 
 [`scripts/ansible-check.sh`](https://github.com/goabonga/vps/blob/main/scripts/ansible-check.sh)
@@ -236,6 +257,22 @@ this script writes what is between them:
 
 Usage: scripts/docs-reference.py [--check]
   --check  only say which pages are not up to date; exits with 1 when there are some
+```
+
+### emails.py
+
+[`scripts/emails.py`](https://github.com/goabonga/vps/blob/main/scripts/emails.py)
+
+```text
+Compiles the emails of the cluster, from MJML to the HTML that their component reads.
+
+kubernetes/components/<component>/emails/<name>.mjml becomes config/<name>.html.tmpl of the same
+component. The result is committed, so that nothing on the server needs a compiler. It is still a
+template of Go, named vps.<name>.html: Alertmanager puts the values in when an email leaves, and
+escapes them.
+
+Usage: uv run scripts/emails.py [--check]
+  --check  writes nothing, and fails when a file is not the one of its source
 ```
 
 ### format-changelog.sh

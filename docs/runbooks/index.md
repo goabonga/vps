@@ -42,7 +42,8 @@ export KUBECTL="ssh -i ~/.ssh/ovh_vps ubuntu@<server> sudo k3s kubectl"
 
 ## Which alert is it?
 
-Nothing sends the alerts: [look at them](../operations/daily.md#look-at-the-alerts).
+They are [sent by email](../operations/alerts.md) once a mail server is given. Until then, and for the last three, only a
+[look at them](../operations/daily.md#look-at-the-alerts) says it.
 
 | Alert | Severity | Runbook |
 | --- | --- | --- |

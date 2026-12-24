@@ -21,7 +21,8 @@ OpenBao answers only to a certificate of the internal authority. The certificate
 `<service>.<namespace>.svc` reads `kv/<namespace>/<service>/*`, and nothing else.
 
 - **`config/applications` lists the applications.** A change there gives or takes back the access,
-  and restarts OpenBao for a few seconds. Today it only has the two backups, for their access to the buckets.
+  and restarts OpenBao for a few seconds. Today it has the two backups, for their access to the buckets, and
+  [alertmanager](alertmanager.md), for the settings of its emails.
 - **The certificate of `backup.openbao.svc` also takes snapshots**, which are encrypted with `seal.key`, and does
   nothing else: see [openbao-backup](openbao-backup.md).
 - **There is no root token, no password and no user interface.** The pod manages OpenBao with its

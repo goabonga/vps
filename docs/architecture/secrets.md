@@ -27,7 +27,8 @@ An application can only read what is under its own name: OpenBao compares the pa
 External Secrets has no access of its own. It uses the certificate of the application each time.
 
 **No service of the application uses this path today.** The list `components/openbao/config/applications` only has
-the two [backups](../operations/backup.md), whose access to the buckets comes this way.
+the two [backups](../operations/backup.md), whose access to the buckets comes this way, and
+[Alertmanager](../reference/components/alertmanager.md), for the settings of its emails.
 
 ## Who can read everything
 

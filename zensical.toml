@@ -35,6 +35,7 @@ nav = [
   { "Operations" = [
     "operations/index.md",
     "operations/daily.md",
+    "operations/alerts.md",
     "operations/deploy.md",
     "operations/updates.md",
     "operations/failures.md",
@@ -133,6 +134,7 @@ nav = [
       "reference/components/postgresql-backup.md",
       "reference/components/openbao-backup.md",
       "reference/components/monitoring.md",
+      "reference/components/alertmanager.md",
       "reference/components/prometheus.md",
       "reference/components/loki.md",
       "reference/components/alloy.md",

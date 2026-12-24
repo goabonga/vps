@@ -39,7 +39,7 @@ The repository has no procedure to restore it: not verified.
 
 - **What can be lost:** what was written since the last copy started: a little more than 5 minutes, and
   10 when one copy fails. The target is 20 minutes. The alert `BackupTooOld` comes 12 minutes after the last
-  success, but [nothing sends it](../limits.md#monitoring): someone must look.
+  success. It is an email only once a [mail server is given](alerts.md): until then, someone must look.
 - **The server cannot destroy its copies.** Its accesses only add files. The buckets lock each version, so a
   file sent again under a known name does not remove the first one, which is the one that `scripts/backup.py`
   reads.
@@ -89,7 +89,8 @@ starts, stops and counts the copies, and the alerts read its answer. During a co
 ## How long a restoration takes
 
 Measured in the ci on 24 December 2026, with a storage next to the cluster. The way to Gravelines and through your
-own connection comes on top, and so does the time to notice and to decide: no alert is sent. The target is 10 minutes.
+own connection comes on top, and so does the time to notice and to decide: no alert is sent until a [mail server is given](alerts.md). The target
+is 10 minutes.
 
 | What is lost | Measured | The target |
 | --- | --- | --- |
@@ -205,6 +206,7 @@ take the directory of the keys with `--directory`. The choice is yours, and noth
 ## What is lost with the server
 
 - PostgreSQL and OpenBao: everything, until [the copies are on](#turn-it-on). Then what is newer than the last one.
+  The settings of the [emails](alerts.md) are in OpenBao, and can be given again.
 - The VPN: its authority and its devices, but for your own copy.
 - Redis: the tasks that wait.
 - Loki and Prometheus: the logs and the measures. What happened before the loss cannot be looked at.

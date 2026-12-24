@@ -5,6 +5,7 @@
 | look at the server, the cluster, the logs | [Daily commands](daily.md) |
 | repair something, or do a regular task, step by step | [Runbooks](../runbooks/index.md) |
 | start again after a loss, or go on during a problem | [PRA](../continuity/disaster-recovery.md) and [PCA](../continuity/business-continuity.md) |
+| get the alerts by email | [Alerts by email](alerts.md) |
 | bring a change to production, approve it, go back | [Deploy](deploy.md) |
 | take or refuse the update that a pipeline proposes | [Updates](updates.md) |
 | understand why something did not deploy | [When a deployment fails](failures.md) |

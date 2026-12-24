@@ -1,6 +1,7 @@
 # Regular checks
 
-**Nothing sends an alert today: these minutes are the monitoring.** [Connect](index.md#connect) first.
+**Until a [mail server is given](../operations/alerts.md), nothing sends an alert: these minutes are the monitoring.** After
+it, they are what sees that the emails stopped. [Connect](index.md#connect) first.
 
 | | |
 | --- | --- |

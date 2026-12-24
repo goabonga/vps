@@ -26,6 +26,7 @@ components, with other settings.
 | [`postgresql-backup`](postgresql-backup.md) | A copy of the database every 5 minutes, encrypted for the owner and sent to a bucket. | postgresql `18.7-minimal-trixie`, rclone `1.76.1` |
 | [`openbao-backup`](openbao-backup.md) | A snapshot of OpenBao every 5 minutes, sent to a bucket. | openbao `2.7.4`, rclone `1.76.1` |
 | [`monitoring`](monitoring.md) | The namespace of what measures the server and keeps its logs, closed by default. | none of its own |
+| [`alertmanager`](alertmanager.md) | Sends the alerts of Prometheus to the owner by email, once the owner has given a mail server. | alertmanager `v0.35.1` |
 | [`prometheus`](prometheus.md) | The measures and the alert rules, with kube-state-metrics for the state of Flux. | kube-state-metrics `v2.21.0`, prometheus `v3.17.0-distroless` |
 | [`loki`](loki.md) | The logs of the cluster, kept for 14 days. | loki `3.7.11`, ghostunnel `v1.12.0-distroless` |
 | [`alloy`](alloy.md) | Collects the logs and the measures of the server and of every service. | alloy `v1.23.0` |

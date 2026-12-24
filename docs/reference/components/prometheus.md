@@ -25,8 +25,8 @@ measure and writes them to it.
 
 ## Alerts
 
-**Nothing sends them yet**: they are only seen in Prometheus and in Grafana. Each one has its
-[runbook](../../runbooks/index.md#which-alert-is-it).
+[alertmanager](alertmanager.md) sends them by email, once a mail server is set. They are also seen in Prometheus and
+in Grafana. Each one has its [runbook](../../runbooks/index.md#which-alert-is-it).
 
 | Alert | When |
 | --- | --- |
@@ -39,6 +39,11 @@ measure and writes them to it.
 | `BackupFailed` | a copy failed, after two tries |
 | `BackupSlow` | a copy takes more than a minute, for 15 minutes |
 | `BackupLarge` | a copy is bigger than 100 MiB, for 15 minutes |
+| `AlertmanagerUnreachable` | the alerts do not reach Alertmanager for 10 minutes |
+| `EmailFailing` | emails are refused, or the mail server does not answer, for 10 minutes |
+| `EmailOff` | no mail server is set for 10 minutes |
+
+No email can say the last three while they are true.
 
 Not in mutual TLS: the kubelet only checks that a port is open, and kube-state-metrics shows its
 token to the API of Kubernetes.

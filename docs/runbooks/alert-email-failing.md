@@ -24,7 +24,7 @@ This log may show the addresses: do not copy it in an issue.
 
 ## Steps
 
-1. Find the cause in the log:
+1. Find the cause in the log. [Alerts by email](../operations/alerts.md#when-no-email-arrives) has what the test says:
 
     | What it says | What to do |
     | --- | --- |
