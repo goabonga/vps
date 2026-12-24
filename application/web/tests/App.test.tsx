@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pkg from "../package.json";
 import { App } from "../src/App";
 import { link } from "../src/route";
-import { full, KEY, OTHER, PRODUCT, running, serve, space, summary, VERSION } from "./api";
+import { full, KEY, OTHER, PRODUCT, running, serve, space, summary, VERSION, version } from "./api";
 
 const config = { apiUrl: "http://api.test", ssrVersion: "1.2.3" };
 
@@ -50,6 +50,7 @@ describe("The page", () => {
     ["space", link(KEY)],
     ["send", link(KEY, "send")],
     ["version", link(KEY, "version", VERSION)],
+    ["report", link(KEY, "report", VERSION)],
   ])("has no accessibility fault that axe sees: %s", async (_, hash) => {
     serve(full);
     const { container } = open(hash);
@@ -215,6 +216,36 @@ describe("A version", () => {
     expect(screen.getByText("CVE-2026-0003")).toBeVisible();
     expect(screen.queryByText("CVE-2026-0001")).toBeNull();
     expect(screen.getByText(/in 2\.1/)).toBeInTheDocument();
+  });
+});
+
+describe("The report", () => {
+  it("tells its limits, its sources and what was not compared", async () => {
+    serve(full);
+    open(link(KEY, "report", VERSION));
+
+    expect(await screen.findByRole("table")).toBeVisible();
+    expect(
+      screen.getByText(/3 published vulnerabilities .* 1 without a final position/),
+    ).toBeVisible();
+    expect(screen.getByText(/nor a statement of compliance/)).toBeVisible();
+    expect(screen.getByText(/GitHub Advisory Database \(CC-BY-4.0\)/)).toBeVisible();
+    expect(screen.getByText("1 marked as private, never sent")).toBeVisible();
+    expect(screen.getAllByText("No position yet.")).toHaveLength(2);
+  });
+
+  it("does not say that nothing was found before a check", async () => {
+    serve({
+      ...full,
+      [`GET /api/sillage/versions/${VERSION}`]: version({
+        checked_at: null,
+        waiting: true,
+        findings: [],
+      }),
+    });
+    open(link(KEY, "report", VERSION));
+
+    expect(await screen.findByText(/Waiting for the first check/)).toBeVisible();
   });
 });
 

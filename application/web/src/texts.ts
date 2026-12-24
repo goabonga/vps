@@ -8,6 +8,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 export const t = {
   tagline: "What becomes of the versions you shipped",
   skip: "Skip to the content",
+  back: "Back",
   loading: "Loading",
   problem: "This page cannot be shown",
   retry: "Try again",
@@ -138,6 +139,7 @@ export const t = {
   fixTitle: "Fix",
   journal: "Decision log",
   journalEmpty: "No decision.",
+  report: "Report",
   vex: "Export as VEX",
   deleteVersion: "Delete the version",
   deleteVersionSure: (name: string) =>
@@ -228,6 +230,23 @@ export const t = {
   renewSure: "The old link will stop working at once, for everybody. Continue?",
   deleteSpace: "Delete the space",
   deleteSpaceSure: "Delete the space, its products and all the decisions? This is final.",
+
+  print: "Print or save as PDF",
+  reportTitle: "Status of the known vulnerabilities",
+  reportOn: (date: string) => `Written on ${date}`,
+  reportText: (name: string, version: string, components: number, when: string) =>
+    `This document is about the components of ${name}, version ${version}. ${plural(components, "component was", "components were")} compared with the vulnerabilities published in OSV, the last time on ${when}.`,
+  reportCount: (found: number, open: number) =>
+    `${plural(found, "published vulnerability touches", "published vulnerabilities touch")} these components, ${open} without a final position of the vendor${open ? ":" : "."}`,
+  reportNone: "No published vulnerability is known for these components at this date.",
+  reportSkipped: (count: number) =>
+    `${plural(count, "component", "components")} could not be compared:`,
+  reportColumns: ["Vulnerability", "Components", "Position of the vendor"],
+  reportNoPosition: "No position yet.",
+  reportLimits:
+    "This document describes what is known at its date, from public sources. It does not guarantee that there is no other vulnerability, does not tell whether a vulnerability is exploited, and is neither an audit nor a statement of compliance.",
+  reportSources: "Sources of the texts and of the severities:",
+  reportExample: "Example: the product is invented.",
 
   errors: {
     unreachable: "The server does not answer. Check your connection.",

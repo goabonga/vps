@@ -9,7 +9,7 @@ import { keyIn, link, parse } from "../src/route";
 import { finding, KEY, VERSION } from "./api";
 
 describe("The addresses", () => {
-  it.each(["send", "version"] as const)("reads back its link: %s", (screen) => {
+  it.each(["send", "version", "report"] as const)("reads back its link: %s", (screen) => {
     expect(parse(link(KEY, screen, VERSION))).toMatchObject({ screen, key: KEY });
   });
 

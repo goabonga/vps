@@ -15,7 +15,7 @@ const SKIPPED_SHOWN = 50;
 
 type Found = Version["findings"][number];
 
-function DecisionText({ decision }: { decision: Decision }) {
+export function DecisionText({ decision }: { decision: Decision }) {
   return (
     <>
       <StatusTag status={decision.status} />
@@ -239,6 +239,9 @@ export function VersionPage({ client, id }: { client: Client; id: string }) {
           {version.customers !== null && `, ${t.customers(version.customers)}`}
         </p>
         <div className="actions">
+          <a className="button primary" href={link(client.key, "report", id)}>
+            {t.report}
+          </a>
           <button type="button" disabled={action.busy} onClick={exportVex}>
             {t.vex}
           </button>

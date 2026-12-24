@@ -9,7 +9,8 @@ export type Route =
   | { screen: "home" }
   | { screen: "space"; key: string }
   | { screen: "send"; key: string; product: string }
-  | { screen: "version"; key: string; version: string };
+  | { screen: "version"; key: string; version: string }
+  | { screen: "report"; key: string; version: string };
 
 const KEY = /^sillage_key_[A-Za-z0-9_-]{20,80}$/;
 const ID = /^[0-9a-f-]{36}$/;
@@ -30,12 +31,14 @@ export function parse(hash: string): Route {
     switch (screen) {
       case "version":
         return { screen: "version", key, version: id };
+      case "report":
+        return { screen: "report", key, version: id };
     }
   }
   return { screen: "space", key };
 }
 
-type Screen = "send" | "version";
+type Screen = "send" | "version" | "report";
 
 export function link(key: string, screen?: Screen, id?: string): string {
   return ["#/e", key, ...(screen ? [screen] : []), ...(id ? [id] : [])].join("/");

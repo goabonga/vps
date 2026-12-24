@@ -889,6 +889,45 @@ dd {
   margin-top: 1rem;
 }
 
+/* Tables and report */
+
+.scroll {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.6rem 1rem 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+tbody th {
+  font-weight: 400;
+}
+
+td p,
+th p {
+  margin: 0.2rem 0;
+}
+
+.report {
+  max-width: 60rem;
+}
+
+.report footer {
+  margin-top: 2rem;
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+
 @media (max-width: 60rem) {
   .hero,
   .two {
@@ -940,6 +979,24 @@ dd {
     margin-left: 0;
   }
 
+  .report table,
+  .report tbody,
+  .report tr,
+  .report th,
+  .report td {
+    display: block;
+  }
+
+  .report thead {
+    display: none;
+  }
+
+  .report tbody th,
+  .report tbody td:nth-child(2) {
+    border: 0;
+    padding-bottom: 0;
+  }
+
   dl {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -947,5 +1004,39 @@ dd {
 
   dd {
     margin-bottom: 0.75rem;
+  }
+}
+
+@page {
+  margin: 1.5cm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --water: #ffffff;
+    --paper: #ffffff;
+    --ink: #000000;
+    --soft: #444444;
+    --line: #bbbbbb;
+    font-size: 10.5pt;
+  }
+
+  .screen-only,
+  .skip {
+    display: none;
+  }
+
+  #root {
+    max-width: none;
+    padding: 0;
+  }
+
+  .scroll {
+    overflow: visible;
+  }
+
+  tr {
+    break-inside: avoid;
   }
 }
