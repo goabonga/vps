@@ -119,6 +119,7 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
         return "done"
     if command == "disable":
         account.disabled_at = service.now()
+        personal_tokens.remove(service, db, account.id)
         service.record(db, "account-disabled", account.id)
     elif command == "reset-factors":
         accounts.remove_second_factors(service, db, account)

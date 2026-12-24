@@ -276,3 +276,10 @@ def test_a_mistyped_token_is_known_without_the_database() -> None:
     changed = token[:20] + ("a" if token[20] != "a" else "b") + token[21:]
     for wrong in (changed, token + "a", token[:-1], token.lower(), "vps_pat_", OURS):
         assert not personal_tokens.is_one(wrong)
+
+
+def test_an_account_that_is_enabled_again_has_no_token_left(world: World) -> None:
+    token = make(world.signed_in())
+    world.admin("disable", ME)
+    world.admin("enable", ME)
+    assert check(world, token) == {"active": False}
