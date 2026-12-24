@@ -2,6 +2,16 @@
 
 All notable changes to this component are documented here.
 
+## [0.3.1] - 2026-12-24
+
+### Upstream: kubernetes (v0.6.0 → v0.6.1)
+
+- fix(kubernetes): give alloy the memory of its program (797f8df)
+- fix(kubernetes): give grafana the memory of its program (7a1adb1)
+- fix(kubernetes): let the database of step-ca take its memory (eaf1671)
+- fix(kubernetes): give external-secrets the memory of its program (1ff29b7)
+- fix(kubernetes): give more memory to the tls entrance of loki (81be732)
+
 ## [0.3.0] - 2026-12-24
 
 ### Upstream: kubernetes (v0.5.0 → v0.6.0)
