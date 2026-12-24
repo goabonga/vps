@@ -15,7 +15,7 @@ import pytest
 
 from vps_api.inference import moderation
 from vps_api.inference.catalogue import MODELS_HERE, read
-from vps_bdd.models.inference import Strike, Suspension
+from vps_bdd.models.inference import Note, Strike, Suspension
 
 OWNER = "owner@shop.example"
 CHAT = "/api/v1/chat/completions"
@@ -236,6 +236,30 @@ def test_an_account_that_insists_is_suspended(
     assert owner() == 2
     with gateway.sessions() as session:
         assert session.query(Suspension).count() == 1
+
+
+def test_a_visitor_reports_and_a_customer_wishes(gateway: Any, mailbox: Any) -> None:
+    page = gateway.browser(gateway.account("one@customer.example"))
+    wish = {"model": "example/some-model"}
+    assert page.post("/api/inference/wishes", json=wish).status_code == 201
+    for wrong in ("x", "a/b/c", "https://a.example/b", "../b"):
+        body = {"model": wrong}
+        assert page.post("/api/inference/wishes", json=body).status_code == 422
+    visitor = gateway.client(
+        {name: page.headers[name] for name in page.headers if name != "cookie"}
+    )
+    assert visitor.post("/api/inference/wishes", json=wish).status_code == 401
+    report = {"text": "somebody uses this to harm", "contact": "me@example.com"}
+    for _ in range(2):
+        answer = visitor.post("/api/inference/reports", json=report)
+        assert answer.status_code == 201
+    # One email for both, and nothing of what the stranger wrote.
+    [message] = mailbox.messages(OWNER)
+    assert "a report" in message["Subject"]
+    assert "harm" not in message.as_string()
+    with gateway.sessions() as session:
+        notes = session.query(Note).order_by(Note.kind).all()
+        assert [note.kind for note in notes] == ["report", "report", "wish"]
 
 
 # A model is data.

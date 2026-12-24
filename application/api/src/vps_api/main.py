@@ -28,7 +28,7 @@ from vps_api.chevetre.context import context_of
 from vps_api.chevetre.limits import BodyLimit
 from vps_api.chevetre.settings import Settings
 from vps_api.database import DatabaseSession
-from vps_api.inference import media, v1
+from vps_api.inference import media, page, v1
 from vps_api.inference.engine import Engine
 from vps_api.inference.errors import PREFIX, ApiError
 from vps_api.inference.keeper import Keepers
@@ -144,6 +144,8 @@ def create_app(
             allow_headers=["Content-Type", HEADER],
             # The cookie of Chevetre.
             allow_credentials=True,
+            # What the page tells of a picture that was tried.
+            expose_headers=["Retry-After", "X-Credits", "X-Report"],
         )
 
     @app.middleware("http")
@@ -166,6 +168,9 @@ def create_app(
         app.include_router(module.router, prefix="/api/chevetre", tags=["chevetre"])
     app.include_router(v1.router, prefix="/api/v1", tags=["inference"])
     app.include_router(media.router, prefix="/api/v1", tags=["inference"])
+    for module in (v1, media):
+        app.include_router(module.router, prefix=v1.TRY, include_in_schema=False)
+    app.include_router(page.router, prefix="/api/inference", tags=["page"])
     return app
 
 

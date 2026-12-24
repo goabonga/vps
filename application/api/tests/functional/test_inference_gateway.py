@@ -140,6 +140,78 @@ def test_an_answer_that_the_machine_cuts_is_not_charged(gateway: Any) -> None:
 
 
 @pytest.mark.parametrize(
+    ("change", "param"),
+    [
+        ({"tools": []}, "tools"),
+        ({"n": 2}, "n"),
+        ({"max_tokens": 100_000}, "max_tokens"),
+        ({"temperature": 9}, "temperature"),
+        ({"messages": []}, "messages"),
+        ({"messages": [{"role": "robot", "content": "x"}]}, "messages.0.role"),
+    ],
+)
+def test_what_is_not_done_is_refused(
+    gateway: Any, change: dict[str, Any], param: str
+) -> None:
+    client = gateway.customer()
+    answer = client.post(CHAT, json={**said("hello"), **change})
+    assert code(answer, 400) == "invalid_request"
+    assert answer.json()["error"]["param"] == param
+    assert gateway.usages() == []
+
+
+def test_a_text_that_is_too_long_is_refused(gateway: Any) -> None:
+    client = gateway.customer()
+    body = {**TEXT, "input": "x" * 40_961}
+    assert code(client.post(EMBEDDINGS, json=body), 400) == "context_length_exceeded"
+    huge = client.post(EMBEDDINGS, content=b"x" * 1_100_000)
+    assert code(huge, 413) == "too_large"
+    assert code(client.post(CHAT, json=said("too long")), 400) == (
+        "context_length_exceeded"
+    )
+    assert used(gateway) == 0
+
+
+@pytest.mark.parametrize("kind", ["chat", "embeddings"])
+def test_a_model_is_only_called_for_what_it_does(gateway: Any, kind: str) -> None:
+    client = gateway.customer()
+    path = CHAT if kind == "chat" else EMBEDDINGS
+    for name, status, reason in (
+        ("gpt-5", 404, "model_not_found"),
+        ("\u0000", 404, "model_not_found"),
+        ("straighten", 400, "model_lacks_ability"),
+        # In the catalogue, and without a machine.
+        ("qwen3-4b" if kind == "chat" else "bge-m3", 404, "model_not_open"),
+    ):
+        body = {**(said("x") if kind == "chat" else TEXT), "model": name}
+        assert code(client.post(path, json=body), status) == reason
+
+
+# Who may call.
+
+
+def test_a_key_is_needed(gateway: Any) -> None:
+    client = gateway.client({})
+    assert code(client.post(EMBEDDINGS, json=TEXT), 401) == "no_api_key"
+    for wrong in ("llm_wrong", "Bearer", "\u00e9"):
+        headers = {"Authorization": f"Bearer {wrong}".encode()}
+        answer = client.post(EMBEDDINGS, json=TEXT, headers=headers)
+        assert code(answer, 401) == "invalid_api_key"
+
+
+def test_a_revoked_key_is_refused_at_once(gateway: Any) -> None:
+    account = gateway.account("one@customer.example")
+    key, secret = gateway.key(account)
+    program = gateway.client({"Authorization": f"Bearer {secret}"})
+    assert program.post(EMBEDDINGS, json=TEXT).status_code == 200
+    other = gateway.browser(gateway.account("two@customer.example"))
+    assert code(other.delete(f"/api/inference/keys/{key}"), 404) == "key_not_found"
+    page = gateway.browser(account)
+    assert page.delete(f"/api/inference/keys/{key}").status_code == 200
+    assert code(program.post(EMBEDDINGS, json=TEXT), 401) == "invalid_api_key"
+
+
+@pytest.mark.parametrize(
     ("about", "expected"),
     [
         ({"plan": ""}, "no_subscription"),
