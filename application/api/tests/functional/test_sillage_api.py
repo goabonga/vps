@@ -229,6 +229,28 @@ def test_a_private_package_is_kept_aside(vendor: Vendor, worker: Worker) -> None
         assert session.scalars(select(Component.purl)).all() == [LODASH]
 
 
+def test_a_token_only_sends_a_version(vendor: Vendor, client: TestClient) -> None:
+    product = vendor.product()
+    tokens = f"/products/{product}/tokens"
+    token = vendor.call("POST", tokens, 201, json={"name": "ci"}).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    sent = client.put("/api/sillage/push/2.4.1", headers=headers, content=sbom(LODASH))
+
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["product"] == "Product"
+    assert sent.json()["components"] == 1
+    assert list(vendor.versions()) == ["2.4.1"]
+    assert client.get("/api/sillage/space", headers=headers).status_code == 401
+    (listed,) = vendor.call("GET", tokens).json()
+    assert listed["used_at"]
+    assert token not in json.dumps(listed)
+
+    vendor.call("DELETE", f"{tokens}/{listed['id']}", 204)
+    again = client.put("/api/sillage/push/3", headers=headers, content=sbom(LODASH))
+    assert again.status_code == 401
+
+
 def test_a_space_is_closed_to_the_others(vendor: Vendor, client: TestClient) -> None:
     product = vendor.product()
     version = vendor.send(product, "1.0", LODASH)

@@ -2,7 +2,9 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """The routes of sillage, under /api/sillage.
 
-A space is opened by the secret of its link, in the Authorization header."""
+A space is opened by the secret of its link, in the Authorization header. A pipeline has a
+token, that only sends the components of a version.
+"""
 
 import asyncio
 from datetime import date, datetime
@@ -21,7 +23,7 @@ from vps_api.sillage.findings import Choice, Finding
 from vps_api.sillage.limits import Limiter, Rate, problem
 from vps_api.sillage.sbom import MAX_BYTES, SbomError, read_sbom
 from vps_api.sillage.store import Shipment, VersionView
-from vps_bdd.models.sillage import Product, Space, Version
+from vps_bdd.models.sillage import Product, Space, Token, Version
 
 router = APIRouter(prefix="/api/sillage", tags=["sillage"])
 
@@ -69,6 +71,10 @@ class ProductBody(BaseModel):
         list[Annotated[str, Field(max_length=100), Line, AfterValidator(_not_empty)]],
         Field(max_length=20),
     ] = []
+
+
+class TokenBody(BaseModel):
+    name: Name
 
 
 class VersionBody(BaseModel):
@@ -377,6 +383,57 @@ def check_product(
     session.commit()
 
 
+# The tokens of the pipelines.
+
+
+@router.get("/products/{product_id}/tokens")
+def list_tokens(
+    product_id: UUID, space: CurrentSpace, session: DatabaseSession
+) -> list[dict[str, Any]]:
+    product = store.product_in(session, space.id, product_id)
+    tokens = session.scalars(
+        select(Token).where(Token.product_id == product.id).order_by(Token.created_at)
+    )
+    return [
+        {
+            "id": str(token.id),
+            "name": token.name,
+            "created_at": _iso(token.created_at),
+            "used_at": _iso(token.used_at),
+        }
+        for token in tokens
+    ]
+
+
+@router.post("/products/{product_id}/tokens", status_code=201)
+def create_token(
+    product_id: UUID, body: TokenBody, space: CurrentSpace, session: DatabaseSession
+) -> dict[str, str]:
+    """Creates a token for a pipeline. It is only given here: it is not kept."""
+    store.lock(session, space.id)
+    product = store.product_in(session, space.id, product_id)
+    count = select(func.count(Token.id)).where(Token.product_id == product.id)
+    if (session.scalar(count) or 0) >= store.MAX_TOKENS:
+        raise problem(409, "full", f"a product has {store.MAX_TOKENS} tokens")
+    secret = access.new_secret(access.PIPELINE)
+    session.add(
+        Token(product_id=product.id, name=body.name, secret_hash=access.hash_of(secret))
+    )
+    session.commit()
+    return {"token": secret}
+
+
+@router.delete("/products/{product_id}/tokens/{token_id}", status_code=204)
+def delete_token(
+    product_id: UUID, token_id: UUID, space: CurrentSpace, session: DatabaseSession
+) -> None:
+    product = store.product_in(session, space.id, product_id)
+    session.execute(
+        delete(Token).where(Token.id == token_id, Token.product_id == product.id)
+    )
+    session.commit()
+
+
 # The versions.
 
 
@@ -394,7 +451,7 @@ async def _receive(request: Request) -> bytes:
 
 
 async def _upload(
-    request: Request, name: str, product_id: UUID, shipment: Shipment
+    request: Request, name: str, product_id: UUID | None, shipment: Shipment
 ) -> dict[str, Any]:
     """Reads a file: no connection to the database is held while it arrives."""
     sessions: sessionmaker[Session] = request.app.state.sessions
@@ -404,10 +461,17 @@ async def _upload(
 
     def authorize() -> tuple[UUID, UUID, tuple[str, ...]]:
         with sessions() as session:
-            space = _authorize(
-                session, limiter, client, access.bearer(header, access.LINK)
-            )
-            product = store.product_in(session, space.id, product_id)
+            if product_id is None:
+                secret = access.bearer(header, access.PIPELINE)
+                product = store.product_of_token(session, secret) if secret else None
+                if product is None:
+                    limiter.hit("bad secret", client, BAD_SECRETS)
+                    raise problem(401, "unknown_token", "this token is not known")
+            else:
+                space = _authorize(
+                    session, limiter, client, access.bearer(header, access.LINK)
+                )
+                product = store.product_in(session, space.id, product_id)
             limiter.hit("upload", str(product.space_id), UPLOADS)
             return product.space_id, product.id, tuple(product.private_prefixes)
 
@@ -464,6 +528,14 @@ async def upload_version(
     """Sends the components of a version, new or not, from the interface."""
     shipment = Shipment(shipped_on, supported_until, customers)
     return await _upload(request, name, product_id, shipment)
+
+
+@router.put("/push/{name}", openapi_extra=FILE)
+async def push_version(
+    request: Request, name: VersionName, shipped_on: Day | None = None
+) -> dict[str, Any]:
+    """Sends the components of a version from a pipeline: its token names the product."""
+    return await _upload(request, name, None, Shipment(shipped_on))
 
 
 def _load_version(session: Session, space: UUID, version: UUID) -> VersionView:
