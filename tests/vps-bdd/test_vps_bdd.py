@@ -35,7 +35,8 @@ class Migrations:
         return sorted(
             (pod["metadata"]["uid"], status["name"], status["restartCount"], status["ready"])
             for pod in pods
-            for status in pod["status"]["containerStatuses"]
+            # A new pod has none until the node takes it.
+            for status in pod["status"].get("containerStatuses", [])
         )
 
     def change(self, path, before, after):
