@@ -18,6 +18,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
+from vps_auth.accounts import lock_account
 from vps_auth.models import Account, Attempt, Passkey
 from vps_auth.service import Service
 
@@ -119,9 +120,15 @@ def use(
         identifier = webauthn.base64url_to_bytes(credential["rawId"])
     except (ValueError, KeyError, TypeError):
         return None
+    owner = select(Passkey.account_id).where(Passkey.credential == identifier)
+    if (found := db.scalar(owner)) is None:
+        return None
+    # The account first, like everything that changes it: a recovery that removes this passkey
+    # is either finished, or sees the session that it opens.
+    account = lock_account(db, found)
     query = select(Passkey).where(Passkey.credential == identifier).with_for_update()
     passkey = db.scalar(query)
-    if passkey is None or attempt.challenge is None:
+    if account is None or passkey is None or attempt.challenge is None:
         return None
     if attempt.account_id not in {None, passkey.account_id}:
         return None
@@ -137,7 +144,6 @@ def use(
         )
     except (WebAuthnException, ValueError, KeyError, TypeError):
         return None
-    account = db.get_one(Account, passkey.account_id)
     if account.disabled_at is not None:
         return None
     passkey.sign_count, passkey.used_at = used.new_sign_count, service.now()

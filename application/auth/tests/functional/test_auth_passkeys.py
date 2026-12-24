@@ -7,6 +7,9 @@ import hashlib
 import json
 import re
 import secrets
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -18,6 +21,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import select
 
 from vps_auth.models import Passkey
+from vps_auth.sign_ins import start
 
 PRESENT, VERIFIED, ATTESTED = 1, 4, 64
 
@@ -226,3 +230,32 @@ def test_what_is_not_a_passkey_is_refused(world: World, sent: str) -> None:
     options(browser, "/sign-in", "passkey")
     answer = browser.submit("/passkey", "/sign-in", credential=sent)
     assert answer.status_code == 400
+
+
+def test_a_recovery_ends_the_session_that_a_passkey_opens_meanwhile(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The passkey was just added by somebody else, who signs in while the owner recovers."""
+    key = Authenticator()
+    add(world.signed_in(), key)
+    owner, thief = world.browser("198.51.100.7"), world.browser("203.0.113.9")
+    owner.submit("/recover", email=ME)
+    found = re.search(r"/link\?token=\S+", world.mailbox.messages[-1][2])
+    assert found
+    path, opened = found[0], threading.Event()
+
+    def slowly(*given: Any, **named: Any) -> str:
+        token = start(*given, **named)
+        given[1].flush()
+        opened.set()
+        time.sleep(1)
+        return token
+
+    monkeypatch.setattr("vps_auth.web.pages.start", slowly)
+    with ThreadPoolExecutor(1) as pool:
+        entered = pool.submit(use, thief, key)
+        assert opened.wait(10)
+        changed = owner.submit("/link", path, password="another long sentence")
+        assert changed.status_code == 200
+        entered.result()
+    assert thief.get("/account").status_code == 303
