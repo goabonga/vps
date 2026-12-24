@@ -326,8 +326,8 @@ by itself.
   `infra/scripts/push-secrets.sh` (see
   [infra/README.md](infra/README.md#credentials-of-the-pipelines)). Without them
   the plan still runs, but its output is not stored and nothing can be applied.
-- Optional secrets `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` to sign release
-  commits and tags. The committer then takes the identity of the key (its
+- Secrets `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` to sign the commits and the tags of the
+  pipelines, which stop without them. The committer then takes the identity of the key (its
   e-mail must be one of its uids and the public key added to your GitHub
   account for the commits to show as verified).
 - Create the deployment branch once at the root commit, so the first
@@ -390,12 +390,8 @@ back, so the commits that get merged are signed. It needs the `GH_PAT`,
 `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` secrets.
 
 GitHub's *Rebase and merge* recreates the commits of a pull request and does
-not sign them. When commits without any signature land on `main`, the
-**resign-main** workflow replays them on the previous head, re-signs them
-with the GPG key and moves `main` with an explicit lease (the hashes change,
-so pull again). The rewritten head starts a new ci, release and plan chain,
-and the release workflow waits for it: its gate refuses unsigned commits.
-The chain of the replaced head stops early: its ci run is cancelled, or, when
-ci was faster, nothing is released and the plan workflows do not plan.
-Only commits with no signature at all are rewritten, so the rewrite does
-not loop.
+not sign them. The first job of the **main** workflow, **sign**, replays the commits without any
+signature on the previous head, signs them with the GPG key and moves `main` with an explicit
+lease (the hashes change, so pull again). This push starts a new run, which tests and releases;
+the run of the merge ends there, before any test. Only commits with no signature at all are
+rewritten, so this does not loop, and nothing is released while `main` holds one.
