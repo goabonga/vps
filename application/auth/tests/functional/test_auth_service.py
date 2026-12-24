@@ -26,14 +26,19 @@ from auth_world import (
 )
 from authlib.integrations.httpx_client import OAuth2Client
 from joserfc.jwk import KeySet
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from vps_auth.background import clean, tell
 from vps_auth.keyring import Keyring
 from vps_auth.main import create
 from vps_auth.models import Grant, LogoutNotice, StoredKey
 from vps_auth.protocol.tokens import LOGOUT_EVENT
-from vps_auth.service import Service
+from vps_auth.service import (
+    INTERNAL_CONNECTIONS,
+    PUBLIC_CONNECTIONS,
+    Service,
+    connect,
+)
 from vps_bdd.engine import create_engine, create_sessions
 
 
@@ -252,3 +257,52 @@ def test_an_email_that_fails_changes_nothing(world: World, caplog: Any) -> None:
     assert world.browser().submit("/recover", email=ME).status_code == 200
     assert "mail-failed" in caplog.text
     assert "somebody@" not in caplog.text
+
+
+def test_no_request_waits_for_a_second_connection(
+    world: World, auth_database_url: str
+) -> None:
+    """Else some requests at the same time hold every connection, and wait for each other."""
+    engine = create_engine({"DATABASE_URL": auth_database_url}, connections=1)
+    service = replace(world.service, sessions=create_sessions(engine))
+    keyring = Keyring(service)
+    alone = replace(
+        world,
+        service=service,
+        public=create(service, keyring),
+        internal=create(service, keyring, internal=True),
+    )
+    browser = alone.signed_in()
+    tokens = alone.tokens(browser)
+    header = {"Authorization": f"Bearer {tokens['access_token']}"}
+
+    def forget_the_keys() -> None:
+        keyring.issuer = None
+
+    forget_the_keys()
+    hint = authorize("ours", id_token_hint=tokens["id_token"])
+    assert "code" in returned(browser.get(hint))
+    forget_the_keys()
+    assert alone.is_active(tokens["access_token"])
+    forget_the_keys()
+    assert browser.get("/userinfo", headers=header).status_code == 200
+    forget_the_keys()
+    assert alone.refresh(tokens["refresh_token"]).status_code == 200
+    forget_the_keys()
+    assert (
+        "signed out" in browser.get(f"/logout?id_token_hint={tokens['id_token']}").text
+    )
+    engine.dispose()
+
+
+def test_the_two_ports_share_no_connection(auth_database_url: str) -> None:
+    environment = {"DATABASE_URL": auth_database_url}
+    pages = connect(environment, PUBLIC_CONNECTIONS)
+    applications = connect(environment, INTERNAL_CONNECTIONS)
+    held = [pages() for _ in range(PUBLIC_CONNECTIONS)]
+    for db in held:
+        db.execute(text("SELECT 1"))
+    with applications() as db:
+        assert db.scalar(text("SELECT 1")) == 1
+    for db in held:
+        db.close()

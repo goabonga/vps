@@ -171,7 +171,7 @@ def main() -> None:
     service = Service.from_environment(os.environ)
     if service.settings.mail is None:
         logger.warning("no email is sent: sign-up and recovery are closed")
-    keyring = Keyring(service)
+    keyring, asked = Keyring(service), service.for_applications(os.environ)
     host = os.environ.get("AUTH_HOST", "127.0.0.1")
     port = int(os.environ.get("AUTH_PORT", "8000"))
     internal_port = int(os.environ.get("AUTH_INTERNAL_PORT", "8001"))
@@ -180,7 +180,7 @@ def main() -> None:
     try:
         serve(
             make_server(create(service, keyring), host, port),
-            make_server(create(service, keyring, internal=True), host, internal_port),
+            make_server(create(asked, Keyring(asked), True), host, internal_port),
         )
     finally:
         worker.stop()

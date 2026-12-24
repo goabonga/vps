@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """The keys that sign the tokens: made here, kept encrypted, changed before they are old."""
 
+import threading
 from datetime import datetime, timedelta
 
 from cryptography.hazmat.primitives import serialization
@@ -28,9 +29,18 @@ class Keyring:
         self.service = service
         self.issuer: Issuer | None = None
         self.read_at: datetime | None = None
+        self.reading = threading.Lock()
 
     def get(self) -> Issuer:
-        """The keys of now. The first ones are made when they are first needed."""
+        """The keys of now. The first ones are made when they are first needed.
+
+        Never called in a transaction: it needs a connection, and requests that each hold one
+        while they wait for another would wait for each other. One thread reads for all.
+        """
+        with self.reading:
+            return self.read()
+
+    def read(self) -> Issuer:
         now = self.service.now()
         if not self.issuer or not self.read_at or now - self.read_at >= KEPT:
             with self.service.sessions.begin() as db:

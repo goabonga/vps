@@ -8,7 +8,7 @@ import secrets
 import time
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
 from prometheus_client import Counter
@@ -23,6 +23,9 @@ from vps_auth.settings import Settings
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("vps_auth")
+# The applications ask about a token at each request: they never wait for a connection that a
+# page holds. Together, no more than another service.
+PUBLIC_CONNECTIONS, INTERNAL_CONNECTIONS = 3, 2
 EVENTS = Counter("vps_auth_events", "Events of the audit log", ["kind"])
 
 
@@ -62,11 +65,14 @@ class Service:
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> "Service":
-        database = {"DATABASE_URL": DEFAULT_DATABASE, **environment}
         return cls(
             settings=Settings.from_environment(environment),
-            sessions=create_sessions(create_engine(database)),
+            sessions=connect(environment, PUBLIC_CONNECTIONS),
         )
+
+    def for_applications(self, environment: Mapping[str, str]) -> "Service":
+        """The same service, with connections of its own."""
+        return replace(self, sessions=connect(environment, INTERNAL_CONNECTIONS))
 
     def now(self) -> datetime:
         return datetime.fromtimestamp(self.clock(), UTC)
@@ -131,6 +137,14 @@ class Service:
         EVENTS.labels(kind).inc()
         line = {"event": kind, "account": account and str(account), "client": client}
         logger.info(json.dumps({k: v for k, v in line.items() if v}))
+
+
+def connect(environment: Mapping[str, str], connections: int) -> sessionmaker[Session]:
+    database = {"DATABASE_URL": DEFAULT_DATABASE, **environment}
+    engine = create_engine(database, connections)
+    # An error of the database never shows the values: addresses, and hashes of passwords.
+    engine.hide_parameters = True
+    return create_sessions(engine)
 
 
 def new_secret() -> str:

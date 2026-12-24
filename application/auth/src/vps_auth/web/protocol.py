@@ -102,7 +102,7 @@ def authorize(ctx: Ctx) -> Response:
         return page(ctx, "error.html", 400, message=str(error))
     except ProtocolError:
         return unreadable(ctx)
-    service = ctx.service
+    service, hint = ctx.service, hinted(ctx, asked)
     with service.sessions.begin() as db:
         found = ctx.signed_in(db)
         known = None
@@ -110,7 +110,7 @@ def authorize(ctx: Ctx) -> Response:
             moment = int(found[0].authenticated_at.timestamp())
             known = SignedIn(str(found[1].id), moment)
         now = int(service.now().timestamp())
-        if needs_sign_in(asked, known, now, hinted(ctx, asked)) or not found:
+        if needs_sign_in(asked, known, now, hint) or not found:
             if "none" in asked.prompts:
                 return refuse(ctx, asked, "login_required", "the user is not signed in")
             return redirect(f"/sign-in?{urlencode({'request': again(asked)})}")
@@ -255,8 +255,9 @@ def introspection(ctx: Ctx, content: Body) -> JSONResponse:
             raise ProtocolError("invalid_request", "token is required")
     except ProtocolError as error:
         return oauth_error(error)
+    issuer = ctx.keyring.get()
     with ctx.service.sessions.begin() as db:
-        access = read_access(ctx.service, db, ctx.keyring.get(), given)
+        access = read_access(ctx.service, db, issuer, given)
         return JSONResponse(introspect(access, client), headers=SECRET)
 
 
@@ -267,8 +268,9 @@ def userinfo(ctx: Ctx) -> JSONResponse:
     found = re.fullmatch(r"(?i:bearer) +([A-Za-z0-9._~+/-]+=*)", header)
     if not found:
         return bearer_error()
+    issuer = ctx.keyring.get()
     with ctx.service.sessions.begin() as db:
-        access = read_access(ctx.service, db, ctx.keyring.get(), found[1])
+        access = read_access(ctx.service, db, issuer, found[1])
         if access is None:
             return bearer_error("invalid_token")
         scopes = access.claims["scope"].split(" ")
