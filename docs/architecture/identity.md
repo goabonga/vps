@@ -49,7 +49,7 @@ The key of the root never enters the cluster nor Git. The intermediate can only 
 cluster and of `goabonga.com`, so stealing it does not give the names of the Internet. Each
 environment has its own root.
 
-Keys and certificates tells how to make, renew and back up all this.
+[Keys and certificates](../operations/certificates.md) tells how to make, renew and back up all this.
 
 ## Reading a new certificate
 

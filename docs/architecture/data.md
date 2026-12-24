@@ -11,7 +11,7 @@
 All of them write on volumes of the local disk of the server (the storage of k3s). k3s does not enforce
 the size of a volume, so each program limits itself where it can.
 
-**There is no backup of any of them.** The backup page lists what can be made
+**There is no backup of any of them.** The [backup](../operations/backup.md) page lists what can be made
 again and what cannot.
 
 ## What survives what
