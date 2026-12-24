@@ -94,6 +94,10 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `/api/remise/` | the equipment, the loans and the signatures of [Remise](docs/remise.md) |
+
+A request has at most 64 KB. The routes of Remise need the secret of a link in the header
+`Authorization`, and only let an address try 60 wrong ones in 10 minutes.
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
@@ -152,7 +156,8 @@ adds what they can ignore. What they use is removed by a later release, once not
 | `/assets/` | the files of the web app |
 | `/health` | `{"status": "ok"}`, for the probes of Kubernetes |
 
-The page shows the health and the version of the api, which the browser calls itself.
+The page is [Remise](docs/remise.md), which lends equipment by quantity. At the bottom of its first
+screen, it shows the health and the version of the api, which the browser calls itself.
 `API_URL` is where it finds the api, such as `https://api.example.com`: empty, it is the origin
 of the page. The ssr writes it in the page when it answers, so the same image runs everywhere.
 On another origin, `CORS_ORIGINS` of the api must name the one of the page. The
