@@ -33,21 +33,8 @@ table that is in use, then gives up, so that the services do not wait behind it.
 The api that runs is not touched. But Flux changes nothing of the api either, until the migrations work. The
 deployment is not recorded: see [Flux did not finish](failures.md#flux-did-not-finish).
 
-1. Read why. The job stays, with its logs:
-
-    ```sh
-    kubectl -n vps logs job/vps-bdd
-    ```
-
-2. Repair. Flux does not try again before a commit changes `kubernetes/components/vps-bdd/`:
-    - **the migration is wrong**: correct it in `application/bdd/`, then deploy the release that holds the
-      correction. It changed nothing in this database, so it can be rewritten, unless another environment
-      has run it;
-    - **something else failed**, such as PostgreSQL: once it works again, commit a change of a value, such as
-      `backoffLimit`, in `kubernetes/components/vps-bdd/release.yaml`.
-
-A failure, then its repair by such a commit, are tested in a real cluster (`tests/vps-bdd/`). Not verified in
-production.
+[A migration failed](../runbooks/failed-migration.md) has the steps. A failure, then its repair by a commit, are tested in
+a real cluster (`tests/vps-bdd/`). Not verified in production.
 
 ## Only go forward
 
