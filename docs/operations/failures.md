@@ -38,6 +38,7 @@ kubectl -n <namespace> logs <pod> --all-containers
 | many components wait for `step-ca` | its Secrets are missing: `scripts/step-ca.py init`, see [Keys and certificates](certificates.md) |
 | a `Certificate` is not ready | `kubectl describe certificaterequest`: denied by a policy, or not covered by one |
 | the certificate of the gateway is not ready | a DNS record does not point at the server, or the port 80 does not answer |
+| `vps-bdd` failed, and `vps-api` waits for it | the logs of the migrations: see [When a migration fails](migrations.md#when-a-migration-fails) |
 | `ImagePullBackOff` | the registry refuses the server |
 | a pod is killed with `OOMKilled`, or reads the disk without end | its memory limit is too small: it must hold the program itself, and not only its data |
 

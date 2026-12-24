@@ -140,5 +140,8 @@ bring it: `git revert <commit>`, a pull request, and the deployment that follows
   in `multicz.toml` and write the wanted tag in `inventories/<env>/requirements.yml`.
 - **Terragrunt.** Read the plan twice: some fields of the server, `image_id` above all, reinstall it.
 
+**The database only goes forward**: reverting its release does not undo a migration, see
+[Change the database](migrations.md#only-go-forward).
+
 A change of the format of some data, such as a new major version of PostgreSQL, is not undone by a
 revert. [There is no backup](backup.md) to come back to.
