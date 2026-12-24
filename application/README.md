@@ -181,7 +181,7 @@ The probes of the kubelet, which has no certificate, use another port, in clear.
 ## The worker
 
 It has one task, `vps-run.version`, which gives the name and the version of the worker:
-enough to know that the queue works. No service sends it yet.
+enough to know that the queue works. With `OSV_ENABLED=true`, it also does the checks of [Sillage](docs/sillage.md).
 
 | Variable | Value |
 | --- | --- |
