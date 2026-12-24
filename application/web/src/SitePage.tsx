@@ -180,7 +180,7 @@ function Question({ fault, site, client, secret, owner, reload }: Shared & { fau
 }
 
 export function SitePage(shared: Shared) {
-  const { site, secret } = shared;
+  const { site, secret, owner } = shared;
   const { questions, open, doubts, fixed, dismissed } = sort(site);
   const last = site.reports.at(-1);
   const seen = open.reduce((sum, fault) => sum + fault.occurrences, 0);
@@ -209,6 +209,13 @@ export function SitePage(shared: Shared) {
         </p>
       ) : (
         <p className="state">No report yet.</p>
+      )}
+      {!last && owner && (
+        <p>
+          <Link to={{ name: "send", secret }} className="button">
+            Send the first report
+          </Link>
+        </p>
       )}
       {last && <Legend />}
 

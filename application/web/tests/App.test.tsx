@@ -150,6 +150,7 @@ describe("the faults of a site", () => {
     render(<App config={config} />);
 
     await screen.findByRole("region", { name: "To correct" });
+    expect(screen.queryByRole("link", { name: "Send a report" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Yes, the same/ })).toBeNull();
     go(`${SECRET}/fault/1`);
     await screen.findByRole("region", { name: "Where it is" });
@@ -189,11 +190,48 @@ describe("a fault", () => {
   });
 });
 
+describe("a report", () => {
+  it("is made of several files, and says what it changes", async () => {
+    window.location.hash = `${SECRET}/send`;
+    const told = { number: 3, components: 2, new: [], asked: [], fixed: [4], alike: [] };
+    const asked = serve({
+      "POST /reprise/reports": { status: 201, body: { ...told, returned: [1] } },
+    });
+    render(<App config={config} />);
+
+    const files = ["/", "/shop"].map(
+      (url) => new File([JSON.stringify({ url, violations: [], extra: 1 })], "a.json"),
+    );
+    const input = await screen.findByLabelText(/JSON files/);
+    fireEvent.change(input, { target: { files } });
+    fireEvent.submit(input.closest("form")!);
+
+    expect(await screen.findByText(/1 fault came back/)).toBeInTheDocument();
+    expect(screen.getByText(/1 fault is corrected/)).toBeInTheDocument();
+    const sent = asked.find((one) => one.call.startsWith("POST"))?.body;
+    expect(sent).toMatchObject([{ url: "/" }, { url: "/shop" }]);
+    expect(JSON.stringify(sent)).not.toContain("extra");
+  });
+
+  it("names the file that cannot be read", async () => {
+    window.location.hash = `${SECRET}/send`;
+    serve({});
+    render(<App config={config} />);
+
+    const input = await screen.findByLabelText(/JSON files/);
+    fireEvent.change(input, { target: { files: [new File(["<html>"], "page.html")] } });
+    fireEvent.submit(input.closest("form")!);
+
+    expect(await screen.findByText(/“page.html” is not a JSON file/)).toBeInTheDocument();
+  });
+});
+
 describe("the accessibility of the page itself", () => {
   const views: [string, string][] = [
     ["", "A fault is only corrected once the next report proves it."],
     [SECRET, "The shop"],
     [`${SECRET}/fault/1`, "Link without a name"],
+    [`${SECRET}/send`, "Send a report"],
   ];
 
   // The contrasts need a real browser: jsdom draws nothing.

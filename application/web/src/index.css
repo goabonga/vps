@@ -454,7 +454,8 @@ svg .doubt {
 }
 
 .question dt,
-.card dt {
+.card dt,
+.commands dt {
   color: var(--soft);
   font-size: 0.95rem;
 }
@@ -469,6 +470,10 @@ svg .doubt {
   gap: 1rem 2rem;
   max-width: none;
   margin-top: 1.5rem;
+}
+
+.commands div {
+  margin-bottom: 1rem;
 }
 
 .pages > li {

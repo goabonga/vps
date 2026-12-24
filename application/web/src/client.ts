@@ -78,6 +78,17 @@ export interface Site {
   faults: Fault[];
 }
 
+/** What a report changed: the numbers of the faults. */
+export interface Told {
+  number: number;
+  components: number;
+  new: number[];
+  asked: number[];
+  returned: number[];
+  fixed: number[];
+  alike: number[];
+}
+
 const MESSAGES: Record<string, string> = {
   unknown_link:
     "This link opens nothing: it is incomplete, it was replaced, or the site has expired.",

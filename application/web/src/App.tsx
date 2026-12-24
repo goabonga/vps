@@ -9,6 +9,7 @@ import type { AppConfig } from "./config";
 import { FaultPage } from "./FaultPage";
 import { Home } from "./Home";
 import { readView, type View } from "./route";
+import { SendPage } from "./SendPage";
 import { SitePage } from "./SitePage";
 import { useData } from "./hooks";
 import { Link, Waiting } from "./ui";
@@ -39,6 +40,9 @@ function Opened({ view, config }: { view: Inside; config: AppConfig }) {
         const apiUrl = config.apiUrl || window.location.origin;
         const shared = { site, client, secret, owner, apiUrl, reload: loaded.reload };
         const menu: [Inside, string][] = [[{ name: "site", secret }, "Faults"]];
+        if (owner) {
+          menu.push([{ name: "send", secret }, "Send a report"]);
+        }
         return (
           <>
             <nav className="tabs" aria-label={site.name}>
@@ -56,6 +60,7 @@ function Opened({ view, config }: { view: Inside; config: AppConfig }) {
             {view.name === "fault" && (
               <FaultPage key={view.number} number={view.number} {...shared} />
             )}
+            {view.name === "send" && <SendPage {...shared} />}
           </>
         );
       }}
