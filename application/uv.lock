@@ -692,6 +692,23 @@ wheels = [
 ]
 
 [[package]]
+name = "mrml"
+version = "0.2.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/35/4f/4a0b63921711bf0c4676dce944d7e99df4f1a2b13781a2d69727d86135a8/mrml-0.2.5.tar.gz", hash = "sha256:88b6ed48b52b2e19e3c306452fe0fa38e7ff67c2af758be8956c95fe3ba5aa20", size = 148551, upload-time = "2026-11-26T08:07:49.922Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9f/ff/6e0230c0f08e9a1879c3516e542f61de3086a607fb71daccadd5b82af233/mrml-0.2.5-cp39-abi3-macosx_10_12_x86_64.whl", hash = "sha256:3f4a2aa4b97aa7eeda5021c3a4099bc223712711020001bcaa560e9bed197a4a", size = 2317258, upload-time = "2026-11-26T08:07:34.744Z" },
+    { url = "https://files.pythonhosted.org/packages/10/03/c5978b6df34bc4e830dc185cfc80c3d93a5a09f39078481aca70b5693a0f/mrml-0.2.5-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:32ca74c716ad2237ca60ccd19d664b6ecc1d03b33e8946d1466f88bbd49b22b5", size = 2265313, upload-time = "2026-11-26T08:07:36.691Z" },
+    { url = "https://files.pythonhosted.org/packages/aa/e3/6ce30b4aa891e8dd87aa668d70b729c496c62eb8fcb06d4cce6b25cfb2b0/mrml-0.2.5-cp39-abi3-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:a039b7fc73b62f3763e8b763b3d4e08fba4f6934d9cc4c2a52ffce78bbe88a47", size = 2379488, upload-time = "2026-11-26T08:07:38.49Z" },
+    { url = "https://files.pythonhosted.org/packages/84/b6/43480c9ac19c71295cfc1c9372878a998c5797157a8fb805c900c72118c0/mrml-0.2.5-cp39-abi3-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:c992f98f7550cae2f2a5906377245b356b9bc6d124ef10d52e9e8ecbfaa42361", size = 3076263, upload-time = "2026-11-26T08:07:40.32Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/4e/b04e19b0e19d9f024ea771e9f8d36285df14aace67ffe1bccb957c4b8e5d/mrml-0.2.5-cp39-abi3-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:8c112afe8a744a521a476afc0361fb2fd4c9f20791e4f18b26379451b0a7da59", size = 2569604, upload-time = "2026-11-26T08:07:42.056Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/ed/cb675a30f7f565e3e4ac53440615ca1ececc9c99ff464050f7f8499cae0e/mrml-0.2.5-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b13fa9a6a13b5c6911b497526f7ab3bbbbf3959314b519ad1297d161e95fb4a9", size = 2505513, upload-time = "2026-11-26T08:07:43.976Z" },
+    { url = "https://files.pythonhosted.org/packages/49/33/52ba0f4037abb3cb00e001b8250a6ebd986faeffae832b49777ae952061a/mrml-0.2.5-cp39-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:538cb1ae81b3bc620678f155b0b43a8f737d7e4424e7797334ebc78511e40cb3", size = 2588218, upload-time = "2026-11-26T08:07:45.574Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/75/be26aeae3549d123615db87c17059da701f1dc54cce2736b58b3041b3eb2/mrml-0.2.5-cp39-abi3-win32.whl", hash = "sha256:599b627c6563019d5944ad0ffcfc2e2d3223034014f44e4b6cf2dbdcf884bb74", size = 1800017, upload-time = "2026-11-26T08:07:47.094Z" },
+    { url = "https://files.pythonhosted.org/packages/78/d4/b1d76bcc1c6ce30ae74d70d420257fc68165eee3a3f8e04288f57ce3d757/mrml-0.2.5-cp39-abi3-win_amd64.whl", hash = "sha256:81708ed56a5a5f6c7d64d0ef152861e29ac31d036169ab14f5784d7507607b6e", size = 2127170, upload-time = "2026-11-26T08:07:48.565Z" },
+]
+
+[[package]]
 name = "mypy"
 version = "2.5.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1231,6 +1248,7 @@ source = { virtual = "." }
 dev = [
     { name = "celery-types" },
     { name = "httpx" },
+    { name = "mrml" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
@@ -1243,6 +1261,7 @@ dev = [
 dev = [
     { name = "celery-types", specifier = ">=0.26.0" },
     { name = "httpx", specifier = ">=0.29.0" },
+    { name = "mrml", specifier = ">=0.2.5" },
     { name = "mypy", specifier = ">=2.5.0" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.8" },

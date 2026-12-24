@@ -20,6 +20,7 @@ members = ["api", "bdd", "run", "ssr"]
 dev = [
     "celery-types>=0.26.0",
     "httpx>=0.29.0",
+    "mrml>=0.2.5",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
