@@ -407,13 +407,16 @@ def apply_link(
     found = accounts.lock_account(db, link.account_id) if link.account_id else None
     if found is None or found.disabled_at is not None:
         return False
+    previous = found.email
     if link.purpose == accounts.RECOVERY:
         if not accounts.recover(service, db, found, link.email, known):
             return False
         text = "Its password was changed, and every session was ended."
         warn(ctx, later, found.email, text)
+        if previous != found.email:
+            told = texts.removed_address(service.settings, accounts.moment_of(service))
+            later.add_task(accounts.send, service, accounts.Message(previous, told))
         return True
-    previous = found.email
     accounts.change_address(service, db, found, link.email)
     service.record(db, "email-changed", found.id, address=ctx.address)
     text = "Its email address was changed: this one is not used any more."

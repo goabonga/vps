@@ -216,3 +216,12 @@ def test_an_address_that_another_account_took_recovers_only_that_one(
     world.open_account(ME)
     assert world.browser().submit("/link", path, password=NEW).status_code == 400
     assert enter(world, "new@mail.test", PASSWORD) == "/account"
+
+
+def test_the_address_that_a_recovery_removes_is_told(world: World) -> None:
+    move(world, world.signed_in(), "new@mail.test")
+    assert recover(world) == 200
+    messages = {to: text for to, _, text in world.mailbox.messages[-2:]}
+    assert "password was changed" in messages[ME]
+    assert "does not open it any more" in messages["new@mail.test"]
+    assert "/recover" not in messages["new@mail.test"]

@@ -30,6 +30,9 @@ EMAILS: dict[str, Callable[[Settings], Email]] = {
     "recovery": lambda settings: texts.recovery(settings, LINK, 3),
     "new_address": lambda settings: texts.new_address(settings, LINK),
     "taken_address": texts.taken_address,
+    "removed_address": lambda settings: texts.removed_address(
+        settings, "24 December 2026 at 10:05 UTC"
+    ),
     "notice": lambda settings: texts.notice(
         settings, WHAT, "24 December 2026 at 10:05 UTC", 3
     ),

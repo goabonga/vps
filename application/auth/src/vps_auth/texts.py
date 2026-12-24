@@ -27,6 +27,10 @@ def taken_address(settings: Settings) -> Email:
     return render("taken_address", product=settings.product_name)
 
 
+def removed_address(settings: Settings, moment: str) -> Email:
+    return render("removed_address", product=settings.product_name, moment=moment)
+
+
 def notice(settings: Settings, what: str, moment: str, days: int) -> Email:
     return render(
         "notice",

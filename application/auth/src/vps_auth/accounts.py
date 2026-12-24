@@ -407,12 +407,16 @@ def new_email_message(service: Service, account: uuid.UUID, email: str) -> Messa
     return Message(email, texts.new_address(service.settings, link))
 
 
+def moment_of(service: Service) -> str:
+    return service.now().strftime("%d %B %Y at %H:%M UTC").lstrip("0")
+
+
 def notice(service: Service, email: str, what: str) -> Message:
     """Tells the person what happened, in case it was not them.
 
     No link in it opens or changes anything: whoever finds this email later gets nothing.
     """
-    moment = service.now().strftime("%d %B %Y at %H:%M UTC").lstrip("0")
+    moment = moment_of(service)
     return Message(email, texts.notice(service.settings, what, moment, REGRET.days))
 
 

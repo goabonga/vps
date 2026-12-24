@@ -1,0 +1,11 @@
+{% set subject %}This address left its account at {{ product }}{% endset %}
+{% set preview %}The account was recovered with the address that it had before.{% endset %}
+{% set reason %}
+You receive this email because this address was the one of an account.
+If you do not know why, tell who runs {{ product }}: they have a record of it.
+{%- endset %}
+The account that used this address at {{ product }} was recovered with the address that it
+had before. This one does not open it any more.
+
+It was on {{ moment }}.
+{% include "layout/footer.txt" %}
