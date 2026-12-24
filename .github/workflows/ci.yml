@@ -319,6 +319,10 @@ jobs:
           uv run --no-sync pip-audit -r requirements.txt --no-deps --disable-pip 2>&1 | tee -a audit.txt
           uv export --project application --frozen --all-packages --no-emit-workspace --no-hashes -o application.txt
           uv run --no-sync pip-audit -r application.txt --no-deps --disable-pip 2>&1 | tee -a audit.txt
+      - name: Look for known vulnerabilities in the npm packages
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: npm --prefix application/web audit --package-lock-only 2>&1 | tee -a audit.txt
       - name: Summary
         if: always()
         env:
