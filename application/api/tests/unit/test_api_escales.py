@@ -26,6 +26,7 @@ NEXTCLOUD = {"image": "docker.io/library/nextcloud", "tag": "34.0.1-apache"}
 @pytest.fixture(autouse=True)
 def nobody_called() -> Iterator[None]:
     escales.calls.periods.clear()
+    escales.creations.periods.clear()
     yield
 
 
@@ -98,9 +99,28 @@ def test_a_whole_compose_file_is_refused() -> None:
     assert huge.status_code == 413
 
 
+def test_a_stack_cannot_be_saved_without_a_database() -> None:
+    response = client.post("/api/escales/stacks", json={"services": [NEXTCLOUD]})
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "the database does not answer"}
+
+
 def test_too_many_calls_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(escales.calls, "count", 2)
     answers = [client.get("/api/escales/catalogue").status_code for _ in range(3)]
 
     assert answers == [200, 200, 429]
     assert client.get("/api/health").status_code == 200
+
+
+def test_the_page_may_send_the_secret_from_its_origin() -> None:
+    page = TestClient(create_app(["http://page.test"], SESSIONS))
+    asked = {
+        "Origin": "http://page.test",
+        "Access-Control-Request-Method": "PUT",
+        "Access-Control-Request-Headers": "authorization,content-type",
+    }
+    response = page.options("/api/escales/stack", headers=asked)
+
+    assert response.status_code == 200

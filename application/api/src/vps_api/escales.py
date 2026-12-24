@@ -1,26 +1,30 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
-"""Upgrade routes: what is known, and the plan of a stack.
+"""Upgrade routes: what is known, the plan of a stack, and the stacks that people save.
 
 The Compose file never comes here: the page reads it, and sends the names and the tags of the
 images that it recognises.
 """
 
 import logging
+import re
+import secrets
 import time
 from collections.abc import Mapping
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from hashlib import sha256
 from threading import Lock
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from vps_api.database import DatabaseSession
 from vps_api.limits import RateLimit
-from vps_bdd.models.escales import EscalesFeed
+from vps_bdd.models.escales import STACK_KEPT, EscalesFeed, EscalesStack
 from vps_escales.plan import Plan, Service, make_plan
 from vps_escales.route import Road
 from vps_escales.rules import Image, VersionText, catalogue
@@ -28,9 +32,11 @@ from vps_escales.versions import Version
 
 logger = logging.getLogger("uvicorn.error")
 
+STACKS = 20_000
 SERVICES = 30
 
 calls = RateLimit(120, 60)
+creations = RateLimit(30, 3600)
 
 router = APIRouter(prefix="/escales", dependencies=[Depends(calls)])
 
@@ -176,3 +182,110 @@ def plan(wanted: PlanIn, seen: SeenReleases) -> Plan:
     today = datetime.now(UTC).date()
     found: Mapping[str, list[Version]] = seen.versions
     return make_plan(services, catalogue(), today, found)
+
+
+# --- The stacks that people save -----------------------------------------
+
+
+class StackIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    services: Services
+    # The ids of the tasks that are done.
+    done: Annotated[
+        list[Annotated[str, Field(pattern=r"^[a-z0-9.:>/-]{1,200}$")]],
+        Field(max_length=1000),
+    ] = []
+
+
+class StackOut(BaseModel):
+    services: list[ServiceIn]
+    done: list[str]
+    # Deleted after this day, unless somebody opens it before.
+    kept_until: date
+
+
+class NewStack(BaseModel):
+    # The only time that it is given: only its hash is kept.
+    secret: str
+    kept_until: date
+
+
+def _hash(secret: str) -> bytes:
+    return sha256(secret.encode()).digest()
+
+
+def _find(
+    session: DatabaseSession,
+    response: Response,
+    authorization: Annotated[str, Header()] = "",
+) -> EscalesStack:
+    """The stack of the secret, which comes in a header: a path is written in logs."""
+    response.headers["Cache-Control"] = "no-store"
+    secret = re.fullmatch(r"Bearer ([\w-]{43})", authorization, re.ASCII)
+    stack = secret and session.get(EscalesStack, _hash(secret[1]))
+    if not stack or stack.used_at < datetime.now(UTC) - STACK_KEPT:
+        raise HTTPException(404, "there is no such stack, or it was deleted")
+    return stack
+
+
+FoundStack = Annotated[EscalesStack, Depends(_find)]
+
+
+def _write(stack: EscalesStack, content: StackIn) -> None:
+    stack.services = [
+        service.model_dump(mode="json", exclude_none=True)
+        for service in content.services
+    ]
+    stack.done = sorted(set(content.done))
+    stack.used_at = datetime.now(UTC)
+
+
+def _answer(stack: EscalesStack) -> StackOut:
+    return StackOut.model_validate(
+        {
+            "services": stack.services,
+            "done": stack.done,
+            "kept_until": (stack.used_at + STACK_KEPT).date(),
+        }
+    )
+
+
+@router.post("/stacks", status_code=201, dependencies=[Depends(creations)])
+def create_stack(
+    content: StackIn, session: DatabaseSession, response: Response
+) -> NewStack:
+    """Saves a stack, and gives the secret that opens it."""
+    if (session.scalar(select(func.count()).select_from(EscalesStack)) or 0) >= STACKS:
+        raise HTTPException(503, "no more stack can be saved for now")
+    secret = secrets.token_urlsafe(32)
+    stack = EscalesStack(secret_hash=_hash(secret))
+    _write(stack, content)
+    session.add(stack)
+    session.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return NewStack(secret=secret, kept_until=(stack.used_at + STACK_KEPT).date())
+
+
+@router.get("/stack")
+def read_stack(stack: FoundStack, session: DatabaseSession) -> StackOut:
+    if stack.used_at < datetime.now(UTC) - timedelta(days=1):
+        stack.used_at = datetime.now(UTC)
+        session.commit()
+    return _answer(stack)
+
+
+@router.put("/stack")
+def replace_stack(
+    content: StackIn, stack: FoundStack, session: DatabaseSession
+) -> StackOut:
+    _write(stack, content)
+    session.commit()
+    return _answer(stack)
+
+
+@router.delete("/stack", status_code=204)
+def delete_stack(stack: FoundStack, session: DatabaseSession) -> None:
+    """Deletes it at once: nothing stays."""
+    session.delete(stack)
+    session.commit()

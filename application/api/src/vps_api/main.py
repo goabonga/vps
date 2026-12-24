@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -45,6 +46,12 @@ def version() -> dict[str, str]:
     return {"name": "vps-api", "version": __version__}
 
 
+def database_failed(_: Request, error: Exception) -> JSONResponse:
+    """A clear answer instead of a 500, for the routes that need the database."""
+    logger.error("the database failed", exc_info=error)
+    return JSONResponse({"detail": "the database does not answer"}, 503)
+
+
 def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> FastAPI:
     """Builds the API; cors_origins are the origins of the pages calling it."""
     app = FastAPI(
@@ -60,8 +67,12 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
     app.add_middleware(BodyLimit, size=64 * 1024)
     if cors_origins:
         app.add_middleware(
-            CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"]
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_methods=["*"],
+            allow_headers=["Authorization"],
         )
+    app.add_exception_handler(SQLAlchemyError, database_failed)
 
     @app.middleware("http")
     async def no_sniffing(
