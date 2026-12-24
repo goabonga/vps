@@ -12,7 +12,7 @@ describe("the addresses", () => {
       { name: "home" },
       { name: "site", secret: SECRET },
       { name: "fault", secret: SECRET, number: 12 },
-      ...(["send"] as const).map((name) => ({
+      ...(["send", "finding"] as const).map((name) => ({
         name,
         secret: SECRET,
       })),

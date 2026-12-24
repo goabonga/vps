@@ -5,12 +5,13 @@
 
 export type View =
   | { name: "home" }
-  | { name: "site" | "send"; secret: string }
+  | { name: "site" | "send" | "finding"; secret: string }
   | { name: "fault"; secret: string; number: number };
 
 const NAMES = {
   "": "site",
   send: "send",
+  finding: "finding",
 } as const;
 
 export function readView(hash: string): View {

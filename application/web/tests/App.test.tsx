@@ -232,6 +232,7 @@ describe("the accessibility of the page itself", () => {
     [SECRET, "The shop"],
     [`${SECRET}/fault/1`, "Link without a name"],
     [`${SECRET}/send`, "Send a report"],
+    [`${SECRET}/finding`, "Add a finding"],
   ];
 
   // The contrasts need a real browser: jsdom draws nothing.
@@ -255,13 +256,10 @@ describe("the accessibility of the page itself", () => {
     render(<App config={config} />);
     await screen.findByRole("heading", { level: 1 });
 
-    go(`${SECRET}/fault/1`);
+    go(`${SECRET}/finding`);
 
-    const title = await screen.findByRole("heading", {
-      level: 1,
-      name: /Link without a name/,
-    });
+    const title = await screen.findByRole("heading", { level: 1, name: "Add a finding" });
     await waitFor(() => expect(title).toHaveFocus());
-    expect(document.title).toBe("F-1, Link without a name | Reprise");
+    expect(document.title).toBe("Add a finding | Reprise");
   });
 });

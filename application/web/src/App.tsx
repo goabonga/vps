@@ -7,6 +7,7 @@ import { type ApiState, fetchApiState } from "./api";
 import { createClient, type Site } from "./client";
 import type { AppConfig } from "./config";
 import { FaultPage } from "./FaultPage";
+import { FindingPage } from "./FindingPage";
 import { Home } from "./Home";
 import { readView, type View } from "./route";
 import { SendPage } from "./SendPage";
@@ -42,6 +43,7 @@ function Opened({ view, config }: { view: Inside; config: AppConfig }) {
         const menu: [Inside, string][] = [[{ name: "site", secret }, "Faults"]];
         if (owner) {
           menu.push([{ name: "send", secret }, "Send a report"]);
+          menu.push([{ name: "finding", secret }, "Add a finding"]);
         }
         return (
           <>
@@ -61,6 +63,7 @@ function Opened({ view, config }: { view: Inside; config: AppConfig }) {
               <FaultPage key={view.number} number={view.number} {...shared} />
             )}
             {view.name === "send" && <SendPage {...shared} />}
+            {view.name === "finding" && <FindingPage {...shared} />}
           </>
         );
       }}
