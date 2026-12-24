@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from vps_api.rebours.calculation import TooLarge
+from vps_api.rebours.example import example
 from vps_api.rebours.plan import Plan
 from vps_api.rebours.report import report
 
@@ -287,3 +288,23 @@ def test_a_promise_without_measure_is_not_computed() -> None:
     ]
     with pytest.raises(TooLarge):
         follow(lines, beds=100)
+
+
+@pytest.mark.parametrize("today", [date(2026, 12, 24), date(2028, 2, 29)])
+def test_the_example_shows_everything_that_can_go_wrong(today: date) -> None:
+    plan = example(today)
+    answer = report(plan, today)
+
+    assert plan.farm.last > today
+    assert answer["orphans"] == []
+    kinds = {
+        cause["kind"]
+        for basket in answer["baskets"]
+        for item in basket["items"]
+        for cause in item["causes"]
+    }
+    assert {"early", "late", "lost", "bed"} <= kinds
+    # Some beds are booked twice in the plan itself.
+    assert any(one["by"] for one in answer["planned"])
+    assert any(one["sowing"] for one in answer["advice"]["again"])
+    assert answer["advice"]["others"]

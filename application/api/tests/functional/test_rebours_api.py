@@ -240,6 +240,14 @@ def test_a_promise_without_measure_is_refused_and_not_kept(client: TestClient) -
     assert client.get("/api/rebours/plan", headers=key).json()["revision"] == 1
 
 
+def test_the_example_opens_at_once(client: TestClient) -> None:
+    body = client.post("/api/rebours/plans/example").json()
+    key = {"Authorization": f"Bearer {body['secret']}"}
+
+    assert len(body["plan"]["lines"]) == 14
+    assert client.get("/api/rebours/plan", headers=key).status_code == 200
+
+
 def test_the_vegetables_come_with_their_sources(client: TestClient) -> None:
     crops = client.get("/api/rebours/crops", params={"last_frost": "04-10"}).json()
     [carrot] = [one for one in crops if one["id"] == "carrot"]

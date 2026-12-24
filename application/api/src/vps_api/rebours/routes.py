@@ -18,6 +18,7 @@ from vps_api.limits import Limiter, Rate, problem
 from vps_api.rebours import store
 from vps_api.rebours.calculation import TooLarge
 from vps_api.rebours.catalog import CROPS, window_of
+from vps_api.rebours.example import example
 from vps_api.rebours.plan import Farm, Model, Plan
 from vps_api.rebours.report import report
 from vps_bdd.models.rebours import CropPlan
@@ -129,6 +130,14 @@ def new_plan(
 ) -> dict[str, Any]:
     """Creates a plan. Its secret is only given here."""
     return _create(request, session, limiter, Plan(farm=farm))
+
+
+@router.post("/plans/example", status_code=201)
+def new_example(
+    request: Request, session: DatabaseSession, limiter: Limits
+) -> dict[str, Any]:
+    """Creates the plan of an invented farm, in the middle of its season."""
+    return _create(request, session, limiter, example(datetime.now(UTC).date()))
 
 
 @router.get("/plan")
