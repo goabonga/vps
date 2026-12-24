@@ -127,6 +127,8 @@ nav = [
       "reference/components/postgresql.md",
       "reference/components/openbao.md",
       "reference/components/external-secrets.md",
+      "reference/components/postgresql-backup.md",
+      "reference/components/openbao-backup.md",
       "reference/components/monitoring.md",
       "reference/components/prometheus.md",
       "reference/components/loki.md",

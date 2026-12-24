@@ -23,6 +23,8 @@ components, with other settings.
 | [`postgresql`](postgresql.md) | The database of the application, one instance. | postgresql `18.7-minimal-trixie` |
 | [`openbao`](openbao.md) | The secrets of the applications, each one read with the certificate of its application. | openbao `2.7.4` |
 | [`external-secrets`](external-secrets.md) | Copies the secrets of an application from OpenBao into its namespace. | external-secrets `3.0.0` |
+| [`postgresql-backup`](postgresql-backup.md) | A copy of the database every 5 minutes, encrypted for the owner and sent to a bucket. | postgresql `18.7-minimal-trixie`, rclone `1.76.1` |
+| [`openbao-backup`](openbao-backup.md) | A snapshot of OpenBao every 5 minutes, sent to a bucket. | openbao `2.7.4`, rclone `1.76.1` |
 | [`monitoring`](monitoring.md) | The namespace of what measures the server and keeps its logs, closed by default. | none of its own |
 | [`prometheus`](prometheus.md) | The measures and the alert rules, with kube-state-metrics for the state of Flux. | kube-state-metrics `v2.21.0`, prometheus `v3.17.0-distroless` |
 | [`loki`](loki.md) | The logs of the cluster, kept for 14 days. | loki `3.7.11`, ghostunnel `v1.12.0-distroless` |

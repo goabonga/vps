@@ -9,7 +9,7 @@ The secrets of the applications, each one read with the certificate of its appli
 | Runs | openbao `2.7.4` |
 | Waits for | [`step-issuer`](step-issuer.md) |
 | When its files go away | it stays in the cluster |
-| Files | [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/certificate.yaml), [`config/admin.hcl`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/config/admin.hcl), [`config/applications`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/config/applications), [`config/configure.sh`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/config/configure.sh), [`config/server.hcl`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/config/server.hcl), [`namespace.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/namespace.yaml), [`network.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/network.yaml), [`release.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/release.yaml) |
+| Files | [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/certificate.yaml), [`config/admin.hcl`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/config/admin.hcl), [`config/applications`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/config/applications), [`config/configure.sh`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/config/configure.sh), [`config/server.hcl`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/config/server.hcl), [`config/snapshot.hcl`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/config/snapshot.hcl), [`namespace.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/namespace.yaml), [`network.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/network.yaml), [`release.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/openbao/release.yaml) |
 
 | Setting | development | production |
 | --- | --- | --- |
@@ -21,7 +21,9 @@ OpenBao answers only to a certificate of the internal authority. The certificate
 `<service>.<namespace>.svc` reads `kv/<namespace>/<service>/*`, and nothing else.
 
 - **`config/applications` lists the applications.** A change there gives or takes back the access,
-  and restarts OpenBao for a few seconds. The list is empty today.
+  and restarts OpenBao for a few seconds. Today it only has the two backups, for their access to the buckets.
+- **The certificate of `backup.openbao.svc` also takes snapshots**, which are encrypted with `seal.key`, and does
+  nothing else: see [openbao-backup](openbao-backup.md).
 - **There is no root token, no password and no user interface.** The pod manages OpenBao with its
   own certificate. So whoever may run a command in the namespace `openbao`, or get a certificate
   there, has its rights.

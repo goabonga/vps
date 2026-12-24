@@ -42,4 +42,4 @@ Once a newer release has changed the tables, do not deploy a previous release of
 know the newer migrations, and its job fails. When Flux goes back by itself after a failure, it runs no migration.
 
 To undo a change, write a new migration that undoes it. It does not bring back the data that the first one
-removed: **PostgreSQL has [no backup](backup.md)**. `downgrade` is for development only.
+removed: **the [backup](backup.md) of PostgreSQL is not turned on**. `downgrade` is for development only.
