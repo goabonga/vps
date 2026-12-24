@@ -272,21 +272,7 @@ jobs:
           REVIEWER: ${{ vars.DEPLOY_REVIEWER }}
         run: |
           set -euo pipefail
-          ASSIGNEE=${ASSIGNEE:-@me}
-          REVIEWER=${REVIEWER:-$ASSIGNEE}
-          if [ "$REVIEWER" = "@me" ]; then REVIEWER=$(gh api user --jq .login); fi
-          BASE="ansible/${ENV_NAME}"
-          if ! gh api "repos/${{ github.repository }}/branches/${BASE}" >/dev/null 2>&1; then
-            echo "::error::branch ${BASE} does not exist on origin - create it once from main (see README.md)"
-            exit 1
-          fi
-          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          HEAD_BRANCH="plan/ansible-${ENV_NAME}"
-          PR_TITLE="ansible(${ENV_NAME}): apply pending ansible changes"
-          scripts/plan-branch.sh "$BASE" "$HEAD_BRANCH" HEAD "$PR_TITLE"
-
-          # What is pending: shared by the issue and the pull request.
-          SUMMARY_FILE=$(mktemp)
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           {
             echo "A deployment of **${ENV_NAME}** is pending."
             echo
@@ -295,31 +281,9 @@ jobs:
               echo "- Commits not deployed yet:"
               sed 's/^/  /' "commits-${ENV_NAME}.txt"
             fi
-          } > "$SUMMARY_FILE"
-
-          # The tracking issue comes first so that the pull request can
-          # reference it. It never mentions the pull request: the link is
-          # made by the pull request's reference to the issue (the apply
-          # closes the issue, a pull request into a non-default branch
-          # cannot).
-          ISSUE_TITLE="ansible(${ENV_NAME}): pending deployment"
-          ISSUE_FILE="$SUMMARY_FILE"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$ISSUE_TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -z "$ISSUE" ]; then
-            ISSUE_URL=$(gh issue create --title "$ISSUE_TITLE" --body-file "$ISSUE_FILE" --assignee "$ASSIGNEE")
-            ISSUE=${ISSUE_URL##*/}
-          else
-            gh issue edit "$ISSUE" --body-file "$ISSUE_FILE" --add-assignee "$ASSIGNEE"
-          fi
-
-          # Pull request: tracking issue and summary only. The diff and the full
-          # check output are not posted: this repository may be public.
-          PR_FILE=$(mktemp)
+          } > summary.md
+          # The diff and the full check output are not posted: this repository may be public.
           {
-            echo "Tracking issue: #${ISSUE}"
-            echo
-            cat "$SUMMARY_FILE"
             echo "- Version to deploy: \`${DEPLOYMENT_VERSION}\`"
             if [ -s "stat-${ENV_NAME}.txt" ]; then
               echo
@@ -339,38 +303,15 @@ jobs:
             else
               echo "The full check output is not stored; see the run ${RUN_URL}."
             fi
-          } > "$PR_FILE"
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$PR_NUMBER" ]; then
-            PR_URL=$(gh pr create --base "$BASE" --head "$HEAD_BRANCH" \
-              --title "$PR_TITLE" \
-              --assignee "$ASSIGNEE" --body-file "$PR_FILE")
-            PR_NUMBER=${PR_URL##*/}
-          else
-            gh pr edit "$PR_NUMBER" --body-file "$PR_FILE" --add-assignee "$ASSIGNEE"
-          fi
-          # GitHub refuses a review request addressed to the pull request's
-          # author: do not fail the run on it.
-          if ! gh pr edit "$PR_NUMBER" --add-reviewer "$REVIEWER"; then
-            echo "::warning::could not request a review from ${REVIEWER} (is it the author of the pull request?)"
-          fi
+          } > details.md
+          scripts/deployment-request.sh open "ansible/${ENV_NAME}" HEAD \
+            "ansible(${ENV_NAME}): apply pending ansible changes" summary.md details.md
 
       - name: Close stale deploy PR (plan is clean)
         if: steps.ansible.outputs.exit_code == '0'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
           ENV_NAME: ${{ matrix.env }}
-        run: |
-          set -euo pipefail
-          BASE="ansible/${ENV_NAME}"
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "plan/ansible-${ENV_NAME}" --state open --json number --jq '.[0].number // empty')
-          if [ -n "$PR_NUMBER" ]; then
-            gh pr comment "$PR_NUMBER" --body "Dry run is now clean (no pending changes) - closing."
-            gh pr close "$PR_NUMBER"
-          fi
-          TITLE="ansible(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -n "$ISSUE" ]; then
-            gh issue close "$ISSUE" --comment "No pending changes anymore - closing."
-          fi
+        run: >-
+          scripts/deployment-request.sh close "ansible/${ENV_NAME}"
+          "The dry run is clean: nothing is pending anymore."
