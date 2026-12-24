@@ -88,7 +88,9 @@ def sign_in(ctx: Ctx, content: Body) -> Response:
     found = None
     if email:
         password = form.get("password", "")
-        found = accounts.check_password(ctx.service, email, password, ctx.address)
+        found = accounts.check_password(
+            ctx.service, email, password, ctx.address, ctx.known_browser(email)
+        )
     with ctx.service.sessions.begin() as db:
         account = accounts.still_right(db, found) if found else None
         if account is None:
@@ -120,6 +122,7 @@ def enter(
     response = redirect(after(request))
     set_cookie(response, SESSION, token, SESSION_LASTS)
     drop_cookie(response, ATTEMPT)
+    ctx.remember_browser(response, account.email)
     return response
 
 
@@ -246,7 +249,7 @@ def sign_up(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     email = accounts.read_email(form.get("email", ""))
     if email is None:
         return page(ctx, "sign-up.html", 400, sent=False, error=WRONG_EMAIL)
-    count_mail(ctx, email)
+    count_mail(ctx, accounts.SIGN_UP, email)
     # After the answer, the lookup too: the time says nothing about the address.
     later.add_task(lambda: send(service, accounts.sign_up_message(service, email)))
     return page(ctx, "sign-up.html", sent=True, error="")
@@ -266,15 +269,15 @@ def recover(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     email = accounts.read_email(form.get("email", ""))
     if email is None:
         return page(ctx, "recover.html", 400, sent=False, error=WRONG_EMAIL)
-    count_mail(ctx, email)
+    count_mail(ctx, accounts.RECOVERY, email)
     later.add_task(lambda: send(service, accounts.recovery_message(service, email)))
     return page(ctx, "recover.html", sent=True, error="")
 
 
-def count_mail(ctx: Context, email: str) -> None:
+def count_mail(ctx: Context, purpose: str, email: str) -> None:
     """Nobody can fill somebody's mailbox, nor try many addresses."""
     ctx.service.throttle(MAIL_ADDRESS, ctx.address)
-    ctx.service.throttle(MAIL_TO, email)
+    ctx.service.throttle(MAIL_TO, purpose, email)
 
 
 @router.get("/link")
@@ -311,7 +314,7 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         link = accounts.find_link(service, db, token)
         if link is None:
             return show_link(ctx, None, token)
-        purpose = link.purpose
+        purpose, email = link.purpose, link.email
         if purpose != accounts.NEW_EMAIL and (
             error := passwords.refusal(password, link.email)
         ):
@@ -328,7 +331,10 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         done = False
     if not done:
         return page(ctx, "error.html", 400, message=OVER)
-    return page(ctx, "done.html", purpose=purpose)
+    response = page(ctx, "done.html", purpose=purpose)
+    # Who reads the emails of an address is its owner: guesses from elsewhere do not count.
+    ctx.remember_browser(response, email)
+    return response
 
 
 def apply_link(
@@ -534,7 +540,9 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
     if error := passwords.refusal(chosen, email):
         return show_account(ctx, error=error)
     current = form.get("current", "")
-    checked = accounts.check_password(service, email, current, ctx.address)
+    checked = accounts.check_password(
+        service, email, current, ctx.address, ctx.known_browser(email)
+    )
     if checked is None:
         return show_account(ctx, error="The current password is not right.")
     known = service.passwords.hash(chosen)
@@ -560,7 +568,7 @@ def change_email(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     email = accounts.read_email(form.get("email", ""))
     if email is None:
         return show_account(ctx, error=WRONG_EMAIL)
-    count_mail(ctx, email)
+    count_mail(ctx, accounts.NEW_EMAIL, email)
     later.add_task(
         lambda: send(service, accounts.new_email_message(service, account_id, email))
     )

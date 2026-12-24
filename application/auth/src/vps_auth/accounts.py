@@ -25,8 +25,10 @@ from vps_auth.models import (
 from vps_auth.protocol.clients import digest
 from vps_auth.service import (
     SECOND_FACTOR,
+    SECOND_FACTOR_DAY,
     SIGN_IN_ACCOUNT,
     SIGN_IN_ADDRESS,
+    SIGN_IN_BROWSER,
     SIGN_IN_PAIR,
     Service,
     new_secret,
@@ -88,16 +90,21 @@ def still_right(db: Session, checked: Checked) -> Account | None:
 
 
 def check_password(
-    service: Service, email: str, password: str, address: str
+    service: Service, email: str, password: str, address: str, browser: str | None
 ) -> Checked | None:
     """The account of this address and password.
+
+    browser is the identifier of one where this address signed in before, if it is one.
 
     An unknown address, a wrong password and a disabled account give the same answer, in the
     same time.
     """
     service.throttle(SIGN_IN_ADDRESS, address)
     service.throttle(SIGN_IN_PAIR, address, email)
-    service.throttle(SIGN_IN_ACCOUNT, email)
+    if browser:
+        service.throttle(SIGN_IN_BROWSER, browser, email)
+    else:
+        service.throttle(SIGN_IN_ACCOUNT, email)
     with service.sessions() as db:
         account = db.scalar(select(Account).where(Account.email == email))
     # No connection is held while the password is checked: that takes time.
@@ -201,6 +208,7 @@ def check_second_factor(
 ) -> bool:
     """Counted for the account, wherever it comes from: the password is known already."""
     service.throttle(SECOND_FACTOR, str(account_id))
+    service.throttle(SECOND_FACTOR_DAY, str(account_id))
     with service.sessions.begin() as db:
         account = db.get(Account, account_id)
         if account is None or account.disabled_at is not None:

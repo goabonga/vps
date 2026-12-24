@@ -44,11 +44,14 @@ QUARTER, HOUR, DAY = timedelta(minutes=15), timedelta(hours=1), timedelta(days=1
 # From one address, on one account: guessing stops here first, and only for who guesses.
 SIGN_IN_PAIR = Limit("sign-in pair", 10, QUARTER)
 SIGN_IN_ADDRESS = Limit("sign-in address", 50, QUARTER)
-# From everywhere, on one account. High: whoever reaches it closes the account to its owner
-# for an hour, but for a passkey.
+# From everywhere, on one account. Whoever reaches it closes the password of the account for an
+# hour, but not in a browser where its owner signed in before: that one has a count of its own.
 SIGN_IN_ACCOUNT = Limit("sign-in account", 100, HOUR)
-# Only who has the password gets there.
+SIGN_IN_BROWSER = Limit("sign-in browser", 20, HOUR)
+# Only who has the password gets there. The second one is for who tries every day.
 SECOND_FACTOR = Limit("second factor", 10, QUARTER)
+SECOND_FACTOR_DAY = Limit("second factor day", 50, DAY)
+# For each reason to write: asking for one email does not stop another one.
 MAIL_TO = Limit("mail to", 3, HOUR)
 MAIL_ADDRESS = Limit("mail address", 20, HOUR)
 LINK_ADDRESS = Limit("link address", 60, HOUR)

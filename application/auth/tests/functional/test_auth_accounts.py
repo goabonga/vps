@@ -567,3 +567,56 @@ def test_the_audit_log_has_no_secret_and_ends(world: World) -> None:
         assert db.scalar(select(func.count()).select_from(Event)) == 0
         assert db.scalar(select(func.count()).select_from(Throttle)) == 0
         assert db.scalar(select(func.count()).select_from(SignIn)) == 0
+
+
+def guess(world: World, times: int = 100) -> None:
+    """Wrong passwords from many networks: the count of the account is reached."""
+    for number in range(times // 10):
+        browser = world.browser(f"2001:db8:0:{number:x}::1")
+        csrf = browser.get("/sign-in").text.partition('name="csrf" value="')[2][:64]
+        for _ in range(10):
+            values = {"csrf": csrf, "email": ME, "password": "wrong"}
+            browser.send_form("/sign-in", **values)
+
+
+def test_guessing_does_not_close_the_account_to_its_owner(world: World) -> None:
+    owner = world.signed_in()
+    owner.submit("/account/sign-out", "/account")
+    guess(world)
+    stranger = world.browser("198.51.100.7")
+    assert try_password(stranger, PASSWORD).status_code == 429
+
+    # In a browser where they signed in before, or after a recovery.
+    assert try_password(owner, PASSWORD).headers["location"] == "/account"
+    stranger.submit("/recover", email=ME)
+    path = link_in(world.mailbox.messages[-1][2])
+    stranger.submit("/link", path, password=NEW)
+    assert try_password(stranger, NEW).headers["location"] == "/account"
+
+
+def test_a_known_browser_cannot_guess_for_ever(world: World) -> None:
+    browser = world.signed_in()
+    answers = []
+    for number in range(21):
+        browser.headers["X-Forwarded-For"] = f"192.0.2.{number}"
+        answers.append(try_password(browser, "wrong").status_code)
+    assert answers == [400] * 20 + [429]
+
+
+def test_the_cookie_of_a_browser_is_for_its_address(world: World) -> None:
+    """Made up, or given for somebody else, it changes nothing."""
+    world.open_account(OTHER)
+    known = world.signed_in(OTHER).cookies["__Host-known"]
+    guess(world)
+    for value in (known, "a", "a.b", "." * 3000):
+        browser = world.browser("198.51.100.7")
+        browser.cookies.set("__Host-known", value)
+        assert try_password(browser, PASSWORD).status_code == 429
+
+
+def test_asking_for_one_email_does_not_stop_another(world: World) -> None:
+    stranger = world.browser("203.0.113.9")
+    for _ in range(3):
+        assert stranger.submit("/sign-up", email=ME).status_code == 200
+    assert world.browser().submit("/recover", email=ME).status_code == 200
+    assert "new password" in world.mailbox.messages[-1][1]

@@ -30,6 +30,9 @@ from vps_auth.sign_ins import RECENT, find
 # came without TLS.
 SESSION, VISIT, ATTEMPT = "__Host-session", "__Host-visit", "__Host-attempt"
 SESSION_LASTS = 30 * 24 * 3600
+# The browsers where somebody signed in before. Nothing about them is kept here: the cookie
+# proves it, and only says it for the addresses that it is asked about.
+KNOWN, KNOWN_LASTS, KNOWN_MOST = "__Host-known", 365 * 24 * 3600, 5
 FORM = "application/x-www-form-urlencoded"
 
 templates = Environment(
@@ -94,6 +97,27 @@ class Context:
     def signed_in(self, db: Session) -> tuple[SignIn, Account] | None:
         sign_in = find(db, self.cookie(SESSION), self.service.now())
         return (sign_in, db.get_one(Account, sign_in.account_id)) if sign_in else None
+
+    def known_browser(self, email: str) -> str | None:
+        """The identifier of this browser, if this address signed in with it before."""
+        browser, *proofs = (self.cookie(KNOWN) or "").split(".")
+        macs = self.service.settings.vault.all_macs(f"browser {browser} {email}")
+        found = any(
+            hmac.compare_digest(mac.encode(), proof.encode("utf-8", "replace"))
+            for mac in macs
+            for proof in proofs[:KNOWN_MOST]
+        )
+        return browser if browser and found else None
+
+    def remember_browser(self, response: Response, email: str) -> None:
+        browser, *proofs = (self.cookie(KNOWN) or "").split(".")
+        if not self.known_browser(email):
+            if not proofs:
+                browser = secrets.token_urlsafe(16)
+            proof = self.service.settings.vault.mac(f"browser {browser} {email}")
+            proofs = [proof, *proofs][:KNOWN_MOST]
+        value = ".".join([browser, *proofs])
+        set_cookie(response, KNOWN, value, KNOWN_LASTS)
 
     def is_recent(self, sign_in: SignIn) -> bool:
         return self.service.now() - sign_in.authenticated_at < RECENT
