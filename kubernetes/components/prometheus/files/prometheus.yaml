@@ -12,5 +12,16 @@ storage:
     # After an outage, alloy sends what it kept, which is older than the last results of
     # the rules.
     out_of_order_time_window: 2h
+# Its files are read again when they change: a renewed certificate needs no restart.
+alerting:
+  alertmanagers:
+    - scheme: https
+      tls_config:
+        ca_file: /tls/ca.crt
+        cert_file: /tls/tls.crt
+        key_file: /tls/tls.key
+      static_configs:
+        - targets:
+            - alertmanager.monitoring.svc:9093
 rule_files:
   - /etc/prometheus/rules.yaml
