@@ -27,6 +27,53 @@ database:
     enabled: false
     secretName: ""
 
+# The shop of the solutions: application/docs/chevetre.md. By default its catalogue is empty and
+# closed: no account, no payment, nothing sent outside.
+chevetre:
+  # Where the visitors find the page, such as https://example.com: the emails and Stripe send
+  # them back there. It must be one of the corsOrigins.
+  pageUrl: ""
+  catalogue:
+    # The public keys whose packages are accepted, as ssh-keygen writes them. Without any,
+    # nobody can publish.
+    signers: []
+    # The volume of the packages, that must exist. Its content is sold: it is in no repository.
+    existingClaim: ""
+  # In cents. The year must cost less than twelve months.
+  prices:
+    month: 1900
+    year: 19000
+    currency: eur
+    # What the page says beside them.
+    note: Example prices.
+  # The version of the terms that the customers accept. Without it, nothing is sold.
+  termsVersion: ""
+  # How long a missing payment leaves the subscription open.
+  paymentGraceDays: 7
+  mail:
+    enabled: false
+    host: ""
+    port: 587
+    # starttls or tls: nothing is sent in clear.
+    security: starttls
+    from: ""
+    # The name at the top of the emails, and in what they say.
+    product: Chevêtre
+    # Who is told about the refunds to make.
+    owner: ""
+    # A secret with the keys username and password.
+    existingSecret: ""
+  stripe:
+    enabled: false
+    # A secret with the keys secret-key and webhook-secret.
+    existingSecret: ""
+    priceMonth: ""
+    priceYear: ""
+    # Lets Stripe compute the VAT.
+    tax: false
+    # A live key is refused without it: real money.
+    live: false
+
 service:
   type: ClusterIP
   port: 8000

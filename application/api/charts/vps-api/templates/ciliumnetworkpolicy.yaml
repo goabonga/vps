@@ -30,6 +30,28 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
+          {{- if or .Values.chevetre.stripe.enabled .Values.chevetre.mail.enabled }}
+          # Cilium reads the answers, to know the addresses of the names below.
+          rules:
+            dns:
+              - matchPattern: "*"
+          {{- end }}
+    {{- if .Values.chevetre.stripe.enabled }}
+    - toFQDNs:
+        - matchName: api.stripe.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    {{- end }}
+    {{- if .Values.chevetre.mail.enabled }}
+    - toFQDNs:
+        - matchName: {{ .Values.chevetre.mail.host | quote }}
+      toPorts:
+        - ports:
+            - port: {{ .Values.chevetre.mail.port | quote }}
+              protocol: TCP
+    {{- end }}
     {{- with .Values.ciliumNetworkPolicy.egress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

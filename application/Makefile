@@ -107,6 +107,18 @@ HELM ?= helm
 GATEWAY := --set mtls.enabled=true --set mtls.secretName=test --set mtls.forGateway=true \
 	--set ciliumNetworkPolicy.enabled=true
 
+# The shop, open: it must refuse to render without its secrets, or without a way to write to the
+# customers.
+SHOP := --set ciliumNetworkPolicy.enabled=true \
+	--set "corsOrigins={https://page.test}" --set chevetre.pageUrl=https://page.test \
+	--set "chevetre.catalogue.signers={ssh-ed25519 AAAA test}" \
+	--set chevetre.catalogue.existingClaim=catalogue --set chevetre.termsVersion=1 \
+	--set chevetre.mail.enabled=true --set chevetre.mail.host=smtp.test \
+	--set chevetre.mail.from=shop@page.test --set chevetre.mail.owner=owner@page.test \
+	--set chevetre.mail.existingSecret=smtp \
+	--set chevetre.stripe.enabled=true --set chevetre.stripe.existingSecret=stripe \
+	--set chevetre.stripe.priceMonth=price_m --set chevetre.stripe.priceYear=price_y
+
 .PHONY: chart-lint
 chart-lint: ## Check the charts and what they render.
 	@for chart in */charts/*; do \
@@ -122,6 +134,16 @@ chart-lint: ## Check the charts and what they render.
 			for refused in "mtls.forGateway=false" "ciliumNetworkPolicy.enabled=false" \
 				"mtls.enabled=false" "mtls.allowedDnsNames={client.test.svc}"; do \
 				if $(HELM) template test $$chart $(GATEWAY) --set "$$refused" > /dev/null 2>&1; then \
+					echo "$$chart: $$refused must be refused"; exit 1; \
+				fi; \
+			done; \
+		fi; \
+		if grep -q '^chevetre:' $$chart/values.yaml; then \
+			$(HELM) lint --strict --quiet $$chart $(SHOP) || exit 1; \
+			for refused in "chevetre.stripe.existingSecret=" "chevetre.mail.enabled=false" \
+				"chevetre.mail.existingSecret=" "chevetre.pageUrl=https://other.test" \
+				"chevetre.catalogue.existingClaim="; do \
+				if $(HELM) template test $$chart $(SHOP) --set "$$refused" > /dev/null 2>&1; then \
 					echo "$$chart: $$refused must be refused"; exit 1; \
 				fi; \
 			done; \
