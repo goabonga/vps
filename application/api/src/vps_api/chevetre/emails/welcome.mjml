@@ -1,0 +1,29 @@
+<mjml lang="en">
+  <mj-head>
+    <mj-title>{{ subject }}</mj-title>
+    <mj-preview>{{ preview }}</mj-preview>
+    <mj-include path="layout/head.mjml" />
+  </mj-head>
+  <mj-body width="600px" background-color="#e4e8e5">
+    <mj-include path="layout/header.mjml" />
+    <mj-section css-class="sheet">
+      <mj-column>
+        <mj-text css-class="ink">
+          <p>Hello,</p>
+          <p>Your subscription is open. Keep this message: it confirms your contract.</p>
+          <p>
+            <strong>Price:</strong> {{ price }}<br />
+            <strong>Order:</strong> {{ order }}, placed on {{ ordered_at }}<br />
+            <strong>Terms that you accepted:</strong> version {{ terms_version }},
+            <a href="{{ page }}/#/terms">{{ page }}/#/terms</a>
+          </p>
+          <p>The subscription renews by itself. You can cancel it online at any time, from your account or <a href="{{ page }}/#/cancel">{{ page }}/#/cancel</a>: it stays open until the end of the period that is paid.</p>
+          <p>You can also withdraw for 14 days and be refunded, from your account or <a href="{{ page }}/#/withdraw">{{ page }}/#/withdraw</a>, as long as you have not asked for the delivery of a paid solution.</p>
+          <p>Your solutions, your subscription and your invoices are in your account:</p>
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-include path="layout/button.mjml" />
+    <mj-include path="layout/footer.mjml" />
+  </mj-body>
+</mjml>

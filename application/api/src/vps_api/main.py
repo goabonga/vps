@@ -16,7 +16,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
-from vps_api.chevetre import shop, sign_in
+from vps_api.chevetre import billing, profile, shop, sign_in
 from vps_api.chevetre.accounts import HEADER
 from vps_api.chevetre.context import context_of
 from vps_api.chevetre.limits import BodyLimit
@@ -106,7 +106,7 @@ def create_app(
     for error in (OperationalError, PoolTimeoutError):
         app.add_exception_handler(error, unavailable)
     app.include_router(router)
-    for module in (shop, sign_in):
+    for module in (shop, sign_in, billing, profile):
         app.include_router(module.router, prefix="/api/chevetre", tags=["chevetre"])
     return app
 

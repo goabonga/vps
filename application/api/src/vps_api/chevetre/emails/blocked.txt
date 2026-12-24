@@ -1,0 +1,10 @@
+{% set subject %}A subscription is blocked{% endset %}
+{% set preview %}Its payment was refunded or disputed.{% endset %}
+{% set reason %}
+You receive this email because MAIL_OWNER names this address, to do what the software leaves to
+a person. It should not be you? Change this setting of the api.
+{%- endset %}
+The payment of the subscription {{ subscription }} was refunded or disputed.
+Its downloads are closed. The subscription itself goes on at Stripe:
+cancel it if this is what you want.
+{% include "layout/footer.txt" %}

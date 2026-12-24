@@ -1,0 +1,27 @@
+<mjml lang="en">
+  <mj-head>
+    <mj-title>{{ subject }}</mj-title>
+    <mj-preview>{{ preview }}</mj-preview>
+    <mj-include path="layout/head.mjml" />
+  </mj-head>
+  <mj-body width="600px" background-color="#e4e8e5">
+    <mj-include path="layout/header.mjml" />
+    <mj-section css-class="sheet" padding="0 8px 16px">
+      <mj-column>
+        <mj-text css-class="ink">
+          <p>A customer withdrew on {{ received_at }}.</p>
+          <p>
+            <strong>Subscription of Stripe:</strong> {{ subscription }}<br />
+            <strong>Order:</strong> {{ order }}<br />
+            <strong>Amount:</strong> {{ price }}
+          </p>
+          {% if not stopped %}
+          <p><strong>Stripe did not answer: cancel the subscription too.</strong></p>
+          {% endif %}
+          <p>Refund it in Stripe, at the latest 14 days after this date.</p>
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-include path="layout/footer.mjml" />
+  </mj-body>
+</mjml>

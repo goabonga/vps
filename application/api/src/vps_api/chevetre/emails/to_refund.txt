@@ -1,0 +1,18 @@
+{% set subject %}To refund: a withdrawal{% endset %}
+{% set preview %}Refund it in Stripe, at the latest 14 days after the withdrawal.{% endset %}
+{% set reason %}
+You receive this email because MAIL_OWNER names this address, to do what the software leaves to
+a person. It should not be you? Change this setting of the api.
+{%- endset %}
+A customer withdrew on {{ received_at }}.
+
+Subscription of Stripe: {{ subscription }}
+Order: {{ order }}
+Amount: {{ price }}
+
+{% if not stopped %}
+Stripe did not answer: cancel the subscription too.
+
+{% endif %}
+Refund it in Stripe, at the latest 14 days after this date.
+{% include "layout/footer.txt" %}

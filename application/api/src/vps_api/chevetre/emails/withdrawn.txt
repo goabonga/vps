@@ -1,0 +1,18 @@
+{% set subject %}Your withdrawal is recorded{% endset %}
+{% set preview %}The subscription has stopped, and you will be refunded.{% endset %}
+{% set action %}Open your account{% endset %}
+{% set reason %}
+You receive this email because somebody withdrew from the subscription of this address.
+{% include "layout/not_you.txt" %}
+{%- endset %}
+Hello,
+
+We received your withdrawal on {{ received_at }}.
+Order: {{ order }}, placed on {{ ordered_at }}
+Amount to refund: {{ price }}
+
+The subscription has stopped. You will be refunded on the means of payment that you used,
+at the latest 14 days after this withdrawal.
+
+Your account: {{ link }}
+{% include "layout/footer.txt" %}
