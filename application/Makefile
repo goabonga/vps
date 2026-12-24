@@ -16,6 +16,8 @@ PYTHON := $(dir $(wildcard */pyproject.toml))
 PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration
 
 DOCKER ?= docker
+# The services that have an image, or only some: make images SERVICES=api.
+SERVICES ?= $(patsubst %/Dockerfile,%,$(wildcard */Dockerfile))
 
 .DEFAULT_GOAL := help
 
@@ -108,17 +110,16 @@ chart-lint: ## Check the charts and what they render.
 
 .PHONY: images
 images: ## Build the image of each service, vps-<service>:test.
-	@for file in */Dockerfile; do \
-		$(DOCKER) build --file $$file --tag vps-$$(dirname $$file):test . || exit 1; \
+	@for service in $(SERVICES); do \
+		$(DOCKER) build --file $$service/Dockerfile --tag vps-$$service:test . || exit 1; \
 	done
 
 # Run as in the cluster: without any right, and unable to write in the image. A service that
 # exposes no port cannot be called: its tests run the image themselves, <SERVICE>_IMAGE.
 .PHONY: test-images
 test-images: ## Run the functional tests of each service against its image.
-	@for file in */Dockerfile; do \
-		service=$$(dirname $$file); \
-		if ! grep -q '^EXPOSE' $$file; then \
+	@for service in $(SERVICES); do \
+		if ! grep -q '^EXPOSE' $$service/Dockerfile; then \
 			env "$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
 				$(UV) run --all-packages pytest $$service/tests/functional || exit 1; \
 			continue; \
@@ -139,9 +140,9 @@ TRIVY ?= trivy
 # Only what has a fix: a new image is the answer. The others wait for one.
 .PHONY: scan-images
 scan-images: ## Look for known vulnerabilities and secrets in the image of each service.
-	@for file in */Dockerfile; do \
+	@for service in $(SERVICES); do \
 		$(TRIVY) image --quiet --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed \
-			--exit-code 1 vps-$$(dirname $$file):test || exit 1; \
+			--exit-code 1 vps-$$service:test || exit 1; \
 	done
 
 # The whole application, on this machine only: the page is on http://127.0.0.1:8001.
