@@ -15,7 +15,7 @@ request.
 
 ## Monitoring
 
-- **No alert is sent.** Five rules are evaluated, and are only seen in Prometheus and Grafana.
+- **No alert is sent.** Nine rules are evaluated, and are only seen in Prometheus and Grafana.
 - **Nothing watches from outside.** When the server stops, its monitoring stops too.
 - Nothing warns before the intermediate of step-ca expires, after two years.
 - Let's Encrypt has no e-mail address to warn.
