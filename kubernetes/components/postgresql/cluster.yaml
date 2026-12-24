@@ -43,6 +43,7 @@ spec:
       - host all all all reject
     pg_ident:
       - application api.vps.svc vps
+      - application bdd.vps.svc vps
       - application run.vps.svc vps
       - cnpg_streaming_replica postgresql.postgresql.svc streaming_replica
     parameters:
