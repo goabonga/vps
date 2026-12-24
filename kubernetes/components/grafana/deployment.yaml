@@ -103,8 +103,10 @@ spec:
             - name: settings
               mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml
               subPath: dashboards.yaml
-            - name: dashboards
-              mountPath: /etc/grafana/dashboards
+            - name: dashboards-platform
+              mountPath: /etc/grafana/dashboards/platform
+            - name: dashboards-observability
+              mountPath: /etc/grafana/dashboards/observability
             - name: password
               mountPath: /run/secrets/grafana
               readOnly: true
@@ -156,9 +158,12 @@ spec:
         - name: settings
           configMap:
             name: grafana
-        - name: dashboards
+        - name: dashboards-platform
           configMap:
-            name: grafana-dashboards
+            name: grafana-dashboards-platform
+        - name: dashboards-observability
+          configMap:
+            name: grafana-dashboards-observability
         - name: password
           emptyDir:
             medium: Memory

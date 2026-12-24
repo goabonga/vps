@@ -13,10 +13,12 @@ configMapGenerator:
       - grafana.ini
       - datasources.yaml
       - dashboards.yaml
-  - name: grafana-dashboards
+  - name: grafana-dashboards-platform
     files:
-      - dashboards/certificates.json
-      - dashboards/cluster.json
-      - dashboards/flux.json
-      - dashboards/logs.json
-      - dashboards/node.json
+      - dashboards/platform/certificates.json
+      - dashboards/platform/cluster.json
+      - dashboards/platform/flux.json
+      - dashboards/platform/node.json
+  - name: grafana-dashboards-observability
+    files:
+      - dashboards/observability/logs.json
