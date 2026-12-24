@@ -70,7 +70,7 @@ scripts/bootstrap.sh
 
 It creates the user, its S3 credentials, its policy, the versioned bucket and the service account of the
 daily runs. It writes the new credentials in `.env`, moves its own state into the bucket, and removes the
-local copy. The first part of its page in Scripts lists its
+local copy. The first part of its page in [Scripts](../reference/scripts.md#bootstrapsh) lists its
 options.
 
 - If the move is interrupted, `scripts/bootstrap.sh --migrate-only` goes on.
@@ -168,7 +168,7 @@ scripts/push-secrets.sh             # writes them, without showing them
 3. The plan should be empty, or nearly. If not, change the configuration to match the server.
    **Never go on with a plan that would replace the server.**
 
-The other keys of the section `vps:` are the variables of the module.
+The other keys of the section `vps:` are the variables of the [module](../reference/modules.md#vps).
 
 ## Reverse DNS
 

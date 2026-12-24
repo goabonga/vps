@@ -200,7 +200,7 @@ The three layers are independent: add only the ones that the environment needs.
    deploy the inventories that have this file.
 2. Add its component `ansible-<env>` to `inventories/multicz.component.toml`, and its mirror to the
    component `collection` of `multicz.toml`.
-3. Create the branch `ansible/<env>`, see GitHub.
+3. Create the branch `ansible/<env>`, see [GitHub](../reference/github.md#branches).
 
 **Terragrunt**
 
@@ -217,6 +217,6 @@ The three layers are independent: add only the ones that the environment needs.
 3. Create the branch `kubernetes/<env>` at a release.
 
 **For each**, add the files of its GitHub environments to `.github/environments/`, run
-`scripts/apply-environments.sh`, then add their secrets.
+`scripts/apply-environments.sh`, then add their [secrets](../reference/github.md#secrets).
 
 Only `production` was ever added: this is not verified for a second environment.
