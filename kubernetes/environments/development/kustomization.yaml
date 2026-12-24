@@ -18,6 +18,7 @@ resources:
   - openbao.yaml
   - external-secrets.yaml
   - postgresql-backup.yaml
+  - openbao-backup.yaml
   - monitoring.yaml
   - prometheus.yaml
   - loki.yaml

@@ -1,0 +1,146 @@
+---
+# A pod every 5 minutes: it makes a copy, checks it and sends it.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: openbao-backup
+  namespace: openbao
+spec:
+  schedule: "4-59/5 * * * *"
+  timeZone: Etc/UTC
+  # "false" once OpenBao has the access to the buckets.
+  suspend: ${backup_suspended}
+  # Never two copies at once: one that is still running after 5 minutes makes the next one wait.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 240
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: openbao-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          # The full names are asked for first: the network policy answers to no other.
+          dnsConfig:
+            options:
+              - name: ndots
+                value: "1"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          # What fails here sends nothing.
+          initContainers:
+            - name: snapshot
+              image: ghcr.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+              command:
+                - sh
+                - /config/snapshot.sh
+              env:
+                - name: BUCKET
+                  value: ${backup_bucket}
+                - name: BAO_ADDR
+                  value: https://openbao.openbao.svc.cluster.local:8200
+                - name: BAO_CACERT
+                  value: /tls/ca.crt
+                - name: BAO_CLIENT_CERT
+                  value: /tls/tls.crt
+                - name: BAO_CLIENT_KEY
+                  value: /tls/tls.key
+                - name: HOME
+                  value: /work
+                - name: GOMEMLIMIT
+                  value: 96MiB
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
+              securityContext: &security
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                - name: tls
+                  mountPath: /tls
+                - name: work
+                  mountPath: /work
+          containers:
+            - name: send
+              image: ghcr.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              # Each directory of /work/copy is a bucket. The access may only add: it cannot
+              # look at what is there first.
+              args:
+                - copy
+                - --no-traverse
+                - --no-check-dest
+                - --contimeout=10s
+                - --timeout=60s
+                - --retries=2
+                # In several streams, which is for the big files, it would look at the result.
+                - --multi-thread-streams=0
+                # One part at a time, to stay small.
+                - --s3-upload-concurrency=1
+                - /work/copy
+                - ":s3:"
+              env:
+                - name: RCLONE_CONFIG
+                  value: /dev/null
+                - name: RCLONE_S3_PROVIDER
+                  value: Other
+                - name: RCLONE_S3_ENDPOINT
+                  value: ${backup_endpoint}
+                - name: RCLONE_S3_REGION
+                  value: ${backup_region}
+                - name: RCLONE_S3_NO_CHECK_BUCKET
+                  value: "true"
+                - name: RCLONE_S3_NO_HEAD
+                  value: "true"
+                - name: RCLONE_S3_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: backup-storage
+                      key: access-key
+                - name: RCLONE_S3_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: backup-storage
+                      key: secret-key
+                - name: GOMEMLIMIT
+                  value: 96MiB
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 48Mi
+                limits:
+                  memory: 128Mi
+              securityContext: *security
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+          volumes:
+            - name: config
+              configMap:
+                name: openbao-backup
+            - name: tls
+              secret:
+                secretName: backup-tls
+                defaultMode: 288 # 0440
+            - name: work
+              emptyDir:
+                sizeLimit: 4Gi
