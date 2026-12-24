@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from vps_api.remise.limits import problem
 from vps_bdd.models.remise import PROMISE, Crate, Handover, Hold, Item, Line, Loan, Shed
 
 UNUSED = timedelta(days=365)
+UNUSED_EXAMPLE = timedelta(days=7)
 # After the return, the people are forgotten, then the loan.
 PEOPLE = timedelta(days=30)
 HISTORY = timedelta(days=400)
@@ -32,7 +33,12 @@ def today_of(session: Session) -> date:
 
 
 def forget_sheds(session: Session, today: date) -> None:
-    session.execute(delete(Shed).where(Shed.used_on < today - UNUSED))
+    old_example = and_(Shed.example, Shed.used_on < today - UNUSED_EXAMPLE)
+    session.execute(
+        delete(Shed)
+        .where(or_(Shed.used_on < today - UNUSED, old_example))
+        .execution_options(synchronize_session=False)
+    )
 
 
 def forget(session: Session, shed: UUID, today: date) -> None:

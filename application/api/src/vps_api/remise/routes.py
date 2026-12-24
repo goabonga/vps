@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from vps_api.database import DatabaseSession
-from vps_api.remise import access, shelf, store
+from vps_api.remise import access, example, shelf, store
 from vps_api.remise.bodies import (
     CrateBody,
     Day,
@@ -118,7 +118,21 @@ def create_shed(
     return {"key": key}
 
 
-def _new_shed(session: Session, limiter: Limiter, client: str, name: str) -> str:
+@router.post("/sheds/example", status_code=201)
+def create_example(
+    request: Request, session: DatabaseSession, limiter: Limits
+) -> dict[str, str]:
+    """A shed of invented people, with a late loan, a shortage and a count to sign."""
+    name = example.NAME
+    key = _new_shed(session, limiter, address(request), name, example=True)
+    example.fill(session, key)
+    session.commit()
+    return {"key": key}
+
+
+def _new_shed(
+    session: Session, limiter: Limiter, client: str, name: str, example: bool = False
+) -> str:
     limiter.hit("new shed", client, NEW_SHEDS)
     limiter.hit("new shed", "", ALL_NEW_SHEDS)
     today = store.today_of(session)
@@ -126,7 +140,9 @@ def _new_shed(session: Session, limiter: Limiter, client: str, name: str) -> str
     if _count(session, Shed.id) >= MAX_SHEDS:
         raise problem(503, "service_full", "the service is full")
     key = access.new_key()
-    session.add(Shed(name=name, key_hash=access.hash_of(key), used_on=today))
+    session.add(
+        Shed(name=name, key_hash=access.hash_of(key), example=example, used_on=today)
+    )
     session.flush()
     return key
 
@@ -215,7 +231,9 @@ def read_shed(shed: CurrentShed, session: DatabaseSession) -> dict[str, Any]:
         "name": shed.name,
         "example": shed.example,
         "today": today.isoformat(),
-        "deleted_on": (shed.used_on + store.UNUSED).isoformat(),
+        "deleted_on": (
+            shed.used_on + (store.UNUSED_EXAMPLE if shed.example else store.UNUSED)
+        ).isoformat(),
         "items": [
             {
                 "id": str(item.id),
