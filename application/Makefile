@@ -13,7 +13,7 @@ endef
 
 # The sources and the tests of each Python service.
 PYTHON := $(dir $(wildcard */pyproject.toml))
-PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON)))
+PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration
 
 DOCKER ?= docker
 
@@ -133,3 +133,18 @@ test-images: ## Run the functional tests of each service against its image.
 		$(DOCKER) rm --force $$id > /dev/null; \
 		if [ $$status -ne 0 ]; then exit $$status; fi; \
 	done
+
+# The whole application, on this machine only: the page is on http://127.0.0.1:8001.
+STACK := $(DOCKER) compose --file tests/compose.yaml
+
+.PHONY: stack
+stack: ## Run the images together (make images builds them).
+	$(STACK) up --detach
+
+.PHONY: stop-stack
+stop-stack: ## Stop them.
+	$(STACK) down --volumes
+
+.PHONY: test-stack
+test-stack: ## Run the integration tests against the stack. They need Chrome or Chromium.
+	$(UV) run --all-packages pytest tests/integration
