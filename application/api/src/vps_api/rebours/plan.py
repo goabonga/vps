@@ -143,17 +143,7 @@ class Place(Change):
     bed: Annotated[int, Field(ge=1, le=100)]
 
 
-class Resow(Model):
-    """A planting added during the season."""
-
-    kind: Literal["resow"]
-    id: Id
-    line: Id
-    planned: Week
-    quarters: Annotated[int, Field(ge=1, le=400)]
-
-
-AnyChange = Annotated[Late | Lost | Place | Resow, Field(discriminator="kind")]
+AnyChange = Annotated[Late | Lost | Place, Field(discriminator="kind")]
 
 
 class Plan(Model):

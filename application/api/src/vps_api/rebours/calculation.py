@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""Every step for a plan: as it was made, then as the season goes."""
+
+from dataclasses import dataclass, field
+
+from vps_api.rebours.backward import (
+    QUARTERS,
+    Gap,
+    Method,
+    Planting,
+    method_of,
+    needs_of,
+    plantings_of,
+    week_of,
+)
+from vps_api.rebours.plan import Late, Line, Lost, Plan
+from vps_api.rebours.season import Booking, Loss, Room, book, harvest, place
+
+# A vegetable is in the basket when it has nearly the promised weight.
+HELD = 0.9
+
+
+@dataclass
+class Season:
+    """Every step of the calculation, for a plan."""
+
+    plan: Plan
+    methods: dict[str, Method] = field(default_factory=dict)
+    needs: dict[str, dict[int, int]] = field(default_factory=dict)
+    gaps: dict[str, dict[int, Gap]] = field(default_factory=dict)
+    plantings: list[Planting] = field(default_factory=list)
+    late: dict[str, int] = field(default_factory=dict)
+    lost: dict[str, Loss] = field(default_factory=dict)
+    # The changes that match no planting any more, because the promise changed since.
+    orphans: list[str] = field(default_factory=list)
+    planned: list[Booking] = field(default_factory=list)
+    actual: list[Booking] = field(default_factory=list)
+    promised: dict[str, dict[int, float]] = field(default_factory=dict)
+    expected: dict[str, dict[int, float]] = field(default_factory=dict)
+
+    def room_of(self, line: Line) -> Room:
+        beds = self.plan.farm.beds * QUARTERS
+        if line.tunnel:
+            return Room(beds, self.plan.farm.tunnel_beds * QUARTERS)
+        return Room(0, beds)
+
+
+def follow(plan: Plan) -> Season:
+    season = Season(plan)
+    for line in plan.lines:
+        plantings, gaps = plantings_of(line, plan.farm)
+        season.methods[line.id] = method_of(line, plan.farm)
+        season.needs[line.id] = needs_of(line, plan.farm)
+        season.gaps[line.id] = {gap.week: gap for gap in gaps}
+        season.plantings += plantings
+    rooms = {line.id: season.room_of(line) for line in plan.lines}
+    pins = _read_changes(season, rooms)
+    places = place(season.plantings, rooms, pins, {})
+    season.planned = book(season.plantings, places, {}, {})
+    season.promised = harvest(season.needs, season.planned, {})
+    season.actual = book(season.plantings, places, season.late, season.lost)
+    season.expected = harvest(season.needs, season.actual, season.lost)
+    return season
+
+
+def _read_changes(season: Season, rooms: dict[str, Room]) -> dict[str, int]:
+    """Fills what is late and lost, and gives the beds that the grower chose."""
+    pins: dict[str, int] = {}
+    known = {(one.line, one.rank): one for one in season.plantings}
+    for change in season.plan.changes:
+        planting = known.get((change.line, change.rank))
+        if planting is None or planting.plant != week_of(change.planned):
+            season.orphans.append(change.id)
+        elif isinstance(change, Late):
+            season.late[planting.key] = change.weeks
+        elif isinstance(change, Lost):
+            season.lost[planting.key] = Loss(week_of(change.week), change.percent)
+        elif change.bed * QUARTERS <= rooms[change.line].count:
+            pins[planting.key] = change.bed
+        else:
+            season.orphans.append(change.id)
+    return pins
