@@ -180,8 +180,13 @@ The probes of the kubelet, which has no certificate, use another port, in clear.
 
 ## The worker
 
-It has one task, `vps-run.version`, which gives the name and the version of the worker:
-enough to know that the queue works. No service sends it yet.
+`vps-run.version` gives the name and the version of the worker: enough to know that the queue
+works. No service sends it yet.
+
+`vps-run.veillee.update` reads the notices of the [BOAMP](https://www.data.gouv.fr/datasets/api-boamp).
+With `BOAMP_ENABLED`, each worker sends it every hour, and one reading is done every six hours,
+whatever the number of workers. It then forgets the old notices and the unused links. It is the
+only task that calls a service of the internet.
 
 | Variable | Value |
 | --- | --- |
@@ -189,6 +194,7 @@ enough to know that the queue works. No service sends it yet.
 | `REDIS_TLS_CA_FILE` | the authority that signed the certificate of Redis |
 | `REDIS_TLS_CERT_FILE`, `REDIS_TLS_KEY_FILE` | the certificate of the worker and its key |
 | `WORKER_CONCURRENCY` | how many tasks at the same time, 1 by default |
+| `BOAMP_ENABLED` | `true` to read the notices of the BOAMP, which needs the database |
 
 With an address in `rediss://`, the worker checks the certificate and the name of Redis. It
 reads the files again at each new connection, so a renewed certificate needs no restart. TLS
