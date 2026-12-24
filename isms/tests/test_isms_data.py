@@ -3,6 +3,8 @@
 
 """The registers of the ISMS name each other: every name must exist."""
 
+import re
+
 import documents
 import pytest
 import soa
@@ -58,3 +60,30 @@ def test_every_indicator_serves_an_objective():
     data = load("objectives")
     assert names(data["indicators"])
     assert {item["objective"] for item in data["indicators"]} == names(data["objectives"])
+
+
+def test_the_statement_of_applicability_names_documents_of_the_register():
+    known = names(documents.register(documents.HOME)["documents"])
+    for control in soa.load()["controls"]:
+        assert set(control.get("documents", [])) <= known, control["id"]
+        assert control.get("documents") or not control["applicable"], control["id"]
+
+
+def test_the_documents_name_only_what_exists():
+    known = names(documents.register(documents.HOME)["documents"])
+    findings = names(load("nonconformities")["nonconformities"])
+    actions, risks = names(load("risks")["actions"]), names(load("risks")["risks"])
+    for file in (documents.HOME / "documents").glob("*.typ"):
+        text = file.read_text()
+        assert set(re.findall(r'ref-doc\("([^"]+)"\)', text)) <= known, file.name
+        assert set(re.findall(r"NC-\d\d", text)) <= findings, file.name
+        assert set(re.findall(r"TA-\d\d", text)) <= actions, file.name
+        assert set(re.findall(r"\bR-\d\d", text)) <= risks, file.name
+
+
+def test_every_path_of_a_document_exists_in_the_code_or_here():
+    commit = soa.load()["code"]["commit"]
+    for file in (documents.HOME / "documents").glob("*.typ"):
+        for path in re.findall(r'path\("([^"]+)"\)', file.read_text()):
+            here = (documents.ROOT / path).exists()
+            assert here or soa.read(commit, path) is not None, f"{file.name}: {path}"
