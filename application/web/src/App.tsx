@@ -9,6 +9,7 @@ import type { AppConfig } from "./config";
 import { FaultPage } from "./FaultPage";
 import { FindingPage } from "./FindingPage";
 import { Home } from "./Home";
+import { LinksPage } from "./LinksPage";
 import { readView, type View } from "./route";
 import { SendPage } from "./SendPage";
 import { SitePage } from "./SitePage";
@@ -47,6 +48,9 @@ function Opened({ view, config }: { view: Inside; config: AppConfig }) {
           menu.push([{ name: "finding", secret }, "Add a finding"]);
         }
         menu.push([{ name: "summary", secret }, "State of the work"]);
+        if (owner) {
+          menu.push([{ name: "links", secret }, "Links and deletion"]);
+        }
         return (
           <>
             <nav className="tabs" aria-label={site.name}>
@@ -67,6 +71,7 @@ function Opened({ view, config }: { view: Inside; config: AppConfig }) {
             {view.name === "send" && <SendPage {...shared} />}
             {view.name === "finding" && <FindingPage {...shared} />}
             {view.name === "summary" && <SummaryPage site={site} />}
+            {view.name === "links" && <LinksPage {...shared} />}
           </>
         );
       }}

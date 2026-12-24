@@ -234,6 +234,7 @@ describe("the accessibility of the page itself", () => {
     [`${SECRET}/send`, "Send a report"],
     [`${SECRET}/finding`, "Add a finding"],
     [`${SECRET}/state`, "State of the work"],
+    [`${SECRET}/links`, "Links and deletion"],
   ];
 
   // The contrasts need a real browser: jsdom draws nothing.
