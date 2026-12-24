@@ -213,7 +213,8 @@ Its functional tests use the `redis-server` of the machine, or Docker when there
 Its chart, `run/charts/vps-run`, deploys the image of its `appVersion`. `mtls.enabled` mounts
 the secret `mtls.secretName` (`tls.crt`, `tls.key`, `ca.crt`) and connects to Redis with it.
 With `ciliumNetworkPolicy.enabled`, nothing reaches a pod, and it only reaches the DNS of the
-cluster and Redis, and PostgreSQL with `database.enabled`.
+cluster and Redis, and PostgreSQL with `database.enabled`. `boamp.enabled`, false by default,
+sets `BOAMP_ENABLED` and opens the network policy to the only host of the BOAMP.
 
 ## Versions
 
