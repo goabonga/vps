@@ -236,7 +236,7 @@ workflow runs both (`infra-fmt` and `infra-test`). The commands are run from
 ## Versioning
 
 Each part is versioned by multicz from Conventional Commits (see
-`multicz.toml`): `infra` (the wiring and the bootstrap unit),
+`multicz.component.toml`): `infra` (the wiring and the bootstrap unit),
 `module-vps` and `module-bootstrap` (one component per module) are released
 on every push to `main`, like the collection. The version of `infra` is the
 `| version` line at the top of this file, the one of a module is the same line
@@ -248,9 +248,10 @@ it is bumped only after a successful apply.
 
 Same flow as the Ansible one (see the README of the repository):
 
-1. once **ci** and **release** succeeded on `main`, the **terragrunt-plan**
-   workflow runs `terragrunt plan` for every `configs/<env>/` (GitHub
-   environment `terragrunt-<env>-plan`);
+1. once `main` was tested and released, and holds something that an environment does not
+   have, the **terragrunt-plan** workflow runs `terragrunt plan` for every
+   `configs/<env>/` (GitHub environment `terragrunt-<env>-plan`). It also runs every week, to
+   see what changed without a commit;
 2. if the plan has changes, or `main` differs from `terragrunt/<env>`, it opens
    a tracking issue and a pull request from `plan/terragrunt-<env>` into
    `terragrunt/<env>`. Both only carry a summary (`Plan: N to add...`, the
