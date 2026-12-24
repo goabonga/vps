@@ -199,7 +199,9 @@ commit of its own, in this order:
 
 1. `feat(<role>): add role <what it does>`: `roles/<role>/` only, with a
    default in `defaults/main.yml` for every variable the role owns. The
-   commit also adds the scope to the "Roles" list of "Commit scopes".
+   commit also adds the scope to the "Roles" list of "Commit scopes". When the role
+   downloads a program, a comment beside its version says where its updates are: see the
+   header of `scripts/role-updates.py`, whose test fails without it.
 2. `feat(<role>): apply role in the site playbook`.
 3. `test(<role>): ...`: `tests/<role>/test_<role>.py`, when the role does more than a
    check in check mode can tell.
