@@ -7,6 +7,10 @@ __pycache__/
 collections/
 .dev/
 
+# docs: the built site
+site/
+.cache/
+
 # infra: Terraform and Terragrunt artifacts, local credentials
 .terraform/
 .terragrunt-cache/

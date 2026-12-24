@@ -29,6 +29,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `project`: the project files themselves (`README.md`, `CONTRIBUTING.md`,
   `SECURITY.md`): creating them or changing how they are organized.
   Documenting a module carries the scope of that module.
+- `site`: the documentation site (`docs/` and `zensical.toml`). A change that only
+  documents one module may carry the scope of this module.
 - `collection`: what else the `goabonga.vps` collection ships
   (`playbooks/`, `galaxy.yml`, `meta/`, `plugins/`).
 - `release`: versioning and releases (`multicz.toml`, the release
@@ -167,6 +169,19 @@ them with `uv lock --upgrade-package <package>`.
 Fix a finding rather than ignore it. An exception names what it is about, as narrowly as the tool
 allows, and says why it is safe. A secret that was pushed is revoked first: removing it from the
 history does not make it secret again.
+
+## Documentation
+
+The documentation is in `docs/`, built with [Zensical](https://zensical.org/docs/). Preview
+it, then check that it builds without a warning nor a broken link:
+
+```sh
+uv run --only-group docs zensical serve
+uv run --only-group docs zensical build --strict
+```
+
+Indent with 4 spaces what is inside of an item of a list, such as a block of code: with fewer, the
+list is cut in two, and the build does not say it.
 
 ## Adding a role
 

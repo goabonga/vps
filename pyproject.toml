@@ -35,6 +35,10 @@ ci = [
 release = [
     "multicz==1.11.1",
 ]
+# The site of docs/.
+docs = [
+    "zensical==0.1.7",
+]
 
 [tool.uv]
 package = false
