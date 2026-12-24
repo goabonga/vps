@@ -36,6 +36,7 @@ nav = [
     "operations/index.md",
     "operations/daily.md",
     "operations/deploy.md",
+    "operations/updates.md",
     "operations/failures.md",
     "operations/extend.md",
     "operations/migrations.md",

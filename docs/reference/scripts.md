@@ -336,6 +336,36 @@ Usage: scripts/plan-branch.sh <deployed branch> <branch> <commit> <message>
                    is set to use, if any.
 ```
 
+### provider-updates.py
+
+[`scripts/provider-updates.py`](https://github.com/goabonga/vps/blob/main/scripts/provider-updates.py)
+
+```text
+Looks for new versions of the providers of infra/, tests them, and proposes them.
+
+A unit is a directory with a .terraform.lock.hcl. The modules that it uses say which versions
+they accept. Both are read in the files: a new module, unit or provider needs no change here.
+
+An update takes the units of a provider to one version. A version that may break (a new major
+one) is an update of its own, next to the one that may not.
+
+Usage: scripts/provider-updates.py find <days>
+         Prints, in JSON, the updates to the versions that are at least <days> days old, and the
+         ones that wait. Exits with 1 when a provider could not be read: "problems" says why.
+           GH_TOKEN   optional, a token for the releases of the providers on GitHub
+       scripts/provider-updates.py test <update>
+         Writes the update in the files, runs the checks of infra/ with the new provider,
+         compares its schema with the old one, and prints a report in JSON. It changes the
+         directory, and runs a program made by others: only in a copy, without any secret.
+       scripts/provider-updates.py publish <found> <directory> [--dry-run] [--author <login>]
+         Opens or updates the issue and the pull request of each update that find printed. The
+         directory holds the reports, in <name of the update>.json. They only say what
+         happened: the files are made again from the registry, and must be the tested ones.
+           GH_TOKEN   a token that may write the contents, the issues and the pull requests
+           ASSIGNEE   who both are assigned to, the owner of the token by default
+           RUN_URL    the address of the run
+```
+
 ### step-ca.py
 
 [`scripts/step-ca.py`](https://github.com/goabonga/vps/blob/main/scripts/step-ca.py)
@@ -369,6 +399,26 @@ matching the job status, an optional note and the tail of an output file in
 a collapsible block (open when the job failed).
 
 Usage: summary.sh <title> <status> [--note TEXT] [--file PATH] [--tail N]
+```
+
+### updates.py
+
+[`scripts/updates.py`](https://github.com/goabonga/vps/blob/main/scripts/updates.py)
+
+```text
+What the pipelines that propose updates share: which version to take, the release notes, and
+the issue and the pull request of each update. It knows nothing of what is updated.
+
+The scripts of the pipelines import it. Only the standard library: Publisher runs next to the
+GH_PAT token and the GPG key.
+
+An update has an id that never changes, <kind>/<name>. It gives the branch, update/<id>, and
+finds the issue and the pull request again: the first line of their bodies says which update
+they are about, to which version, and the commits that the pipeline pushed.
+
+- An issue closed as not planned, or a pull request closed without a merge, refuses this version:
+  only another one is proposed again.
+- A branch that holds something else than what the pipeline pushed is left alone.
 ```
 
 ### bootstrap.sh
