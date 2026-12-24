@@ -135,7 +135,8 @@ export function Home({
         <p>
           A load curve shows when you sleep, when you leave, when the home is empty. So everything
           is counted in this page. The server only gives the prices and the colours of the Tempo
-          days. It receives nothing.
+          days. It receives nothing, unless you choose to keep a summary: totals by month, without
+          any hour or day of your curve.
         </p>
       </section>
     </>

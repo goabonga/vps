@@ -5,11 +5,12 @@ import { useEffect, useState } from "react";
 
 import { type ApiState, fetchApiState } from "./api";
 import type { AppConfig } from "./config";
-import { type Reference, fetchReference } from "./decalage/client";
+import { type Reference, fetchReference, secretIn } from "./decalage/client";
 import { type Curve, buildCurve, fillFromDays } from "./decalage/curve";
 import { DEMO_HABITS, demoFiles } from "./decalage/demo";
 import type { Habit } from "./decalage/habit";
 import { Home, MAX_FILES } from "./decalage/Home";
+import { Kept } from "./decalage/Kept";
 import { FileError, type MeterFile, readMeterFile } from "./decalage/meter";
 import { type Opened, Report } from "./decalage/Report";
 import { wallAt } from "./decalage/time";
@@ -77,6 +78,7 @@ export function App({ config }: { config: AppConfig }) {
   const [opened, setOpened] = useState<Opened>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [secret, setSecret] = useState(() => secretIn(window.location.hash));
 
   useEffect(() => {
     let current = true;
@@ -88,6 +90,12 @@ export function App({ config }: { config: AppConfig }) {
       current = false;
     };
   }, [config.apiUrl, attempt]);
+
+  useEffect(() => {
+    const follow = () => setSecret(secretIn(window.location.hash));
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
 
   const show = async (
     files: { name: string; read: () => Promise<ArrayBuffer> }[],
@@ -126,6 +134,8 @@ export function App({ config }: { config: AppConfig }) {
     );
   };
   const goHome = () => {
+    window.history.replaceState(null, "", window.location.pathname);
+    setSecret(undefined);
     setOpened(undefined);
   };
 
@@ -165,15 +175,24 @@ export function App({ config }: { config: AppConfig }) {
             </button>
           </p>
         )}
-        {opened && reference ? (
+        {secret && reference ? (
+          <Kept
+            key={secret}
+            apiUrl={config.apiUrl}
+            secret={secret}
+            reference={reference}
+            onClose={goHome}
+          />
+        ) : opened && reference ? (
           <Report
+            apiUrl={config.apiUrl}
             reference={reference}
             opened={opened}
             today={today}
             onClose={() => setOpened(undefined)}
           />
         ) : (
-          <Home busy={busy} onFiles={showFiles} onDemo={showDemo} />
+          !secret && <Home busy={busy} onFiles={showFiles} onDemo={showDemo} />
         )}
       </main>
       <footer>

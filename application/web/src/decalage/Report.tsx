@@ -5,11 +5,12 @@ import { useMemo, useState } from "react";
 
 import { type Settings, analyse } from "./analyse";
 import { Carpet } from "./Carpet";
-import { type Reference, coloursOf } from "./client";
+import { type Reference, coloursOf, keepSummary } from "./client";
 import { CostBars, CostTable } from "./Costs";
 import { type Curve, MIN_COMPLETE_DAYS } from "./curve";
 import type { Habit } from "./habit";
 import { Habits } from "./Habits";
+import { Keep } from "./Keep";
 import { PricesForm, SettingsForm } from "./Settings";
 import { type Prices, evenShare } from "./tariff";
 import { change, count, day, euro, kwh, percent, plural } from "./words";
@@ -26,11 +27,13 @@ export interface Opened {
 }
 
 export function Report({
+  apiUrl,
   reference,
   opened: { curve, habits: first, kva, demo, refused },
   today,
   onClose,
 }: {
+  apiUrl: string;
   reference: Reference;
   opened: Opened;
   today: string;
@@ -232,6 +235,20 @@ export function Report({
           onChange={({ base, dual, tempo: days }) => setEdits({ base, dual, tempo: days })}
           onReset={() => setEdits(undefined)}
           today={today}
+        />
+      </section>
+
+      <section className="keep">
+        <h2>Keep this summary</h2>
+        <p>
+          To show it, or to compare it with the next prices. The server keeps the energy of each
+          month by tariff period, the prices, your power, your off-peak hours and the habits that
+          you described. Your curve stays here.
+        </p>
+        {/* A change makes another summary: the link of the previous one says nothing of it. */}
+        <Keep
+          key={JSON.stringify([habits, settings, prices])}
+          onKeep={() => keepSummary(apiUrl, result.summary)}
         />
       </section>
 

@@ -9,6 +9,7 @@ import { App } from "../src/App";
 import { reference } from "./decalage/reference";
 
 const config = { apiUrl: "http://api.test", ssrVersion: "1.2.3" };
+const SECRET = `decalage_${"a".repeat(43)}`;
 
 interface Call {
   method: string;
@@ -17,6 +18,7 @@ interface Call {
   body: string;
 }
 let calls: Call[];
+let kept: unknown;
 
 /** Answers each path of the api, and an error to the ones that it does not know. */
 function serve(changes: Record<string, unknown> = {}) {
@@ -24,6 +26,7 @@ function serve(changes: Record<string, unknown> = {}) {
     "GET /api/health": { status: "ok" },
     "GET /api/version": { version: "9.9.9" },
     "GET /api/decalage/reference": reference,
+    "POST /api/decalage/summaries": { secret: SECRET, expires_on: "2027-12-24" },
     ...changes,
   };
   vi.stubGlobal("fetch", (url: string, options: RequestInit = {}) => {
@@ -32,6 +35,16 @@ function serve(changes: Record<string, unknown> = {}) {
     const authorization = (options.headers as Record<string, string>)?.Authorization;
     const text = String(options.body ?? "");
     calls.push({ method, path, authorization, body: text });
+    if (method === "POST") kept = JSON.parse(text);
+    if (path === "/api/decalage/summary") {
+      if (!kept) return Promise.resolve(new Response("{}", { status: 404 }));
+      if (method === "DELETE") {
+        kept = undefined;
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      const summary = { content: kept, created_on: "2026-12-24", expires_on: "2027-12-24" };
+      return Promise.resolve(Response.json(summary));
+    }
     const body = bodies[`${method} ${path}`];
     return Promise.resolve(Response.json(body ?? {}, { status: body ? 200 : 503 }));
   });
@@ -39,6 +52,8 @@ function serve(changes: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   calls = [];
+  kept = undefined;
+  window.history.replaceState(null, "", "/");
   vi.stubGlobal("scrollTo", vi.fn());
   // The canvas has no drawing here.
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
@@ -192,5 +207,62 @@ describe("the prices", () => {
     expect(screen.getByTestId("cost-base")).toHaveTextContent("no longer offers it");
     fireEvent.change(power, { target: { value: "3" } });
     expect(screen.getByTestId("cost-tempo")).toHaveTextContent("starts at 6 kVA");
+  });
+});
+
+describe("a summary", () => {
+  it("is kept without the curve, opened by its link, and deleted", async () => {
+    await openExample();
+    const cost = screen.getByTestId("cost-tempo").textContent;
+    fireEvent.click(screen.getByRole("button", { name: "Keep this summary for a year" }));
+    const link = (await screen.findByLabelText<HTMLInputElement>(/Your link/)).value;
+    expect(new URL(link).hash).toBe(`#${SECRET}`);
+    const sent = calls.find(({ method }) => method === "POST")!;
+    expect(sent.body.length).toBeLessThan(5000);
+
+    window.location.hash = SECRET;
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await screen.findByText(/Summary kept on 24 December 2026/);
+    expect(screen.getByTestId("cost-tempo").textContent).toBe(cost);
+    expect(calls.at(-1)).toMatchObject({
+      path: "/api/decalage/summary",
+      authorization: `Bearer ${SECRET}`,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete this summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete for good" }));
+    expect(await screen.findByText(/The summary is deleted/)).toBeInTheDocument();
+    expect(kept).toBeUndefined();
+  });
+
+  it("is counted again with the prices of today when they changed", async () => {
+    await openExample();
+    fireEvent.click(screen.getByRole("button", { name: "Keep this summary for a year" }));
+    await screen.findByLabelText(/Your link/);
+    (kept as { grid: string }).grid = "2026-02-01";
+
+    window.location.hash = SECRET;
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    expect(await screen.findByText("At the prices of 1 August 2026")).toBeInTheDocument();
+    expect(screen.getByText("At the prices of 1 February 2026")).toBeInTheDocument();
+  });
+
+  it("says when a link opens nothing", async () => {
+    window.location.hash = SECRET;
+    serve();
+    render(<App config={config} />);
+
+    expect(await screen.findByText(/This link opens no summary/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Go to the first page" }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("What if the laundry");
+    expect(window.location.hash).toBe("");
+  });
+
+  it("is not lost without a word when the api refuses it", async () => {
+    await openExample();
+    serve({ "POST /api/decalage/summaries": undefined });
+    fireEvent.click(screen.getByRole("button", { name: "Keep this summary for a year" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be kept");
   });
 });
