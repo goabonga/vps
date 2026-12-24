@@ -58,6 +58,8 @@ def test_the_page_may_only_call_its_origin_and_the_api(web_dist: Path) -> None:
 
     assert "default-src 'self';" in policy
     assert policy.endswith("connect-src 'self' http://api.test")
+    # The pictures that the visitor chooses, but none of another site.
+    assert "img-src 'self' blob: data:; media-src blob:;" in policy
 
 
 def test_the_page_does_not_say_where_its_visitors_come_from(web_dist: Path) -> None:

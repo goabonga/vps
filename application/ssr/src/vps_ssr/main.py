@@ -83,7 +83,9 @@ def create_app(settings: Settings) -> FastAPI:
         # The page only loads its own files, and only calls its origin and the api.
         policy = (
             "default-src 'self'; base-uri 'none'; form-action 'none'; "
-            f"frame-ancestors 'none'; connect-src 'self' {settings.api_url}"
+            # blob: and data: what the visitor chose, or what a model made.
+            f"frame-ancestors 'none'; img-src 'self' blob: data:; media-src blob:; "
+            f"connect-src 'self' {settings.api_url}"
         )
         headers = {
             "Content-Security-Policy": policy.strip(),
