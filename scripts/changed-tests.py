@@ -47,6 +47,7 @@ ELSEWHERE = re.compile(
     (?:roles|playbooks|plugins|meta|kubernetes|inventories|tests)/.*
     | scripts/(?!changed-tests\.py).*
     | \.github/(?!workflows/ci\.yml|actions/).*
+    | \.gitleaks\.toml | \.trivyignore\.yaml
     | ansible\.cfg | galaxy\.yml | pyproject\.toml | uv\.lock | \.python-version | \.gitignore
     """,
     re.VERBOSE,
@@ -57,6 +58,7 @@ UNUSED = re.compile(
     r"""
     application/.* | infra/.* | inventories/.*
     | playbooks/.* | roles/version/.*
+    | \.gitleaks\.toml | \.trivyignore\.yaml
     | \.github/(?!workflows/ci\.yml).*
     """,
     re.VERBOSE,
