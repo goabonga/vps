@@ -29,6 +29,14 @@ from vps_api.rebours.season import (
 
 # A vegetable is in the basket when it has nearly the promised weight.
 HELD = 0.9
+# Much more than a farm with the largest number of beds. Beyond, a figure is wrong, and the
+# calculation would be long.
+MAX_PLANTINGS = 400
+MAX_SEATS = 5000
+
+
+class TooLarge(ValueError):
+    """The promise asks for more than what is worth a calculation."""
 
 
 @dataclass
@@ -65,6 +73,9 @@ def follow(plan: Plan) -> Season:
         season.gaps[line.id] = {gap.week: gap for gap in gaps}
         season.plantings += plantings
     rooms = {line.id: season.room_of(line) for line in plan.lines}
+    seats = sum(min(one.quarters, rooms[one.line].count) for one in season.plantings)
+    if len(season.plantings) > MAX_PLANTINGS or seats > MAX_SEATS:
+        raise TooLarge
     pins = _read_changes(season, rooms)
     places = place(season.plantings, rooms, pins, {})
     season.planned = book(season.plantings, places, {}, {})

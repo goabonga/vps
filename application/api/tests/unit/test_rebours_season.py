@@ -5,6 +5,9 @@
 from datetime import date
 from typing import Any
 
+import pytest
+
+from vps_api.rebours.calculation import TooLarge
 from vps_api.rebours.plan import Plan
 from vps_api.rebours.report import report
 
@@ -275,3 +278,12 @@ def test_a_sowing_added_in_a_full_farm_waits_as_the_others() -> None:
     [added] = [one for one in answer["actual"] if one["planting"] == "r-s1"]
 
     assert added["by"] == "p-1"
+
+
+def test_a_promise_without_measure_is_not_computed() -> None:
+    lines = [
+        line(f"r{rank}", "radish", "05-03", "11-22", custom={"hold": 1})
+        for rank in range(30)
+    ]
+    with pytest.raises(TooLarge):
+        follow(lines, beds=100)
