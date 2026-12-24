@@ -94,6 +94,14 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `/api/carafe/towns?q=` | the towns whose name looks like `q` |
+| `/api/carafe/towns/{town}` | the water networks of a town |
+| `/api/carafe/towns/{town}/networks/{network}` | what the analyses of a network say |
+
+[Carafe](docs/carafe.md) is the product that the last three routes and the page serve. With
+`HUBEAU_ENABLED=true`, the api asks the public service `hubeau.eaufrance.fr` for the analyses
+and keeps a copy in the database. It is off by default: only the example and the copies that
+exist are then shown.
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
@@ -108,7 +116,8 @@ make test-images   # runs the functional tests against them
 
 Its chart, `api/charts/vps-api`, deploys the image of its `appVersion`. With
 `ciliumNetworkPolicy.enabled`, a pod only accepts calls on its port from the pods of its
-namespace, and only reaches the DNS of the cluster and PostgreSQL. `database.mtls.enabled`
+namespace, and only reaches the DNS of the cluster and PostgreSQL. `hubeau.enabled` sets
+`HUBEAU_ENABLED` and opens the policy to `hubeau.eaufrance.fr`. `database.mtls.enabled`
 connects to it with the certificate of the secret `database.mtls.secretName`. It can also have
 the mutual TLS described below.
 
@@ -149,10 +158,12 @@ adds what they can ignore. What they use is removed by a later release, once not
 | Path | Answer |
 | --- | --- |
 | `/` | the page, with its configuration |
+| `/embed` | the same page with only the sheet, which any site may show in a frame |
 | `/assets/` | the files of the web app |
 | `/health` | `{"status": "ok"}`, for the probes of Kubernetes |
 
-The page shows the health and the version of the api, which the browser calls itself.
+The page shows the sheet of a town, and the health and the version of the api at its bottom. The
+browser calls the api itself.
 `API_URL` is where it finds the api, such as `https://api.example.com`: empty, it is the origin
 of the page. The ssr writes it in the page when it answers, so the same image runs everywhere.
 On another origin, `CORS_ORIGINS` of the api must name the one of the page. The
