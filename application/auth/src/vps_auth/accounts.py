@@ -46,13 +46,16 @@ SECOND, PASSKEY = "second-factor", "passkey"
 ADD_PASSKEY, ADD_TOTP = "add-passkey", "add-totp"
 
 EMAIL = re.compile(
-    r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}"
+    r"[a-z0-9_%+'-]+(\.[a-z0-9_%+'-]+)*(?<!.{65})"
     r"@(?=.{4,190}\Z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]"
 )
 
 
 def read_email(text: str) -> str | None:
-    """The address as it is kept. ASCII only: two that look the same are the same."""
+    """The address as it is kept. ASCII only: two that look the same are the same.
+
+    Nor what RFC 2047 encodes ("=?utf-8?q?..."): the server of emails would read another one.
+    """
     address = text.strip().lower()
     return address if EMAIL.fullmatch(address) else None
 

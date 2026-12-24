@@ -24,6 +24,11 @@ from vps_auth.accounts import read_email
         "é@mail.test",
         "a@" + "b" * 250 + ".test",
         "a@127.0.0.1",
+        # The server of emails would read another address (RFC 2047).
+        "=?utf-8?q?=6de?=@mail.test",
+        ".a@mail.test",
+        "a..b@mail.test",
+        "a" * 65 + "@mail.test",
     ],
 )
 def test_an_address_that_cannot_be_used_is_refused(text: str) -> None:
@@ -37,3 +42,11 @@ def test_an_address_is_never_two(text: str) -> None:
         assert read_email(found) == found
         assert found.isascii()
         assert found.isprintable()
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["a@mail.test", "a.b+c_d-e%f@mail.test", "o'b@mail.test", "a" * 64 + "@b.fr"],
+)
+def test_an_ordinary_address_is_accepted(text: str) -> None:
+    assert read_email(f" {text.upper()} ") == text
