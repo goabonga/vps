@@ -13,7 +13,12 @@ if ! bao secrets list -format=json | grep -q '"kv/"'; then
   bao secrets enable -path=kv -version=2 kv
 fi
 
-wanted=" admin "
+# What takes the snapshots, which are encrypted, may do nothing else.
+bao policy write snapshot "$CONFIG/snapshot.hcl"
+bao write auth/cert/certs/snapshot certificate="@$BAO_CACERT" allowed_dns_sans=backup.openbao.svc \
+  token_policies=snapshot token_ttl=5m token_max_ttl=5m
+
+wanted=" admin snapshot "
 for application in $(grep -v '^#' "$CONFIG/applications"); do
   namespace=${application%/*}
   service=${application#*/}
