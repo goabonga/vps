@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
-"""Functional tests: rounds written in a real PostgreSQL."""
+"""Functional tests: rounds written in a real PostgreSQL, alone and by a real worker."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -169,3 +169,46 @@ def test_a_late_round_is_not_written(register: Register) -> None:
 
     with pytest.raises(Refused, match="another round"):
         register.write(-1, a={"v1": B})
+
+
+# The worker of the test, which reads no tag on github.com.
+TASKS = """
+from datetime import UTC, datetime
+
+from vps_run.greffier import tasks
+from vps_run.greffier.git import Reading
+
+
+def read_all(actions):
+    now = datetime.now(UTC).replace(microsecond=0)
+    return [Reading(action, now, {"v1": "a" * 40}) for action in actions]
+
+
+tasks.read_all = read_all
+"""
+
+
+def test_the_worker_writes_a_round_by_itself(stack: Any, database_url: str) -> None:
+    tasks = stack.make("tasks") / "test_reader.py"
+    tasks.write_text(TASKS)
+    stack.start_redis()
+    worker = stack.start_worker(
+        {
+            "REDIS_URL": f"redis://127.0.0.1:{stack.port}/0",
+            "DATABASE_URL": database_url,
+            "GREFFIER_ENABLED": "true",
+        },
+        tasks,
+    )
+    sessions = create_sessions(create_engine({"DATABASE_URL": database_url}))
+
+    def heads() -> list[Head]:
+        with sessions() as session:
+            return list(session.scalars(select(Head)))
+
+    assert stack.eventually(lambda: bool(heads()), 60), worker.read()
+    assert stack.eventually(lambda: "a temporary key signs" in worker.read())
+    assert [head.temporary for head in heads()] == [True]
+    with sessions() as session:
+        read = select(Action).where(Action.last_read_at.is_not(None))
+        assert len(session.scalars(read).all()) > 200
