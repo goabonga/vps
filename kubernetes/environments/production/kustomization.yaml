@@ -20,6 +20,7 @@ resources:
   - postgresql-backup.yaml
   - openbao-backup.yaml
   - monitoring.yaml
+  - alertmanager.yaml
   - prometheus.yaml
   - loki.yaml
   - alloy.yaml
