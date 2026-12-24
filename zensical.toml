@@ -17,6 +17,20 @@ site_dir = "site"
 
 nav = [
   { "Home" = "index.md" },
+  { "Reference" = [
+    "reference/index.md",
+    { "Roles" = [
+      "reference/roles/index.md",
+      "reference/roles/version.md",
+      "reference/roles/sysctl.md",
+      "reference/roles/ssh.md",
+      "reference/roles/firewall.md",
+      "reference/roles/openvpn.md",
+      "reference/roles/k3s.md",
+      "reference/roles/cilium.md",
+      "reference/roles/flux.md",
+    ] },
+  ] },
 ]
 
 [project.theme]
