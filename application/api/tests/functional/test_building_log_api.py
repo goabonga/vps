@@ -55,6 +55,14 @@ class Link:
         code: str = self.call(method, path, status, body)["detail"]["code"]
         return code
 
+    def share(self, *shares: int, total: int | None = None) -> int:
+        """Lots with these shares of one key, whose number it gives."""
+        lots = [{"name": f"Lot {number}"} for number in range(1, len(shares) + 1)]
+        key = {"name": "General", "total": total or sum(shares), "shares": shares}
+        self.call("PUT", "/shares", 204, {"lots": lots, "keys": [key]})
+        number: int = self.call("GET", "/shares")["keys"][0]["id"]
+        return number
+
 
 def opened(client: TestClient, path: str = "/buildings", body: Any = None) -> Link:
     answer = client.post(ROOT + path, json=body or {"name": "12 rue Haute"})
@@ -145,6 +153,7 @@ def test_an_expired_building_does_not_open(
 def test_using_a_building_puts_off_its_end(
     owner: Link, sessions: sessionmaker[Session]
 ) -> None:
+    owner.share(1)
     with sessions.begin() as session:
         session.execute(
             update(Building).values(used_at=datetime.now(UTC) - timedelta(days=900))
@@ -157,6 +166,16 @@ def test_using_a_building_puts_off_its_end(
 
 
 # The lots and the expenses.
+
+
+def test_a_removed_number_is_never_given_again(owner: Link) -> None:
+    owner.share(1, 1)
+    numbers = {lot["id"] for lot in owner.call("GET", "/shares")["lots"]}
+    owner.share(1, 1)
+
+    assert not numbers & {lot["id"] for lot in owner.call("GET", "/shares")["lots"]}
+    stale = {"lots": [{"id": min(numbers), "name": "Back"}], "keys": []}
+    assert owner.refused("PUT", "/shares", 409, stale) == "changed"
 
 
 # The log.
@@ -196,6 +215,20 @@ def test_a_body_that_is_not_json_is_not_an_error_500(
     answer = client.post(f"{ROOT}/buildings", content=body, headers=headers)
 
     assert answer.status_code in (400, 422)
+
+
+def test_the_shares_are_checked(owner: Link) -> None:
+    key = {"name": "A", "total": 1, "shares": [1]}
+    lot = {"name": "Lot"}
+    for body, code in (
+        ({"lots": [lot, {"name": "LOT"}], "keys": []}, "same_name"),
+        ({"lots": [lot], "keys": [key, key]}, "same_name"),
+        ({"lots": [lot], "keys": [{**key, "shares": []}]}, "missing_share"),
+    ):
+        assert owner.refused("PUT", "/shares", 422, body) == code
+    owner.call(
+        "PUT", "/shares", 422, {"lots": [lot], "keys": [{**key, "shares": [-1]}]}
+    )
 
 
 def test_too_large_a_body_is_refused(
