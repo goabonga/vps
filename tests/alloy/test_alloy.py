@@ -26,6 +26,21 @@ spec:
       image: docker.io/library/busybox:1.37.0
       command: [sh, -c, "i=0; while true; do i=$((i+1)); echo line-$i; sleep 1; done"]
 """
+# Ends at once, as a copy of a small database does.
+COPY = """
+apiVersion: v1
+kind: Pod
+metadata: {name: copy, namespace: openbao}
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, runAsUser: 1000, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: snapshot
+      image: docker.io/library/busybox:1.37.0
+      command: [echo, "copied bytes=12345"]
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+"""
 # The test asks Loki and Prometheus what they have as grafana does.
 READER = """
 apiVersion: cert-manager.io/v1
@@ -142,6 +157,14 @@ def test_the_lines_of_a_pod_arrive(monitoring):
     # Few labels: the name of the pod changes too often to be one, but it can be asked.
     assert [set(stream) - {"service_name"} for stream in streams] == [{"container", "job", "namespace"}]
     assert monitoring.lines(selector + ' | pod="writer"')
+
+
+def test_the_size_of_a_backup_is_measured(monitoring):
+    monitoring.cluster.kubectl("get namespace openbao || /usr/local/bin/k3s kubectl create namespace openbao")
+    monitoring.apply(COPY)
+    name = "loki_process_custom_backup_size_bytes"
+    assert eventually(lambda: [value for _, value in monitoring.query(name)] == [12345.0], 240)
+    assert "pod" not in monitoring.query(name)[0][0]
 
 
 def test_the_journal_of_the_system_arrives(monitoring):
