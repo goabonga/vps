@@ -1,2 +1,3 @@
 # Who has secrets here, one per line: <namespace>/<service>. The certificate of
 # <service>.<namespace>.svc reads kv/<namespace>/<service>/*, and nothing else.
+postgresql/backup
