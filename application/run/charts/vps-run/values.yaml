@@ -41,6 +41,20 @@ database:
             - port: "5432"
               protocol: TCP
 
+# Décalage reads the colours of the Tempo days, four times a day, in the public file of Jour Tempo
+# (https://jourtempo.fr): it is the only address of the internet that the worker calls. Without it,
+# the page only knows the days that the api ships. It needs the database.
+tempo:
+  enabled: false
+  # What ciliumNetworkPolicy lets through for it, once enabled.
+  egress:
+    - toFQDNs:
+        - matchName: jourtempo.fr
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+
 # Mutual TLS with Redis and PostgreSQL. The secret holds tls.crt, tls.key and ca.crt, the
 # authority of both. The worker is only a client: it accepts no connection, so it has no list of
 # allowed names. A renewed secret is used at the next connection, without a restart: the
