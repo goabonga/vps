@@ -5,6 +5,8 @@
 import hashlib
 import io
 import json
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -171,3 +173,26 @@ def test_a_signed_file_that_is_not_a_package_is_refused(
 
     assert answer.status_code == 422
     assert "may hold a secret" in answer.json()["detail"]["message"]
+
+
+def test_the_command_makes_signs_and_checks_a_package(
+    publisher: Any, tmp_path: Path
+) -> None:
+    publisher.package("1.0.0")
+    source = tmp_path / "paid-server-1.0.0-source"
+    output = tmp_path / "dist"
+
+    def run(*arguments: str) -> str:
+        command = [sys.executable, "-m", "vps_api.chevetre", *arguments]
+        return subprocess.run(
+            command, check=True, capture_output=True, text=True
+        ).stdout
+
+    run("build", str(source), "--output", str(output))
+    package = output / "paid-server-1.0.0.zip"
+    run("sign", str(package), "--key", str(publisher.key))
+
+    assert "paid-server 1.0.0" in run("check", str(package))
+    assert (output / "paid-server-1.0.0.zip.sig").exists()
+    command = ["sha256sum", "--check", "paid-server-1.0.0.zip.sha256"]
+    subprocess.run(command, cwd=output, check=True)
