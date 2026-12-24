@@ -1,3 +1,7 @@
+# What is below is closed: mutual TLS, a network policy, and only the callers that it names. The
+# chart refuses anything less, unless this is true: a test on a cluster where nobody else is.
+allowInsecure: false
+
 replicaCount: 1
 
 image:
@@ -54,8 +58,8 @@ database:
   # there is no password. The secret holds tls.crt, tls.key and ca.crt, the authority of
   # PostgreSQL. A renewed one is used at the next connection, without a restart.
   mtls:
-    enabled: false
-    secretName: ""
+    enabled: true
+    secretName: vps-auth-database-tls
 
 service:
   type: ClusterIP
@@ -69,49 +73,49 @@ internal:
   # With mtls.enabled, the DNS names of the certificates of who may call. It cannot be empty, and
   # mtls.forGateway changes nothing here.
   allowedDnsNames: []
-  # Who may call it: Cilium ingress rules, restricted to its port.
+  # Who may call it: Cilium ingress rules, restricted to its port. Nobody by default.
   ingress: []
 
 # Mutual TLS: a ghostunnel sidecar serves the port of the service in HTTPS, and only accepts the
-# clients whose certificate has one of the DNS names of allowedDnsNames, which cannot be empty. The service then listens on
-# 127.0.0.1 only.
+# clients whose certificate has one of the DNS names of allowedDnsNames, or the gateway of Cilium.
+# The service then listens on 127.0.0.1 only.
 mtls:
-  enabled: false
+  enabled: true
   # A secret with tls.crt, tls.key and ca.crt, the authority of the clients. A renewed
   # certificate is read again every minute.
-  secretName: ""
+  secretName: vps-auth-tls
   allowedDnsNames: []
   # For the gateway of Cilium, which checks the certificate of the service but has none to show:
   # the sidecar asks its clients for no certificate, and allowedDnsNames must be empty. The
   # network policy must be enabled, and then only lets the gateway in. The address of who calls is
-  # then the one that the gateway adds to X-Forwarded-For.
-  forGateway: false
+  # then the one that the gateway adds to X-Forwarded-For. When it is false, allowedDnsNames names
+  # the callers.
+  forGateway: true
   image:
     repository: docker.io/ghostunnel/ghostunnel
     # The digest is what runs, the tag tells which release it is: change them together.
     tag: v1.12.0-distroless
     digest: sha256:ad682888ab92d159c569eab690c86fbe2bfd408c0e066532d92412f8a05269be
     pullPolicy: IfNotPresent
+  # For each sidecar. The public one holds up to 500 connections: it took 80 MiB with a flood of
+  # new ones. The target of the memory stays under the limit.
+  memoryTarget: 96MiB
   resources:
     requests:
       cpu: 10m
       memory: 32Mi
     limits:
-      memory: 64Mi
+      memory: 160Mi
 
 # A CiliumNetworkPolicy for the pods (it needs the Cilium CNI). Once
 # enabled, only the traffic listed here is allowed, beside the DNS of the
 # cluster.
 ciliumNetworkPolicy:
-  enabled: false
-  # Who may call the service: Cilium ingress rules, restricted to its port.
-  # The default is every pod of the namespace. For the gateways of Cilium:
-  #   - fromEntities:
-  #       - ingress
-  # With mtls.forGateway, it is always this one.
-  ingress:
-    - fromEndpoints:
-        - {}
+  enabled: true
+  # Who may call the service without mtls.forGateway: Cilium ingress rules, restricted to its
+  # port. Each one names somebody: neither every pod, nor every address. With mtls.forGateway, it
+  # is always the gateway of Cilium.
+  ingress: []
   # Cilium egress rules (toEndpoints, toFQDNs, toCIDR...): PostgreSQL by default. The mail server
   # and the backchannel_logout_uri of the clients need theirs.
   egress:

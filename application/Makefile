@@ -106,6 +106,19 @@ HELM ?= helm
 # A service that the gateway calls. Without one of these values, a chart must refuse to render.
 GATEWAY := --set mtls.enabled=true --set mtls.secretName=test --set mtls.forGateway=true \
 	--set ciliumNetworkPolicy.enabled=true
+# Everything that such a chart has, with callers that it names.
+NAMED := --set internal.enabled=true --set "internal.allowedDnsNames={client.test.svc}" \
+	--set "internal.ingress[0].fromEndpoints[0].matchLabels.app=client"
+# What a chart that is closed by default must refuse, and accept once it is asked for.
+OPEN := mtls.enabled=false ciliumNetworkPolicy.enabled=false database.mtls.enabled=false \
+	service.type=NodePort service.type=LoadBalancer \
+	ciliumNetworkPolicy.ingress[0].fromEntities[0]=all \
+	ciliumNetworkPolicy.ingress[0].fromEntities[0]=world \
+	ciliumNetworkPolicy.ingress[0].fromCIDR[0]=0.0.0.0/0 \
+	ciliumNetworkPolicy.ingress[0].toPorts[0].ports[0].port=1 \
+	internal.ingress[0].fromEntities[0]=cluster \
+	internal.ingress[0].fromEndpoints[0].matchLabels=null \
+	internal.ingress[0].fromEndpoints[0].matchExpressions[0].key=a
 
 .PHONY: chart-lint
 chart-lint: ## Check the charts and what they render.
@@ -114,7 +127,7 @@ chart-lint: ## Check the charts and what they render.
 		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true || exit 1; \
 		$(HELM) template test $$chart --set ciliumNetworkPolicy.enabled=true > /dev/null || exit 1; \
 		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true \
-			--set mtls.enabled=true --set mtls.secretName=test \
+			--set mtls.enabled=true --set mtls.secretName=test --set mtls.forGateway=false \
 			--set "mtls.allowedDnsNames={client.test.svc}" \
 			--set database.enabled=true --set database.mtls.enabled=true --set database.mtls.secretName=test || exit 1; \
 		if grep -q '^  forGateway:' $$chart/values.yaml; then \
@@ -125,6 +138,20 @@ chart-lint: ## Check the charts and what they render.
 					echo "$$chart: $$refused must be refused"; exit 1; \
 				fi; \
 			done; \
+		fi; \
+		if grep -q '^allowInsecure:' $$chart/values.yaml; then \
+			if $(HELM) template test $$chart $(NAMED) | grep -E '0\.0\.0\.0:(8000|8001)|http://0\.0\.0\.0'; then \
+				echo "$$chart: something answers in clear"; exit 1; \
+			fi; \
+			$(HELM) lint --strict --quiet $$chart $(NAMED) || exit 1; \
+			for refused in $(OPEN); do \
+				if $(HELM) template test $$chart --set "$$refused" > /dev/null 2>&1; then \
+					echo "$$chart: $$refused must be refused"; exit 1; \
+				fi; \
+			done; \
+			$(HELM) lint --strict --quiet $$chart --set allowInsecure=true --set mtls.enabled=false \
+				--set mtls.forGateway=false --set ciliumNetworkPolicy.enabled=false \
+				--set database.mtls.enabled=false || exit 1; \
 		fi; \
 	done
 

@@ -11,6 +11,11 @@ It only answers in HTTPS, to {{ ternary "the gateway of Cilium" "the clients tha
 {{- end }}
 {{- if not .Values.mtls.forGateway }}
 
+{{- if .Values.allowInsecure }}
+
+allowInsecure is set: anybody who reaches the cluster may reach this service.
+{{- end }}
+
 Without mtls.forGateway, it does not read who calls from the header of a proxy: behind one, the
 limits count every person as the same address.
 {{- end }}

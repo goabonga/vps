@@ -1,3 +1,4 @@
+{{- include "vps-auth.closed" . -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -66,6 +67,10 @@ spec:
             # With mutual TLS, only the sidecars reach it.
             - name: AUTH_HOST
               value: {{ ternary "127.0.0.1" "0.0.0.0" .Values.mtls.enabled }}
+            {{- if not .Values.mtls.enabled }}
+            - name: AUTH_INTERNAL_HOST
+              value: 0.0.0.0
+            {{- end }}
             - name: AUTH_ISSUER
               value: {{ .Values.issuer | quote }}
             - name: AUTH_SETTINGS
@@ -86,8 +91,8 @@ spec:
             {{- end }}
             {{- include "vps-auth.databaseEnv" . | nindent 12 }}
           {{- if .Values.mtls.enabled }}
-          # The kubelet cannot reach 127.0.0.1 in the pod: the check runs in the container. The
-          # sidecar tells whether the pod is ready.
+          # The kubelet cannot reach 127.0.0.1 in the pod: the checks run in the container. The
+          # sidecar of the public port cannot ask for them: they are on the other port.
           livenessProbe:
             exec:
               command:
@@ -95,6 +100,14 @@ spec:
                 - -c
                 - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8001/health", timeout=4)
             periodSeconds: 30
+            timeoutSeconds: 5
+          # Without its database, the pod is not ready, but it is not restarted.
+          readinessProbe:
+            exec:
+              command:
+                - /usr/bin/python3
+                - -c
+                - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8001/ready", timeout=4)
             timeoutSeconds: 5
           {{- else }}
           ports:
@@ -151,17 +164,20 @@ spec:
             preStop:
               sleep:
                 seconds: 5
+          # More than what the service keeps. Once the service closes a connection, it leaves at
+          # once, or the ones that wait would keep the others out here.
           args:
             - --cert=/tls/tls.crt
             - --key=/tls/tls.key
             - --cacert=/tls/ca.crt
             - --timed-reload=60s
             - --shutdown-timeout=20s
-            - --status=http://0.0.0.0:6060
+            - --status=https://0.0.0.0:6060
+            - --max-concurrent-conns=500
+            - --close-timeout=0s
             - server
             - --listen=0.0.0.0:8443
             - --target=127.0.0.1:8000
-            - --target-status=http://127.0.0.1:8001/ready
             {{- if .Values.mtls.forGateway }}
             {{- if .Values.mtls.allowedDnsNames }}
             {{- fail "mtls.allowedDnsNames must be empty with mtls.forGateway, which asks for no certificate" }}
@@ -181,8 +197,8 @@ spec:
             - name: https
               containerPort: 8443
               protocol: TCP
-            # In clear, for the kubelet, which has no certificate: the state of the sidecar and
-            # of the service. No service nor network policy opens it to anything else.
+            # For the kubelet, which has no certificate to show: the state of the sidecar and of
+            # the service. No service nor network policy opens it to anything else.
             - name: status
               containerPort: 6060
               protocol: TCP
@@ -193,7 +209,12 @@ spec:
             httpGet:
               path: /_status
               port: status
+              scheme: HTTPS
             timeoutSeconds: 5
+          env:
+            # Its garbage collector works harder before the limit is reached.
+            - name: GOMEMLIMIT
+              value: {{ .Values.mtls.memoryTarget }}
           resources:
             {{- toYaml .Values.mtls.resources | nindent 12 }}
           volumeMounts:
@@ -217,7 +238,9 @@ spec:
             - --cacert=/tls/ca.crt
             - --timed-reload=60s
             - --shutdown-timeout=20s
-            - --status=http://0.0.0.0:6061
+            - --status=https://0.0.0.0:6061
+            - --max-concurrent-conns=200
+            - --close-timeout=0s
             - server
             - --listen=0.0.0.0:8444
             - --target=127.0.0.1:8001
@@ -241,7 +264,12 @@ spec:
             httpGet:
               path: /_status
               port: status-int
+              scheme: HTTPS
             timeoutSeconds: 5
+          env:
+            # Its garbage collector works harder before the limit is reached.
+            - name: GOMEMLIMIT
+              value: {{ .Values.mtls.memoryTarget }}
           resources:
             {{- toYaml .Values.mtls.resources | nindent 12 }}
           volumeMounts:
