@@ -323,14 +323,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
           ENV_NAME: ${{ needs.resolve-env.outputs.env }}
-        run: |
-          set -euo pipefail
-          TITLE="ansible(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -n "$ISSUE" ]; then
-            gh issue close "$ISSUE" --comment "Deployed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          fi
+        run: >-
+          scripts/deployment-request.sh deployed "ansible/${ENV_NAME}"
+          "Deployed: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
       - name: Summary
         if: always()

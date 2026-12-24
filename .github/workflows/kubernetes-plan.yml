@@ -146,15 +146,6 @@ jobs:
           REVIEWER: ${{ vars.DEPLOY_REVIEWER }}
         run: |
           set -euo pipefail
-          ASSIGNEE=${ASSIGNEE:-@me}
-          REVIEWER=${REVIEWER:-$ASSIGNEE}
-          if [ "$REVIEWER" = "@me" ]; then REVIEWER=$(gh api user --jq .login); fi
-          BASE="kubernetes/${ENV_NAME}"
-          HEAD_BRANCH="plan/kubernetes-${ENV_NAME}"
-          PR_TITLE="kubernetes(${ENV_NAME}): deploy ${TAG}"
-          scripts/plan-branch.sh "$BASE" "$HEAD_BRANCH" "$TAG" "$PR_TITLE"
-
-          # What is pending: shared by the issue and the pull request.
           {
             echo "A deployment of \`${TAG}\` in the cluster of **${ENV_NAME}** is pending."
             if [ -s commits.txt ]; then
@@ -164,24 +155,7 @@ jobs:
               cat commits.txt
             fi
           } > summary.md
-
-          # The tracking issue comes first so that the pull request can
-          # reference it. The apply closes it: a pull request into a non-default
-          # branch cannot.
-          TITLE="kubernetes(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -z "$ISSUE" ]; then
-            ISSUE_URL=$(gh issue create --title "$TITLE" --body-file summary.md --assignee "$ASSIGNEE")
-            ISSUE=${ISSUE_URL##*/}
-          else
-            gh issue edit "$ISSUE" --body-file summary.md --add-assignee "$ASSIGNEE"
-          fi
-
           {
-            echo "Tracking issue: #${ISSUE}"
-            echo
-            cat summary.md
             echo
             echo "What changes in the objects that Flux applies:"
             echo
@@ -193,38 +167,15 @@ jobs:
               echo
               echo "The diff is cut: the rest is in the changed files."
             fi
-          } > pull-request.md
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$PR_NUMBER" ]; then
-            PR_URL=$(gh pr create --base "$BASE" --head "$HEAD_BRANCH" \
-              --title "$PR_TITLE" --assignee "$ASSIGNEE" --body-file pull-request.md)
-            PR_NUMBER=${PR_URL##*/}
-          else
-            gh pr edit "$PR_NUMBER" --title "$PR_TITLE" --body-file pull-request.md --add-assignee "$ASSIGNEE"
-          fi
-          # GitHub refuses a review request addressed to the pull request's
-          # author: do not fail the run on it.
-          if ! gh pr edit "$PR_NUMBER" --add-reviewer "$REVIEWER"; then
-            echo "::warning::could not request a review from ${REVIEWER} (is it the author of the pull request?)"
-          fi
+          } > details.md
+          scripts/deployment-request.sh open "kubernetes/${ENV_NAME}" "$TAG" \
+            "kubernetes(${ENV_NAME}): deploy ${TAG}" summary.md details.md
 
       - name: Close the stale deploy issue and pull request
         if: steps.compare.outputs.pending == 'false'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
           ENV_NAME: ${{ matrix.env }}
-        run: |
-          set -euo pipefail
-          BASE="kubernetes/${ENV_NAME}"
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "plan/kubernetes-${ENV_NAME}" --state open --json number --jq '.[0].number // empty')
-          # Without a pull request, an open issue is about a merged deployment that did
-          # not end: its apply closes it.
-          if [ -z "$PR_NUMBER" ]; then exit 0; fi
-          gh pr comment "$PR_NUMBER" --body "The last release changes nothing in the cluster anymore - closing."
-          gh pr close "$PR_NUMBER"
-          TITLE="kubernetes(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -n "$ISSUE" ]; then
-            gh issue close "$ISSUE" --comment "No pending changes anymore - closing."
-          fi
+        run: >-
+          scripts/deployment-request.sh close "kubernetes/${ENV_NAME}"
+          "The last release changes nothing in the cluster anymore." --merged
