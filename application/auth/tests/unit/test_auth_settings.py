@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""The settings: a wrong one keeps the service from starting."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from vps_auth.settings import Settings
+
+
+def write(directory: Path, **settings: object) -> dict[str, str]:
+    client = {"id": "app", "redirect_uris": ["https://app.test/back"]}
+    (directory / "keys").write_text("A" * 43 + "=")
+    (directory / "clients").mkdir()
+    (directory / "clients/app").write_text("s" * 32 + "\n")
+    content = {"clients": [client], **settings}
+    (directory / "settings.json").write_text(json.dumps(content))
+    return {
+        "AUTH_ISSUER": "https://auth.test",
+        "AUTH_ENCRYPTION_KEYS_FILE": str(directory / "keys"),
+        "AUTH_SETTINGS": str(directory / "settings.json"),
+        "AUTH_CLIENT_SECRETS": str(directory / "clients"),
+    }
+
+
+def test_the_settings_are_read(tmp_path: Path) -> None:
+    found = Settings.from_environment(write(tmp_path, sign_up=True))
+    assert found.clients["app"].name == "app"
+    assert not found.clients["app"].first_party
+    # Open in the settings, but nothing proves an address without an email.
+    assert (found.sign_up, found.sign_up_open, found.mail) == (True, False, None)
+    assert "s" * 32 not in repr(found)
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"unknown": 1},
+        {"sign_up": "yes"},
+        {"clients": {}},
+        {"clients": [{}]},
+        {"clients": [{"id": "../app", "redirect_uris": ["https://app.test"]}]},
+        {"clients": [{"id": "app", "redirect_uris": ["http://app.test"]}]},
+        {"clients": [{"id": "app", "redirect_uris": "https://app.test"}]},
+        {"clients": [{"id": "app", "redirect_uris": ["https://a.test"], "a": 1}]},
+        {"clients": [{"id": "none", "redirect_uris": ["https://app.test"]}]},
+        {"clients": [{"id": "app", "redirect_uris": ["https://a.test"]}] * 2},
+    ],
+)
+def test_wrong_settings_stop_the_service(
+    tmp_path: Path, changed: dict[str, object]
+) -> None:
+    with pytest.raises(ValueError, match="."):
+        Settings.from_environment(write(tmp_path, **changed))
+
+
+def test_nothing_runs_without_a_key_nor_with_a_weak_secret(tmp_path: Path) -> None:
+    environment = write(tmp_path)
+    with pytest.raises(ValueError, match="AUTH_ENCRYPTION_KEYS_FILE"):
+        Settings.from_environment({**environment, "AUTH_ENCRYPTION_KEYS_FILE": ""})
+    for issuer in ("http://auth.test", "https://auth.test/", "https://auth.test/a"):
+        with pytest.raises(ValueError, match="."):
+            Settings.from_environment({**environment, "AUTH_ISSUER": issuer})
+    (tmp_path / "clients/app").write_text("short")
+    with pytest.raises(ValueError, match="secret"):
+        Settings.from_environment(environment)

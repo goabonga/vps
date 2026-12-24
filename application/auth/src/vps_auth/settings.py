@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""What the owner decides. A setting that is unknown, or unsafe, keeps the service from starting."""
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any, Self
+
+from vps_auth.mail import MailServer
+from vps_auth.protocol.clients import SHORTEST_SECRET, Client, digest
+from vps_auth.protocol.redirects import check_registered
+from vps_auth.vault import Vault
+
+DEFAULT_ISSUER = "http://localhost:8000"
+CLIENT_SETTINGS = {
+    *("id", "name", "redirect_uris", "post_logout_redirect_uris"),
+    *("backchannel_logout_uri", "audiences", "scopes", "first_party"),
+}
+
+
+def read_object(name: str, content: object, known: set[str]) -> dict[str, Any]:
+    if not isinstance(content, dict):
+        raise ValueError(f"{name}: an object is expected")
+    if unknown := sorted(set(content) - known):
+        raise ValueError(f"{name}: unknown settings {', '.join(unknown)}")
+    return content
+
+
+def read_client(content: object, secrets: Path | None) -> Client:
+    values = read_object("clients", content, CLIENT_SETTINGS)
+    name = values.get("id")
+    if not isinstance(name, str):
+        raise ValueError("clients: each one needs an id")
+    lists: dict[str, list[str]] = {}
+    for key in ("redirect_uris", "post_logout_redirect_uris", "audiences", "scopes"):
+        items = values.get(key, [])
+        if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
+            raise ValueError(f"{name}: {key} is a list of texts")
+        lists[key] = items
+    first_party = values.get("first_party", False)
+    if not isinstance(first_party, bool):
+        raise ValueError(f"{name}: first_party is true or false")
+    # The name is checked before it becomes the one of a file.
+    client = Client(
+        id=name,
+        name=str(values.get("name") or name),
+        secret_digest="",
+        redirect_uris=frozenset(lists["redirect_uris"]),
+        post_logout_redirect_uris=frozenset(lists["post_logout_redirect_uris"]),
+        backchannel_logout_uri=str(values.get("backchannel_logout_uri", "")),
+        audiences=tuple(lists["audiences"]),
+        first_party=first_party,
+        **({"scopes": frozenset(lists["scopes"])} if lists["scopes"] else {}),
+    )
+    secret = read_file(secrets / name) if secrets else ""
+    if len(secret) < SHORTEST_SECRET:
+        raise ValueError(f"{name}: no secret of {SHORTEST_SECRET} characters or more")
+    return replace(client, secret_digest=digest(secret))
+
+
+def read_file(path: Path) -> str:
+    try:
+        return path.read_text().strip()
+    except FileNotFoundError:
+        return ""
+
+
+@dataclass(frozen=True)
+class Settings:
+    vault: Vault = field(repr=False)
+    issuer: str = DEFAULT_ISSUER
+    product_name: str = "Accounts"
+    sign_up: bool = False
+    clients: Mapping[str, Client] = field(default_factory=dict)
+    mail: MailServer | None = None
+    # The header where the proxy in front adds the address of who calls, at its end.
+    address_header: str = ""
+
+    @property
+    def sign_up_open(self) -> bool:
+        """Nobody signs up without an email that proves the address."""
+        return self.sign_up and self.mail is not None
+
+    @classmethod
+    def from_environment(cls, environment: Mapping[str, str]) -> Self:
+        issuer = environment.get("AUTH_ISSUER") or DEFAULT_ISSUER
+        # OpenID Connect Discovery, 3: neither a query nor a fragment. Here, no path either.
+        if check_registered(issuer).count("/") != 2 or "?" in issuer:
+            raise ValueError("AUTH_ISSUER must be an address without a path")
+        if not (keys := environment.get("AUTH_ENCRYPTION_KEYS_FILE")):
+            raise ValueError("AUTH_ENCRYPTION_KEYS_FILE is required")
+        content: object = {}
+        if path := environment.get("AUTH_SETTINGS"):
+            content = json.loads(Path(path).read_text())
+        values = read_object(
+            "settings", content, {"product_name", "sign_up", "clients"}
+        )
+        sign_up = values.get("sign_up", False)
+        if not isinstance(sign_up, bool):
+            raise ValueError("settings: sign_up is true or false")
+        listed = values.get("clients", [])
+        if not isinstance(listed, list):
+            raise ValueError("settings: clients is a list")
+
+        def directory(name: str) -> Path | None:
+            return Path(environment[name]) if environment.get(name) else None
+
+        secrets = directory("AUTH_CLIENT_SECRETS")
+        clients = [read_client(item, secrets) for item in listed]
+        if len({client.id for client in clients}) != len(clients):
+            raise ValueError("settings: two clients have the same id")
+        mail = directory("SMTP_DIRECTORY")
+        return cls(
+            vault=Vault.read(Path(keys).read_text()),
+            issuer=issuer,
+            product_name=str(values.get("product_name") or cls.product_name),
+            sign_up=sign_up,
+            clients={client.id: client for client in clients},
+            mail=MailServer.read(mail) if mail else None,
+            address_header=environment.get("AUTH_ADDRESS_HEADER", ""),
+        )
