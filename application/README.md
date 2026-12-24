@@ -94,6 +94,7 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `/api/building-log/` | the routes of [Main courante](docs/main-courante.md) |
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
@@ -152,7 +153,8 @@ adds what they can ignore. What they use is removed by a later release, once not
 | `/assets/` | the files of the web app |
 | `/health` | `{"status": "ok"}`, for the probes of Kubernetes |
 
-The page shows the health and the version of the api, which the browser calls itself.
+The page is [Main courante](docs/main-courante.md), the log of a small co-owned building. Its
+bottom shows the health and the version of the api, which the browser calls itself.
 `API_URL` is where it finds the api, such as `https://api.example.com`: empty, it is the origin
 of the page. The ssr writes it in the page when it answers, so the same image runs everywhere.
 On another origin, `CORS_ORIGINS` of the api must name the one of the page. The
