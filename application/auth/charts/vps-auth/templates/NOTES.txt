@@ -1,0 +1,15 @@
+{{ .Chart.Name }} {{ .Chart.AppVersion }} is deployed as {{ include "vps-auth.fullname" . }}.
+
+Reach it from your machine:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "vps-auth.fullname" . }} 8000:{{ .Values.service.port }}
+{{- if .Values.mtls.enabled }}
+
+It only answers in HTTPS, to {{ ternary "the gateway of Cilium" "the clients that mtls.allowedDnsNames lists" .Values.mtls.forGateway }}.
+{{- else }}
+  curl http://127.0.0.1:8000/.well-known/openid-configuration
+{{- end }}
+
+The first administrator is made by a command, which prints a link that works once:
+
+  kubectl --namespace {{ .Release.Namespace }} exec deployment/{{ include "vps-auth.fullname" . }} --container auth -- /usr/bin/python3 -m vps_auth.admin invite <email> --administrator

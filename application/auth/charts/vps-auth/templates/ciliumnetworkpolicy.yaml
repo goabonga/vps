@@ -1,0 +1,45 @@
+{{- if .Values.ciliumNetworkPolicy.enabled -}}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "vps-auth.fullname" . }}
+  labels:
+    {{- include "vps-auth.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "vps-auth.selectorLabels" . | nindent 6 }}
+  ingress:
+    {{- range ternary (list (dict "fromEntities" (list "ingress"))) .Values.ciliumNetworkPolicy.ingress .Values.mtls.forGateway }}
+    - {{ toYaml . | indent 6 | trim }}
+      toPorts:
+        - ports:
+            - port: {{ ternary "8443" "8000" $.Values.mtls.enabled | quote }}
+              protocol: TCP
+    {{- else }}
+    # Nothing calls the service.
+    - {}
+    {{- end }}
+    {{- if .Values.internal.enabled }}
+    {{- range .Values.internal.ingress }}
+    - {{ toYaml . | indent 6 | trim }}
+      toPorts:
+        - ports:
+            - port: {{ ternary "8444" "8001" $.Values.mtls.enabled | quote }}
+              protocol: TCP
+    {{- end }}
+    {{- end }}
+  egress:
+    # Names are resolved by the DNS of the cluster.
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": kube-system
+            "k8s:k8s-app": kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    {{- with .Values.ciliumNetworkPolicy.egress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
