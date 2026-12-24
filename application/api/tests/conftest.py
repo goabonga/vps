@@ -3,11 +3,10 @@
 """Fixtures of the functional tests of the api."""
 
 import os
-import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import httpx
 import pytest
@@ -27,7 +26,7 @@ def wait_until_ready(url: str, process: subprocess.Popen[bytes]) -> None:
 
 
 @pytest.fixture(scope="session")
-def api_url() -> Iterator[str]:
+def api_url(free_port: Callable[[], int]) -> Iterator[str]:
     """URL of the api under test.
 
     API_BASE_URL when it is set (a container, a deployment); otherwise a
@@ -37,9 +36,7 @@ def api_url() -> Iterator[str]:
     if url:
         yield url.rstrip("/")
         return
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
+    port = free_port()
     command = [sys.executable, "-m", "uvicorn", "vps_api.main:app"]
     options = ["--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"]
     process = subprocess.Popen(command + options)
