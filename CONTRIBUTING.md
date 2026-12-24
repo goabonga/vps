@@ -39,8 +39,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `signatures`: signed commits and their checks (the `signatures` and
   `resign` workflows, `scripts/main-state.sh`, `.github/actions/signing-key/`).
 - `ansible`: the plan and apply workflows of the Ansible deployment and what they need to run.
-- `terragrunt`: the plan and apply workflows of the Terragrunt deployment and
-  what they need to run.
+- `terragrunt`: the plan and apply workflows of the Terragrunt deployment, the
+  one that proposes the updates of its providers, and what they need to run.
 - `github`: the GitHub repository settings, the ci and main workflows, and what several
   workflows share (`.github/rulesets/`, `.github/environments/`, `.github/actions/`, branch
   protection, `ci.yml`, `main.yml`, the scripts that they run and their tests in `tests/ci/`,
