@@ -4,7 +4,7 @@
 # Runs `terragrunt apply` for an environment once its deployment PR (opened by
 # terragrunt-plan.yml) is merged into `terragrunt/<env>`. Protect that branch
 # (required approving review) so only an authorized person can trigger this
-# - see infra/README.md.
+# - see docs/reference/github.md.
 #
 # On a successful apply, bumps the `terragrunt-<env>` multicz component: if
 # commits touching `infra/configs/<env>/` itself already justify a bump, that

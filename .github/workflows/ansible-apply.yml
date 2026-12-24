@@ -4,7 +4,7 @@
 # Runs the site playbook for an environment once its deploy PR (opened by
 # ansible-plan.yml) is merged into `ansible/<env>`. Protect that branch
 # (required approving review) so only an authorized person can trigger this
-# - see README.md.
+# - see docs/reference/github.md.
 #
 # On a successful apply, bumps the `ansible-<env>` multicz component: if
 # commits touching `inventories/<env>/` itself already justify a bump, that
