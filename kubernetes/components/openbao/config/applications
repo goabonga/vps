@@ -2,3 +2,4 @@
 # <service>.<namespace>.svc reads kv/<namespace>/<service>/*, and nothing else.
 postgresql/backup
 openbao/backup
+monitoring/alertmanager
