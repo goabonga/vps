@@ -306,6 +306,31 @@ def test_the_coordinator_notes_who_was_told(crew: Crew) -> None:
     assert again["told_at"] is None
 
 
+def test_somebody_offers_to_help_on_the_day(crew: Crew) -> None:
+    body = {"name": "Zoé", "contact": "", "skills": ["Adult"]}
+    crew.call("POST", "/event/volunteers", 201, json=body)
+    crew.is_absent("Ana")
+
+    (change,) = crew.repairs()["proposals"][0]["changes"]
+
+    assert change["volunteer_id"] == crew.volunteer("Zoé")["id"]
+    refused = crew.call("POST", "/event/volunteers", 422, json={"name": "zoe"})
+    assert refused.json()["detail"]["code"] == "name_twice"
+
+
+def test_friends_can_stop_waiting_for_each_other(crew: Crew) -> None:
+    crew.is_absent("Bob")
+    assert crew.repairs(excluded=[crew.volunteer("Cléo")["id"]])["proposals"] == []
+
+    dan = crew.volunteer("Dan")["id"]
+    body = {"alone": True, "standby": True, "skills": ["Driver"], "contact": "x"}
+    crew.call("PATCH", f"/event/volunteers/{dan}", json=body)
+
+    (change,) = crew.repairs()["proposals"][0]["changes"]
+    assert change["volunteer_id"] == dan
+    assert crew.volunteer("Dan")["skills"] == ["driver"]
+
+
 def rows(sessions: sessionmaker[Session]) -> int:
     tables = (Event, Post, Shift, Volunteer, Away, Assignment, Notice)
     with sessions() as session:
@@ -375,6 +400,46 @@ def test_too_much_is_refused(client: TestClient, crew: Crew) -> None:
     assert new_event(client, 413, people=large).json()["detail"]["code"] == "too_large"
     body = json.dumps({"now": "x" * MAX_REQUEST})
     crew.call("POST", "/event/repairs", 413, content=body)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "\x00",
+        "\ud800",
+        "\u202e",
+        "' OR 1=1 --",
+        "=cmd()",
+        "x" * 5000,
+        {},
+        [],
+        None,
+        1e400,
+    ],
+)
+def test_hostile_values_make_no_error(
+    client: TestClient, crew: Crew, value: Any
+) -> None:
+    body = json.dumps(value)
+    bob = crew.volunteer("Bob")["id"]
+    calls = [
+        ("POST", "/events", f'{{"name":{body},"people":{body},"shifts":{body}}}'),
+        ("POST", "/event/absences", f'{{"volunteer_id":{body},"starts_at":{body}}}'),
+        ("POST", "/event/repairs", f'{{"now":{body},"excluded":{body}}}'),
+        ("POST", "/event/changes", f'{{"revision":{body},"changes":{body}}}'),
+        ("POST", "/event/volunteers", f'{{"name":{body},"skills":[{body}]}}'),
+        ("PATCH", f"/event/volunteers/{bob}", f'{{"contact":{body},"skills":{body}}}'),
+        ("PATCH", "/event/notices/x", body),
+    ]
+
+    for method, path, content in calls:
+        headers = {
+            "Authorization": f"Bearer {crew.secret}",
+            "Content-Type": "application/json",
+        }
+        answer = client.request(method, PREFIX + path, content=content, headers=headers)
+        assert answer.status_code < 500, (path, answer.text)
+    crew.event()
 
 
 def test_an_absence_far_away_is_bounded(crew: Crew) -> None:

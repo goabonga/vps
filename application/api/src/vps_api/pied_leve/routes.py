@@ -62,7 +62,12 @@ def _not_empty(text: str) -> str:
 
 
 Line = AfterValidator(_line)
+Name = Annotated[str, Field(max_length=60), Line, AfterValidator(_not_empty)]
 Contact = Annotated[str, Field(max_length=sheet.CONTACT), Line]
+Skills = Annotated[
+    list[Annotated[str, Field(max_length=sheet.WORD), Line, AfterValidator(sheet.key)]],
+    Field(max_length=sheet.MAX_LIST),
+]
 # On the clock of the event.
 OnSite = Annotated[
     NaiveDatetime, Field(ge=datetime(2000, 1, 1), le=datetime(2101, 1, 1))
@@ -112,6 +117,21 @@ class Changes(BaseModel):
 
     revision: int
     changes: Annotated[list[Change], Field(min_length=1, max_length=sheet.MAX_PEOPLE)]
+
+
+class NewVolunteer(BaseModel):
+    name: Name
+    contact: Contact = ""
+    skills: Skills = []
+
+
+class VolunteerBody(BaseModel):
+    """What can change. Without a circle, a volunteer does not need their friends."""
+
+    contact: Contact | None = None
+    skills: Skills | None = None
+    standby: bool | None = None
+    alone: bool = False
 
 
 class NoticeBody(BaseModel):
@@ -530,3 +550,49 @@ def mark_notice(notice_id: UUID, body: NoticeBody, opened: Opened) -> dict[str, 
     notice.told_at = datetime.now(UTC) if body.told else None
     opened.session.commit()
     return _state(opened)
+
+
+@router.post("/event/volunteers", status_code=201)
+def add_volunteer(body: NewVolunteer, opened: Opened) -> dict[str, Any]:
+    """Somebody who offers to help, on the day."""
+    session, event = opened.session, opened.event
+    names = session.scalars(
+        select(Volunteer.name).where(Volunteer.event_id == event.id)
+    )
+    known = {sheet.key(name) for name in names}
+    if sheet.key(body.name) in known:
+        raise problem(422, "name_twice", "somebody has this name already")
+    if len(known) >= sheet.MAX_PEOPLE:
+        raise problem(422, "too_many_people", "this event has too many volunteers")
+    person = sheet.Volunteer(
+        name=body.name,
+        contact=body.contact,
+        skills=[one for one in dict.fromkeys(body.skills) if one],
+        standby=True,
+    )
+    store.add_volunteer(session, event, opened.secret, person)
+    return _saved(opened)
+
+
+@router.patch("/event/volunteers/{volunteer_id}")
+def change_volunteer(
+    volunteer_id: UUID, body: VolunteerBody, opened: Opened
+) -> dict[str, Any]:
+    volunteer = opened.volunteer(volunteer_id)
+    if body.contact is not None:
+        volunteer.contact = body.contact
+    if body.skills is not None:
+        volunteer.skills = [one for one in dict.fromkeys(body.skills) if one]
+    if body.standby is not None:
+        volunteer.standby = body.standby
+    if body.alone:
+        volunteer.circle = ""
+    return _saved(opened)
+
+
+@router.delete("/event/volunteers/{volunteer_id}")
+def delete_volunteer(volunteer_id: UUID, opened: Opened) -> dict[str, Any]:
+    """Forgets somebody. Their shifts become free places."""
+    opened.session.delete(opened.volunteer(volunteer_id))
+    opened.session.flush()
+    return _saved(opened)
