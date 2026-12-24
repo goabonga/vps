@@ -13,6 +13,10 @@ workspace of its own, apart from the tools that deploy the server.
 The page itself is the web app of `web/` (React, TypeScript): it has no image of its own, the
 one of the ssr embeds its build.
 
+The page is Veillée: the public contracts that are worth an evening of work, for craftspeople.
+[docs/veillee.md](docs/veillee.md) says what it does, for whom, and what is missing. It is a
+proposal.
+
 Each service holds its sources (`src/`), its tests (`tests/`), its image (`Dockerfile`) and
 its Helm chart (`charts/`).
 
@@ -35,6 +39,13 @@ The worker needs a Redis, which `compose.yaml` runs too:
 ```sh
 make run-redis
 make run-run    # in another terminal
+```
+
+The worker reads no notice unless it is told to, and the page then only has its example. To fill
+it with the real notices, which takes about two minutes:
+
+```sh
+BOAMP_ENABLED=true make run-run
 ```
 
 `make help` lists the other targets. Before proposing a change:
@@ -78,7 +89,7 @@ make stop-stack
 ```
 
 - The integration tests open the page in a real browser, with and without the api, check which
-  origins the api accepts, and send a task to the worker through Redis.
+  origins the api accepts, sort the example, and send a task to the worker through Redis.
 - [OWASP ZAP](https://www.zaproxy.org) looks at the page and its files (`zap-page`), then attacks
   every route that the OpenAPI schema of the api describes (`zap-api`). A warning is a failure,
   unless `tests/zap/` gives a reason to ignore its rule. A new route is attacked without any
