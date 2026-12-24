@@ -121,6 +121,39 @@ def test_the_answers_are_not_stored(owner: Link, client: TestClient) -> None:
     assert client.get(f"{ROOT}/building").headers["cache-control"] == "no-store"
 
 
+def test_a_renewed_link_closes_the_previous_one(owner: Link) -> None:
+    renewed = Link(owner.client, owner.call("POST", "/building/link")["secret"])
+
+    assert owner.refused("GET", "/building", 401) == "unknown_link"
+    assert renewed.call("GET", "/building")["name"] == "12 rue Haute"
+
+
+def test_the_link_of_the_co_owners_only_reads(owner: Link) -> None:
+    key = owner.share(600, 400)
+    identifier = owner.spend(key, 1000)
+    reader = Link(owner.client, owner.call("POST", "/building/reader")["secret"])
+
+    assert reader.call("GET", "/building")["editor"] is False
+    for path in ("/shares", "/entries", "/expenses", "/years/2026"):
+        reader.call("GET", path)
+    assert reader.call("GET", f"/expenses/{identifier}")["cents"] == 1000
+    for method, path, body in (
+        ("PUT", "/building", {"name": "x"}),
+        ("DELETE", "/building", None),
+        ("POST", "/building/link", None),
+        ("POST", "/building/reader", None),
+        ("DELETE", "/building/reader", None),
+        ("PUT", "/shares", {"lots": [], "keys": []}),
+        ("POST", "/entries", works()),
+        ("POST", "/expenses", expense(key, 1)),
+        ("POST", "/expenses/preview", expense(key, 1)),
+        ("DELETE", f"/expenses/{identifier}", None),
+    ):
+        assert reader.refused(method, path, 403, body) == "read_only", path
+    owner.call("DELETE", "/building/reader", 204)
+    assert reader.refused("GET", "/building", 401) == "unknown_link"
+
+
 def test_a_building_is_renamed_then_deleted_with_all_it_holds(
     owner: Link, sessions: sessionmaker[Session]
 ) -> None:
