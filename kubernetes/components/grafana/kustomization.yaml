@@ -18,6 +18,7 @@ configMapGenerator:
       - dashboards/platform/certificates.json
       - dashboards/platform/cluster.json
       - dashboards/platform/flux.json
+      - dashboards/platform/network.json
       - dashboards/platform/node.json
   - name: grafana-dashboards-observability
     files:
