@@ -20,6 +20,9 @@ from auth_world import (
     returned,
 )
 
+from vps_auth.models import SignIn
+from vps_auth.protocol.clients import digest
+
 BOSS = "boss@mail.test"
 
 
@@ -129,15 +132,32 @@ def test_the_last_factor_stays_while_an_application_needs_it(world: World) -> No
 
 
 def test_a_session_opened_by_a_password_alone_is_not_enough(world: World) -> None:
-    """The factor was added in another browser: this one must prove it too."""
-    old = world.signed_in()
-    world.add_totp(world.signed_in())
+    """A new factor ends them. Each page checks it too, in case one is left."""
+    owner = world.signed_in()
+    world.add_totp(owner)
+    old, now = world.browser(), world.service.now()
+    with world.service.sessions.begin() as db:
+        db.add(
+            SignIn(
+                account_id=world.account().id,
+                digest=digest("left"),
+                methods=["pwd"],
+                address="",
+                browser="",
+                **dict.fromkeys(("authenticated_at", "created_at", "seen_at"), now),
+            )
+        )
+    old.cookies.set("__Host-session", "left")
     demand(world, "ours")
     assert urlsplit(old.get(authorize()).headers["location"]).path == "/sign-in"
     # It cannot change what is sensitive either, even if it is recent.
     answer = old.submit("/account/authenticator/remove", "/account")
     assert answer.headers["location"] == "/sign-in"
     assert world.account().totp is not None
+    form = {"current": PASSWORD, "password": "another long sentence"}
+    answer = old.submit("/account/password", "/account", **form)
+    assert answer.headers["location"] == "/sign-in"
+    assert owner.get("/account").status_code == 200
 
 
 def test_a_factor_that_goes_away_ends_what_needed_it(world: World) -> None:
@@ -168,3 +188,12 @@ def test_an_application_can_ask_for_a_factor(world: World) -> None:
     found = world.call("/introspect", API, token=tokens["access_token"]).json()
     assert found["acr"] == "mfa"
     assert found["auth_time"] == int(world.clock.moment)
+
+
+def test_a_new_factor_ends_the_sessions_of_a_password_alone(world: World) -> None:
+    """Whoever had the password before does not stay beside the owner."""
+    thief, owner = world.signed_in(), world.signed_in()
+    world.add_totp(owner)
+    assert owner.get("/account").status_code == 200
+    assert thief.get("/account").status_code == 303
+    assert thief.get(authorize()).headers["location"].startswith("/sign-in")

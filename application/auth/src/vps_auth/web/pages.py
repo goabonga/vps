@@ -567,6 +567,12 @@ def mine(ctx: Context, db: Session) -> tuple[SignIn, Account]:
     return found
 
 
+def check_factor(db: Session, found: tuple[SignIn, Account], request: str = "") -> None:
+    """A password alone does not change an account that has a second factor."""
+    if accounts.has_second_factor(db, found[1]) and MULTIPLE not in found[0].methods:
+        raise SignInFirst(request)
+
+
 def recent(ctx: Context, db: Session, request: str = "") -> tuple[SignIn, Account]:
     """For what is sensitive: a browser that was left open is not enough.
 
@@ -583,8 +589,7 @@ def recent(ctx: Context, db: Session, request: str = "") -> tuple[SignIn, Accoun
     found = ctx.signed_in(db)
     if found is None or not ctx.is_recent(found[0]):
         raise SignInFirst(request)
-    if accounts.has_second_factor(db, found[1]) and MULTIPLE not in found[0].methods:
-        raise SignInFirst(request)
+    check_factor(db, found, request)
     return found
 
 
@@ -669,7 +674,9 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
     form = ctx.form(content)
     service = ctx.service
     with service.sessions.begin() as db:
-        email = mine(ctx, db)[1].email
+        found = mine(ctx, db)
+        check_factor(db, found)
+        email = found[1].email
     chosen = form.get("password", "")
     if error := passwords.refusal(chosen, email):
         return show_account(ctx, error=error)
@@ -684,6 +691,7 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
         if accounts.still_right(db, checked) is None:
             raise SignInFirst
         sign_in, account = mine(ctx, db)
+        check_factor(db, (sign_in, account))
         accounts.set_password(service, db, account, known)
         end_all(service, db, account.id, but=sign_in.id)
         text = "Its password was changed, and the other sessions were ended."
@@ -776,7 +784,10 @@ def add_authenticator(ctx: Ctx, content: Body, later: BackgroundTasks) -> Respon
         service.record(db, "authenticator-added", account.id, address=ctx.address)
         # The code proves the factor for this session too.
         sign_in.methods = sorted({*sign_in.methods, "otp", MULTIPLE})
-        text = "An authenticator application was added to it."
+        text = (
+            "An authenticator application was added to it, and the sessions that a password "
+            "alone opened were ended."
+        )
         return factor_added(ctx, db, account, text, request, later)
 
 
@@ -788,7 +799,12 @@ def factor_added(
     request: str,
     later: BackgroundTasks,
 ) -> Response:
-    """With the first factor come the codes that replace it when it is lost."""
+    """With the first factor come the codes that replace it when it is lost.
+
+    The sessions that a password alone opened end: the factor is there to stop them.
+    """
+    db.flush()
+    end_all(ctx.service, db, account.id, without=MULTIPLE)
     warn(ctx, later, account.email, text)
     if count_codes(db, account):
         return redirect(after(request))
@@ -858,7 +874,10 @@ def add_passkey(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         credential, name = read_credential(form), form.get("name", "")
         if attempt and passkeys.create(service, db, account, attempt, credential, name):
             sign_in.methods = sorted({*sign_in.methods, "pop", "user", MULTIPLE})
-            text = "A passkey was added to it."
+            text = (
+                "A passkey was added to it, and the sessions that a password alone opened were "
+                "ended."
+            )
             return factor_added(ctx, db, account, text, request, later)
     return show_account(ctx, error="This passkey was not accepted.")
 

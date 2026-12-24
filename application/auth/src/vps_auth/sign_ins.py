@@ -136,12 +136,23 @@ def take_back(service: Service, db: Session, account: uuid.UUID, name: str) -> N
 
 
 def end_all(
-    service: Service, db: Session, account: uuid.UUID, but: uuid.UUID | None = None
+    service: Service,
+    db: Session,
+    account: uuid.UUID,
+    but: uuid.UUID | None = None,
+    without: str | None = None,
 ) -> int:
-    """Every session of an account, but the one that asks when it is given."""
+    """Every session of an account, but the one that asks when it is given.
+
+    Or only the ones that were opened without a method.
+    """
     query = select(SignIn).where(SignIn.account_id == account)
     query = query.order_by(SignIn.id).with_for_update()
-    ended = [sign_in for sign_in in db.scalars(query) if sign_in.id != but]
+    ended = [
+        sign_in
+        for sign_in in db.scalars(query)
+        if sign_in.id != but and without not in sign_in.methods
+    ]
     for sign_in in ended:
         end(service, db, sign_in)
     return len(ended)
