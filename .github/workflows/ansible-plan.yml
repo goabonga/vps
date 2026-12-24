@@ -23,6 +23,9 @@ on:
   # Started by the plans job of main.yml after a release, when multicz finds something to
   # deploy (scripts/pending-plans.sh), by the apply when it refuses a plan, or by hand.
   workflow_dispatch: {}
+  # Every week too: the host may have changed without any commit.
+  schedule:
+    - cron: "11 5 * * 1"
 
 concurrency:
   group: ansible-plan-${{ github.ref }}
