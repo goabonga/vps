@@ -14,12 +14,13 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["api", "bdd", "run", "ssr"]
+members = ["api", "auth", "bdd", "run", "ssr"]
 
 [dependency-groups]
 dev = [
     "celery-types>=0.26.0",
     "httpx>=0.29.0",
+    "hypothesis>=6.178.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
@@ -27,7 +28,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["api", "bdd", "run", "ssr"]
+testpaths = ["api", "auth", "bdd", "run", "ssr"]
 addopts = ["--import-mode=importlib"]
 # Each PostgreSQL of the tests leaves tens of megabytes in /tmp.
 tmp_path_retention_policy = "failed"

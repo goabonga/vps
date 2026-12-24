@@ -67,6 +67,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   documentation, and the workflow that proposes the updates of its images.
 - `api`: the HTTP API (`application/api/`, without its chart).
 - `chart-api`: the Helm chart of the api (`application/api/charts/`).
+- `auth`: the accounts of the applications, an OpenID provider (`application/auth/`, without its
+  chart).
 - `bdd`: the database of the application, its models and its migrations (`application/bdd/`,
   without its chart).
 - `chart-bdd`: the Helm chart that runs the migrations (`application/bdd/charts/`).

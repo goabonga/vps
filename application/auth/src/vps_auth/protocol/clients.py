@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""The applications, and how they prove who they are."""
+
+import base64
+import binascii
+import hashlib
+import hmac
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from urllib.parse import unquote_plus
+
+from vps_auth.protocol.errors import ProtocolError
+from vps_auth.protocol.redirects import check_registered
+
+IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+SHORTEST_SECRET = 32
+# openid asks for an ID token (OpenID Connect Core, 3.1.2.1). The others give claims.
+SCOPES = ("openid", "email", "roles")
+
+
+def digest(secret: str) -> str:
+    """What is kept of a random secret: with 256 random bits, a slow function adds nothing."""
+    return hashlib.sha256(secret.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+@dataclass(frozen=True)
+class Client:
+    """An application that runs on a server, and keeps its secret there."""
+
+    id: str
+    name: str
+    secret_digest: str = field(repr=False)
+    redirect_uris: frozenset[str]
+    post_logout_redirect_uris: frozenset[str] = frozenset()
+    backchannel_logout_uri: str = ""
+    # The services that accept its access tokens (RFC 9068, 2.2).
+    audiences: tuple[str, ...] = ()
+    scopes: frozenset[str] = frozenset(SCOPES)
+    # An application of ours: nobody is asked whether it may know who they are.
+    first_party: bool = False
+
+    def __post_init__(self) -> None:
+        if not IDENTIFIER.fullmatch(self.id):
+            raise ValueError(f"{self.id!r}: lowercase letters, digits and dashes")
+        if not self.redirect_uris:
+            raise ValueError(f"{self.id}: it needs an address to come back to")
+        for uri in (*self.redirect_uris, *self.post_logout_redirect_uris):
+            check_registered(uri)
+        if self.backchannel_logout_uri:
+            check_registered(self.backchannel_logout_uri)
+        if unknown := self.scopes - set(SCOPES):
+            raise ValueError(f"{self.id}: unknown scopes {sorted(unknown)}")
+
+
+def read_basic(header: str) -> tuple[str, str] | None:
+    """The identifier and the secret of an HTTP Basic header (RFC 6749, 2.3.1)."""
+    scheme, _, encoded = header.partition(" ")
+    if scheme.lower() != "basic":
+        return None
+    try:
+        decoded = base64.b64decode(encoded.strip(), validate=True).decode("utf-8")
+        name, found, secret = decoded.partition(":")
+        # Each of them was encoded as in a form.
+        pair = (
+            unquote_plus(name, errors="strict"),
+            unquote_plus(secret, errors="strict"),
+        )
+    except (binascii.Error, UnicodeDecodeError):
+        return None
+    return pair if found else None
+
+
+def authenticate(
+    clients: Mapping[str, Client], header: str | None, parameters: Mapping[str, str]
+) -> Client:
+    """The client that calls: every one has a secret, given in one way only.
+
+    RFC 6749, 2.3: two methods in one request are refused. The error never says whether the
+    client exists.
+    """
+    refused = ProtocolError("invalid_client", "the client is not known", 401)
+    if header is not None:
+        pair = read_basic(header)
+        if pair is None:
+            raise refused
+        if "client_secret" in parameters:
+            raise ProtocolError("invalid_request", "two ways to prove who calls")
+        if parameters.get("client_id", pair[0]) != pair[0]:
+            raise ProtocolError(
+                "invalid_request", "client_id is not the one that calls"
+            )
+        name, secret = pair
+    else:
+        name = parameters.get("client_id", "")
+        secret = parameters.get("client_secret", "")
+    client = clients.get(name)
+    expected = client.secret_digest if client else digest("")
+    # Always compared, an unknown client taking as long as a known one.
+    same = hmac.compare_digest(digest(secret), expected)
+    if client is None or not secret or not same:
+        raise refused
+    return client
