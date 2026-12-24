@@ -6,7 +6,8 @@ project (or uses an existing one), a user with the Object Storage operator
 role, its S3 credentials and policy, the versioned state bucket, and an optional
 OAuth2 service account with its IAM policies. `ci_access` adds one S3 credential
 per pipeline, limited to its prefixes of the bucket, and an OAuth2 service
-account when it has rights on the API. It is run by hand with
+account when it has rights on the API. `backup` adds the locked buckets of the
+backups, with a credential per writer that can only add copies. It is run by hand with
 `scripts/bootstrap.sh`, see [infra/README.md](../../README.md#bootstrapping-the-state-storage).
 
 <!-- BEGIN_TF_DOCS -->
@@ -28,13 +29,20 @@ account when it has rights on the API. It is run by hand with
 | Name | Type |
 | ---- | ---- |
 | [ovh_cloud_project.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project) | resource |
+| [ovh_cloud_project_user.backup](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user) | resource |
+| [ovh_cloud_project_user.backup_owner](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user) | resource |
 | [ovh_cloud_project_user.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user) | resource |
 | [ovh_cloud_project_user.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user) | resource |
+| [ovh_cloud_project_user_s3_credential.backup](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_credential) | resource |
 | [ovh_cloud_project_user_s3_credential.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_credential) | resource |
 | [ovh_cloud_project_user_s3_credential.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_credential) | resource |
+| [ovh_cloud_project_user_s3_policy.backup_restore](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
+| [ovh_cloud_project_user_s3_policy.backup_writer](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
 | [ovh_cloud_project_user_s3_policy.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
 | [ovh_cloud_project_user_s3_policy.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_project_user_s3_policy) | resource |
+| [ovh_cloud_storage_object_bucket.backup](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_storage_object_bucket) | resource |
 | [ovh_cloud_storage_object_bucket.this](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_storage_object_bucket) | resource |
+| [ovh_cloud_storage_object_bucket_lifecycle.backup](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_storage_object_bucket_lifecycle) | resource |
 | [ovh_cloud_storage_object_bucket_lifecycle.plans](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/cloud_storage_object_bucket_lifecycle) | resource |
 | [ovh_iam_policy.account](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/iam_policy) | resource |
 | [ovh_iam_policy.ci](https://registry.terraform.io/providers/ovh/ovh/latest/docs/resources/iam_policy) | resource |
@@ -51,6 +59,7 @@ account when it has rights on the API. It is run by hand with
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_backup"></a> [backup](#input\_backup) | Creates the buckets of the backups, `<bucket_prefix>-<name>` for each name of<br/>`retention_days`: how many days a copy is locked, then kept. Each of `writers` gets a<br/>credential that may only add copies under `<writer>/`, and "restore" one that may only<br/>read them. Null creates nothing. Object lock is armed when a bucket is created: a<br/>retention can change later, but the lock cannot go away. | <pre>object({<br/>    bucket_prefix  = string<br/>    region         = string<br/>    writers        = set(string)<br/>    retention_days = map(number)<br/>  })</pre> | `null` | no |
 | <a name="input_bucket_encryption"></a> [bucket\_encryption](#input\_bucket\_encryption) | Server-side encryption algorithm of the bucket (AES256 or PLAINTEXT). | `string` | `"AES256"` | no |
 | <a name="input_bucket_name"></a> [bucket\_name](#input\_bucket\_name) | Name of the Object Storage bucket holding the Terraform states. | `string` | n/a | yes |
 | <a name="input_bucket_region"></a> [bucket\_region](#input\_bucket\_region) | Region of the bucket (e.g. gra); upper-cased for the API. | `string` | n/a | yes |
@@ -69,6 +78,7 @@ account when it has rights on the API. It is run by hand with
 | Name | Description |
 | ---- | ----------- |
 | <a name="output_access_key_id"></a> [access\_key\_id](#output\_access\_key\_id) | S3 access key id (AWS\_ACCESS\_KEY\_ID). |
+| <a name="output_backup"></a> [backup](#output\_backup) | Where the backups go, and the credential of each writer and of "restore"; null when none. |
 | <a name="output_bucket_name"></a> [bucket\_name](#output\_bucket\_name) | Name of the state bucket. |
 | <a name="output_ci_credentials"></a> [ci\_credentials](#output\_ci\_credentials) | Secrets of each GitHub environment of ci\_access, by name (AWS\_*, and OVH\_CLIENT\_* when it has an OAuth2 service account). |
 | <a name="output_oauth2_client_id"></a> [oauth2\_client\_id](#output\_oauth2\_client\_id) | Client id of the OAuth2 service account (OVH\_CLIENT\_ID); null when none. |
