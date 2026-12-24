@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
-"""The migrations, on a real PostgreSQL."""
+"""The migrations, from the sources or in the image AUTH_IMAGE, on a real PostgreSQL."""
 
 import os
 import subprocess
@@ -16,8 +16,12 @@ DIRECTORY = Path(__file__).resolve().parents[2]
 
 
 def start(url: str, *arguments: str) -> subprocess.Popen[str]:
+    command = [sys.executable, "-m"]
+    if image := os.environ.get("AUTH_IMAGE"):
+        options = ("--rm", "--network=host", "--read-only", "--cap-drop=ALL")
+        command = ["docker", "run", *options, f"--env=DATABASE_URL={url}", image]
     return subprocess.Popen(
-        [sys.executable, "-m", "alembic", *arguments],
+        [*command, "alembic", *arguments],
         cwd=DIRECTORY,
         env={**os.environ, "DATABASE_URL": url},
         stdout=subprocess.PIPE,

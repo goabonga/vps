@@ -117,7 +117,7 @@ def running(
             *("--cap-drop=ALL", f"--user={os.getuid()}:{os.getgid()}"),
             f"--volume={tmp_path}:{tmp_path}:ro",
             *(f"--env={name}={value}" for name, value in variables.items()),
-            *("--entrypoint=python", image, "-m"),
+            image,
         ]
     environment = {**os.environ, **variables}
     process = subprocess.Popen([*command, "vps_auth.main"], env=environment)
