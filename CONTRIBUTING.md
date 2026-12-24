@@ -29,8 +29,9 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `project`: the project files themselves (`README.md`, `CONTRIBUTING.md`,
   `SECURITY.md`): creating them or changing how they are organized.
   Documenting a module carries the scope of that module.
-- `site`: the documentation site (`docs/` and `zensical.toml`). A change that only
-  documents one module may carry the scope of this module.
+- `site`: the documentation site (`docs/`, `zensical.toml` and
+  `scripts/docs-reference.py`). A change that only documents one module may carry the
+  scope of this module.
 - `collection`: what else the `goabonga.vps` collection ships
   (`playbooks/`, `galaxy.yml`, `meta/`, `plugins/`).
 - `release`: versioning and releases (`multicz.toml`, the release
@@ -182,6 +183,14 @@ uv run --only-group docs zensical build --strict
 
 Indent with 4 spaces what is inside of an item of a list, such as a block of code: with fewer, the
 list is cut in two, and the build does not say it.
+
+Some tables come from the sources (the variables of a role, the versions of a component,
+the header of a script). They are between two comments, `BEGIN` and `END`: do not write
+there by hand. After a change of the sources, write them again:
+
+```sh
+uv run --only-group docs scripts/docs-reference.py
+```
 
 ## Adding a role
 
