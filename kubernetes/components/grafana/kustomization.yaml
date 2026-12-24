@@ -20,6 +20,9 @@ configMapGenerator:
       - dashboards/platform/flux.json
       - dashboards/platform/network.json
       - dashboards/platform/node.json
+  - name: grafana-dashboards-data
+    files:
+      - dashboards/data/postgresql.json
   - name: grafana-dashboards-observability
     files:
       - dashboards/observability/collection.json

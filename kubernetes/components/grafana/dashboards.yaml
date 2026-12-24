@@ -11,6 +11,14 @@ providers:
     disableDeletion: true
     options:
       path: /etc/grafana/dashboards/platform
+  - name: data
+    folder: Data
+    folderUid: data
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /etc/grafana/dashboards/data
   - name: observability
     folder: Observability
     folderUid: observability
