@@ -26,7 +26,9 @@ certificates, Flux and the collection itself. **Nothing sends them**: someone mu
 
 ## What cannot be seen
 
-- The api, the page and the worker serve no measures of their own yet. Their logs and the use of their
-  containers are collected.
+- The api, the page and the worker serve no measures of their own yet. The gateway counts and times what the
+  first two answer. The worker only has its logs and the use of its container.
+- Redis, external-secrets and Grafana are not measured either, except the use of their containers.
+- The size of a volume is not known: they all share the disk of the server, whose room is measured.
 - step-ca is not measured. cert-manager tells which certificate is not ready.
 - When the server is down, the monitoring is down with it: it runs on the same machine.

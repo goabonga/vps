@@ -29,6 +29,8 @@ The database of the application, one instance.
 - Renewed certificates are read without a restart.
 - [vps-bdd](vps-bdd.md) changes its tables, and [vps-api](vps-api.md) reads and writes in it. The worker
   may, but does not use it yet.
+- It serves its measures in clear on the port 9187 of its pod: they only hold counts, and the network only
+  lets [alloy](alloy.md) in.
 - **There is no backup**, and deleting the object `Cluster` by hand deletes the data.
 
 Not in mutual TLS: the API server calls the webhook of the operator, which has a certificate but

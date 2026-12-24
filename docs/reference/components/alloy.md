@@ -25,6 +25,7 @@ It runs without root nor any privilege. What it can read:
 | the logs of every pod | the API of Kubernetes | their files can only be read by root |
 | the list of the pods and of the services | the API of Kubernetes | to find what to collect |
 | the measures of the kubelet and of the containers | the kubelet, port 10250 | memory, processor and network of each container |
+| the measures of PostgreSQL and of the DNS | the port of their pod | whether they answer, and how fast |
 | the processor, the memory and the disk of the server | `/proc` and `/sys` of its own container | they show the whole server |
 
 > **Alloy reads the logs of every pod**: a service must never write a secret in its logs.
@@ -38,5 +39,6 @@ It runs without root nor any privilege. What it can read:
   makes it empty, and the logs of the system arrive once the server has restarted.
 
 Not in mutual TLS: the API of Kubernetes and the kubelet, to which Alloy shows a token; Flux,
-Cilium and the programs of cert-manager, which serve their measures in clear and cannot ask for a
-certificate; its own port 12345, for the probes, which no network policy opens.
+Cilium, PostgreSQL, the DNS of the cluster and the programs of cert-manager, which serve their
+measures in clear and cannot ask for a certificate; its own port 12345, for the probes, which no
+network policy opens.
