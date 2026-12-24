@@ -41,6 +41,8 @@ class Client:
     roles: frozenset[str] = frozenset()
     # An application of ours: nobody is asked whether it may know who they are.
     first_party: bool = False
+    # Nobody uses it without a second factor.
+    second_factor: bool = False
 
     def __post_init__(self) -> None:
         if not IDENTIFIER.fullmatch(self.id):

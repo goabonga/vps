@@ -10,6 +10,7 @@ from vps_auth.protocol.clients import Client
 from vps_auth.protocol.errors import ProtocolError, Untrusted
 from vps_auth.protocol.pkce import check_challenge
 from vps_auth.protocol.redirects import is_registered
+from vps_auth.protocol.tokens import CLASSES, MULTIPLE
 
 PROMPTS = {"none", "login", "consent", "select_account"}
 # RFC 6749, appendix A.4 and A.5: printable ASCII.
@@ -29,6 +30,13 @@ class AuthorizationRequest:
     max_age: int | None = None
     login_hint: str | None = None
     id_token_hint: str | None = None
+    acr_values: str | None = None
+
+    @property
+    def wants_factor(self) -> bool:
+        """The first class that is known is the one that the application prefers (3.1.2.1)."""
+        asked = [name for name in (self.acr_values or "").split() if name in CLASSES]
+        return asked[:1] == [MULTIPLE]
 
 
 class Returned(ProtocolError):
@@ -110,7 +118,7 @@ def check_trusted(
         raise ProtocolError("unsupported_response_type", "response_type must be code")
     if parameters.get("response_mode", "query") != "query":
         raise ProtocolError("invalid_request", "response_mode must be query")
-    for name in ("state", "nonce", "login_hint"):
+    for name in ("state", "nonce", "login_hint", "acr_values"):
         value = parameters.get(name, "")
         if not PRINTABLE.fullmatch(value) or len(value) > LONGEST:
             raise ProtocolError("invalid_request", f"{name} is malformed")
@@ -130,6 +138,7 @@ def check_trusted(
         max_age=read_max_age(parameters.get("max_age")),
         login_hint=parameters.get("login_hint"),
         id_token_hint=parameters.get("id_token_hint"),
+        acr_values=parameters.get("acr_values"),
     )
 
 

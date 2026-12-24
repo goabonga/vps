@@ -68,7 +68,7 @@ button, .button {
   text-decoration: none;
   cursor: pointer;
 }
-button.second, .small { background: transparent; color: var(--main); }
+button.second, .button.second, .small { background: transparent; color: var(--main); }
 button.danger { border-color: var(--bad); background: transparent; color: var(--bad); }
 .small { width: auto; }
 .wide > form button, .wide section > form button { width: auto; }

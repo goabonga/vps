@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from vps_auth import factors
 from vps_auth.groups import roles_of
 from vps_auth.models import Account, Code, Grant, RefreshToken, SignIn
 from vps_auth.protocol.authorization import AuthorizationRequest
@@ -23,6 +24,7 @@ from vps_auth.protocol.tokens import (
     ACCESS_LASTS,
     InvalidToken,
     Issuer,
+    class_of,
 )
 from vps_auth.service import Service, new_secret
 from vps_auth.sign_ins import alive, lock_grant, prepare_notice
@@ -162,6 +164,8 @@ def tokens(
     if sign_in is None:
         raise invalid_grant()
     account = db.get_one(Account, sign_in.account_id)
+    if not factors.enough(service, db, account, client, sign_in.methods):
+        raise invalid_grant()
     scopes = grant.scopes if scopes is None else scopes
     # A client may have lost a scope since.
     scopes = sorted(set(scopes) & client.scopes)
@@ -227,6 +231,7 @@ class Access:
 
     claims: dict[str, Any]
     account: Account
+    sign_in: SignIn
 
 
 def read_access(
@@ -242,9 +247,13 @@ def read_access(
     if grant is None:
         return None
     sign_in = alive(db, db.get(SignIn, grant.sign_in_id), now)
-    if sign_in is None:
+    client = service.settings.clients.get(grant.client_id)
+    if sign_in is None or client is None:
         return None
-    return Access(claims, db.get_one(Account, sign_in.account_id))
+    account = db.get_one(Account, sign_in.account_id)
+    if not factors.enough(service, db, account, client, sign_in.methods):
+        return None
+    return Access(claims, account, sign_in)
 
 
 def introspect(
@@ -262,4 +271,7 @@ def introspect(
         # The ones of now, and of the caller: a role that was taken away stops at the next
         # request, and nobody learns the roles of somebody in another application.
         claims["roles"] = roles_of(service, db, access.account.id, caller.id)
+    # RFC 9470, 6.2: for an API that wants a second factor, or a recent sign-in.
+    claims["acr"] = class_of(access.sign_in.methods)
+    claims["auth_time"] = int(access.sign_in.authenticated_at.timestamp())
     return {"active": True, "token_type": "Bearer", **claims}

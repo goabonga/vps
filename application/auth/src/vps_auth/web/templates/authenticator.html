@@ -10,7 +10,7 @@
 <li>Type the 6 digits that the application shows.</li>
 </ol>
 <form method="post" action="/account/authenticator">
-{{ form.hidden(csrf) }}
+{{ form.hidden(csrf, request) }}
 {{ form.field("code", "Code", autocomplete="one-time-code") }}
 <button>Add</button>
 </form>

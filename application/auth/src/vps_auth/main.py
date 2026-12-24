@@ -92,8 +92,8 @@ def create(service: Service, keyring: Keyring, internal: bool = False) -> FastAP
         return explain(request, 503, "The service does not answer now. Try again soon.")
 
     @app.exception_handler(pages.SignInFirst)
-    def sign_in_first(_: Request, __: pages.SignInFirst) -> Response:
-        return redirect("/sign-in")
+    def sign_in_first(_: Request, error: pages.SignInFirst) -> Response:
+        return redirect(error.path)
 
     if internal:
         app.include_router(protocol.internal)

@@ -137,9 +137,7 @@ class World:
 
     def add_totp(self, browser: Browser) -> bytes:
         shown = browser.get("/account/authenticator")
-        found = re.search(r'class="key">([A-Z2-7]+)<', shown.text)
-        assert found, shown.text
-        secret = base64.b32decode(found[1])
+        secret = self.read_secret(shown.text)
         csrf = re.search(r'name="csrf" value="(\w+)"', shown.text)
         assert csrf
         answer = browser.send_form(
@@ -148,6 +146,12 @@ class World:
         assert "recovery codes" in answer.text, answer.text
         self.codes = re.findall(r"<code>([\w-]+)</code>", answer.text)
         return secret
+
+    @staticmethod
+    def read_secret(page: str) -> bytes:
+        found = re.search(r'class="key">([A-Z2-7]+)<', page)
+        assert found, page
+        return base64.b32decode(found[1])
 
     def code(self, secret: bytes) -> str:
         return totp.code(secret, int(self.clock.moment) // 30)

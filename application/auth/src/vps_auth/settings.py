@@ -17,6 +17,7 @@ DEFAULT_ISSUER = "http://localhost:8000"
 CLIENT_SETTINGS = {
     *("id", "name", "redirect_uris", "post_logout_redirect_uris"),
     *("backchannel_logout_uri", "audiences", "scopes", "roles", "first_party"),
+    "second_factor",
 }
 
 
@@ -26,6 +27,13 @@ def read_object(name: str, content: object, known: set[str]) -> dict[str, Any]:
     if unknown := sorted(set(content) - known):
         raise ValueError(f"{name}: unknown settings {', '.join(unknown)}")
     return content
+
+
+def read_choice(name: str, values: dict[str, Any], key: str) -> bool:
+    chosen = values.get(key, False)
+    if not isinstance(chosen, bool):
+        raise ValueError(f"{name}: {key} is true or false")
+    return chosen
 
 
 def read_client(content: object, secrets: Path | None) -> Client:
@@ -42,9 +50,6 @@ def read_client(content: object, secrets: Path | None) -> Client:
         if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
             raise ValueError(f"{name}: {key} is a list of texts")
         lists[key] = items
-    first_party = values.get("first_party", False)
-    if not isinstance(first_party, bool):
-        raise ValueError(f"{name}: first_party is true or false")
     # The name is checked before it becomes the one of a file.
     client = Client(
         id=name,
@@ -55,7 +60,8 @@ def read_client(content: object, secrets: Path | None) -> Client:
         backchannel_logout_uri=str(values.get("backchannel_logout_uri", "")),
         audiences=tuple(lists["audiences"]),
         roles=frozenset(lists["roles"]),
-        first_party=first_party,
+        first_party=read_choice(name, values, "first_party"),
+        second_factor=read_choice(name, values, "second_factor"),
         **({"scopes": frozenset(lists["scopes"])} if lists["scopes"] else {}),
     )
     secret = read_file(secrets / name) if secrets else ""
@@ -77,6 +83,8 @@ class Settings:
     issuer: str = DEFAULT_ISSUER
     product_name: str = "Accounts"
     sign_up: bool = False
+    # For everybody. The administrators need one in any case.
+    second_factor: bool = False
     clients: Mapping[str, Client] = field(default_factory=dict)
     mail: MailServer | None = None
     # The header where the proxy in front adds the address of who calls, at its end.
@@ -99,11 +107,10 @@ class Settings:
         if path := environment.get("AUTH_SETTINGS"):
             content = json.loads(Path(path).read_text())
         values = read_object(
-            "settings", content, {"product_name", "sign_up", "clients"}
+            "settings",
+            content,
+            {"product_name", "sign_up", "second_factor", "clients"},
         )
-        sign_up = values.get("sign_up", False)
-        if not isinstance(sign_up, bool):
-            raise ValueError("settings: sign_up is true or false")
         listed = values.get("clients", [])
         if not isinstance(listed, list):
             raise ValueError("settings: clients is a list")
@@ -120,7 +127,8 @@ class Settings:
             vault=Vault.read(Path(keys).read_text()),
             issuer=issuer,
             product_name=str(values.get("product_name") or cls.product_name),
-            sign_up=sign_up,
+            sign_up=read_choice("settings", values, "sign_up"),
+            second_factor=read_choice("settings", values, "second_factor"),
             clients={client.id: client for client in clients},
             mail=MailServer.read(mail) if mail else None,
             address_header=environment.get("AUTH_ADDRESS_HEADER", ""),

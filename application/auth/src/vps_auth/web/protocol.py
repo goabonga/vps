@@ -10,6 +10,7 @@ from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from vps_auth import accounts, factors
 from vps_auth.grants import (
     Refused,
     give_code,
@@ -115,6 +116,16 @@ def authorize(ctx: Ctx) -> Response:
                 return refuse(ctx, asked, "login_required", "the user is not signed in")
             return redirect(f"/sign-in?{urlencode({'request': again(asked)})}")
         sign_in, account = found
+        methods = sign_in.methods
+        if not factors.enough(service, db, account, asked.client, methods) or (
+            asked.wants_factor and not factors.proved(db, account, methods)
+        ):
+            if "none" in asked.prompts:
+                return refuse(ctx, asked, "interaction_required", "a second factor")
+            # With a factor, a new sign-in asks for it. Without one, it is added first.
+            has_one = accounts.has_second_factor(db, account)
+            path = "/sign-in" if has_one else "/factor"
+            return redirect(f"{path}?{urlencode({'request': again(asked)})}")
         given = db.get(Consent, (account.id, asked.client.id))
         if needs_consent(asked, frozenset(given.scopes if given else ())):
             if "none" in asked.prompts:
@@ -150,6 +161,7 @@ def again(asked: AuthorizationRequest) -> str:
         "state": asked.state,
         "nonce": asked.nonce,
         "login_hint": asked.login_hint,
+        "acr_values": asked.acr_values,
         "prompt": "consent" if "consent" in asked.prompts else None,
     }
     return urlencode({name: value for name, value in values.items() if value})

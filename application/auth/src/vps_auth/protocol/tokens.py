@@ -82,6 +82,16 @@ def jwks(keys: Collection[RSAPublicKey]) -> dict[str, list[dict[str, str]]]:
     }
 
 
+# RFC 8176: the person proved who they are in more than one way.
+MULTIPLE = "mfa"
+# What "acr" can say, and what an application can ask by acr_values.
+CLASSES = (MULTIPLE, "pwd")
+
+
+def class_of(methods: Collection[str]) -> str:
+    return MULTIPLE if MULTIPLE in methods else "pwd"
+
+
 class Issuer:
     """Signs with one key, and accepts the signatures of the ones that are published."""
 
@@ -184,6 +194,7 @@ class Issuer:
             "sid": session,
             "auth_time": authenticated_at,
             "amr": sorted(methods),
+            "acr": class_of(methods),
             "iat": now,
             "exp": now + IDENTITY_LASTS,
         }

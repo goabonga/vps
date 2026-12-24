@@ -3,7 +3,7 @@
 """What the provider says of itself (OpenID Connect Discovery, 3 and RFC 8414, 2)."""
 
 from vps_auth.protocol.clients import SCOPES
-from vps_auth.protocol.tokens import ALGORITHM
+from vps_auth.protocol.tokens import ALGORITHM, CLASSES
 
 
 def document(issuer: str) -> dict[str, object]:
@@ -27,8 +27,20 @@ def document(issuer: str) -> dict[str, object]:
         "revocation_endpoint_auth_methods_supported": methods,
         "code_challenge_methods_supported": ["S256"],
         "prompt_values_supported": ["none", "login", "consent", "select_account"],
+        "acr_values_supported": list(CLASSES),
         "claims_supported": [
-            *("iss", "sub", "aud", "exp", "iat", "auth_time", "nonce", "sid", "amr"),
+            *(
+                "iss",
+                "sub",
+                "aud",
+                "exp",
+                "iat",
+                "auth_time",
+                "nonce",
+                "sid",
+                "amr",
+                "acr",
+            ),
             *("email", "email_verified", "roles"),
         ],
         "claims_parameter_supported": False,

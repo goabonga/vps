@@ -15,7 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, passkeys, passwords, totp
+from vps_auth import accounts, factors, passkeys, passwords, totp
 from vps_auth.groups import groups_of
 from vps_auth.models import (
     Account,
@@ -27,6 +27,7 @@ from vps_auth.models import (
 )
 from vps_auth.protocol.authorization import AuthorizationRequest
 from vps_auth.protocol.clients import digest
+from vps_auth.protocol.tokens import MULTIPLE
 from vps_auth.service import LINK_ADDRESS, MAIL_ADDRESS, MAIL_TO, PASSKEY_ADDRESS
 from vps_auth.sign_ins import end, end_all, start, take_back
 from vps_auth.web.context import (
@@ -128,7 +129,11 @@ def enter(
         ctx.browser,
         ctx.cookie(SESSION),
     )
-    response = redirect(after(request))
+    needed = factors.by_account(ctx.service, account)
+    if needed and not accounts.has_second_factor(db, account):
+        response = redirect(carry("/factor", request))
+    else:
+        response = redirect(after(request))
     set_cookie(response, SESSION, token, SESSION_LASTS)
     drop_cookie(response, ATTEMPT)
     ctx.remember_browser(response, account.email)
@@ -465,6 +470,10 @@ def keep_consent(
 class SignInFirst(Exception):
     """The person must sign in, or sign in again, before this."""
 
+    def __init__(self, request: str = "") -> None:
+        super().__init__()
+        self.path = carry("/sign-in", request)
+
 
 def mine(ctx: Context, db: Session) -> tuple[SignIn, Account]:
     found = ctx.signed_in(db)
@@ -473,8 +482,10 @@ def mine(ctx: Context, db: Session) -> tuple[SignIn, Account]:
     return found
 
 
-def recent(ctx: Context, db: Session) -> tuple[SignIn, Account]:
+def recent(ctx: Context, db: Session, request: str = "") -> tuple[SignIn, Account]:
     """For what is sensitive: a browser that was left open is not enough.
+
+    Nor a password alone, when the account has a second factor.
 
     The account is locked first, then the session is read: a change that ends the sessions is
     either finished, and this one is over, or it waits for us.
@@ -484,9 +495,11 @@ def recent(ctx: Context, db: Session) -> tuple[SignIn, Account]:
     )
     if (account := db.scalar(owner)) is not None:
         accounts.lock_account(db, account)
-    found = mine(ctx, db)
-    if not ctx.is_recent(found[0]):
-        raise SignInFirst
+    found = ctx.signed_in(db)
+    if found is None or not ctx.is_recent(found[0]):
+        raise SignInFirst(request)
+    if accounts.has_second_factor(db, found[1]) and MULTIPLE not in found[0].methods:
+        raise SignInFirst(request)
     return found
 
 
@@ -611,24 +624,36 @@ def change_email(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     return show_account(ctx, message="Open the link that was sent to this address.")
 
 
+@router.get("/factor")
+def factor_page(ctx: Ctx) -> Response:
+    """Where somebody goes who needs a second factor and has none."""
+    request, asked = read_request(ctx, query_of(ctx))
+    with ctx.service.sessions.begin() as db:
+        _, account = recent(ctx, db, request)
+        if accounts.has_second_factor(db, account):
+            return redirect(after(request))
+        return page(ctx, "factor.html", request=request)
+
+
 @router.get("/account/authenticator")
 def authenticator_page(ctx: Ctx) -> Response:
     """A new secret, that is only kept once a code proves that the phone has it."""
     service = ctx.service
+    request, _ = read_request(ctx, query_of(ctx))
     with service.sessions.begin() as db:
-        _, account = recent(ctx, db)
+        _, account = recent(ctx, db, request)
         secret = totp.new_secret()
         sealed = service.settings.vault.seal(secret, f"totp {account.id}")
         token = accounts.begin_attempt(
             service, db, accounts.ADD_TOTP, account.id, sealed
         )
-        response = show_authenticator(ctx, account, secret)
+        response = show_authenticator(ctx, account, secret, request)
     set_cookie(response, ATTEMPT, token)
     return response
 
 
 def show_authenticator(
-    ctx: Context, account: Account, secret: bytes, error: str = ""
+    ctx: Context, account: Account, secret: bytes, request: str, error: str = ""
 ) -> Response:
     address = totp.address(secret, ctx.service.settings.product_name, account.email)
     code = segno.make(address, error="m")
@@ -636,6 +661,7 @@ def show_authenticator(
         ctx,
         "authenticator.html",
         400 if error else 200,
+        request=request,
         image=code.svg_data_uri(scale=5, border=4, light="#ffffff"),
         secret=totp.readable(secret),
         error=error,
@@ -645,34 +671,42 @@ def show_authenticator(
 @router.post("/account/authenticator")
 def add_authenticator(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     form = ctx.form(content)
+    request, _ = read_request(ctx, form.get("request", ""))
     service, cookie = ctx.service, ctx.cookie(ATTEMPT)
     with service.sessions.begin() as db:
-        _, account = recent(ctx, db)
+        sign_in, account = recent(ctx, db, request)
         attempt = accounts.find_attempt(service, db, cookie, accounts.ADD_TOTP)
         sealed = attempt.challenge if attempt else None
         if attempt is None or sealed is None or attempt.account_id != account.id:
-            return redirect("/account/authenticator")
+            return redirect(carry("/account/authenticator", request))
         secret = service.settings.vault.open(sealed, f"totp {account.id}")
         step = totp.matching_step(secret, form.get("code", ""), service.clock())
         if step is None:
-            return show_authenticator(ctx, account, secret, WRONG_CODE)
+            return show_authenticator(ctx, account, secret, request, WRONG_CODE)
         account.totp, account.totp_step = sealed, step
         account.totp_added_at = service.now()
         db.delete(attempt)
         service.record(db, "authenticator-added", account.id, address=ctx.address)
+        # The code proves the factor for this session too.
+        sign_in.methods = sorted({*sign_in.methods, "otp", MULTIPLE})
         text = "An authenticator application was added to it."
-        return factor_added(ctx, db, account, text, later)
+        return factor_added(ctx, db, account, text, request, later)
 
 
 def factor_added(
-    ctx: Context, db: Session, account: Account, text: str, later: BackgroundTasks
+    ctx: Context,
+    db: Session,
+    account: Account,
+    text: str,
+    request: str,
+    later: BackgroundTasks,
 ) -> Response:
     """With the first factor come the codes that replace it when it is lost."""
     warn(ctx, later, account.email, text)
     if count_codes(db, account):
-        return redirect("/account")
+        return redirect(after(request))
     codes = accounts.new_recovery_codes(ctx.service, db, account)
-    return page(ctx, "recovery-codes.html", codes=codes)
+    return page(ctx, "recovery-codes.html", codes=codes, then=after(request))
 
 
 @router.post("/account/authenticator/remove")
@@ -681,9 +715,24 @@ def remove_authenticator(ctx: Ctx, content: Body, later: BackgroundTasks) -> Res
     with ctx.service.sessions.begin() as db:
         _, account = recent(ctx, db)
         account.totp = account.totp_added_at = None
+        if refusal := still_needed(ctx, db, account):
+            return refusal
         ctx.service.record(db, "authenticator-removed", account.id, address=ctx.address)
         factor_removed(ctx, db, account, "Its authenticator was removed.", later)
     return redirect("/account")
+
+
+def still_needed(ctx: Context, db: Session, account: Account) -> Response | None:
+    """Nothing changes when that was the last factor and somebody needs one."""
+    db.flush()
+    if accounts.has_second_factor(db, account):
+        return None
+    name = factors.kept_by(ctx.service, db, account)
+    if name is None:
+        return None
+    db.rollback()
+    text = f"{name} needs a second factor: add another one before you remove this one."
+    return page(ctx, "error.html", 400, message=text)
 
 
 def factor_removed(
@@ -708,20 +757,22 @@ def recovery_codes(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         warn(
             ctx, later, account.email, "It has new recovery codes: the others stopped."
         )
-        return page(ctx, "recovery-codes.html", codes=codes)
+        return page(ctx, "recovery-codes.html", codes=codes, then="/account")
 
 
 @router.post("/account/passkeys")
 def add_passkey(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     form = ctx.form(content)
+    request, _ = read_request(ctx, form.get("request", ""))
     service, cookie = ctx.service, ctx.cookie(ATTEMPT)
     with service.sessions.begin() as db:
-        _, account = recent(ctx, db)
+        sign_in, account = recent(ctx, db, request)
         attempt = accounts.take_attempt(service, db, cookie, accounts.ADD_PASSKEY)
         credential, name = read_credential(form), form.get("name", "")
         if attempt and passkeys.create(service, db, account, attempt, credential, name):
+            sign_in.methods = sorted({*sign_in.methods, "pop", "user", MULTIPLE})
             text = "A passkey was added to it."
-            return factor_added(ctx, db, account, text, later)
+            return factor_added(ctx, db, account, text, request, later)
     return show_account(ctx, error="This passkey was not accepted.")
 
 
@@ -733,6 +784,8 @@ def remove_passkey(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         passkey = db.get(Passkey, read_id(form.get("passkey")))
         if passkey and passkey.account_id == account.id:
             db.delete(passkey)
+            if refusal := still_needed(ctx, db, account):
+                return refusal
             ctx.service.record(db, "passkey-removed", account.id, address=ctx.address)
             factor_removed(ctx, db, account, "A passkey was removed.", later)
     return redirect("/account")

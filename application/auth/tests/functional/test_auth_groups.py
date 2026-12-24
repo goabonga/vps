@@ -84,8 +84,10 @@ def test_a_role_that_is_not_declared_any_more_gives_nothing(world: World) -> Non
 
 def test_the_administrator_has_no_role_in_the_applications(world: World) -> None:
     world.open_account("boss@mail.test", PASSWORD, "--administrator")
-    token = world.tokens(world.signed_in("boss@mail.test"))["access_token"]
-    assert roles(world, token) == []
+    browser = world.browser()
+    browser.submit("/sign-in", email="boss@mail.test", password=PASSWORD)
+    world.add_totp(browser)
+    assert roles(world, world.tokens(browser)["access_token"]) == []
 
 
 def test_the_commands_of_the_groups(world: World) -> None:
