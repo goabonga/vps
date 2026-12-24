@@ -316,6 +316,30 @@ def test_a_site_that_nobody_opens_expires(
         assert session.scalars(select(Site.name)).all() == ["Next"]
 
 
+def test_the_example_shows_each_thing_that_the_product_does(api: TestClient) -> None:
+    response = api.post("/api/reprise/example")
+    assert response.status_code == 201
+    visitor = Agency(api, response.json()["secret"])
+
+    site = visitor.done("GET", "/site")
+
+    assert site["example"] and len(site["reports"]) == 4
+    assert site["reports"][0]["occurrences"] == 111
+    states = {one["state"] for one in site["faults"]}
+    assert states == {"open", "claimed", "doubt", "fixed", "dismissed"}
+    by_name = {(one["rule"], one["component"]): one for one in site["faults"]}
+    # Its markup was written again between the first report and the second one.
+    social = by_name["axe:link-name", "a.footer-social"]
+    assert social["thread"] == "xxxx" and social["contradicted"]
+    search = by_name["axe:button-name", "button.search-go"]
+    assert (search["thread"], search["returns"], search["state"]) == (
+        "x~xo",
+        1,
+        "fixed",
+    )
+    assert by_name["axe:color-contrast", "s.card-was"]["maybe"]["number"]
+
+
 @pytest.mark.parametrize(
     "authorization",
     ["", "Bearer", "Bearer x", "Basic a", "Bearer reprise_owner_" + "a" * 43, "é" * 9],

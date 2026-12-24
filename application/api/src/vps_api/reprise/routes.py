@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from vps_api.database import DatabaseSession
 from vps_api.reprise import access, store
 from vps_api.reprise.documents import MAX_BYTES, DocumentError, page_path, read
+from vps_api.reprise.example import fill
 from vps_api.reprise.limits import Limiter, Rate, body_of, problem
 from vps_api.reprise.store import Book, Followed
 from vps_api.reprise.traits import Traits
@@ -33,6 +34,7 @@ UPLOAD_SECONDS = 60
 UPLOADS_AT_ONCE = 4
 
 NEW_SITES = Rate(30, 3600)
+EXAMPLES = Rate(60, 3600)
 BAD_SECRETS = Rate(60, 600)
 REPORTS = Rate(60, 3600)
 WRITES = Rate(600, 3600)
@@ -245,6 +247,18 @@ def new_site(
     """Starts to follow a site. The secret is only given here."""
     limiter.hit("new site", client_of(request), NEW_SITES)
     _, secret = store.open_site(session, body.name, now(), example=False)
+    session.commit()
+    return {"secret": secret}
+
+
+@router.post("/example", status_code=201)
+def new_example(
+    request: Request, session: DatabaseSession, limiter: Limits
+) -> dict[str, str]:
+    """An invented shop, with its four reports. It lives for a week."""
+    limiter.hit("example", client_of(request), EXAMPLES)
+    site, secret = store.open_site(session, "Example Stationery", now(), example=True)
+    fill(session, site, now())
     session.commit()
     return {"secret": secret}
 
