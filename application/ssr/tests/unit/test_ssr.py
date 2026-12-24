@@ -60,6 +60,20 @@ def test_the_page_may_only_call_its_origin_and_the_api(web_dist: Path) -> None:
     assert policy.endswith("connect-src 'self' http://api.test")
 
 
+def test_only_the_embedded_page_shows_in_the_frame_of_another_site(
+    web_dist: Path,
+) -> None:
+    client = TestClient(create_app(Settings(web_dist, api_url="http://api.test")))
+    page, embedded = client.get("/"), client.get("/embed")
+
+    policies = [r.headers["content-security-policy"] for r in (page, embedded)]
+    assert "frame-ancestors 'none';" in policies[0]
+    assert "frame-ancestors *;" in policies[1]
+    # Nothing else differs.
+    assert policies[1].replace("*", "'none'") == policies[0]
+    assert embedded.text == page.text
+
+
 def test_the_configuration_cannot_close_its_script(web_dist: Path) -> None:
     client = TestClient(create_app(Settings(web_dist, api_url="</script><b>")))
 

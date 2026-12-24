@@ -70,9 +70,8 @@ def create_app(settings: Settings) -> FastAPI:
         """Liveness and readiness probe."""
         return {"status": "ok"}
 
-    @app.get("/", response_class=HTMLResponse)
-    def page(request: Request) -> Response:
-        """The page of the web app, with its configuration."""
+    def render(request: Request, ancestors: str) -> Response:
+        """The page of the web app, with its configuration, for the sites that may show it."""
         entry = entry_of(settings.web_dist)
         context = {
             "title": "Carafe",
@@ -83,12 +82,23 @@ def create_app(settings: Settings) -> FastAPI:
         # The page only loads its own files, and only calls its origin and the api.
         policy = (
             "default-src 'self'; base-uri 'none'; form-action 'none'; "
-            f"frame-ancestors 'none'; connect-src 'self' {settings.api_url}"
+            f"frame-ancestors {ancestors}; connect-src 'self' {settings.api_url}"
         )
         headers = {"Content-Security-Policy": policy.strip()}
         return templates.TemplateResponse(
             request, "index.html", context, headers=headers
         )
+
+    @app.get("/", response_class=HTMLResponse)
+    def page(request: Request) -> Response:
+        """The whole site, that no other one can show in a frame."""
+        return render(request, "'none'")
+
+    @app.get("/embed", response_class=HTMLResponse)
+    def embed(request: Request) -> Response:
+        """One sheet for the frame of any site: it only reads, without anything to click by
+        surprise."""
+        return render(request, "*")
 
     return app
 
