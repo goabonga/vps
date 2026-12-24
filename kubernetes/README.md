@@ -523,7 +523,7 @@ the digest is what gets installed, and a test checks that it is the one of the t
 ## Adding an environment to the pipeline
 
 1. Create `environments/<env>/`, with every component it runs.
-2. In `multicz.toml`, add its `kubernetes-<env>` component and exclude its changelog from
+2. In `multicz.component.toml`, add its `kubernetes-<env>` component and exclude its changelog from
    the `kubernetes` one.
 3. Add `kubernetes-<env>-apply.json` to `.github/environments/`: the pipeline deploys the
    environments that have this file. Run `scripts/apply-environments.sh`, then add its

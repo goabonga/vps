@@ -268,7 +268,7 @@ Flux deploys `kubernetes/`, Ansible does not. The cluster of the VPS follows the
 `kubernetes/production`, which only holds deployed releases (the development VM follows
 `main`):
 
-1. once **release** succeeded on `main`, the **kubernetes-plan** workflow compares the last
+1. once `main` was tested and released, the **kubernetes-plan** workflow compares the last
    `kubernetes-v*` tag with `kubernetes/<env>`: the objects that Flux applies in this
    environment (`scripts/kubernetes-render.py`), not the files. When they differ, it opens
    a tracking issue and a pull request into `kubernetes/<env>`, with the diff. A release
