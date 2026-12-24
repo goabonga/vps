@@ -12,6 +12,7 @@ members = [
     "vps-api",
     "vps-application",
     "vps-bdd",
+    "vps-escales",
     "vps-run",
     "vps-ssr",
 ]
@@ -1263,6 +1264,17 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.11" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
 ]
+
+[[package]]
+name = "vps-escales"
+version = "0.0.0"
+source = { editable = "escales" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.13.0" }]
 
 [[package]]
 name = "vps-run"

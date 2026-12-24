@@ -69,6 +69,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `bdd`: the database of the application, its models and its migrations (`application/bdd/`,
   without its chart).
 - `chart-bdd`: the Helm chart that runs the migrations (`application/bdd/charts/`).
+- `escales`: the upgrade routes of self-hosted applications, their rules and their engine
+  (`application/escales/`), which the api and the worker share.
 - `web`: the web app (`application/web/`), which the image of the ssr embeds.
 - `ssr`: the server that renders the page of the web app (`application/ssr/`, without its
   chart).
