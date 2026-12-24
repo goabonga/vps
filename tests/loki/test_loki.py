@@ -71,20 +71,31 @@ def certificate(name):
 
 
 @pytest.fixture(scope="module")
-def repository(cluster, run_components, internal_authority):
+def kept():
+    """When a line was sent before an upgrade."""
+    return time.time_ns() - 60 * 10**9
+
+
+@pytest.fixture(scope="module")
+def repository(cluster, run_components, internal_authority, kept):
     host = cluster.host
     host.check_output(f"mkdir -m 700 {CERTIFICATES}")
+
+    def prepare():
+        """The clients, and a line sent before an upgrade."""
+        root = (internal_authority.directory / "root" / "root.crt").read_text()
+        host.check_output(f"cat > {CERTIFICATES}/ca.crt <<'PEM'\n{root}\nPEM")
+        for name in ("alloy", "grafana", "prometheus"):
+            host.check_output(f"echo '{json.dumps(certificate(name))}' | {KUBECTL} apply -f -")
+        for name in ("alloy", "grafana", "prometheus"):
+            host.check_output(f"{KUBECTL} wait certificate/{name} --for=condition=Ready --timeout=60s")
+            for kind in ("crt", "key"):
+                read = f"{KUBECTL} get secret {name}-tls -o jsonpath='{{.data.tls\\.{kind}}}'"
+                host.check_output(f"{read} | base64 -d > {CERTIFICATES}/{name}.{kind}")
+        Loki(cluster).push("recent", "before", kept)
+
     try:
-        with run_components("loki", seconds=600) as repository:
-            root = (internal_authority.directory / "root" / "root.crt").read_text()
-            host.check_output(f"cat > {CERTIFICATES}/ca.crt <<'PEM'\n{root}\nPEM")
-            for name in ("alloy", "grafana", "prometheus"):
-                host.check_output(f"echo '{json.dumps(certificate(name))}' | {KUBECTL} apply -f -")
-            for name in ("alloy", "grafana", "prometheus"):
-                host.check_output(f"{KUBECTL} wait certificate/{name} --for=condition=Ready --timeout=60s")
-                for kind in ("crt", "key"):
-                    read = f"{KUBECTL} get secret {name}-tls -o jsonpath='{{.data.tls\\.{kind}}}'"
-                    host.check_output(f"{read} | base64 -d > {CERTIFICATES}/{name}.{kind}")
+        with run_components("loki", seconds=600, started=prepare) as repository:
             yield repository
     finally:
         # Shown by pytest when a test fails.
@@ -108,6 +119,10 @@ def sent(loki):
     now = time.time_ns()
     loki.push("recent", "hello", now)
     return now
+
+
+def test_has_the_lines_sent_before_an_upgrade(loki, kept):
+    assert eventually(lambda: loki.lines("recent", kept) == ["before"], 30)
 
 
 def test_a_line_sent_is_found(loki, sent):
@@ -188,8 +203,8 @@ def test_keeps_what_is_recent_and_deletes_the_rest(loki, repository, sent):
     """With shorter delays than the real ones, which restarts Loki too."""
 
     def files():
-        """The logs themselves, without their index."""
-        return loki.host.run(f"find {FILES}/chunks/fake -type f").stdout.split()
+        """Which streams have logs on the disk: a directory each, whatever the number of files."""
+        return set(loki.host.run(f"find {FILES}/chunks/fake -type f -printf '%h\\n'").stdout.split())
 
     config = f"{WORK}/repository/kubernetes/components/loki/loki.yaml"
     before = loki.kubectl(POD).stdout
