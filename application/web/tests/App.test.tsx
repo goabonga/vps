@@ -8,8 +8,9 @@ import pkg from "../package.json";
 import { Api, ApiError, explain } from "../src/api";
 import { App } from "../src/App";
 import { AccountPage, Paid } from "../src/pages/AccountPage";
+import { Playground } from "../src/pages/Playground";
 import { Subscribe } from "../src/pages/Subscribe";
-import { account, consumption, nobody, offer, serve } from "./service";
+import { account, consumption, nobody, offer, Refusal, serve } from "./service";
 
 const config = { apiUrl: "http://api.test", ssrVersion: "1.2.3" };
 const api = new Api("http://api.test");
@@ -165,6 +166,78 @@ describe("the page of a model", () => {
     serve({});
     open("#/models/unknown");
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("no such model");
+  });
+});
+
+describe("a try", () => {
+  const picture = new File(["x"], "house.jpg", { type: "image/jpeg" });
+  const one = (id: string) => offer.models.find((model) => model.id === id)!;
+
+  function send() {
+    fireEvent.submit(screen.getByRole("button", { name: "Send" }));
+  }
+
+  it("shows a chat as it is written, once the machine is awake", async () => {
+    let turns = 0;
+    const stream = ["Rome", " is"]
+      .map((content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`)
+      .join("");
+    const { sent } = serve({
+      "POST /inference/try/chat/completions": () => {
+        turns += 1;
+        return turns < 3
+          ? new Refusal(503, "model_starting", "the machine starts")
+          : new Response(stream + "data: [DONE]\n\n");
+      },
+    });
+    const wait = vi.fn(nothing);
+    render(<Playground api={api} model={one("small-chat")} wait={wait} />);
+    fireEvent.change(screen.getByLabelText("Your message"), { target: { value: "Italy?" } });
+    send();
+
+    expect(await screen.findByText("Rome is")).toBeVisible();
+    expect(wait.mock.calls).toEqual([[7], [7]]);
+    expect(sent("POST", "/chat/completions").at(-1)).toEqual({
+      model: "small-chat",
+      messages: [{ role: "user", content: "Italy?" }],
+      stream: true,
+    });
+  });
+
+  it("plays what a model says, with one of its voices", async () => {
+    const { sent } = serve({ "POST /inference/try/audio/speech": () => new Response("RIFF") });
+    render(<Playground api={api} model={one("some-voice")} />);
+    fireEvent.change(screen.getByLabelText("What to say"), { target: { value: "Hello" } });
+    fireEvent.change(screen.getByLabelText("Voice"), { target: { value: "paul" } });
+    send();
+
+    expect(await screen.findByLabelText("What the model said")).toHaveAttribute(
+      "src",
+      "blob:picture",
+    );
+    expect(sent("POST", "/audio/speech")).toEqual([
+      { model: "some-voice", input: "Hello", voice: "paul" },
+    ]);
+  });
+
+  it("compares a picture with the one that comes back", async () => {
+    const { sent } = serve({ "POST /inference/try/images/sky": () => new Response("picture") });
+    const { container } = render(<Playground api={api} model={one("sky")} />);
+    fireEvent.change(screen.getByLabelText(/A picture/), { target: { files: [picture] } });
+    send();
+
+    fireEvent.change(await screen.findByRole("slider"), { target: { value: "20" } });
+    expect(container.querySelector(".over")).toHaveStyle({ clipPath: "inset(0 80% 0 0)" });
+    expect(sent("POST", "/images/sky")).toEqual([picture]);
+  });
+
+  it("says why a request is refused", async () => {
+    serve({ "POST /inference/try/embeddings": new Refusal(400, "x", "the text is too long") });
+    render(<Playground api={api} model={one("some-embedding")} />);
+    fireEvent.change(screen.getByLabelText("A text"), { target: { value: "a" } });
+    send();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The text is too long.");
   });
 });
 

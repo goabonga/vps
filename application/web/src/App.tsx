@@ -82,7 +82,7 @@ function Pages({ api, offer, route }: { api: Api; offer: Offer; route: string[] 
     case "docs":
       return <Docs api={api} offer={offer} />;
     case "models":
-      return <ModelPage {...{ api, offer, account }} id={first ?? ""} />;
+      return <ModelPage {...shared} account={account} id={first ?? ""} />;
     case "report":
       return <Report api={api} />;
     case "sign-in":

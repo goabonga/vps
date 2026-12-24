@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { Account, Api, Model, Offer } from "../api";
 import { MACHINES, price, REASONS, TASKS, wake, weight } from "../models";
 import { samples } from "../samples";
 import { Command, Lamp } from "../ui";
+import { Begin } from "./Begin";
+import { Playground } from "./Playground";
 import { Wish } from "./Wish";
 
 const ABILITIES = {
@@ -62,18 +64,58 @@ function Facts({ model }: { model: Model }) {
   );
 }
 
+function Attempt({
+  api,
+  offer,
+  account,
+  model,
+  refresh,
+  onAnswer,
+}: {
+  api: Api;
+  offer: Offer;
+  account: Account | null | undefined;
+  model: Model;
+  onAnswer: () => void;
+  refresh: () => Promise<void>;
+}) {
+  if (account?.subscription.opens) {
+    return account.subscription.must_ask_delivery ? (
+      <Begin api={api} refresh={refresh} />
+    ) : (
+      <Playground key={model.id} api={api} model={model} onAnswer={onAnswer} />
+    );
+  }
+  return (
+    <p className="actions">
+      {!account && offer.open.accounts && <a href="#/account">Sign in to try it here</a>}
+      {offer.open.payment ? (
+        <a className="button" href="#/subscribe">
+          See the plans
+        </a>
+      ) : (
+        "The subscriptions are not open yet."
+      )}
+    </p>
+  );
+}
+
 export function ModelPage({
   api,
   offer,
   account,
   id,
+  refresh,
 }: {
   api: Api;
   offer: Offer;
   /** undefined while nobody knows. */
   account: Account | null | undefined;
   id: string;
+  refresh: () => Promise<void>;
 }) {
+  // The model that answered on this page: it is awake now, whatever the catalogue said.
+  const [answered, setAnswered] = useState("");
   const model = offer.models.find((one) => one.id === id);
   if (!model) {
     return (
@@ -87,7 +129,7 @@ export function ModelPage({
     );
   }
   const { inference: it } = model;
-  const { machine } = it;
+  const machine = answered === id ? "ready" : it.machine;
   const base = `${api.url || window.location.origin}/api/v1`;
   return (
     <article className="model">
@@ -109,15 +151,19 @@ export function ModelPage({
               : null}
       </p>
       <div className="split">
-        <section aria-label="Its state">
+        <section aria-labelledby="try">
           {it.machine === "on request" ? (
             <Wish api={api} account={account} wanted={it.repository ?? ""} />
           ) : it.machine === "unavailable" ? (
             <p>{MACHINES[it.machine]} for now.</p>
           ) : (
-            <p>
-              <a href="#/subscribe">See the plans</a>
-            </p>
+            <>
+              <h2 id="try">Try it</h2>
+              <Attempt
+                {...{ api, offer, account, model, refresh }}
+                onAnswer={() => setAnswered(id)}
+              />
+            </>
           )}
         </section>
         <Facts model={model} />
