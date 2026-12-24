@@ -94,6 +94,13 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `/api/veillee/understand` | what is understood of the description of a firm |
+| `/api/veillee/sort` | the open notices, sorted for a firm |
+| `/api/veillee/example` | the same with invented notices, without the database |
+| `/api/veillee/spaces`, `/api/veillee/space` | the private links: a description and choices |
+
+The body of a request is limited to 16 KB. Each address can only sort, open links and try secrets
+so many times (`vps_api.veillee.routes`): over that, the answer is a status 429.
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
