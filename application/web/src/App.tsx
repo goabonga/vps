@@ -1,15 +1,72 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { type ApiState, fetchApiState } from "./api";
+import { createClient, type Site } from "./client";
 import type { AppConfig } from "./config";
+import { FaultPage } from "./FaultPage";
+import { Home } from "./Home";
+import { readView, type View } from "./route";
+import { SitePage } from "./SitePage";
+import { useData } from "./hooks";
+import { Link, Waiting } from "./ui";
 
-export function App({ config }: { config: AppConfig }) {
+function useView(): View {
+  const [view, setView] = useState(() => readView(window.location.hash));
+  useEffect(() => {
+    const change = () => {
+      setView(readView(window.location.hash));
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  return view;
+}
+
+type Inside = Exclude<View, { name: "home" }>;
+
+function Opened({ view, config }: { view: Inside; config: AppConfig }) {
+  const { secret } = view;
+  const client = useMemo(() => createClient(config.apiUrl, secret), [config.apiUrl, secret]);
+  const loaded = useData<Site>(client, "/site");
+  return (
+    <Waiting loaded={loaded}>
+      {(site) => {
+        const owner = site.role === "owner";
+        const apiUrl = config.apiUrl || window.location.origin;
+        const shared = { site, client, secret, owner, apiUrl, reload: loaded.reload };
+        const menu: [Inside, string][] = [[{ name: "site", secret }, "Faults"]];
+        return (
+          <>
+            <nav className="tabs" aria-label={site.name}>
+              <ul>
+                {menu.map(([to, words]) => (
+                  <li key={to.name}>
+                    <Link to={to} current={view.name === to.name}>
+                      {words}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            {view.name === "site" && <SitePage {...shared} />}
+            {view.name === "fault" && (
+              <FaultPage key={view.number} number={view.number} {...shared} />
+            )}
+          </>
+        );
+      }}
+    </Waiting>
+  );
+}
+
+/** Read by the tests of the deployed page, and by who wonders why nothing answers. */
+function Versions({ config }: { config: AppConfig }) {
   // undefined while the api has not answered, null when it cannot be reached.
   const [api, setApi] = useState<ApiState | null>();
-
   useEffect(() => {
     const controller = new AbortController();
     fetchApiState(config.apiUrl, controller.signal)
@@ -21,23 +78,65 @@ export function App({ config }: { config: AppConfig }) {
       });
     return () => controller.abort();
   }, [config.apiUrl]);
-
   const health = api === undefined ? "…" : api?.healthy ? "healthy" : "unavailable";
-
   return (
-    <main>
-      <h1>vps</h1>
-      <p>The application that runs in the cluster of the VPS.</p>
-      <dl>
-        <dt>api</dt>
+    <dl className="versions">
+      <div>
+        <dt>state</dt>
         <dd data-testid="api-health">{health}</dd>
-        <dt>api version</dt>
+      </div>
+      <div>
+        <dt>api</dt>
         <dd data-testid="api-version">{api === undefined ? "…" : api?.version || "unknown"}</dd>
-        <dt>web version</dt>
+      </div>
+      <div>
+        <dt>web</dt>
         <dd data-testid="web-version">{__APP_VERSION__}</dd>
-        <dt>ssr version</dt>
+      </div>
+      <div>
+        <dt>ssr</dt>
         <dd data-testid="ssr-version">{config.ssrVersion || "development"}</dd>
-      </dl>
-    </main>
+      </div>
+    </dl>
+  );
+}
+
+export function App({ config }: { config: AppConfig }) {
+  const view = useView();
+  return (
+    <>
+      {/* Not a link: the address after the # is the one of the view. */}
+      <button
+        type="button"
+        className="skip"
+        onClick={() => document.getElementById("content")?.focus()}
+      >
+        Skip to the content
+      </button>
+      <header className="top">
+        <Link to={{ name: "home" }} className="brand">
+          Reprise
+        </Link>
+      </header>
+      <main id="content" tabIndex={-1}>
+        {view.name === "home" ? (
+          <Home config={config} />
+        ) : (
+          <Opened key={view.secret} view={view} config={config} />
+        )}
+      </main>
+      <p id="announce" className="unseen" role="status" />
+      <footer className="bottom">
+        <p>
+          The RGAA is the accessibility standard of the French State. Its criteria keep their number
+          here; their descriptions are ours, in English, and are not the{" "}
+          <a href="https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/">
+            official text
+          </a>
+          . Reprise has no link with the French State.
+        </p>
+        <Versions config={config} />
+      </footer>
+    </>
   );
 }
