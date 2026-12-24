@@ -130,7 +130,8 @@ and the cluster does not check them: it trusts the digests that `kubernetes/` na
 ## Go back
 
 No pipeline deploys an older version. To go back, undo the change on `main` and let the normal path
-bring it: `git revert <commit>`, a pull request, and the deployment that follows.
+bring it: [Go back to an earlier version](../runbooks/go-back.md) has the steps. Give the commit a message such as
+`revert(kubernetes): ...`: with the one that Git proposes, nothing is released.
 
 - **Kubernetes.** An upgrade of Cilium, of the api, the page or the worker that fails goes back by
   itself to the previous release, then waits until its files change. The other components stay as they
