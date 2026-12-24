@@ -2,8 +2,9 @@
 # Copyright (c) 2026 Chris
 
 # Builds the images of application/ from the working tree, and tests them: each one alone, then all
-# of them together. Once they are built, each step looks for something else: they all run, whatever
-# the others find.
+# of them together. The ci does it for a change, and the workflow image-updates for a new base
+# image. Once they are built, each step looks for something else: they all run, whatever the others
+# find.
 #
 # A build and an image run code that was downloaded: only for a job without any secret, whose token
 # can only read. The images run in containers, which never get the socket of Docker. The job
@@ -53,7 +54,19 @@ runs:
       if: failure()
       shell: bash
       run: docker compose --file application/tests/compose.yaml logs
-    - name: Keep what ZAP found with the rest
+    # For the job that proposes a new base image: scripts/image-updates.py reads it.
+    - name: Write the result of each step
       if: always()
       shell: bash
-      run: if [ -f zap.txt ]; then grep -v '^PASS' zap.txt >> images.txt || true; fi
+      env:
+        BUILD: ${{ steps.build.outcome }}
+        IMAGES: ${{ steps.images.outcome }}
+        SCAN: ${{ steps.scan.outcome }}
+        STACK: ${{ steps.stack.outcome }}
+        INTEGRATION: ${{ steps.integration.outcome }}
+        ZAP_PAGE: ${{ steps.zap-page.outcome }}
+        ZAP_API: ${{ steps.zap-api.outcome }}
+      run: |
+        jq -n '{build: env.BUILD, images: env.IMAGES, scan: env.SCAN, stack: env.STACK,
+          integration: env.INTEGRATION, "zap-page": env.ZAP_PAGE, "zap-api": env.ZAP_API}' | tee outcomes.json
+        if [ -f zap.txt ]; then grep -v '^PASS' zap.txt >> images.txt || true; fi
