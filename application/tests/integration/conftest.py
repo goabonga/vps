@@ -24,6 +24,7 @@ class Stack:
     page_url = "http://127.0.0.1:8001"
     api_url = "http://127.0.0.1:8000"
     redis_url = "redis://127.0.0.1:6379/0"
+    database_url = "postgresql://vps@127.0.0.1:5432/vps"
 
     @staticmethod
     def compose(*arguments: str) -> None:
