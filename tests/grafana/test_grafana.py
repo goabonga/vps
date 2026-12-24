@@ -4,17 +4,32 @@
 """Tests of the grafana component, which asks Prometheus and Loki with its certificate."""
 
 import json
+import os
 import re
+import subprocess
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 from served import eventually
 
-COMPONENT = Path(__file__).resolve().parents[2] / "kubernetes" / "components" / "grafana"
-DASHBOARDS = [json.loads(path.read_text()) for path in sorted(COMPONENT.glob("dashboards/*/*.json"))]
+ROOT = Path(__file__).resolve().parents[2]
+COMPONENT = ROOT / "kubernetes" / "components" / "grafana"
+ALLOY = ROOT / "kubernetes" / "components" / "alloy" / "files" / "config.alloy"
+# cert-manager only serves this count after its first error, which a cluster in order never has.
+AFTER_AN_ERROR = {"certmanager_controller_sync_error_count"}
+# The directory of a dashboard is its folder in Grafana. The ones of "home" are above the folders.
+DASHBOARDS = [(path.parent.name, json.loads(path.read_text())) for path in sorted(COMPONENT.rglob("*.json"))]
 FORWARD = "goabonga-vps-grafana-test"
 CALLER = "grafana.monitoring.svc"
+# Opens the page and the api again and again, as visitors do.
+VISIT = "curl -sk --max-time 5 -o /dev/null --resolve {name}:443:{address} https://{name}{path}"
+
+
+def without_choices(expression):
+    """A query with every namespace, and no word to search."""
+    return expression.replace("$namespace", ".+").replace("$search", "")
 
 
 class Grafana:
@@ -57,10 +72,34 @@ class Grafana:
 
     def query(self, target, uid):
         """What a panel shows, asked as the page does."""
-        expression = target["expr"].replace("$namespace", ".+").replace("$search", "")
+        expression = without_choices(target["expr"])
         query = {**target, "expr": expression, "datasource": {"uid": uid}, "intervalMs": 15000, "maxDataPoints": 500}
         status, content = self.call("/api/ds/query", {"from": "now-1h", "to": "now", "queries": [query]}, self.password)
         return status, json.loads(content)
+
+    def values(self, target, uid):
+        """The values of every series that a panel would draw."""
+        status, answer = self.query(target, uid)
+        assert status == 200 and "error" not in answer["results"][target["refId"]], (target["expr"], answer)
+        frames = answer["results"][target["refId"]].get("frames", [])
+        return [value for frame in frames for column in frame["data"]["values"][1:] for value in column if value is not None]
+
+    def prometheus(self, path):
+        return self.admin(f"/api/datasources/proxy/uid/prometheus/api/v1/{path}")["data"]
+
+    def measures(self, expression):
+        """The names of the measures that a query reads, as Prometheus understands it."""
+        expression = re.sub(r"\$__\w+", "5m", without_choices(expression))
+        found, left = set(), [self.prometheus(f"parse_query?query={quote(expression)}")]
+        while left:
+            node = left.pop()
+            if isinstance(node, dict):
+                if node.get("type") in ("vectorSelector", "matrixSelector"):
+                    found.add(node["name"])
+                left += node.values()
+            elif isinstance(node, list):
+                left += node
+        return found
 
     def served(self):
         """The number of the certificate that Grafana serves."""
@@ -80,10 +119,22 @@ class Grafana:
 
 
 @pytest.fixture(scope="module")
-def grafana(cluster, run_components):
+def grafana(cluster, run_components, shell, tmp_path_factory):
+    """Grafana with everything that its dashboards show."""
     grafana = Grafana(cluster)
     try:
-        with run_components("grafana", seconds=600):
+        # OpenBao does not start without its key.
+        environment = {**os.environ, "KUBECTL": f"{shell} /usr/local/bin/k3s kubectl"}
+        keys = ["init", "development", "--directory", tmp_path_factory.mktemp("openbao")]
+        subprocess.run([ROOT / "scripts" / "openbao.py", *keys], env=environment, check=True)
+        with run_components("grafana", "alloy", "openbao", "vps-api", "vps-run", "vps-ssr", seconds=1200):
+            jsonpath = "jsonpath='{.items[0].status.addresses[?(@.type==\"InternalIP\")].address}'"
+            address = cluster.kubectl(f"get nodes -o {jsonpath}")
+            pages = [("vps.test", "/"), ("api.vps.test", "/api/version")]
+            visits = "; ".join(VISIT.format(name=name, path=path, address=address) for name, path in pages)
+            cluster.host.check_output(
+                f"systemd-run --quiet --collect --unit={FORWARD}-visits sh -c 'while true; do {visits}; sleep 5; done'"
+            )
             grafana.kubectl(
                 "get configmap internal-ca -o jsonpath='{.data.ca\\.crt}' > /root/grafana-test-ca.crt"
             )
@@ -128,21 +179,51 @@ def test_the_sources_answer_to_the_certificate(grafana):
     assert eventually(lambda: "a test line" in json.dumps(grafana.query(logs, "loki")))
 
 
-def test_every_dashboard_is_there(grafana):
-    found = {item["uid"] for item in grafana.admin("/api/search?type=dash-db")}
-    assert found == {dashboard["uid"] for dashboard in DASHBOARDS}
+def test_every_dashboard_is_in_its_folder(grafana):
+    found = {item["uid"]: item.get("folderUid", "home") for item in grafana.admin("/api/search?type=dash-db")}
+    assert found == {dashboard["uid"]: folder for folder, dashboard in DASHBOARDS}
 
 
-@pytest.mark.parametrize("dashboard", DASHBOARDS, ids=lambda dashboard: dashboard["uid"])
-def test_the_queries_are_valid(grafana, dashboard):
+def test_the_overview_opens_first(grafana):
+    home = grafana.admin("/api/dashboards/home")
+    assert "overview" in home.get("redirectUri", "") or home["dashboard"]["title"] == "Overview", home
+
+
+@pytest.mark.parametrize("dashboard", [dashboard for _, dashboard in DASHBOARDS], ids=lambda dashboard: dashboard["uid"])
+def test_the_panels_show_what_is_measured(grafana, dashboard):
+    """Every measure is collected. A panel is only empty when it says what this means."""
     loaded = grafana.admin(f"/api/dashboards/uid/{dashboard['uid']}")
     assert loaded["meta"]["provisioned"]
     assert len(loaded["dashboard"]["panels"]) == len(dashboard["panels"])
     for panel in dashboard["panels"]:
+        uid = panel["datasource"]["uid"]
+        may_be_empty = "noValue" in panel["fieldConfig"]["defaults"]
         for target in panel["targets"]:
-            status, answer = grafana.query(target, panel["datasource"]["uid"])
-            assert status == 200, (panel["title"], answer)
-            assert "error" not in answer["results"][target["refId"]], (panel["title"], answer)
+            # A rate needs two measures, which are taken every minute.
+            assert eventually(lambda t=target, u=uid: grafana.values(t, u), 0 if may_be_empty else 300) or may_be_empty, (
+                panel["title"],
+                target["expr"],
+            )
+            # Prometheus writes ALERTS itself, only while there is an alert.
+            for name in grafana.measures(target["expr"]) - {"ALERTS"} if uid == "prometheus" else ():
+                if name in AFTER_AN_ERROR:
+                    assert name in ALLOY.read_text(), (panel["title"], name)
+                    continue
+                series = f"series?match%5B%5D={quote(name)}"
+                assert eventually(lambda path=series: grafana.prometheus(path), 120), (panel["title"], name)
+
+
+def test_the_services_are_seen_through_the_gateway(grafana):
+    """These panels may be empty, when nobody comes: with visits, they are not."""
+    dashboard = next(dashboard for _, dashboard in DASHBOARDS if dashboard["uid"] == "application")
+    for title in ("Requests by service", "Time to answer, 95 %"):
+        target = next(panel for panel in dashboard["panels"] if panel["title"] == title)["targets"][0]
+
+        def services(target=target):
+            frames = grafana.query(target, "prometheus")[1]["results"]["A"].get("frames", [])
+            return {field.get("labels", {}).get("service") for frame in frames for field in frame["schema"]["fields"][1:]}
+
+        assert eventually(lambda: services() == {"api", "ssr"}, 300), (title, services())
 
 
 def test_asks_nothing_to_the_internet(grafana):
@@ -168,6 +249,12 @@ def test_uses_a_renewed_certificate_without_a_restart(grafana):
     assert grafana.pod() == pod
 
 
+def test_stays_within_its_memory(grafana):
+    """Once every dashboard was asked."""
+    used = {"refId": "A", "expr": 'max_over_time(container_memory_working_set_bytes{container="grafana"}[1h])'}
+    assert max(grafana.values(used, "prometheus")) < 400 << 20
+
+
 def test_keeps_its_settings_in_a_new_pod(grafana):
     """Nothing is kept: everything comes from the files, and the password is a new one."""
     grafana.kubectl("rollout restart deployment/grafana")
@@ -175,4 +262,4 @@ def test_keeps_its_settings_in_a_new_pod(grafana):
     assert eventually(lambda: grafana.call("/api/health")[0] == 200, 60)
     assert grafana.call("/api/search", password=grafana.password)[0] == 401
     grafana.read_password()
-    test_every_dashboard_is_there(grafana)
+    test_every_dashboard_is_in_its_folder(grafana)
