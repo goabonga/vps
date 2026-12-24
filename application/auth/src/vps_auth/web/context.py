@@ -72,7 +72,8 @@ class Context:
         name = self.service.settings.address_header
         text = self.request.client.host if self.request.client else ""
         if name:
-            text = self.request.headers.get(name, "").rpartition(",")[2].strip()
+            text = ",".join(self.request.headers.getlist(name))
+            text = text.rpartition(",")[2].strip()
         try:
             address = ipaddress.ip_address(text)
         except ValueError:
