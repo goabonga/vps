@@ -7,6 +7,7 @@ import { Api, type ApiState, type Catalogue, explain, fetchApiState } from "./ap
 import type { AppConfig } from "./config";
 import { size } from "./format";
 import { Home } from "./pages/Home";
+import { Legal } from "./pages/Legal";
 import { DocPage, SolutionPage } from "./pages/SolutionPage";
 import { useRoute } from "./route";
 import { Notice } from "./ui";
@@ -89,6 +90,10 @@ function Pages({ api, catalogue, route }: { api: Api; catalogue: Catalogue; rout
         />
       );
     }
+    case "terms":
+    case "legal":
+    case "privacy":
+      return <Legal page={page} catalogue={catalogue} />;
     default:
       return <NotFound />;
   }
@@ -153,6 +158,11 @@ export function App({ config }: { config: AppConfig }) {
         )}
       </main>
       <footer>
+        <nav aria-label="Information">
+          <a href="#/terms">Terms of sale</a>
+          <a href="#/privacy">Your data</a>
+          <a href="#/legal">Legal notice</a>
+        </nav>
         <Versions config={config} />
       </footer>
     </>

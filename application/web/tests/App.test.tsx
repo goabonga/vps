@@ -119,3 +119,10 @@ describe("the documentation", () => {
     expect(screen.getAllByRole("heading", { name: "Installation" })).toHaveLength(1);
   });
 });
+
+it("marks what the owner must write in the legal pages", async () => {
+  serve({});
+  open("#/legal");
+
+  expect((await screen.findAllByText(/TO COMPLETE/)).length).toBeGreaterThan(3);
+});
