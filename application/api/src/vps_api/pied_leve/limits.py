@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
-"""What protects a public service: how often, and how much."""
+"""What protects a public service: how often, how much, and how many at once."""
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from fastapi import HTTPException
@@ -57,6 +58,25 @@ class Limiter:
             wait = int((window + 1) * rate.seconds - now) + 1
             error.headers = {"Retry-After": str(wait)}
             raise error
+
+
+class OneAtATime:
+    """The solver takes a whole processor: a second request waits, then gives up."""
+
+    def __init__(self, patience: float = 20) -> None:
+        self._lock = threading.Lock()
+        self._patience = patience
+
+    @contextmanager
+    def turn(self) -> Iterator[None]:
+        if not self._lock.acquire(timeout=self._patience):
+            error = problem(503, "busy", "other plans are being computed, try again")
+            error.headers = {"Retry-After": "10"}
+            raise error
+        try:
+            yield
+        finally:
+            self._lock.release()
 
 
 class BodyLimit:

@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """Functional tests of pied leve: the api and a real PostgreSQL."""
 
+import json
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Any
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api.main import create_app
 from vps_api.pied_leve import routes
+from vps_api.pied_leve.limits import MAX_REQUEST, MAX_WHOLE_PLAN
 from vps_bdd.engine import create_engine, create_sessions
 from vps_bdd.models.pied_leve import (
     Event,
@@ -131,6 +133,64 @@ def test_an_event_opens_from_two_sheets(crew: Crew) -> None:
     assert event["deserted"] == event["broken"] == event["notices"] == []
 
 
+def test_a_proposal_gives_the_numbers_behind_it(crew: Crew) -> None:
+    crew.is_absent("Ana")
+
+    (proposal,) = crew.repairs()["proposals"]
+    cleo = crew.volunteer("Cléo")["id"]
+    (fact,) = next(
+        one["facts"] for one in proposal["changes"] if one["volunteer_id"] == cleo
+    )
+
+    assert fact["day"] == 4 * 60
+    assert (fact["rest"], fact["already_there"], fact["standby"]) == (None, False, True)
+
+
+def test_when_nobody_can_come_the_reasons_are_told(crew: Crew) -> None:
+    crew.is_absent("Ana")
+    crew.is_absent("Bob")
+
+    answer = crew.repairs()
+    bar = next(one for one in answer["targets"] if "skill" in one["stopped"])
+
+    assert bar["free"] == []
+    assert bar["stopped"] == {"away": 2, "skill": 3}
+    assert answer["proposals"][0]["missing"] == 1
+
+
+def test_who_says_no_is_left_out(crew: Crew) -> None:
+    crew.is_absent("Bob")
+    cleo = crew.volunteer("Cléo")["id"]
+    answer = crew.repairs()
+    assert answer["proposals"][0]["changes"][0]["volunteer_id"] == cleo
+    assert answer["targets"][0]["free"] == [cleo]
+
+    again = crew.repairs(excluded=[cleo])
+
+    assert again["proposals"] == again["targets"][0]["free"] == []
+
+
+def test_what_has_started_does_not_move(crew: Crew) -> None:
+    crew.is_absent("Ana", start=15)
+
+    late = crew.repairs(now=(DAY + timedelta(hours=15)).isoformat())
+    over = crew.repairs(now=(DAY + timedelta(hours=19)).isoformat())
+
+    assert late["proposals"] == []
+    assert len(late["targets"]) == 1
+    assert over["targets"] == []
+
+
+def test_somebody_who_comes_back_takes_their_shift_again(crew: Crew) -> None:
+    crew.is_absent("Ana")
+    (away,) = crew.volunteer("Ana")["away"]
+
+    after = crew.call("DELETE", f"/event/absences/{away['id']}").json()
+
+    assert after["deserted"] == []
+    crew.call("DELETE", f"/event/absences/{away['id']}", 404)
+
+
 def test_no_secret_is_kept(crew: Crew, sessions: sessionmaker[Session]) -> None:
     secrets = [crew.secret, *(one["secret"] for one in crew.event()["volunteers"])]
     assert len(set(secrets)) == 6
@@ -172,6 +232,25 @@ def test_an_event_is_not_over_nor_far(client: TestClient, days: int, code: str) 
     shifts = SHIFTS.replace(f"{DAY:%Y-%m-%d}", f"{day:%Y-%m-%d}")
 
     assert new_event(client, 422, shifts=shifts).json()["detail"]["code"] == code
+
+
+def test_too_much_is_refused(client: TestClient, crew: Crew) -> None:
+    large = "x" * MAX_WHOLE_PLAN
+    assert new_event(client, 413, people=large).json()["detail"]["code"] == "too_large"
+    body = json.dumps({"now": "x" * MAX_REQUEST})
+    crew.call("POST", "/event/repairs", 413, content=body)
+
+
+def test_an_absence_far_away_is_bounded(crew: Crew) -> None:
+    body = {
+        "volunteer_id": crew.volunteer("Bob")["id"],
+        "starts_at": "0001-01-01T00:00:00",
+        "ends_at": "9999-12-31T23:59:59",
+    }
+    crew.call("POST", "/event/absences", 422, json=body)
+    crew.call(
+        "POST", "/event/absences", 422, json={**body, "starts_at": "2027-01-01T00:00Z"}
+    )
 
 
 def test_the_answers_are_not_kept_by_a_cache(crew: Crew) -> None:

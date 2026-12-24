@@ -6,30 +6,44 @@ The secret of a link goes in the Authorization header. The one of the coordinato
 event.
 """
 
+from collections import Counter
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response
-from pydantic import AfterValidator, BaseModel, Field
-from sqlalchemy import func, select
+from pydantic import AfterValidator, BaseModel, Field, NaiveDatetime, model_validator
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from vps_api.database import DatabaseSession
 from vps_api.pied_leve import access, sheet, store
-from vps_api.pied_leve.limits import Limiter, Rate, problem
+from vps_api.pied_leve.limits import Limiter, OneAtATime, Rate, problem
 from vps_api.pied_leve.plan import (
+    DAY,
+    DAY_STARTS_AT,
+    Board,
+    Plan,
+    Reason,
+    day_minutes,
+    minutes,
+    obstacles,
+    staff,
     violations,
 )
-from vps_bdd.models.pied_leve import Event, Volunteer
+from vps_api.pied_leve.solver import Repair, repairs
+from vps_bdd.models.pied_leve import Away, Event, Volunteer
 
 router = APIRouter(prefix="/api/pied-leve", tags=["pied-leve"])
 
 NEW_EVENTS = Rate(10, 3600)
 ALL_NEW_EVENTS = Rate(60, 3600)
 BAD_SECRETS = Rate(30, 600)
+PLANS = Rate(120, 3600)
 WRITES = Rate(900, 3600)
 MAX_EVENTS = 5_000
+MAX_ABSENCES = 40
 FAR = timedelta(days=400)
 
 
@@ -49,6 +63,10 @@ def _not_empty(text: str) -> str:
 
 Line = AfterValidator(_line)
 Contact = Annotated[str, Field(max_length=sheet.CONTACT), Line]
+# On the clock of the event.
+OnSite = Annotated[
+    NaiveDatetime, Field(ge=datetime(2000, 1, 1), le=datetime(2101, 1, 1))
+]
 
 
 class NewEvent(BaseModel):
@@ -61,6 +79,25 @@ class NewEvent(BaseModel):
     day_limit: Annotated[int, Field(ge=60, le=1440)] = 480
     people: Annotated[str, Field(max_length=200_000)]
     shifts: Annotated[str, Field(max_length=200_000)]
+
+
+class NewAbsence(BaseModel):
+    volunteer_id: UUID
+    starts_at: OnSite
+    ends_at: OnSite
+
+    @model_validator(mode="after")
+    def ordered(self) -> "NewAbsence":
+        if self.starts_at >= self.ends_at:
+            raise ValueError("an absence ends after its start")
+        return self
+
+
+class Question(BaseModel):
+    """now: on the clock of the event. What has started is not taken from anybody."""
+
+    now: OnSite | None = None
+    excluded: Annotated[list[UUID], Field(max_length=sheet.MAX_PEOPLE)] = []
 
 
 def limiter_of(request: Request) -> Limiter:
@@ -189,6 +226,99 @@ def _state(opened: Coordinator) -> dict[str, Any]:
     }
 
 
+# The proposals.
+
+
+def _facts(board: Board, plan: Plan, person: str) -> list[dict[str, Any]]:
+    """What makes each shift given to somebody possible, with the numbers to check it."""
+    one = board.people[person]
+    own = [board.shifts[name] for name in plan[person]]
+    before = board.plan[person]
+    facts = []
+    for name in sorted(
+        plan[person] - before, key=lambda name: board.shifts[name].start
+    ):
+        shift = board.shifts[name]
+        gaps = [shift.start - other.end for other in own if other.end <= shift.start]
+        gaps += [other.start - shift.end for other in own if other.start >= shift.end]
+        facts.append(
+            {
+                "shift_id": name,
+                # The time without a shift, just before or just after.
+                "rest": min(gaps) if gaps else None,
+                "day": day_minutes(own, shift.day),
+                "event": sum(other.length for other in own),
+                "already_there": any(
+                    board.shifts[other].day == shift.day for other in before
+                ),
+                "skill": shift.skill,
+                "wished": shift.post in one.wishes,
+                "standby": one.standby,
+            }
+        )
+    return facts
+
+
+def _proposal(board: Board, repair: Repair) -> dict[str, Any]:
+    now, after = staff(board.plan), staff(repair.plan)
+    return {
+        "changes": [
+            {
+                "volunteer_id": one,
+                "added": sorted(repair.plan[one] - board.plan[one]),
+                "removed": sorted(board.plan[one] - repair.plan[one]),
+                "facts": _facts(board, repair.plan, one),
+            }
+            for one in repair.changed
+        ],
+        "missing": repair.missing,
+        "under_minimum": repair.under_minimum,
+        "to_fill": repair.to_fill,
+        "proven": repair.proven,
+        # The posts that lend somebody without a replacement.
+        "lent": sorted(
+            one for one in board.shifts if after.get(one, 0) < now.get(one, 0)
+        ),
+    }
+
+
+def _why(board: Board, shift: str, excluded: Collection[str]) -> dict[str, Any]:
+    """Who could take a shift as the plan is, and what stops each of the others."""
+    count: Counter[Reason] = Counter()
+    able = []
+    for person in board.people.values():
+        if shift in board.plan[person.id]:
+            continue
+        reasons = obstacles(board, board.plan, person, board.shifts[shift])
+        if reasons:
+            count[reasons[0]] += 1
+        elif person.id not in excluded:
+            able.append(person)
+    able.sort(key=lambda one: (not one.standby, one.name))
+    return {
+        "shift_id": shift,
+        "free": [one.id for one in able[:12]],
+        "stopped": dict(count),
+    }
+
+
+def _computing(opened: Coordinator, limiter: Limiter) -> tuple[Board, int]:
+    """The board. The database is given back before a long computation."""
+    limiter.hit("plan", str(opened.event.id), PLANS)
+    board = store.content_of(opened.session, opened.event).board()
+    revision = opened.event.revision
+    opened.session.rollback()
+    return board, revision
+
+
+def solver_of(request: Request) -> OneAtATime:
+    solver: OneAtATime = request.app.state.solver
+    return solver
+
+
+Solver = Annotated[OneAtATime, Depends(solver_of)]
+
+
 @router.post("/events", status_code=201)
 def create_event(
     body: NewEvent, request: Request, session: DatabaseSession, limiter: Limits
@@ -240,3 +370,79 @@ def delete_event(opened: Opened) -> Response:
     opened.session.delete(opened.event)
     opened.session.commit()
     return Response(status_code=204)
+
+
+def _saved(opened: Coordinator) -> dict[str, Any]:
+    """After a change of the plan: the proposals made before do not hold any more."""
+    opened.event.revision += 1
+    opened.session.commit()
+    return _state(opened)
+
+
+def _set_absent(
+    session: Session, volunteer: UUID, starts_at: datetime, ends_at: datetime
+) -> None:
+    """Replaces the absences that the new one covers."""
+    session.execute(
+        delete(Away).where(
+            Away.volunteer_id == volunteer,
+            Away.unexpected,
+            Away.starts_at >= starts_at,
+            Away.ends_at <= ends_at,
+        )
+    )
+    count = select(func.count()).where(Away.volunteer_id == volunteer, Away.unexpected)
+    if (session.scalar(count) or 0) >= MAX_ABSENCES:
+        raise problem(422, "too_many_absences", "too many absences for one person")
+    session.add(
+        Away(
+            volunteer_id=volunteer,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            unexpected=True,
+        )
+    )
+
+
+@router.post("/event/absences", status_code=201)
+def add_absence(body: NewAbsence, opened: Opened) -> dict[str, Any]:
+    """Somebody does not come. No reason is asked, nor kept."""
+    volunteer = opened.volunteer(body.volunteer_id)
+    _set_absent(opened.session, volunteer.id, body.starts_at, body.ends_at)
+    return _saved(opened)
+
+
+@router.delete("/event/absences/{absence_id}")
+def delete_absence(absence_id: UUID, opened: Opened) -> dict[str, Any]:
+    """They come after all, and take their shifts back."""
+    absence = opened.session.get(Away, absence_id)
+    if absence is None or not absence.unexpected:
+        raise problem(404, "unknown", "no such absence")
+    opened.volunteer(absence.volunteer_id)
+    opened.session.delete(absence)
+    return _saved(opened)
+
+
+@router.post("/event/repairs")
+def propose_repairs(
+    body: Question, opened: Opened, limiter: Limits, solver: Solver
+) -> dict[str, Any]:
+    """The smallest changes that cover what the absent leave. Nothing is written."""
+    board, revision = _computing(opened, limiter)
+    now = minutes(body.now) if body.now else None
+    targets = [
+        one for one in board.deserted if now is None or board.shifts[one].end > now
+    ]
+    excluded = {str(one) for one in body.excluded}
+    found: list[Repair] = []
+    if targets:
+        # The days before the first absence stay as they are.
+        first = min(board.shifts[one].day for one in targets)
+        since = max(now or 0, first * DAY + DAY_STARTS_AT)
+        with solver.turn():
+            found = repairs(board, targets, since, excluded)
+    return {
+        "revision": revision,
+        "targets": [_why(board, one, excluded) for one in targets],
+        "proposals": [_proposal(board, one) for one in found],
+    }

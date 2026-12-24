@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
 from vps_api.database import DatabaseSession
-from vps_api.pied_leve.limits import BodyLimit, Limiter
+from vps_api.pied_leve.limits import BodyLimit, Limiter, OneAtATime
 from vps_api.pied_leve.routes import router as pied_leve
 from vps_bdd.engine import create_engine, create_sessions
 
@@ -87,6 +87,7 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
     )
     app.state.sessions = sessions
     app.state.limiter = Limiter()
+    app.state.solver = OneAtATime()
     app.add_middleware(BodyLimit)
     app.middleware("http")(not_stored)
     if cors_origins:
