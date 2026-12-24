@@ -11,6 +11,7 @@ from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from vps_auth import texts
@@ -21,6 +22,7 @@ from vps_auth.models import (
     Attempt,
     Consent,
     Event,
+    FormerAddress,
     Link,
     Passkey,
     PersonalToken,
@@ -335,18 +337,23 @@ def recovery_message(service: Service, email: str) -> Message | None:
 def formerly(service: Service, db: Session, email: str) -> Account | None:
     """The account that just left this address: perhaps its owner did not want it."""
     since = service.now() - REGRET
-    query = select(Account).where(
-        Account.former_email == email, Account.email_changed_at > since
-    )
-    return db.scalar(query.order_by(Account.email_changed_at.desc()).limit(1))
+    query = select(Account).join(FormerAddress, FormerAddress.account_id == Account.id)
+    query = query.where(FormerAddress.email == email, FormerAddress.left_at > since)
+    return db.scalar(query.order_by(FormerAddress.left_at.desc()).limit(1))
 
 
 def change_address(service: Service, db: Session, account: Account, email: str) -> None:
-    """Of several changes in a row, the address before the first one is the one to keep."""
+    """Every address that was left lately still recovers the account, not only the last one:
+    its owner may have changed it just before somebody else does."""
     now = service.now()
-    if account.email_changed_at is None or account.email_changed_at <= now - REGRET:
-        account.former_email, account.email_changed_at = account.email, now
+    query = insert(FormerAddress).values(
+        account_id=account.id, email=account.email, left_at=now
+    )
+    keys = [FormerAddress.account_id, FormerAddress.email]
+    db.execute(query.on_conflict_do_update(index_elements=keys, set_={"left_at": now}))
     account.email = email
+    mine = FormerAddress.account_id == account.id
+    db.execute(delete(FormerAddress).where(mine, FormerAddress.email == email))
     other = Link.purpose != RECOVERY
     db.execute(delete(Link).where(Link.account_id == account.id, other))
     db.flush()
@@ -363,10 +370,16 @@ def recover(
     if account.email != email:
         if formerly(service, db, email) is not account:
             return False
-        account.email, account.former_email, account.email_changed_at = (
-            email,
-            None,
-            None,
+        if db.scalar(select(Account.id).where(Account.email == email)):
+            return False
+        account.email = email
+        # The ones that came after it do not take the account back: somebody else chose them.
+        mine = FormerAddress.account_id == account.id
+        left = select(FormerAddress.left_at).where(mine, FormerAddress.email == email)
+        after = FormerAddress.left_at >= left.scalar_subquery()
+        db.execute(
+            delete(FormerAddress).where(mine, after),
+            execution_options={"synchronize_session": False},
         )
     db.execute(delete(Link).where(Link.account_id == account.id))
     set_password(service, db, account, known)
@@ -451,13 +464,13 @@ def export(db: Session, account: Account) -> dict[str, Any]:
     return {
         "id": str(account.id),
         "email": account.email,
-        "former_email": account.former_email,
         "administrator": account.administrator,
         "created_at": account.created_at.isoformat(),
         "groups": groups_of(db, account.id),
         "authenticator": account.totp is not None,
         "passkeys": rows(Passkey, "name", "created_at", "used_at"),
         "sessions": rows(SignIn, "created_at", "seen_at", "address", "browser"),
+        "former_addresses": rows(FormerAddress, "email", "left_at"),
         "personal_tokens": rows(
             PersonalToken,
             *("name", "audience", "scopes", "roles"),

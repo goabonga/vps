@@ -33,13 +33,24 @@ def upgrade() -> None:
         sa.Column("totp", sa.LargeBinary(), nullable=True),
         sa.Column("totp_step", sa.BigInteger(), server_default="0", nullable=False),
         sa.Column("totp_added_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("former_email", sa.String(length=254), nullable=True),
-        sa.Column("email_changed_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_account")),
         sa.UniqueConstraint("email", name=op.f("uq_account_email")),
     )
+    op.create_table(
+        "former_address",
+        sa.Column("account_id", sa.Uuid(), nullable=False),
+        sa.Column("email", sa.String(length=254), nullable=False),
+        sa.Column("left_at", sa.DateTime(timezone=True), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["account_id"],
+            ["account.id"],
+            name=op.f("fk_former_address_account_id_account"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("account_id", "email", name=op.f("pk_former_address")),
+    )
     op.create_index(
-        op.f("ix_account_former_email"), "account", ["former_email"], unique=False
+        op.f("ix_former_address_email"), "former_address", ["email"], unique=False
     )
     op.create_table(
         "event",
@@ -395,6 +406,7 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_event_at"), table_name="event")
     op.drop_index(op.f("ix_event_account_id"), table_name="event")
     op.drop_table("event")
-    op.drop_index(op.f("ix_account_former_email"), table_name="account")
+    op.drop_index(op.f("ix_former_address_email"), table_name="former_address")
+    op.drop_table("former_address")
     op.drop_table("account")
     # ### end Alembic commands ###

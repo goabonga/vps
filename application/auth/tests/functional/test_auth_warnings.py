@@ -188,3 +188,31 @@ def test_a_thief_cannot_close_the_recovery(world: World) -> None:
     assert world.browser().submit("/link", path, password=NEW).status_code == 200
     assert enter(world) == "/account"
     assert thief.get("/account").status_code == 303
+
+
+def test_every_address_that_was_just_left_recovers(world: World) -> None:
+    """The owner moves, then somebody else moves the account away: both addresses work."""
+    browser = world.signed_in()
+    move(world, browser, "mine@mail.test")
+    world.clock.advance(days=2)
+    thief = world.signed_in("mine@mail.test")
+    move(world, thief, "thief@mail.test")
+    assert recover(world, "mine@mail.test") == 200
+    assert enter(world, "mine@mail.test") == "/account"
+    # The address of the thief is not a way back.
+    assert recover(world, "thief@mail.test") == 0
+    # The one of before still is, until its own three days end.
+    world.clock.advance(hours=23)
+    assert recover(world) == 200
+    assert recover(world, "mine@mail.test") == 0
+
+
+def test_an_address_that_another_account_took_recovers_only_that_one(
+    world: World,
+) -> None:
+    move(world, world.signed_in(), "new@mail.test")
+    world.browser().submit("/recover", email=ME)
+    path = link_in(world.mailbox.messages[-1][2])
+    world.open_account(ME)
+    assert world.browser().submit("/link", path, password=NEW).status_code == 400
+    assert enter(world, "new@mail.test", PASSWORD) == "/account"

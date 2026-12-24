@@ -10,12 +10,14 @@ from datetime import timedelta
 import httpx
 from sqlalchemy import delete, or_, select
 
+from vps_auth.accounts import REGRET
 from vps_auth.keyring import Keyring
 from vps_auth.models import (
     Attempt,
     Code,
     DeviceRequest,
     Event,
+    FormerAddress,
     Grant,
     Link,
     LogoutNotice,
@@ -40,6 +42,7 @@ def clean(service: Service, keyring: Keyring) -> None:
     with service.sessions.begin() as db:
         db.execute(delete(Attempt).where(Attempt.expires_at <= now))
         db.execute(delete(Link).where(Link.expires_at <= now))
+        db.execute(delete(FormerAddress).where(FormerAddress.left_at <= now - REGRET))
         db.execute(delete(PersonalToken).where(PersonalToken.expires_at <= now))
         db.execute(delete(Throttle).where(Throttle.ends_at <= now))
         db.execute(delete(Event).where(Event.at <= now - EVENTS_LAST))

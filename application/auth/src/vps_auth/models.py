@@ -65,9 +65,18 @@ class Account(Base):
     totp: Mapped[bytes | None]
     totp_step: Mapped[int] = mapped_column(server_default="0")
     totp_added_at: Mapped[datetime | None]
-    # The address before the last change: for some days, it still recovers the account.
-    former_email: Mapped[str | None] = mapped_column(String(254), index=True)
-    email_changed_at: Mapped[datetime | None]
+
+
+class FormerAddress(Base):
+    """An address that an account left: for some days, it still recovers it."""
+
+    __tablename__ = "former_address"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    email: Mapped[str] = mapped_column(String(254), primary_key=True, index=True)
+    left_at: Mapped[datetime]
 
 
 class Passkey(Base):
