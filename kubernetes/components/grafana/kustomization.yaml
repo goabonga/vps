@@ -22,4 +22,5 @@ configMapGenerator:
       - dashboards/platform/node.json
   - name: grafana-dashboards-observability
     files:
+      - dashboards/observability/collection.json
       - dashboards/observability/logs.json
