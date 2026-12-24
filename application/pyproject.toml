@@ -14,7 +14,7 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["api", "run", "ssr"]
+members = ["api", "bdd", "run", "ssr"]
 
 [dependency-groups]
 dev = [
