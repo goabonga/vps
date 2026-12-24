@@ -35,3 +35,20 @@ def test_a_risk_names_what_exists_and_does_not_grow(risk):
     assert risk["impact"] in range(1, 5)
     assert risk["residual"]["likelihood"] <= risk["likelihood"]
     assert risk["residual"]["impact"] <= risk["impact"]
+
+
+def test_every_action_serves_a_risk_or_a_nonconformity():
+    used = {name for risk in load("risks")["risks"] for name in risk["actions"]}
+    used |= {
+        name for item in load("nonconformities")["nonconformities"] for name in item["actions"]
+    }
+    assert names(load("risks")["actions"]) == used
+
+
+def test_a_nonconformity_names_what_exists_and_closes_with_a_proof():
+    register = load("nonconformities")["nonconformities"]
+    assert names(register)
+    for item in register:
+        assert set(item["actions"]) <= names(load("risks")["actions"]), item["id"]
+        assert item["severity"] in ("major", "minor", "observation"), item["id"]
+        assert item["status"] != "closed" or item.get("evidence"), item["id"]
