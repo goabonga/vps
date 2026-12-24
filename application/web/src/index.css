@@ -483,12 +483,43 @@ summary {
   padding-inline-start: 1.25rem;
 }
 
+.tell > ul {
+  display: grid;
+}
+
+.tell li {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.4rem;
+  padding-block: 0.6rem;
+}
+
 .tell label,
 .check {
   align-items: center;
   display: flex;
   font-weight: 600;
   gap: 0.6rem;
+}
+
+.tell .done label {
+  color: var(--soft);
+  font-weight: normal;
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ways a {
+  align-content: center;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.8rem;
+  text-decoration: none;
 }
 
 /* The board: the hours go from left to right. */

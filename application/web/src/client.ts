@@ -206,6 +206,8 @@ export class Client {
         removed,
       })),
     });
+  tell = (id: string, told: boolean) =>
+    this.call<EventState>("PATCH", `/event/notices/${id}`, { told });
   addVolunteer = (name: string, contact: string, skills: string[]) =>
     this.call<EventState>("POST", "/event/volunteers", { name, contact, skills });
   changeVolunteer = (id: string, change: { standby?: boolean; alone?: boolean }) =>

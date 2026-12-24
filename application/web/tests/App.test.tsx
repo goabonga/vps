@@ -139,6 +139,35 @@ describe("the page of the coordinator", () => {
     expect(door.getByRole("button", { name: /^Bob.*would go elsewhere/ })).toBeVisible();
   });
 
+  it("applies a proposal, then says whom to tell", async () => {
+    const notice = {
+      id: "n1",
+      volunteer_id: "bob",
+      added: ["bar"],
+      removed: ["door"],
+      created_at: "2027-06-12T10:00+00:00",
+      told_at: null,
+      seen_at: null,
+    };
+    const calls = coordinate({
+      [`POST ${API}/event/changes`]: event({ revision: 4, deserted: [], notices: [notice] }),
+    });
+
+    fireEvent.click(await screen.findByText("Apply this change"));
+
+    expect(await screen.findByText("1 person to tell")).toBeVisible();
+    const sms = screen.getByText("Text").getAttribute("href") ?? "";
+    expect(sms).toMatch(/^sms:0639980002\?body=/);
+    expect(decodeURIComponent(sms)).toContain("piedleve_volunteer_bob");
+    expect(calls.find((one) => one.path.endsWith("/changes"))?.body).toEqual({
+      revision: 3,
+      changes: [
+        { volunteer_id: "bob", added: ["bar"], removed: ["door"] },
+        { volunteer_id: "cleo", added: ["door"], removed: [] },
+      ],
+    });
+  });
+
   it("searches again without the person who says no", async () => {
     const calls = coordinate();
 

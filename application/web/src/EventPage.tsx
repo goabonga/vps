@@ -9,6 +9,7 @@ import { People } from "./People";
 import { PersonDialog } from "./PersonDialog";
 import { planOf } from "./plan";
 import { RepairPanel } from "./RepairPanel";
+import { TellPanel } from "./TellPanel";
 import { count, RULES } from "./texts";
 import { date, dayName, dayOf, dayStart, duration, minutes, moment, now, shortDay } from "./time";
 import { CopyButton, ErrorNote, SureButton } from "./ui";
@@ -161,6 +162,11 @@ function Event({
                   </button>
                 </section>
               )}
+              <TellPanel
+                plan={plan}
+                busy={busy}
+                onTell={(id, told) => act(() => client.tell(id, told))}
+              />
             </aside>
             <section className="board" aria-label="Plan of the day">
               <div className="days" role="group" aria-label="Day">

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import type { Change, EventState, Post, Shift, Volunteer } from "./client";
-import { dayOf, hours, minutes } from "./time";
+import type { Change, EventState, Notice, Post, Shift, Volunteer } from "./client";
+import { ownLink } from "./route";
+import { dayName, dayOf, hours, minutes } from "./time";
 
 /** The event, with what the page looks for at hand. */
 export interface Plan {
@@ -80,6 +81,31 @@ export function seatsOf(plan: Plan, preview: Change[]): Map<string, Seat[]> {
 export function free(shift: Shift, seats: Seat[]): number {
   const working = seats.filter(({ status }) => status === "there" || status === "coming");
   return Math.max(0, shift.needed - working.length);
+}
+
+/** Bar (Hall), Saturday 12 June, 18:00 – 22:00 */
+function fullName(plan: Plan, id: string): string {
+  const shift = plan.shifts.get(id);
+  if (!shift) {
+    return "";
+  }
+  const place = plan.posts.get(shift.post_id)?.place;
+  const day = dayName(dayOf(minutes(shift.starts_at)));
+  return `${postOf(plan, id)}${place ? ` (${place})` : ""}, ${day}, ${hours(shift)}`;
+}
+
+/** What to send to somebody whose shifts changed. */
+export function messageFor(plan: Plan, notice: Notice): string {
+  const person = plan.people.get(notice.volunteer_id);
+  const lines = [`Hello ${person?.name ?? ""}, your shifts have changed (${plan.state.name}).`];
+  for (const id of sorted(plan, notice.added)) {
+    lines.push(`Added: ${fullName(plan, id)}.`);
+  }
+  for (const id of sorted(plan, notice.removed)) {
+    lines.push(`No longer yours: ${fullName(plan, id)}.`);
+  }
+  lines.push(`Your shifts as they are now: ${ownLink(person?.secret ?? "")}`);
+  return lines.join("\n");
 }
 
 /** How to reach somebody, from what was noted for them. */

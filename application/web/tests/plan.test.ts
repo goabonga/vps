@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { free, planOf, reach, seatsOf } from "../src/plan";
+import type { Notice } from "../src/client";
+import { free, messageFor, planOf, reach, seatsOf } from "../src/plan";
 import { event } from "./event";
 
 const plan = planOf(event());
@@ -25,6 +26,27 @@ describe("seatsOf", () => {
     const shift = plan.shifts.get("bar")!;
 
     expect(free(shift, seatsOf(plan, []).get("bar")!)).toBe(1);
+  });
+});
+
+describe("messageFor", () => {
+  const notice: Notice = {
+    id: "n",
+    volunteer_id: "bob",
+    added: ["bar"],
+    removed: ["door"],
+    created_at: "",
+    told_at: null,
+    seen_at: null,
+  };
+
+  it("tells both changes and gives the link of this person only", () => {
+    const message = messageFor(plan, notice);
+
+    expect(message).toContain("Added: Bar (Hall), Saturday 12 June, 18:00 – 02:00.");
+    expect(message).toContain("No longer yours: Door, Saturday 12 June, 17:30 – 21:00.");
+    expect(message).toContain("#/volunteer/piedleve_volunteer_bob");
+    expect(message).not.toContain("piedleve_volunteer_ana");
   });
 });
 
