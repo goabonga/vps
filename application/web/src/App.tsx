@@ -5,8 +5,27 @@ import { useEffect, useState } from "react";
 
 import { type ApiState, fetchApiState } from "./api";
 import type { AppConfig } from "./config";
+import { Home } from "./Home";
 
 export function App({ config }: { config: AppConfig }) {
+  return (
+    <>
+      <header className="top">
+        <a href="#/">
+          <span className="logo" aria-hidden="true" /> Recto Verso
+        </a>
+        <span>The faults of a French electronic invoice, explained</span>
+      </header>
+      <main>
+        <Home apiUrl={config.apiUrl} />
+      </main>
+      <Versions config={config} />
+    </>
+  );
+}
+
+/** The state of the services, that the tests of a deployment read. */
+function Versions({ config }: { config: AppConfig }) {
   // undefined while the api has not answered, null when it cannot be reached.
   const [api, setApi] = useState<ApiState | null>();
 
@@ -25,9 +44,12 @@ export function App({ config }: { config: AppConfig }) {
   const health = api === undefined ? "…" : api?.healthy ? "healthy" : "unavailable";
 
   return (
-    <main>
-      <h1>vps</h1>
-      <p>The application that runs in the cluster of the VPS.</p>
+    <footer>
+      <p>
+        An independent tool, without any link with the French administration or an approved
+        platform. The BR- rules are the ones of the European standard EN 16931, explained in our
+        words.
+      </p>
       <dl>
         <dt>api</dt>
         <dd data-testid="api-health">{health}</dd>
@@ -38,6 +60,6 @@ export function App({ config }: { config: AppConfig }) {
         <dt>ssr version</dt>
         <dd data-testid="ssr-version">{config.ssrVersion || "development"}</dd>
       </dl>
-    </main>
+    </footer>
   );
 }
