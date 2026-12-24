@@ -27,7 +27,8 @@ jobs:
         with:
           enable-cache: true
           cache-suffix: ${{ github.job }}
-      - run: uv sync --frozen
+      # multicz too: it says what the ci must test.
+      - run: uv sync --frozen --group release
       - name: ansible-lint
         shell: bash
         run: uv run --no-sync ansible-lint 2>&1 | tee ansible-lint.txt
@@ -99,69 +100,63 @@ jobs:
           tar tzf dist/*.tar.gz >> collection.txt 2>/dev/null || true
           scripts/summary.sh "collection build" "$JOB_STATUS" --file collection.txt --tail 40
 
-  discover-roles:
-    name: discover-roles
+  changes:
+    name: changes
     runs-on: ubuntu-24.04
     outputs:
-      roles: ${{ steps.list.outputs.roles }}
-      kubernetes: ${{ steps.list.outputs.kubernetes }}
-      application: ${{ steps.list.outputs.application }}
+      roles: ${{ steps.decide.outputs.roles }}
+      kubernetes: ${{ steps.decide.outputs.kubernetes }}
+      services: ${{ steps.decide.outputs.services }}
+      charts: ${{ steps.decide.outputs.charts }}
+      infra: ${{ steps.decide.outputs.infra }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
           fetch-depth: 0
-      - id: list
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+      - name: Install multicz
+        run: uv sync --frozen --only-group release
+      - name: Ask multicz what changed, and choose what to test
+        id: decide
         shell: bash
         env:
           # Empty on main, where every test runs before a release.
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          selected=$(python3 scripts/changed-tests.py "$BASE_SHA")
-          echo "kubernetes=$(jq 'index("kubernetes") != null' <<< "$selected")" | tee -a "$GITHUB_OUTPUT"
-          application=true
-          if [ -n "$BASE_SHA" ] && git diff --quiet "${BASE_SHA}...HEAD" -- application/ .github/workflows/ci.yml; then
-            application=false
-          fi
-          echo "application=$application" | tee -a "$GITHUB_OUTPUT"
-          # A role, or a component of kubernetes/, is tested when tests/<name>/ holds a
-          # test_*.py.
-          found=0
-          tested=()
+          decision=$(uv run --no-sync scripts/changed-tests.py "$BASE_SHA")
+          # One runner for each role, or component of kubernetes/; tests/kubernetes/ has its job.
+          jq -r '"roles=\(.hosts - ["kubernetes"] | tojson)",
+            "kubernetes=\(.hosts | index("kubernetes") != null)",
+            (del(.hosts) | to_entries[] | "\(.key)=\(.value)")' <<< "$decision" | tee -a "$GITHUB_OUTPUT"
           {
-            echo "## discover-roles"
+            echo "## What this change must test"
             echo
-            echo "| Role or component | Tests |"
+            if [ -n "$BASE_SHA" ]; then
+              echo "Components that changed, for multicz:"
+              echo
+              uv run --no-sync multicz changed --since "$BASE_SHA" --output json \
+                | jq -r '.changed[] | "- `\(.)`"'
+              echo
+            fi
+            echo "| Tests | |"
             echo "| --- | --- |"
+            jq -r '"| hosts | \(.hosts | map("`\(.)`") | join(", ")) |",
+              (del(.hosts) | to_entries[] | "| \(.key) | \(if .value then "yes" else "not needed" end) |")' <<< "$decision"
           } >> "$GITHUB_STEP_SUMMARY"
-          for role in $(printf '%s\n' roles/*/ kubernetes/components/*/ | xargs -n 1 basename | sort -u); do
-            if ! compgen -G "tests/${role}/test_*.py" > /dev/null; then
-              echo "| \`${role}\` | none |" >> "$GITHUB_STEP_SUMMARY"
-              continue
-            fi
-            found=1
-            if jq -e --arg role "$role" 'index($role) != null' <<< "$selected" > /dev/null; then
-              tested+=("$role")
-              echo "| \`${role}\` | \`tests/${role}/\` |" >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "| \`${role}\` | not needed: nothing it uses changed |" >> "$GITHUB_STEP_SUMMARY"
-            fi
-          done
-          if [ "$found" -eq 0 ]; then
-            echo "::error::no role has tests"
-            exit 1
-          fi
-          echo "roles=$(jq -cn '$ARGS.positional' --args "${tested[@]}")" | tee -a "$GITHUB_OUTPUT"
 
   role:
     name: role (${{ matrix.role }})
-    needs: [discover-roles]
-    if: needs.discover-roles.outputs.roles != '[]'
+    needs: [changes]
+    if: needs.changes.outputs.roles != '[]'
     strategy:
       fail-fast: false
       matrix:
-        role: ${{ fromJson(needs.discover-roles.outputs.roles) }}
+        role: ${{ fromJson(needs.changes.outputs.roles) }}
     # The tests really change their host: each role has its own runner, a
     # virtual machine thrown away afterwards.
     runs-on: ubuntu-24.04
@@ -189,28 +184,28 @@ jobs:
   # The required check of main: its name stays the same whatever the roles.
   roles:
     name: roles
-    needs: [discover-roles, role]
+    needs: [changes, role]
     # GitHub takes a skipped check for a success: always run, and look.
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - name: Check that every role passed its tests
         env:
-          DISCOVERED: ${{ needs.discover-roles.result }}
+          CHANGES: ${{ needs.changes.result }}
           TESTED: ${{ needs.role.result }}
-          ROLES: ${{ needs.discover-roles.outputs.roles }}
+          ROLES: ${{ needs.changes.outputs.roles }}
         run: |
-          echo "discover-roles: ${DISCOVERED}, role: ${TESTED}, to test: ${ROLES}" | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$DISCOVERED" = "success" ] || exit 1
+          echo "changes: ${CHANGES}, role: ${TESTED}, to test: ${ROLES}" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$CHANGES" = "success" ] || exit 1
           if [ "$ROLES" = "[]" ]; then exit 0; fi
           [ "$TESTED" = "success" ]
 
   kubernetes:
     name: kubernetes
     # Flux applies kubernetes/ to a cluster that this runner really runs. Skipped, it counts
-    # as passed: the roles check fails when discover-roles did.
-    needs: [discover-roles]
-    if: needs.discover-roles.outputs.kubernetes == 'true'
+    # as passed: the roles check fails when changes did.
+    needs: [changes]
+    if: needs.changes.outputs.kubernetes == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -234,8 +229,8 @@ jobs:
     name: application
     # Every service of application/, its image and its chart. This job runs code that it
     # downloads: it has no secret and publishes nothing.
-    needs: [discover-roles]
-    if: needs.discover-roles.outputs.application == 'true'
+    needs: [changes]
+    if: needs.changes.outputs.services == 'true' || needs.changes.outputs.charts == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -247,6 +242,7 @@ jobs:
           cache-suffix: ${{ github.job }}
           cache-dependency-glob: application/uv.lock
       - name: Check and test the sources
+        if: needs.changes.outputs.services == 'true'
         shell: bash
         run: |
           make -C application install
@@ -254,6 +250,7 @@ jobs:
       - name: Check the charts
         run: make -C application chart-lint
       - name: Build and test the images
+        if: needs.changes.outputs.services == 'true'
         shell: bash
         run: make -C application images test-images 2>&1 | tee -a application.txt
       - name: Summary
@@ -341,6 +338,8 @@ jobs:
 
   infra-fmt:
     name: infra-fmt
+    needs: [changes]
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -362,6 +361,8 @@ jobs:
 
   infra-test:
     name: infra-test
+    needs: [changes]
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -382,6 +383,8 @@ jobs:
 
   infra-docs:
     name: infra-docs
+    needs: [changes]
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0

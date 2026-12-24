@@ -2,19 +2,30 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
-"""Prints the tests that change a host to run for the files that changed since a commit.
+"""Prints what the ci must test for the files that changed since a commit.
 
-They are the directories of tests/ named after a role or a component of kubernetes/, and
-tests/kubernetes/.
+`multicz changed` names the components that changed, and the ones that ship them: the web app
+releases the ssr, which releases its chart. This says whether to test:
 
-A test runs when its own files changed, or something it uses: the roles it calls with
-run_role(), the components it calls with run_components() and what they wait for, the
-modules it imports, and the scripts it names. This is read in the tests and in the
-development environment, so there is no list to keep. tests/kubernetes/ runs for every
-change of kubernetes/. A file that this script does not know runs every test, and so does a
-call without a commit.
+- services: the sources, the images and the stack of application/, when a component that
+  publishes an image changed;
+- charts: the charts of application/, when a component that publishes a chart changed;
+- infra: the modules and the wiring of infra/.
 
-Usage: scripts/changed-tests.py [commit]
+multicz versions what is shipped: a file of these directories that belongs to no component
+(their tests, a lock) runs all the tests of its directory, but documentation runs none.
+
+For multicz, all the roles are one component, and so is the whole of kubernetes/. Their tests
+take minutes, each on its own runner, so `hosts` is more precise. It lists directories of
+tests/, named after a role or a component of kubernetes/, and tests/kubernetes/. A test runs
+when its own files changed, or something it uses: the roles it calls with run_role(), the
+components it calls with run_components() and what they wait for, the modules it imports, and
+the scripts it names. This is read in the tests and in the development environment, so there
+is no list to keep. tests/kubernetes/ runs for every change of kubernetes/.
+
+A file that this script does not know runs everything, and so does a call without a commit.
+
+Usage: uv run --only-group release scripts/changed-tests.py [commit]
 """
 
 import json
@@ -23,13 +34,28 @@ import subprocess
 import sys
 from pathlib import Path
 
+from multicz.config import ComponentMatcher, load_config
+
 ROOT = Path(__file__).resolve().parent.parent
 
-# What no test uses.
+# What changes no test: documentation, versions.
+DOCUMENTATION = re.compile(r".*\.md|LICENSE|(.*/)?multicz(\.component)?\.toml|\.multicz/.*")
+
+# What neither application/ nor infra/ uses.
+ELSEWHERE = re.compile(
+    r"""
+    (?:roles|playbooks|plugins|meta|kubernetes|inventories|tests)/.*
+    | scripts/(?!changed-tests\.py).*
+    | \.github/(?!workflows/ci\.yml|actions/).*
+    | ansible\.cfg | galaxy\.yml | pyproject\.toml | uv\.lock | \.python-version | \.gitignore
+    """,
+    re.VERBOSE,
+)
+
+# What the tests of a host do not use.
 UNUSED = re.compile(
     r"""
-    .*\.md | LICENSE | SECURITY.* | multicz\.toml | \.multicz/.*
-    | application/.* | infra/.* | inventories/.*
+    application/.* | infra/.* | inventories/.*
     | playbooks/.* | roles/version/.*
     | \.github/(?!workflows/ci\.yml).*
     """,
@@ -77,7 +103,7 @@ def suites(root):
 
 def used(root, path, known):
     """What a file belongs to: a name that suites() gives, None for nothing, "*" for everything."""
-    if UNUSED.fullmatch(path):
+    if DOCUMENTATION.fullmatch(path) or UNUSED.fullmatch(path):
         return None
     parts = path.split("/")
     if parts[0] == "roles" and len(parts) > 2:
@@ -111,13 +137,50 @@ def select(root, files):
     return sorted(name for name, uses in known.items() if uses & changed or f"tests/{name}" in changed)
 
 
+def publishes(config, components):
+    """The types of the artifacts of these components: docker, helm."""
+    return {artifact.type for name in components for artifact in config.components[name].artifacts}
+
+
+def decide(root, files, changed):
+    """What to test, from the files that changed and the components that multicz names."""
+    config = load_config(root / "multicz.toml")
+    owners = {path: ComponentMatcher(config.components).match(path) for path in files}
+    # multicz reads the commits, but for the ones of a release: it must agree with the files.
+    unknown = not {name for name in owners.values() if name} <= set(changed)
+
+    def shared(directory):
+        """A file of the directory that no component ships, or one that everything uses."""
+        for path, owner in owners.items():
+            if owner or DOCUMENTATION.fullmatch(path) or ELSEWHERE.fullmatch(path):
+                continue
+            if path.startswith(f"{directory}/") or not path.startswith(("application/", "infra/")):
+                return True
+        return unknown
+
+    published = publishes(config, changed)
+    infra = any(path.startswith("infra/") for name in changed for path in config.components[name].paths)
+    return {
+        "hosts": sorted(suites(root)) if unknown else select(root, files),
+        "services": "docker" in published or shared("application"),
+        "charts": "helm" in published or shared("application"),
+        "infra": infra or shared("infra"),
+    }
+
+
+def output(root, *command):
+    return subprocess.run(command, cwd=root, stdout=subprocess.PIPE, text=True, check=True).stdout
+
+
 def main():
-    known = sorted(suites(ROOT))
     if len(sys.argv) > 1 and sys.argv[1]:
-        command = ["git", "diff", "--name-only", "--no-renames", f"{sys.argv[1]}...HEAD"]
-        files = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout.splitlines()
-        known = select(ROOT, files)
-    print(json.dumps(known))
+        base = sys.argv[1]
+        files = output(ROOT, "git", "diff", "--name-only", "--no-renames", f"{base}...HEAD").splitlines()
+        changed = json.loads(output(ROOT, "multicz", "changed", "--since", base, "--output", "json"))["changed"]
+        decision = decide(ROOT, files, changed)
+    else:
+        decision = {"hosts": sorted(suites(ROOT)), "services": True, "charts": True, "infra": True}
+    print(json.dumps(decision))
 
 
 if __name__ == "__main__":
