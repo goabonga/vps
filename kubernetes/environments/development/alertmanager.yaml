@@ -1,0 +1,31 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: alertmanager
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: monitoring
+    - name: step-issuer
+    - name: external-secrets
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/alertmanager
+  prune: true
+  # Not everything: until the owner gives the settings of the emails, their Secret is missing, and
+  # only the emails must be off.
+  wait: false
+  healthChecks:
+    - apiVersion: cert-manager.io/v1
+      kind: Certificate
+      name: alertmanager
+      namespace: monitoring
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: alertmanager
+      namespace: monitoring
