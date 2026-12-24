@@ -1,0 +1,5 @@
+<mj-section css-class="page" background-color="#e4e8e5" padding="16px 8px">
+  <mj-column>
+    <mj-text css-class="soft" color="#4a5654" font-size="14px" line-height="20px">{{ reason }}</mj-text>
+  </mj-column>
+</mj-section>

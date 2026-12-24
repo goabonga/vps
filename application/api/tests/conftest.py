@@ -6,13 +6,17 @@ Chevetre has a real PostgreSQL, a catalogue in a directory, and a publisher.
 """
 
 import base64
+import email.policy
 import hashlib
 import os
+import re
 import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import replace
+from email import message_from_bytes
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +78,8 @@ def api(api_url: str) -> Iterator[httpx.Client]:
 
 PAGE = "https://shop.example"
 API = "https://api.shop.example"
+# What the browser and the script of the page add to a request.
+FROM_THE_PAGE = {"Origin": PAGE, "X-Chevetre": "1"}
 
 DESCRIPTION = """
 slug = "{slug}"
@@ -157,25 +163,77 @@ def settings(tmp_path: Path, publisher: Publisher) -> Settings:
         page_url=PAGE,
         catalogue=tmp_path / "catalogue",
         signers=(publisher.public_key,),
+        mail_directory=tmp_path / "mail",
     )
+
+
+def plain(message: EmailMessage) -> str:
+    """The text of an email, beside its HTML."""
+    part = message.get_body(("plain",))
+    assert part
+    text: str = part.get_content()
+    return text
+
+
+class Mailbox:
+    """The emails that were sent, from the first one to the last one."""
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+
+    def messages(self, to: str = "") -> list[EmailMessage]:
+        paths = sorted(self.directory.glob("*.eml"))
+        found = [
+            message_from_bytes(path.read_bytes(), policy=email.policy.default)
+            for path in paths
+        ]
+        return [message for message in found if to in message["To"]]
+
+    def link(self, to: str) -> str:
+        """The secret of the last link."""
+        text = plain(self.messages(to)[-1])
+        found = re.search(r"/#/sign-in/([\w-]+)", text)
+        assert found, text
+        return found[1]
+
+
+@pytest.fixture
+def mailbox(settings: Settings) -> Mailbox:
+    assert settings.mail_directory
+    return Mailbox(settings.mail_directory)
 
 
 class Api:
     """The api, with settings that a test may change."""
 
-    def __init__(self, settings: Settings, sessions: sessionmaker[Session]) -> None:
+    def __init__(
+        self, settings: Settings, sessions: sessionmaker[Session], mailbox: Mailbox
+    ) -> None:
         self.settings = settings
         self.sessions = sessions
+        self.mailbox = mailbox
 
     def client(self, **changes: Any) -> TestClient:
         """Another browser. The changes are the ones of the settings."""
         app = create_app([PAGE], self.sessions, replace(self.settings, **changes))
-        return TestClient(app, base_url=API)
+        return TestClient(app, base_url=API, headers=FROM_THE_PAGE)
+
+    def signed_in(self, address: str, **changes: Any) -> TestClient:
+        """The browser of a customer, who opened the link of the email."""
+        client = self.client(**changes)
+        asked = client.post("/api/chevetre/links", json={"email": address})
+        assert asked.status_code == 202, asked.text
+        secret = {"secret": self.mailbox.link(address)}
+        opened = client.post("/api/chevetre/session", json=secret)
+        assert opened.status_code == 200, opened.text
+        return client
 
 
 @pytest.fixture
-def api_of(settings: Settings, sessions: sessionmaker[Session]) -> Api:
-    return Api(settings, sessions)
+def api_of(
+    settings: Settings, sessions: sessionmaker[Session], mailbox: Mailbox
+) -> Api:
+    return Api(settings, sessions, mailbox)
 
 
 @pytest.fixture
