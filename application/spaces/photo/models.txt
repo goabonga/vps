@@ -1,0 +1,10 @@
+# The models of the image: SHA-256, name, address. The address holds the revision, and the build
+# stops when the content is another one. ONNX runs no code of its own.
+#
+# SAM 2.1 (Apache-2.0) finds the sky. BiRefNet lite (MIT) finds the subject: the data that it
+# was trained on (DIS5K) is for research: it is not sold as such.
+4f30aacd3aaefbca81a0b7fe4c1fc96345570ea0a6f80ced599493d1b3be2e8c vision_encoder.onnx https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX/resolve/b9034919d2d898944252ac8984061e0efa48ed21/onnx/vision_encoder.onnx
+e83df9866a5afe68ea7f0f721f18f65137fc3acbf0da1c74e946d363e09c69cc vision_encoder.onnx_data https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX/resolve/b9034919d2d898944252ac8984061e0efa48ed21/onnx/vision_encoder.onnx_data
+874414704c5d686db7d206a35f6e15d26563d50c8c4468fccc6739bd7e491dcf prompt_encoder_mask_decoder.onnx https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX/resolve/b9034919d2d898944252ac8984061e0efa48ed21/onnx/prompt_encoder_mask_decoder.onnx
+e9874d900dd4134ed60eab1e97910327c2419e0b2954485d8fd6e7f1a1470f47 prompt_encoder_mask_decoder.onnx_data https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX/resolve/b9034919d2d898944252ac8984061e0efa48ed21/onnx/prompt_encoder_mask_decoder.onnx_data
+5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333 background.onnx https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/de15b22ba131738a16dff04aab8bdf8dc32e3ac1/onnx/model.onnx

@@ -12,7 +12,7 @@ define npm-run
 endef
 
 # The sources and the tests of each Python service.
-PYTHON := $(dir $(wildcard */pyproject.toml))
+PYTHON := $(dir $(wildcard */pyproject.toml spaces/*/pyproject.toml))
 PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration
 
 DOCKER ?= docker
