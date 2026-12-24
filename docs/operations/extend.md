@@ -188,8 +188,8 @@ files. A test checks that the ones of the `source.yaml` files agree with the reg
 | `loki` | change the format of its data with a new entry in `schema_config`, never in one that has data |
 | `flux` | it upgrades itself. See [what to do](failures.md#flux-did-not-finish) if it does not work anymore |
 
-A new release of k3s is `k3s_version` with its `k3s_checksum`, in the
-[k3s](../reference/roles/k3s.md) role.
+A pipeline proposes the new releases of k3s and of Helm, which the roles pin:
+[Updates](updates.md#the-programs-of-the-roles).
 
 ## Add an environment
 

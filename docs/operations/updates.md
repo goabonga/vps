@@ -165,3 +165,42 @@ opens 3 pull requests at most, the urgent ones first (`-f limit=5` for more).
 and the cluster components that use it. An image that only builds or tests releases nothing. The cluster runs a
 new release of a service only once its pin changes in `kubernetes/components/vps-*/source.yaml`,
 [by hand](deploy.md#deploy-a-new-version-of-the-application).
+
+## The programs of the roles
+
+The workflow `role-updates` runs every Tuesday. By hand:
+
+```sh
+gh workflow run role-updates             # the releases of 7 days and more
+gh workflow run role-updates -f days=0   # now
+```
+
+It follows what the roles download by themselves: today k3s, and Helm, which the
+[cilium](../reference/roles/cilium.md) role installs Cilium with. A comment beside the version, in the role,
+says where the releases are and how to check them. A role that pins a download without this comment fails the
+check `lint`.
+
+- **k3s** follows its [stable channel](https://docs.k3s.io/upgrades/manual#release-channels), and never goes
+  past it. A new minor version is a proposal of its own, one minor at a time. It lists the programs of the cluster
+  whose support of this Kubernetes must be read by hand.
+- **Helm** stays in its major version. A new major version is a proposal of its own.
+
+Each program is downloaded and compared with the SHA-256 of its publisher. Helm also signs it, and the role names
+the keys that may: when a new person signs, only an issue is opened, and the key is added by hand once it is known to
+be theirs. **k3s signs nothing**: the proof is only as good as its account on GitHub.
+
+The tests run the changed role, and the ones that use it, on real clusters. `tests/k3s/test_upgrade.py` upgrades a
+cluster that holds data and a workload, from the release that the role ran before: the node returns, the containers do not
+restart, the data remains, and the API still serves what `kubernetes/` uses. The checks of the pull request then run every
+component on the new release.
+
+After the merge, the collection is released (`fix`, or `feat` for a new minor), and `ansible-plan` opens the pull request
+of the deployment. **Applying a new k3s restarts the API of the only node**: the containers keep running. The tests know neither
+the real server nor its load. Kubernetes does not support going back to an earlier minor, and
+[nothing has a backup](backup.md).
+
+What it does not follow:
+
+- Cilium, Flux and the Gateway API: the roles take them from `kubernetes/`;
+- the packages of Ubuntu that the roles install, such as OpenVPN and nftables: no version is pinned;
+- the Python tools of `uv.lock`, the actions of the workflows, and the programs that the ci and the tests download.
