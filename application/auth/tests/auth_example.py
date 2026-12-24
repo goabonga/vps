@@ -49,6 +49,13 @@ def make_api(introspection: str, name: str, secret: str) -> FastAPI:
     def me(somebody: Annotated[dict[str, Any], Depends(check)]) -> dict[str, Any]:
         return {"id": somebody["sub"], "roles": somebody["roles"]}
 
+    @app.delete("/links")
+    def remove(somebody: Annotated[dict[str, Any], Depends(check)]) -> dict[str, str]:
+        """The roles are the ones of this API, and of now."""
+        if "editor" not in somebody.get("roles", []):
+            raise HTTPException(403, "this needs the role editor")
+        return {"status": "removed"}
+
     return app
 
 

@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from vps_auth import accounts, passkeys, passwords, totp
+from vps_auth.groups import groups_of
 from vps_auth.models import (
     Account,
     Consent,
@@ -476,6 +477,7 @@ def show_account(ctx: Context, error: str = "", message: str = "") -> Response:
             error=error,
             message=message,
             account=account,
+            groups=groups_of(db, account.id),
             current=sign_in.id,
             recent=ctx.is_recent(sign_in),
             sessions=list(db.scalars(sessions.order_by(SignIn.seen_at.desc()))),

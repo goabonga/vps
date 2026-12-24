@@ -68,9 +68,16 @@ def clients() -> dict[str, Client]:
             frozenset({f"{OURS}/back"}),
             audiences=(API,),
             first_party=True,
+            roles=frozenset({"owner"}),
         ),
         # It only asks about the tokens that it receives.
-        API: Client(API, "The API", digest(SECRETS[API]), frozenset({f"{OURS}/none"})),
+        API: Client(
+            API,
+            "The API",
+            digest(SECRETS[API]),
+            frozenset({f"{OURS}/none"}),
+            roles=frozenset({"reader", "editor"}),
+        ),
     }
 
 

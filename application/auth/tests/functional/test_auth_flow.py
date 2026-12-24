@@ -24,9 +24,9 @@ from auth_world import (
     returned,
 )
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 
-from vps_auth.models import Account, Code, Grant, RefreshToken
+from vps_auth.models import Code, Grant, RefreshToken
 from vps_auth.protocol.clients import digest
 
 
@@ -357,7 +357,7 @@ def test_only_access_tokens_are_active(world: World) -> None:
         assert not world.is_active(tokens[name])
     head, body, end = tokens["access_token"].split(".")
     changed = json.loads(base64.urlsafe_b64decode(body + "=="))
-    changed["roles"] = ["administrator"]
+    changed["sub"] = "somebody else"
     text = base64.urlsafe_b64encode(json.dumps(changed).encode()).decode().rstrip("=")
     assert not world.is_active(f"{head}.{text}.{end}")
     none = base64.urlsafe_b64encode(b'{"alg":"none","typ":"at+jwt"}').decode()
@@ -408,17 +408,6 @@ def test_a_token_is_refused_at_the_next_request(world: World, how: str) -> None:
     with world.browser() as anybody:
         header = {"Authorization": f"Bearer {token}"}
         assert anybody.get("/userinfo", headers=header).status_code == 401
-
-
-def test_a_role_that_was_taken_away_is_gone_at_once(world: World) -> None:
-    world.open_account("boss@mail.test", PASSWORD, "--administrator")
-    token = world.tokens(world.signed_in("boss@mail.test"))["access_token"]
-    found = world.call("/introspect", API, token=token).json()
-    assert found["roles"] == ["administrator"]
-    with world.service.sessions.begin() as db:
-        db.execute(update(Account).values(administrator=False))
-    found = world.call("/introspect", API, token=token).json()
-    assert (found["active"], found["roles"]) == (True, [])
 
 
 def test_a_token_goes_in_its_header_only(world: World) -> None:

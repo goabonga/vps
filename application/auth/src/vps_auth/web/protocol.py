@@ -16,10 +16,10 @@ from vps_auth.grants import (
     introspect,
     read_access,
     revoke,
-    roles_of,
     use_code,
     use_refresh_token,
 )
+from vps_auth.groups import roles_of
 from vps_auth.models import Consent, SignIn
 from vps_auth.protocol.authorization import (
     AuthorizationRequest,
@@ -258,7 +258,7 @@ def introspection(ctx: Ctx, content: Body) -> JSONResponse:
     issuer = ctx.keyring.get()
     with ctx.service.sessions.begin() as db:
         access = read_access(ctx.service, db, issuer, given)
-        return JSONResponse(introspect(access, client), headers=SECRET)
+        return JSONResponse(introspect(ctx.service, db, access, client), headers=SECRET)
 
 
 @router.api_route("/userinfo", methods=["GET", "POST"])
@@ -276,7 +276,9 @@ def userinfo(ctx: Ctx) -> JSONResponse:
         scopes = access.claims["scope"].split(" ")
         if "openid" not in scopes:
             return bearer_error("insufficient_scope", 403)
-        claims = claims_of(scopes, access.account.email, roles_of(access.account))
+        client = access.claims["client_id"]
+        roles = roles_of(ctx.service, db, access.account.id, client)
+        claims = claims_of(scopes, access.account.email, roles)
         return JSONResponse({"sub": access.claims["sub"], **claims}, headers=SECRET)
 
 

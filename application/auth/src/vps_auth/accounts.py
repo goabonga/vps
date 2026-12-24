@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from vps_auth.groups import groups_of
 from vps_auth.models import (
     Account,
     Attempt,
@@ -401,9 +402,10 @@ def export(db: Session, account: Account) -> dict[str, Any]:
         "email": account.email,
         "administrator": account.administrator,
         "created_at": account.created_at.isoformat(),
+        "groups": groups_of(db, account.id),
         "authenticator": account.totp is not None,
         "passkeys": rows(Passkey, "name", "created_at", "used_at"),
         "sessions": rows(SignIn, "created_at", "seen_at", "address", "browser"),
         "consents": rows(Consent, "client_id", "scopes", "given_at"),
-        "events": rows(Event, "at", "kind", "client_id", "address"),
+        "events": rows(Event, "at", "kind", "client_id", "address", "detail"),
     }

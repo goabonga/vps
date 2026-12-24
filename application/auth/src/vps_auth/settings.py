@@ -16,7 +16,7 @@ from vps_auth.vault import Vault
 DEFAULT_ISSUER = "http://localhost:8000"
 CLIENT_SETTINGS = {
     *("id", "name", "redirect_uris", "post_logout_redirect_uris"),
-    *("backchannel_logout_uri", "audiences", "scopes", "first_party"),
+    *("backchannel_logout_uri", "audiences", "scopes", "roles", "first_party"),
 }
 
 
@@ -34,7 +34,10 @@ def read_client(content: object, secrets: Path | None) -> Client:
     if not isinstance(name, str):
         raise ValueError("clients: each one needs an id")
     lists: dict[str, list[str]] = {}
-    for key in ("redirect_uris", "post_logout_redirect_uris", "audiences", "scopes"):
+    for key in (
+        *("redirect_uris", "post_logout_redirect_uris"),
+        *("audiences", "scopes", "roles"),
+    ):
         items = values.get(key, [])
         if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
             raise ValueError(f"{name}: {key} is a list of texts")
@@ -51,6 +54,7 @@ def read_client(content: object, secrets: Path | None) -> Client:
         post_logout_redirect_uris=frozenset(lists["post_logout_redirect_uris"]),
         backchannel_logout_uri=str(values.get("backchannel_logout_uri", "")),
         audiences=tuple(lists["audiences"]),
+        roles=frozenset(lists["roles"]),
         first_party=first_party,
         **({"scopes": frozenset(lists["scopes"])} if lists["scopes"] else {}),
     )

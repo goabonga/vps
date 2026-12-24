@@ -210,14 +210,12 @@ def test_the_thumbprint_of_rfc_7638() -> None:
 
 
 def test_a_scope_only_gives_its_claims() -> None:
-    assert claims_of(["openid"], "me@test", ["administrator"]) == {}
+    assert claims_of(["openid"], "me@test", ["editor"]) == {}
     assert claims_of(["email"], "me@test", []) == {
         "email": "me@test",
         "email_verified": True,
     }
-    assert claims_of(["roles"], "me@test", ["administrator"]) == {
-        "roles": ["administrator"]
-    }
+    assert claims_of(["roles"], "me@test", ["editor"]) == {"roles": ["editor"]}
 
 
 def test_the_discovery_only_names_what_exists() -> None:

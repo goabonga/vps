@@ -134,6 +134,38 @@ class Link(Base):
     expires_at: Mapped[datetime]
 
 
+class Group(Base):
+    """People who have the same roles."""
+
+    __tablename__ = "group"
+
+    id: Mapped[uuid.UUID] = identifier()
+    name: Mapped[str] = mapped_column(String(63), unique=True)
+
+
+class GroupRole(Base):
+    """What a group gives, in one application."""
+
+    __tablename__ = "group_role"
+
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("group.id", ondelete="CASCADE"), primary_key=True
+    )
+    client_id: Mapped[str] = mapped_column(String(63), primary_key=True)
+    role: Mapped[str] = mapped_column(String(63), primary_key=True)
+
+
+class Membership(Base):
+    __tablename__ = "membership"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("group.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
 class Consent(Base):
     __tablename__ = "consent"
 
@@ -233,3 +265,5 @@ class Event(Base):
     account_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
     client_id: Mapped[str | None] = mapped_column(String(63))
     address: Mapped[str | None] = mapped_column(String(45))
+    # The group, or the role, that a command changed.
+    detail: Mapped[str | None] = mapped_column(String(130))

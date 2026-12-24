@@ -126,6 +126,7 @@ class Service:
         account: uuid.UUID | None = None,
         client: str | None = None,
         address: str | None = None,
+        detail: str | None = None,
     ) -> None:
         """Adds a line to the audit log, in the transaction of what happened."""
         db.add(
@@ -135,10 +136,12 @@ class Service:
                 account_id=account,
                 client_id=client,
                 address=address,
+                detail=detail,
             )
         )
         EVENTS.labels(kind).inc()
         line = {"event": kind, "account": account and str(account), "client": client}
+        line["detail"] = detail
         logger.info(json.dumps({k: v for k, v in line.items() if v}))
 
 

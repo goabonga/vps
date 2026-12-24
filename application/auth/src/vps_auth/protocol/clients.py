@@ -37,6 +37,8 @@ class Client:
     # The services that accept its access tokens (RFC 9068, 2.2).
     audiences: tuple[str, ...] = ()
     scopes: frozenset[str] = frozenset(SCOPES)
+    # What the groups can give in this application.
+    roles: frozenset[str] = frozenset()
     # An application of ours: nobody is asked whether it may know who they are.
     first_party: bool = False
 
@@ -49,6 +51,9 @@ class Client:
             check_registered(uri)
         if self.backchannel_logout_uri:
             check_registered(self.backchannel_logout_uri)
+        for role in self.roles:
+            if not IDENTIFIER.fullmatch(role):
+                raise ValueError(f"{self.id}: {role!r} is not the name of a role")
         if unknown := self.scopes - set(SCOPES):
             raise ValueError(f"{self.id}: unknown scopes {sorted(unknown)}")
 

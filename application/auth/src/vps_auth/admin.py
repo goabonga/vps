@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts
+from vps_auth import accounts, groups
 from vps_auth.keyring import Keyring
 from vps_auth.models import Account
 from vps_auth.service import Service
@@ -32,6 +32,18 @@ COMMANDS = {
 }
 
 
+# What each one needs after its name.
+GROUP_COMMANDS = {
+    "list": ("prints the groups, their roles and their members", ()),
+    "create": ("makes a group", ("name",)),
+    "delete": ("removes a group, with what it gave", ("name",)),
+    "give": ("gives a role in an application", ("name", "application", "role")),
+    "take": ("takes a role back", ("name", "application", "role")),
+    "add": ("adds somebody", ("name", "email")),
+    "remove": ("removes somebody", ("name", "email")),
+}
+
+
 def read_arguments(arguments: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m vps_auth.admin")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -43,7 +55,40 @@ def read_arguments(arguments: Sequence[str]) -> argparse.Namespace:
     commands.add_parser(
         "replace-keys", help="after a leak: every token signed before is refused"
     )
+    group = commands.add_parser("group", help="changes the groups and their roles")
+    actions = group.add_subparsers(dest="action", required=True)
+    for name, (text, needed) in GROUP_COMMANDS.items():
+        action = actions.add_parser(name, help=text)
+        for argument in needed:
+            action.add_argument(argument)
     return parser.parse_args(arguments)
+
+
+def change_groups(service: Service, db: Session, options: argparse.Namespace) -> str:
+    if options.action == "list":
+        return json.dumps(groups.describe(db), indent=2)
+    if options.action == "create":
+        groups.create(service, db, options.name)
+    elif options.action == "delete":
+        groups.remove(service, db, options.name)
+    elif options.action in {"give", "take"}:
+        change = groups.give_role if options.action == "give" else groups.take_role
+        change(service, db, options.name, options.application, options.role)
+    else:
+        account = find_account(db, options.email)
+        move = groups.add_member if options.action == "add" else groups.remove_member
+        move(service, db, options.name, account)
+    return "done"
+
+
+def find_account(db: Session, typed: str) -> Account:
+    email = accounts.read_email(typed)
+    if email is None:
+        raise SystemExit("this is not an email address")
+    account = db.scalar(select(Account).where(Account.email == email))
+    if account is None:
+        raise SystemExit("this address has no account")
+    return account
 
 
 def invite(service: Service, db: Session, email: str, administrator: bool) -> str:
@@ -89,15 +134,14 @@ def run(service: Service, arguments: Sequence[str]) -> str:
             Keyring(service).replace(db)
             service.record(db, "keys-replaced")
             return "done: the service uses the new key within a minute"
-        email = accounts.read_email(options.email)
-        if email is None:
-            raise SystemExit("this is not an email address")
+        if options.command == "group":
+            return change_groups(service, db, options)
         if options.command == "invite":
+            email = accounts.read_email(options.email)
+            if email is None:
+                raise SystemExit("this is not an email address")
             return invite(service, db, email, options.administrator)
-        account = db.scalar(select(Account).where(Account.email == email))
-        if account is None:
-            raise SystemExit("this address has no account")
-        return act(service, db, options.command, account)
+        return act(service, db, options.command, find_account(db, options.email))
 
 
 if __name__ == "__main__":

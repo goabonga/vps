@@ -145,13 +145,13 @@ class Issuer:
         grant: str,
         identifier: str,
         now: int,
-        roles: Collection[str] = (),
     ) -> str:
         """RFC 9068, 2.2. Without a service that accepts it, it only opens /userinfo.
 
-        grant is what a revocation removes: introspection looks for it.
+        grant is what a revocation removes: introspection looks for it. The roles are not
+        there: every service that receives the token would read the ones of the others.
         """
-        claims: dict[str, Any] = {
+        claims = {
             "sub": subject,
             "client_id": client_id,
             "aud": [self.issuer, *audiences],
@@ -161,8 +161,6 @@ class Issuer:
             "jti": identifier,
             "grant": grant,
         }
-        if "roles" in scopes:
-            claims["roles"] = sorted(roles)
         return self.sign(claims, ACCESS)
 
     def id_token(

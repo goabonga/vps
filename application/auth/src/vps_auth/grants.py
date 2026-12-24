@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from vps_auth.groups import roles_of
 from vps_auth.models import Account, Code, Grant, RefreshToken, SignIn
 from vps_auth.protocol.authorization import AuthorizationRequest
 from vps_auth.protocol.clients import Client, digest
@@ -28,10 +29,6 @@ from vps_auth.sign_ins import alive, lock_grant, prepare_notice
 
 # RFC 6749, 4.1.2: ten minutes at most, and as short as possible.
 CODE_LASTS = timedelta(seconds=60)
-
-
-def roles_of(account: Account) -> list[str]:
-    return ["administrator"] if account.administrator else []
 
 
 def give_code(
@@ -188,7 +185,6 @@ def tokens(
             grant=str(grant.id),
             identifier=str(uuid.uuid4()),
             now=moment,
-            roles=roles_of(account),
         ),
         "token_type": "Bearer",
         "expires_in": ACCESS_LASTS,
@@ -251,7 +247,9 @@ def read_access(
     return Access(claims, db.get_one(Account, sign_in.account_id))
 
 
-def introspect(access: Access | None, caller: Client) -> dict[str, Any]:
+def introspect(
+    service: Service, db: Session, access: Access | None, caller: Client
+) -> dict[str, Any]:
     """RFC 7662, 2.2. Who may not use a token only learns that it is not active for them."""
     if access is None or caller.id not in {
         access.claims["client_id"],
@@ -261,6 +259,7 @@ def introspect(access: Access | None, caller: Client) -> dict[str, Any]:
     names = ("iss", "sub", "aud", "client_id", "scope", "exp", "iat", "jti")
     claims = {name: access.claims[name] for name in names}
     if "roles" in access.claims["scope"].split(" "):
-        # The ones of now: a role that was taken away stops at the next request.
-        claims["roles"] = roles_of(access.account)
+        # The ones of now, and of the caller: a role that was taken away stops at the next
+        # request, and nobody learns the roles of somebody in another application.
+        claims["roles"] = roles_of(service, db, access.account.id, caller.id)
     return {"active": True, "token_type": "Bearer", **claims}

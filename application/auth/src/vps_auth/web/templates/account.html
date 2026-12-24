@@ -6,7 +6,7 @@
 {{ form.problem(error) }}
 {% if message %}<p class="message" role="status">{{ message }}</p>
 {% endif %}
-<p>Signed in as <strong>{{ account.email }}</strong>{% if account.administrator %}, administrator{% endif %}.</p>
+<p>Signed in as <strong>{{ account.email }}</strong>{% if account.administrator %}, administrator of the accounts{% endif %}.{% if groups %} Your groups: {{ groups | join(", ") }}.{% endif %}</p>
 <form method="post" action="/account/sign-out">
 {{ form.hidden(csrf) }}
 <button class="second">Sign out</button>

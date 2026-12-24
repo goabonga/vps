@@ -9,13 +9,14 @@ import pytest
 
 from vps_auth.settings import Settings
 
+APP = {"id": "app", "redirect_uris": ["https://app.test/back"]}
+
 
 def write(directory: Path, **settings: object) -> dict[str, str]:
-    client = {"id": "app", "redirect_uris": ["https://app.test/back"]}
     (directory / "keys").write_text("A" * 43 + "=")
     (directory / "clients").mkdir()
     (directory / "clients/app").write_text("s" * 32 + "\n")
-    content = {"clients": [client], **settings}
+    content = {"clients": [{**APP, "roles": ["editor"]}], **settings}
     (directory / "settings.json").write_text(json.dumps(content))
     return {
         "AUTH_ISSUER": "https://auth.test",
@@ -29,6 +30,7 @@ def test_the_settings_are_read(tmp_path: Path) -> None:
     found = Settings.from_environment(write(tmp_path, sign_up=True))
     assert found.clients["app"].name == "app"
     assert not found.clients["app"].first_party
+    assert found.clients["app"].roles == {"editor"}
     # Open in the settings, but nothing proves an address without an email.
     assert (found.sign_up, found.sign_up_open, found.mail) == (True, False, None)
     assert "s" * 32 not in repr(found)
@@ -47,6 +49,7 @@ def test_the_settings_are_read(tmp_path: Path) -> None:
         {"clients": [{"id": "app", "redirect_uris": ["https://a.test"], "a": 1}]},
         {"clients": [{"id": "none", "redirect_uris": ["https://app.test"]}]},
         {"clients": [{"id": "app", "redirect_uris": ["https://a.test"]}] * 2},
+        {"clients": [{**APP, "roles": ["Not a role"]}]},
     ],
 )
 def test_wrong_settings_stop_the_service(

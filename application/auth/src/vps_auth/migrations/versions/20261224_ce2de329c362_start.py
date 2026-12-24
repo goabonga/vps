@@ -43,10 +43,18 @@ def upgrade() -> None:
         sa.Column("account_id", sa.Uuid(), nullable=True),
         sa.Column("client_id", sa.String(length=63), nullable=True),
         sa.Column("address", sa.String(length=45), nullable=True),
+        sa.Column("detail", sa.String(length=130), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_event")),
     )
     op.create_index(op.f("ix_event_account_id"), "event", ["account_id"], unique=False)
     op.create_index(op.f("ix_event_at"), "event", ["at"], unique=False)
+    op.create_table(
+        "group",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("name", sa.String(length=63), nullable=False),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_group")),
+        sa.UniqueConstraint("name", name=op.f("uq_group_name")),
+    )
     op.create_table(
         "logout_notice",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -109,6 +117,21 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("account_id", "client_id", name=op.f("pk_consent")),
     )
     op.create_table(
+        "group_role",
+        sa.Column("group_id", sa.Uuid(), nullable=False),
+        sa.Column("client_id", sa.String(length=63), nullable=False),
+        sa.Column("role", sa.String(length=63), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["group_id"],
+            ["group.id"],
+            name=op.f("fk_group_role_group_id_group"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint(
+            "group_id", "client_id", "role", name=op.f("pk_group_role")
+        ),
+    )
+    op.create_table(
         "link",
         sa.Column("digest", sa.String(length=64), nullable=False),
         sa.Column("purpose", sa.String(length=20), nullable=False),
@@ -124,6 +147,27 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("digest", name=op.f("pk_link")),
     )
     op.create_index(op.f("ix_link_account_id"), "link", ["account_id"], unique=False)
+    op.create_table(
+        "membership",
+        sa.Column("account_id", sa.Uuid(), nullable=False),
+        sa.Column("group_id", sa.Uuid(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["account_id"],
+            ["account.id"],
+            name=op.f("fk_membership_account_id_account"),
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["group_id"],
+            ["group.id"],
+            name=op.f("fk_membership_group_id_group"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("account_id", "group_id", name=op.f("pk_membership")),
+    )
+    op.create_index(
+        op.f("ix_membership_group_id"), "membership", ["group_id"], unique=False
+    )
     op.create_table(
         "passkey",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -257,8 +301,11 @@ def downgrade() -> None:
     op.drop_table("recovery_code")
     op.drop_index(op.f("ix_passkey_account_id"), table_name="passkey")
     op.drop_table("passkey")
+    op.drop_index(op.f("ix_membership_group_id"), table_name="membership")
+    op.drop_table("membership")
     op.drop_index(op.f("ix_link_account_id"), table_name="link")
     op.drop_table("link")
+    op.drop_table("group_role")
     op.drop_table("consent")
     op.drop_index(op.f("ix_attempt_account_id"), table_name="attempt")
     op.drop_table("attempt")
@@ -267,6 +314,7 @@ def downgrade() -> None:
     op.drop_table("signing_key")
     op.drop_index(op.f("ix_logout_notice_next_at"), table_name="logout_notice")
     op.drop_table("logout_notice")
+    op.drop_table("group")
     op.drop_index(op.f("ix_event_at"), table_name="event")
     op.drop_index(op.f("ix_event_account_id"), table_name="event")
     op.drop_table("event")
