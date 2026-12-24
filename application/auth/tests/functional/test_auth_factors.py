@@ -209,3 +209,23 @@ def test_the_consent_does_not_go_around_the_factor(world: World) -> None:
         led = browser.send_form("/consent", **form).headers["location"]
         assert led.startswith("/authorize?")
         assert browser.get(led).headers["location"].startswith("/factor")
+
+
+def test_a_token_says_how_its_own_sign_in_was(world: World) -> None:
+    """RFC 9470: what is proved later counts for what is given later."""
+    browser = world.signed_in()
+    first = world.tokens(browser)
+    before = world.call("/introspect", API, token=first["access_token"]).json()
+    world.clock.advance(minutes=1)
+    world.add_totp(browser)
+    again = world.refresh(first["refresh_token"]).json()
+    for token in (first["access_token"], again["access_token"]):
+        found = world.call("/introspect", API, token=token).json()
+        assert (found["acr"], found["auth_time"]) == ("pwd", before["auth_time"])
+    assert claims_in(again["id_token"])["acr"] == "pwd"
+    later = world.tokens(browser)["access_token"]
+    assert world.call("/introspect", API, token=later).json()["acr"] == "mfa"
+    # A rule that comes later wants a new token too, that the session gives without a page.
+    demand(world, API)
+    assert not world.is_active(first["access_token"])
+    assert world.is_active(later)

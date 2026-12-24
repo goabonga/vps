@@ -202,6 +202,10 @@ class Grant(Base):
     sign_in_id: Mapped[uuid.UUID] = belongs_to("sign_in.id")
     client_id: Mapped[str] = mapped_column(String(63))
     scopes: Mapped[list[str]]
+    # How the person had signed in then ("auth_time", "amr"). A later proof is for what is
+    # given later.
+    authenticated_at: Mapped[datetime]
+    methods: Mapped[list[str]]
     created_at: Mapped[datetime]
 
 
@@ -215,9 +219,6 @@ class Code(Base):
     redirect_uri: Mapped[str]
     challenge: Mapped[str] = mapped_column(String(43))
     nonce: Mapped[str | None]
-    # Of the sign-in when the code was given: it may change before the code is used.
-    authenticated_at: Mapped[datetime]
-    methods: Mapped[list[str]]
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
 
@@ -229,8 +230,6 @@ class RefreshToken(Base):
 
     digest: Mapped[str] = mapped_column(String(64), primary_key=True)
     grant_id: Mapped[uuid.UUID] = belongs_to("grant.id")
-    authenticated_at: Mapped[datetime]
-    methods: Mapped[list[str]]
     created_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
 

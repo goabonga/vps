@@ -43,6 +43,8 @@ def give_code(
         sign_in_id=sign_in.id,
         client_id=request.client.id,
         scopes=list(request.scopes),
+        authenticated_at=sign_in.authenticated_at,
+        methods=sign_in.methods,
         created_at=now,
     )
     db.add(grant)
@@ -54,8 +56,6 @@ def give_code(
             redirect_uri=request.redirect_uri,
             challenge=request.code_challenge,
             nonce=request.nonce,
-            authenticated_at=sign_in.authenticated_at,
-            methods=sign_in.methods,
             expires_at=now + CODE_LASTS,
         )
     )
@@ -114,7 +114,7 @@ def use_code(
         raise invalid_grant()
     check_verifier(parameters.get("code_verifier"), code.challenge)
     code.used_at = service.now()
-    return tokens(service, db, client, issuer, grant, code, nonce=code.nonce)
+    return tokens(service, db, client, issuer, grant, nonce=code.nonce)
 
 
 def use_refresh_token(
@@ -145,7 +145,7 @@ def use_refresh_token(
             raise ProtocolError("invalid_scope", "scope is more than what was given")
         scopes = sorted(set(asked.split(" ")))
     token.used_at = service.now()
-    return tokens(service, db, client, issuer, grant, token, scopes=scopes)
+    return tokens(service, db, client, issuer, grant, scopes=scopes)
 
 
 def tokens(
@@ -154,7 +154,6 @@ def tokens(
     client: Client,
     issuer: Issuer,
     grant: Grant,
-    proof: Code | RefreshToken | SignIn,
     nonce: str | None = None,
     scopes: Collection[str] | None = None,
 ) -> dict[str, Any]:
@@ -164,7 +163,7 @@ def tokens(
     if sign_in is None:
         raise invalid_grant()
     account = db.get_one(Account, sign_in.account_id)
-    if not factors.enough(service, db, account, client, sign_in.methods):
+    if not factors.enough(service, db, account, client, grant.methods):
         raise invalid_grant()
     scopes = grant.scopes if scopes is None else scopes
     # A client may have lost a scope since.
@@ -174,8 +173,6 @@ def tokens(
         RefreshToken(
             digest=digest(refresh),
             grant_id=grant.id,
-            authenticated_at=proof.authenticated_at,
-            methods=proof.methods,
             created_at=now,
         )
     )
@@ -200,8 +197,8 @@ def tokens(
             subject=subject,
             client_id=client.id,
             session=str(sign_in.id),
-            authenticated_at=int(proof.authenticated_at.timestamp()),
-            methods=proof.methods,
+            authenticated_at=int(grant.authenticated_at.timestamp()),
+            methods=grant.methods,
             now=moment,
             nonce=nonce,
         )
@@ -231,7 +228,7 @@ class Access:
 
     claims: dict[str, Any]
     account: Account
-    sign_in: SignIn
+    grant: Grant
 
 
 def read_access(
@@ -251,9 +248,9 @@ def read_access(
     if sign_in is None or client is None:
         return None
     account = db.get_one(Account, sign_in.account_id)
-    if not factors.enough(service, db, account, client, sign_in.methods):
+    if not factors.enough(service, db, account, client, grant.methods):
         return None
-    return Access(claims, account, sign_in)
+    return Access(claims, account, grant)
 
 
 def introspect(
@@ -272,6 +269,6 @@ def introspect(
         # request, and nobody learns the roles of somebody in another application.
         claims["roles"] = roles_of(service, db, access.account.id, caller.id)
     # RFC 9470, 6.2: for an API that wants a second factor, or a recent sign-in.
-    claims["acr"] = class_of(access.sign_in.methods)
-    claims["auth_time"] = int(access.sign_in.authenticated_at.timestamp())
+    claims["acr"] = class_of(access.grant.methods)
+    claims["auth_time"] = int(access.grant.authenticated_at.timestamp())
     return {"active": True, "token_type": "Bearer", **claims}

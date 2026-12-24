@@ -132,6 +132,8 @@ def accept(
         sign_in_id=opened.id,
         client_id=asked.client.id,
         scopes=request.scopes,
+        authenticated_at=opened.authenticated_at,
+        methods=opened.methods,
         created_at=now,
     )
     db.add(grant)
@@ -182,5 +184,4 @@ def use_device_code(
     grant = db.get(Grant, request.grant_id) if request.grant_id else None
     if request.state == REFUSED or grant is None:
         raise Refused(ProtocolError("access_denied", "the person refused, or left"))
-    sign_in = db.get_one(SignIn, grant.sign_in_id)
-    return tokens(service, db, client, issuer, grant, sign_in)
+    return tokens(service, db, client, issuer, grant)

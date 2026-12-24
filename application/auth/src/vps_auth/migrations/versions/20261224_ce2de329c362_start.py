@@ -288,6 +288,8 @@ def upgrade() -> None:
         sa.Column("sign_in_id", sa.Uuid(), nullable=False),
         sa.Column("client_id", sa.String(length=63), nullable=False),
         sa.Column("scopes", sa.ARRAY(sa.String()), nullable=False),
+        sa.Column("authenticated_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("methods", sa.ARRAY(sa.String()), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(
             ["sign_in_id"],
@@ -305,8 +307,6 @@ def upgrade() -> None:
         sa.Column("redirect_uri", sa.String(), nullable=False),
         sa.Column("challenge", sa.String(length=43), nullable=False),
         sa.Column("nonce", sa.String(), nullable=True),
-        sa.Column("authenticated_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("methods", sa.ARRAY(sa.String()), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("used_at", sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(
@@ -353,8 +353,6 @@ def upgrade() -> None:
         "refresh_token",
         sa.Column("digest", sa.String(length=64), nullable=False),
         sa.Column("grant_id", sa.Uuid(), nullable=False),
-        sa.Column("authenticated_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("methods", sa.ARRAY(sa.String()), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("used_at", sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(
