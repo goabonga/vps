@@ -14,6 +14,71 @@ fullnameOverride: ""
 # (CORS_ORIGINS). Empty when the page and the api share a host.
 corsOrigins: []
 
+# The inference: application/docs/inference.md. By default there is no account, no payment, no model,
+# and nothing is sent outside.
+inference:
+  # Where the visitors find the page, such as https://example.com: the emails and Stripe send
+  # them back there. It must be one of the corsOrigins.
+  pageUrl: ""
+  # What is sold: name, title, price_month, price_year (cents), credits (a month), per_minute,
+  # stripe_month and stripe_year (the ids of the prices).
+  plans: []
+  currency: eur
+  # What the page says beside the prices.
+  priceNote: Example prices.
+  # The version of the terms that the customers accept. Without it, nothing is sold.
+  termsVersion: ""
+  # How long a missing payment leaves the subscription open.
+  paymentGraceDays: 7
+  mail:
+    enabled: false
+    host: ""
+    port: 587
+    # starttls or tls: nothing is sent in clear.
+    security: starttls
+    from: ""
+    # Who is told about the refunds to make.
+    owner: ""
+    # A secret with the keys username and password.
+    existingSecret: ""
+  stripe:
+    enabled: false
+    # A secret with the keys secret-key and webhook-secret.
+    existingSecret: ""
+    # Lets Stripe compute the VAT.
+    tax: false
+    # A live key is refused without it: real money.
+    live: false
+  compute:
+    enabled: false
+    # The private Spaces, one for each model: name (the model, or photo), repository, hardware
+    # if it is not the one of the catalogue, and if needed slots, queue, idle, start and lease.
+    spaces: []
+    # More models, or others in place of the ones of the image: a name, and the text that
+    # spaces/check.py --write gives.
+    models: {}
+    # A secret with the keys admin-token, which starts and pauses the Spaces, and call-token,
+    # which only calls them.
+    existingSecret: ""
+    # In cents of a dollar. A machine that is paid never starts beyond any of the four: while one
+    # is zero, it does not start.
+    budget:
+      day: 0
+      month: 0
+      customerDay: 0
+      customerMonth: 0
+    # The addresses of those who use everything without a subscription.
+    owners: []
+    # The written agreement of Hugging Face to serve customers with free hardware. Without it,
+    # free hardware is only for the owners.
+    agreement: ""
+    # What the owner accepts for a model: background for its training data, or the terms of an
+    # author, such as gate-gemma-3-4b.
+    acceptedRisks: []
+    # The licences that forbid some uses, once the terms of sale pass them on: Llama, Gemma,
+    # CreativeML-OpenRAIL-M or OpenRAIL++-M.
+    acceptedLicenses: []
+
 # The PostgreSQL of the api, which is ready only while it answers.
 database:
   host: postgresql.postgresql.svc
