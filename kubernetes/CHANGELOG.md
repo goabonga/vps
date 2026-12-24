@@ -2,6 +2,15 @@
 
 All notable changes to this component are documented here.
 
+## [0.7.0] - 2026-12-24
+
+### Added
+
+- **kubernetes**: add the migrations of the database (`3e9eb63`)
+- **development**: run the migrations before the api (`915b80a`)
+- **production**: run the migrations before the api (`405a79e`)
+- **kubernetes**: connect the api to the database (`33d1d64`)
+
 ## [0.6.2] - 2026-12-24
 
 ### Fixed
