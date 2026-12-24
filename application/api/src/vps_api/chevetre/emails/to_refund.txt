@@ -1,0 +1,17 @@
+{% set subject %}To refund: a withdrawal{% endset %}
+{% set preview %}At the latest 14 days after {{ received }}.{% endset %}
+{% set reason %}
+You receive this email because you are the owner of {{ product }}.
+{%- endset %}
+A customer withdrew on {{ received }}.
+
+Subscription of Stripe: {{ subscription }}
+Order: {{ order }}
+Amount: {{ price }}
+
+{% if not stopped %}
+Stripe did not answer: cancel the subscription too.
+
+{% endif %}
+Refund it in Stripe, at the latest 14 days after this date.
+{% include "layout/footer.txt" %}

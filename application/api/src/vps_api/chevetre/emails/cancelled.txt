@@ -1,0 +1,18 @@
+{% set subject %}Your cancellation is recorded{% endset %}
+{% set preview %}Nothing more will be charged.{% endset %}
+{% set action %}Your account{% endset %}
+{% set reason %}
+You receive this email because the subscription of this address was cancelled.
+It was not you? Sign in, or answer this email.
+{%- endset %}
+Hello,
+
+We received your cancellation on {{ received }}.
+
+Your subscription ends {{ end }}. Until then, everything stays available. Nothing more will be charged.
+
+{{ kept }}
+
+{{ action }}:
+{{ link }}
+{% include "layout/footer.txt" %}

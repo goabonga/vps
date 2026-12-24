@@ -57,6 +57,13 @@ def show(shared: Shared, session: DatabaseSession) -> dict[str, Any]:
             "year": settings.price_year,
             "currency": settings.currency,
             "note": settings.price_note,
+            "terms_version": settings.terms_version,
+            "grace_days": settings.grace_days,
+        },
+        # What is open: the page does not show a button that cannot work.
+        "open": {
+            "accounts": settings.sends_mail,
+            "payment": settings.sells,
         },
         "signers": list(settings.signers),
         "solutions": catalogue.shown(session),

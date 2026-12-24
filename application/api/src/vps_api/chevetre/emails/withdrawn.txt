@@ -1,0 +1,20 @@
+{% set subject %}Your withdrawal is recorded{% endset %}
+{% set preview %}You will be refunded at the latest 14 days after it.{% endset %}
+{% set action %}Your account{% endset %}
+{% set reason %}
+You receive this email because somebody withdrew from the order of this address.
+It was not you? Answer this email.
+{%- endset %}
+Hello,
+
+We received your withdrawal on {{ received }}.
+
+Order: {{ order }}
+Placed on: {{ placed }}
+Amount to refund: {{ price }}
+
+The subscription has stopped. You will be refunded on the means of payment that you used, at the latest 14 days after this withdrawal.
+
+{{ action }}:
+{{ link }}
+{% include "layout/footer.txt" %}

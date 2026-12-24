@@ -8,6 +8,7 @@ from typing import Annotated, cast
 from fastapi import Depends, FastAPI, Request
 
 from vps_api.chevetre.catalogue import Directory, Store
+from vps_api.chevetre.gateway import Gateway
 from vps_api.chevetre.limits import Limiter
 from vps_api.chevetre.mail import Mailer, mailer_of
 from vps_api.chevetre.settings import Settings
@@ -18,6 +19,8 @@ class Context:
     settings: Settings
     store: Store
     mailer: Mailer
+    # None while nothing can be bought.
+    gateway: Gateway | None = None
     limiter: Limiter = field(default_factory=Limiter)
 
 
@@ -26,6 +29,7 @@ def context_of(settings: Settings) -> Context:
         settings=settings,
         store=Directory(settings.catalogue),
         mailer=mailer_of(settings),
+        gateway=Gateway(settings.stripe) if settings.stripe else None,
     )
 
 

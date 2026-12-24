@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -15,14 +16,37 @@ from vps_api.chevetre import emails, texts
 from vps_api.chevetre.emails import Email
 from vps_api.chevetre.mail import compose
 from vps_api.chevetre.settings import Settings, Wording
+from vps_bdd.models.chevetre import Order, Subscription
 
 APPLICATION = Path(__file__).resolve().parents[3]
 SITE = "https://shop.example"
 LINK = f"{SITE}/#/sign-in/a-secret-of-the-tests"
 HOSTILE = '<img src=x onerror="alert(1)">{{ 7*7 }}{% raw %}'
 
+MOMENT = datetime(2026, 12, 24, 17, 5, tzinfo=UTC)
+ORDER = Order(
+    id="order-12",
+    amount=2990,
+    currency="eur",
+    period="month",
+    terms_version="2026-12",
+    created_at=MOMENT,
+)
+SUBSCRIPTION = Subscription(id="sub_12")
+ACCOUNT = f"{SITE}/#/account"
+
 EMAILS: dict[str, Callable[[Settings], Email]] = {
     "sign_in": lambda settings: texts.sign_in(settings, LINK),
+    "welcome": lambda settings: texts.welcome(settings, ORDER, ACCOUNT),
+    "delivered": lambda settings: texts.delivered(settings, ORDER, MOMENT, ACCOUNT),
+    "unpaid": lambda settings: texts.unpaid(settings, MOMENT, ACCOUNT),
+    "renewal": lambda settings: texts.renewal(settings, MOMENT),
+    "cancelled": lambda settings: texts.cancelled(settings, MOMENT, MOMENT, ACCOUNT),
+    "withdrawn": lambda settings: texts.withdrawn(settings, ORDER, MOMENT, ACCOUNT),
+    "to_refund": lambda settings: texts.to_refund(
+        settings, ORDER, SUBSCRIPTION, MOMENT, False
+    ),
+    "blocked": lambda settings: texts.blocked(settings, SUBSCRIPTION),
 }
 
 

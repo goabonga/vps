@@ -1,0 +1,24 @@
+<mjml lang="en">
+  <mj-head>
+    <mj-title>{{ subject }}</mj-title>
+    <mj-preview>{{ preview }}</mj-preview>
+    <mj-include path="layout/head.mjml" />
+  </mj-head>
+  <mj-body width="600px" background-color="#e4e8e5">
+    <mj-include path="layout/header.mjml" />
+    <mj-section css-class="sheet">
+      <mj-column>
+        <mj-text css-class="ink">
+          <p>Hello,</p>
+          <p>We received your withdrawal on {{ received }}.</p>
+          <p>Order: <strong>{{ order }}</strong><br />
+          Placed on: <strong>{{ placed }}</strong><br />
+          Amount to refund: <strong>{{ price }}</strong></p>
+          <p>The subscription has stopped. You will be refunded on the means of payment that you used, at the latest 14 days after this withdrawal.</p>
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-include path="layout/button.mjml" />
+    <mj-include path="layout/footer.mjml" />
+  </mj-body>
+</mjml>

@@ -1,0 +1,19 @@
+{% set subject %}Your {{ product }} subscription renews on {{ end }}{% endset %}
+{% set preview %}You can refuse this renewal until that date, online.{% endset %}
+{% set action %}Refuse the renewal{% endset %}
+{% set reason %}
+You receive this email because the law asks to tell you before a yearly contract renews.
+{%- endset %}
+Hello,
+
+Your yearly subscription renews by itself on {{ end }}.
+
+You can refuse this renewal until that date, online.
+
+Price shown today: {{ price }}.
+
+Your account: {{ site }}/#/account
+
+{{ action }}:
+{{ link }}
+{% include "layout/footer.txt" %}

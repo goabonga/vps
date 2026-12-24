@@ -1,0 +1,16 @@
+{% set subject %}Delivery asked for: your right of withdrawal ends{% endset %}
+{% set preview %}You can still cancel your subscription online, at any time.{% endset %}
+{% set action %}Your account{% endset %}
+{% set reason %}
+You receive this email because the delivery was asked from your account.
+It was not you? Answer this email.
+{%- endset %}
+Hello,
+
+On {{ asked }}, you asked for {{ delivered }} (order {{ order }}), and acknowledged that you lose your right of withdrawal.
+
+You can still cancel your subscription online, at any time.
+
+{{ action }}:
+{{ link }}
+{% include "layout/footer.txt" %}
