@@ -109,6 +109,11 @@ def expected(*hosts, services=False, charts=False, infra=False):
         ("application/api/multicz.component.toml", expected()),
         ("inventories/production/group_vars/all/main.yml", expected()),
         (".github/workflows/release.yml", expected()),
+        # The audit job, which always runs, reads them.
+        (".gitleaks.toml", expected()),
+        (".trivyignore.yaml", expected()),
+        # The stack of the integration tests and the rules of ZAP.
+        ("application/tests/compose.yaml", expected(services=True, charts=True)),
     ],
 )
 def test_runs_only_what_uses_the_file(decide, path, decision):
