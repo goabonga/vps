@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Looks for new releases of the programs that the roles download, tests them, and proposes them:
+#
+#   find -> test -> publish
+#
+# - find downloads each new program and compares it with what its publisher says. It runs nothing
+#   of it.
+# - test runs it as root, in the tests of the roles: this is the code of others. It has no secret,
+#   only reads the repository, and keeps nothing in the cache that the other workflows read.
+# - publish holds the token and the key. It takes a version and a SHA-256 from find, writes them
+#   itself in the files of main, and takes the results from GitHub. Of what test leaves, it only
+#   reads a number.
+#
+# Nothing is merged nor applied. scripts/role-updates.py does the work. A pull request that changes
+# this pipeline runs it too, but for publish: preview shows what it would write.
+
+name: role-updates
+
+on:
+  schedule:
+    - cron: "23 5 * * 2"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: how many days a release must be public before it is proposed
+        default: "7"
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/role-updates.yml
+      - scripts/role-updates.py
+      - scripts/updates.py
+
+concurrency:
+  group: role-updates-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    name: find
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read # which versions the owner refused
+      pull-requests: read
+    outputs:
+      updates: ${{ steps.find.outputs.updates }}
+      tests: ${{ steps.find.outputs.tests }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+      - name: Install multicz, which chooses the tests
+        run: uv sync --frozen --only-group release
+      - name: Look for updates
+        id: find
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAYS: ${{ inputs.days || '7' }}
+        run: |
+          set -euo pipefail
+          updates=$(uv run --no-sync scripts/role-updates.py find --owner "$GITHUB_REPOSITORY_OWNER" --days "$DAYS")
+          jq -r '"updates=\(tojson)",
+            "tests=\([.[] | .id as $id | .tests[] | {id: $id, tests: .}] | tojson)"' <<< "$updates" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Updates of the roles"
+            echo
+            jq -r 'if . == [] then "None." else empty end,
+              (.[] | "- `\(.id)`: \(.from) to \(.to)", (.problem // empty | "  Not proposed: \(.)"))' <<< "$updates"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    # publish finds the results with this name.
+    name: test (${{ matrix.id }}, ${{ matrix.tests }})
+    needs: [find]
+    if: needs.find.outputs.tests != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.find.outputs.tests) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+      - run: uv sync --frozen
+      - name: Write the update in the files
+        id: update
+        shell: bash
+        env:
+          UPDATES: ${{ needs.find.outputs.updates }}
+          ID: ${{ matrix.id }}
+        run: |
+          set -euo pipefail
+          UPDATE=$(jq -c '.[] | select(.id == env.ID)' <<< "$UPDATES")
+          export UPDATE
+          uv run --no-sync scripts/role-updates.py apply
+          git diff
+          echo "program=${ID#*/}" >> "$GITHUB_OUTPUT"
+          mkdir "$RUNNER_TEMP/upgrade"
+      - name: Check the files
+        if: matrix.tests == 'checks'
+        shell: bash
+        env:
+          VPS_HOST: 127.0.0.1
+        run: |
+          set -euo pipefail
+          {
+            uv run --no-sync ansible-lint
+            scripts/install-collection.sh local
+            uv run --no-sync ansible-playbook -i inventories/production --syntax-check goabonga.vps.site
+            uv run --no-sync scripts/role-updates.py check
+          } 2>&1 | tee test.txt
+      - name: Test the role
+        if: matrix.tests != 'checks'
+        shell: bash
+        env:
+          TESTS: ${{ matrix.tests }}
+          UPGRADE_REPORT: ${{ runner.temp }}/upgrade/${{ steps.update.outputs.program }}
+        run: uv run --no-sync pytest "tests/${TESTS}" --target runner -v 2>&1 | tee test.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && matrix.tests == 'k3s' }}
+        with:
+          name: upgrade-${{ steps.update.outputs.program }}
+          path: ${{ runner.temp }}/upgrade/*
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          ID: ${{ matrix.id }}
+          TESTS: ${{ matrix.tests }}
+        run: scripts/summary.sh "${ID} (${TESTS})" "$JOB_STATUS" --file test.txt --tail 60
+
+  # What publish would write, for a pull request or a branch.
+  preview:
+    name: preview
+    needs: [find, test]
+    if: ${{ !cancelled() && needs.find.result == 'success' && github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # the results of the tests
+      contents: read
+      issues: read # the issues and the pull requests that are open
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: upgrade-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/reports
+      - name: Show what would be published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATES: ${{ needs.find.outputs.updates }}
+          REPORTS: ${{ runner.temp }}/reports
+        run: python3 scripts/role-updates.py publish --dry-run --owner "$GITHUB_REPOSITORY_OWNER"
+
+  publish:
+    name: publish
+    needs: [find, test]
+    # Also when a test failed, to say it, and when there is no update, to close what is done.
+    if: ${{ !cancelled() && needs.find.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/signing-key # zizmor: ignore[self-repository]
+        with:
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: upgrade-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/reports
+      # Only Python and its standard library: nothing is installed next to the token and the key.
+      - name: Write the issues and the pull requests
+        shell: bash
+        env:
+          # The ci of a pull request does not start for the one of GITHUB_TOKEN.
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          ASSIGNEE: ${{ vars.DEPLOY_ASSIGNEE }}
+          UPDATES: ${{ needs.find.outputs.updates }}
+          REPORTS: ${{ runner.temp }}/reports
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::the GH_PAT secret (personal access token) is required"
+            exit 1
+          fi
+          python3 scripts/role-updates.py publish 2>&1 | tee publish.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "role updates" "$JOB_STATUS" --file publish.txt
