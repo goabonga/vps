@@ -3,6 +3,7 @@
 """HTTP API of the application. Every route lives under /api."""
 
 import asyncio
+import contextlib
 import logging
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -28,7 +29,7 @@ from vps_api.chevetre.context import context_of
 from vps_api.chevetre.limits import BodyLimit
 from vps_api.chevetre.settings import Settings
 from vps_api.database import DatabaseSession
-from vps_api.inference import media, page, v1
+from vps_api.inference import jobs, media, page, v1
 from vps_api.inference.engine import Engine
 from vps_api.inference.errors import PREFIX, ApiError
 from vps_api.inference.keeper import Keepers
@@ -100,12 +101,18 @@ async def problem(request: Request, error: Exception) -> Response:
 
 @asynccontextmanager
 async def working(app: FastAPI) -> AsyncIterator[None]:
-    """Keeps the Spaces, while there is something to compute with."""
+    """Keeps the Spaces and does the jobs, while there is something to compute with."""
     engine: Engine = app.state.inference
     keepers = Keepers(engine.sessions, engine.settings)
+    runner = None
     if engine.settings.hosts:
         keepers.start()
+        runner = asyncio.create_task(jobs.Runner(engine, app.state.chevetre).run())
     yield
+    if runner:
+        runner.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await runner
     await asyncio.to_thread(keepers.stop)
     await engine.client.aclose()
 
@@ -168,6 +175,7 @@ def create_app(
         app.include_router(module.router, prefix="/api/chevetre", tags=["chevetre"])
     app.include_router(v1.router, prefix="/api/v1", tags=["inference"])
     app.include_router(media.router, prefix="/api/v1", tags=["inference"])
+    app.include_router(jobs.router, prefix="/api/v1", tags=["inference"])
     for module in (v1, media):
         app.include_router(module.router, prefix=v1.TRY, include_in_schema=False)
     app.include_router(page.router, prefix="/api/inference", tags=["page"])
