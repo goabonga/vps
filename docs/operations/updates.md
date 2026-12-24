@@ -129,3 +129,39 @@ To see the versions that it reads, or what Flux deploys, from here:
 uv run scripts/kubernetes_pins.py
 uv run scripts/deployed_objects.py production
 ```
+
+## The images of the application
+
+The workflow `image-updates` runs every day. By hand:
+
+```sh
+gh workflow run image-updates                 # what is new
+gh workflow run image-updates -f again=true   # test again what is already open
+gh workflow run image-updates -f dry_run=true # test, and only show what would be proposed
+```
+
+It finds the images in the files of `application/`: the Dockerfiles, the compose files, and the charts. A new
+service is followed without any change. An image that is not pinned by a tag and a digest makes the run fail.
+
+| What | When it is proposed |
+| --- | --- |
+| a newer version, with the same suffix | 7 days after its release. After 2 days, when it corrects a high or critical vulnerability of an image that the cluster runs. An image that only builds or tests also waits until its current version is 30 days old |
+| the same tag, made again | at once, when it corrects such a vulnerability. Otherwise when the pin is 30 days old, and only if a known vulnerability or the version of a program inside changes |
+| a version that may break | apart, and its title says it. Node.js only once it has a long support |
+| another version of Python | an issue without a pull request: the distroless image, the paths of the Dockerfiles and the `pyproject.toml` files change with it |
+
+Debian corrects its packages without a new version of the image, so the same tag, made again, is the usual update. It
+does not wait: the ci refuses every change of the application as long as a known vulnerability has a correction. A run
+opens 3 pull requests at most, the urgent ones first (`-f limit=5` for more).
+
+- The tests build every image, then run the functional tests, Trivy, the integration tests and OWASP ZAP. For
+  the sidecar of the charts, they check the charts and run it in a cluster.
+- The issue compares both images: known vulnerabilities, size, user, versions of Python, OpenSSL and the libc.
+- The signature is checked for the images whose publisher says how: distroless and uv. When the check fails, the image
+  is neither tested nor proposed, and the run fails. The others only have their digest.
+- PostgreSQL and Redis follow the version of the cluster: update `kubernetes/` first.
+
+**After the merge**, a new distroless image releases each service, and a new sidecar releases the charts
+and the cluster components that use it. An image that only builds or tests releases nothing. The cluster runs a
+new release of a service only once its pin changes in `kubernetes/components/vps-*/source.yaml`,
+[by hand](deploy.md#deploy-a-new-version-of-the-application).

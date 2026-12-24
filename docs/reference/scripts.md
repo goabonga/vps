@@ -209,6 +209,46 @@ changelog already renders, which gave "- - feat: ...". Idempotent.
 Usage: scripts/format-changelog.sh <changelog.md>...
 ```
 
+### image-updates.py
+
+[`scripts/image-updates.py`](https://github.com/goabonga/vps/blob/main/scripts/image-updates.py)
+
+```text
+Finds the updates of the images that application/ pins, and proposes them.
+
+The images are read in the files that name them: the Dockerfiles, the compose files, the values
+of the charts. A new service is found by itself. An image that is not pinned by a tag and a
+digest, or a digest that nothing explains, is an error. An image that a chart deploys is also
+changed where kubernetes/ pins it. The other images of kubernetes/ have their own pipeline:
+PostgreSQL and Redis only follow here the version that the cluster runs.
+
+What is proposed:
+
+  version    a newer stable version with the same suffix, 7 days after its release. After 2 days,
+             when it corrects serious vulnerabilities of what the cluster runs. An image that only
+             builds or tests waits until its current version is 30 days old.
+  rebuild    the same tag, made again. At once when it corrects serious vulnerabilities of what
+             the cluster runs. Otherwise when it changes something and the pin is 30 days old.
+             Never when only another platform than linux/amd64 changed.
+  major      a version that may break, apart from the others.
+  decision   a version that needs another change first: an issue, without a pull request.
+
+Usage: scripts/image-updates.py pins
+         Prints each pin: its file and its line, what it is for, the image.
+       scripts/image-updates.py find <file.json> [--limit N] [--again]
+         Writes what to propose, N pull requests at most, 3 by default. It reads the registries and
+         GitHub, with trivy, cosign and gh, and runs nothing of the images. What is already open is
+         left out, unless --again.
+       scripts/image-updates.py apply <file.json> <id>
+         Changes the files of the working tree, to test an update.
+       scripts/image-updates.py publish <file.json> <results> [--dry-run] [--author <login>]
+         Writes the issues and the pull requests, from the files of main and the results of the
+         tests, <results>/result-<name>.json. See scripts/updates.py.
+  GH_TOKEN                 for find, a token that reads the issues; for publish, one that writes
+  RUN_URL                  for publish, the address of this run
+  GITHUB_REPOSITORY_OWNER  for find without --again: who the issues of the pipeline come from
+```
+
 ### install-collection.sh
 
 [`scripts/install-collection.sh`](https://github.com/goabonga/vps/blob/main/scripts/install-collection.sh)

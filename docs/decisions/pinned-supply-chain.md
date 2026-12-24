@@ -18,8 +18,8 @@ they hold: anyone can [check it](../operations/deploy.md#check-where-an-image-co
 
 - Two values change together at each upgrade: the tag, for the reader, and the digest, which is
   installed. A test compares them.
-- Nothing updates by itself. For the Terraform providers and the components of `kubernetes/`, a
-  pipeline [proposes the new versions](../operations/updates.md); the rest is followed by hand. The check `audit` fails when a locked package has a known
+- Nothing updates by itself. For the Terraform providers, the components of `kubernetes/` and the images
+  of the application, a pipeline [proposes the new versions](../operations/updates.md); the rest is followed by hand. The check `audit` fails when a locked package has a known
   vulnerability, even without a change here. It also runs every week.
 - Trivy and gitleaks are downloaded as programs, and not used through an action: an attacker
   replaced the tags of the one of Trivy in March 2026.
