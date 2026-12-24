@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import type { EventState, Post, Shift, Volunteer } from "./client";
+import type { Change, EventState, Post, Shift, Volunteer } from "./client";
 import { dayOf, hours, minutes } from "./time";
 
 /** The event, with what the page looks for at hand. */
@@ -47,23 +47,30 @@ export function isAbsent(person: Volunteer, shift: Shift): boolean {
   );
 }
 
-export type Status = "there" | "absent";
+export type Status = "there" | "absent" | "coming" | "leaving";
 
 export interface Seat {
   person: Volunteer;
   status: Status;
 }
 
-/** Who is on each shift. */
-export function seatsOf(plan: Plan): Map<string, Seat[]> {
+/** Who is on each shift, once the changes that the page shows in advance are made. */
+export function seatsOf(plan: Plan, preview: Change[]): Map<string, Seat[]> {
   const seats = new Map<string, Seat[]>(plan.state.shifts.map((shift) => [shift.id, []]));
+  const changes = new Map(preview.map((change) => [change.volunteer_id, change]));
   for (const person of plan.state.volunteers) {
+    const change = changes.get(person.id);
     for (const id of person.shifts) {
       const shift = plan.shifts.get(id);
       if (!shift) {
         continue;
       }
-      seats.get(id)?.push({ person, status: isAbsent(person, shift) ? "absent" : "there" });
+      const absent = isAbsent(person, shift);
+      const leaving = change?.removed.includes(id);
+      seats.get(id)?.push({ person, status: absent ? "absent" : leaving ? "leaving" : "there" });
+    }
+    for (const id of change?.added ?? []) {
+      seats.get(id)?.push({ person, status: "coming" });
     }
   }
   return seats;
@@ -71,7 +78,7 @@ export function seatsOf(plan: Plan): Map<string, Seat[]> {
 
 /** The free places of a shift. */
 export function free(shift: Shift, seats: Seat[]): number {
-  const working = seats.filter(({ status }) => status === "there");
+  const working = seats.filter(({ status }) => status === "there" || status === "coming");
   return Math.max(0, shift.needed - working.length);
 }
 

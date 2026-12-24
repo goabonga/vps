@@ -55,6 +55,18 @@ export function problemText(problem: SheetProblem): string {
   return `${sheet}, line ${problem.line}: ${text}.`;
 }
 
+/** Why somebody cannot take a shift, after a number of people. */
+export const REASONS: Record<string, [one: string, several: string]> = {
+  away: ["is away", "are away"],
+  skill: ["does not have the skill", "do not have the skill"],
+  refused: ["does not want this post", "do not want this post"],
+  overlap: ["is busy elsewhere at this time", "are busy elsewhere at this time"],
+  pause: ["would have no break", "would have no break"],
+  rest: ["would not have enough rest at night", "would not have enough rest at night"],
+  hours: ["would work too many hours that day", "would work too many hours that day"],
+  friends: ["would be apart from their friends", "would be apart from their friends"],
+};
+
 export const RULES: Record<string, string> = {
   away: "away at this time",
   skill: "without the skill of the post",

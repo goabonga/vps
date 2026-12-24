@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { Board } from "./Board";
-import { Client, type EventState } from "./client";
+import { ApiError, type Answer, type Change, Client, type EventState } from "./client";
 import { People } from "./People";
 import { PersonDialog } from "./PersonDialog";
 import { planOf } from "./plan";
+import { RepairPanel } from "./RepairPanel";
 import { count, RULES } from "./texts";
 import { date, dayName, dayOf, dayStart, duration, minutes, moment, now, shortDay } from "./time";
 import { CopyButton, ErrorNote, SureButton } from "./ui";
@@ -19,31 +20,38 @@ export function EventPage({ apiUrl, secret }: { apiUrl: string; secret: string }
   const client = useMemo(() => new Client(apiUrl, secret), [apiUrl, secret]);
   const [state, setState] = useState<EventState | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const load = useCallback(() => client.event().then(setState, setError), [client]);
   useEffect(() => {
-    client.event().then(setState, setError);
-  }, [client]);
+    void load();
+  }, [load]);
 
   if (!state) {
     return (
       <main>{error ? <ErrorNote error={error} /> : <p role="status">Opening the plan…</p>}</main>
     );
   }
-  return <Event client={client} state={state} onState={setState} />;
+  return <Event client={client} state={state} onState={setState} reload={load} />;
 }
 
 function Event({
   client,
   state,
   onState,
+  reload,
 }: {
   client: Client;
   state: EventState;
   onState: (state: EventState) => void;
+  reload: () => Promise<void>;
 }) {
   const plan = useMemo(() => planOf(state), [state]);
   const [view, setView] = useState<keyof typeof VIEWS>("plan");
   const [chosen, setChosen] = useState<number | null>(null);
   const [person, setPerson] = useState<string | null>(null);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  // The fill that was asked: it takes the place of the repairs until it is applied or closed.
+  const [filling, setFilling] = useState<Answer | null>(null);
+  const [preview, setPreview] = useState<Change[]>([]);
   const { busy, error, run } = useAction();
 
   const today = dayOf(minutes(now()));
@@ -57,10 +65,32 @@ function Event({
         : (plan.days[0] ?? 0));
   const act = (action: () => Promise<EventState>) =>
     run(async () => {
+      setFilling(null);
       setChosen(day);
       onState(await action());
     });
+  const apply = (revision: number, changes: Change[]) =>
+    run(async () => {
+      // The page stays on the day that was just repaired.
+      setChosen(day);
+      try {
+        onState(await client.apply(revision, changes));
+        setExcluded([]);
+      } catch (problem) {
+        if (problem instanceof ApiError && problem.code === "changed") {
+          await reload();
+        }
+        throw problem;
+      } finally {
+        setFilling(null);
+      }
+    });
 
+  const working = (id: string) => state.volunteers.filter((one) => one.shifts.includes(id)).length;
+  const empty = state.shifts.reduce(
+    (sum, shift) => sum + Math.max(0, shift.needed - working(shift.id)),
+    0,
+  );
   const opened = person ? plan.people.get(person) : undefined;
 
   return (
@@ -103,25 +133,55 @@ function Event({
             }}
           />
           <ErrorNote error={error} />
-          <section className="board" aria-label="Plan of the day">
-            <div className="days" role="group" aria-label="Day">
-              {plan.days.map((one) => (
-                <button
-                  key={one}
-                  type="button"
-                  aria-pressed={one === day}
-                  onClick={() => setChosen(one)}
-                >
-                  <span className="long">{dayName(one)}</span>
-                  <span className="short" aria-hidden="true">
-                    {shortDay(one)}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <Board plan={plan} day={day} onPerson={setPerson} />
-            <Broken plan={plan} />
-          </section>
+          <div className="workspace">
+            <aside>
+              <RepairPanel
+                client={client}
+                plan={plan}
+                busy={busy}
+                excluded={excluded}
+                filling={filling}
+                onExclude={(id) => setExcluded([...excluded, id])}
+                onForget={() => setExcluded([])}
+                onPreview={setPreview}
+                onApply={apply}
+                onCloseFill={() => setFilling(null)}
+              />
+              {empty > 0 && !filling && state.deserted.length === 0 && (
+                <section className="panel">
+                  <h2>{count(empty, "place never filled", "places never filled")}</h2>
+                  <p>The same search can complete the plan, without breaking the rules.</p>
+                  <button
+                    type="button"
+                    className="main"
+                    disabled={busy}
+                    onClick={() => run(async () => setFilling(await client.fills(now())))}
+                  >
+                    {busy ? "Searching…" : "Propose a complete plan"}
+                  </button>
+                </section>
+              )}
+            </aside>
+            <section className="board" aria-label="Plan of the day">
+              <div className="days" role="group" aria-label="Day">
+                {plan.days.map((one) => (
+                  <button
+                    key={one}
+                    type="button"
+                    aria-pressed={one === day}
+                    onClick={() => setChosen(one)}
+                  >
+                    <span className="long">{dayName(one)}</span>
+                    <span className="short" aria-hidden="true">
+                      {shortDay(one)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <Board plan={plan} day={day} preview={preview} onPerson={setPerson} />
+              <Broken plan={plan} />
+            </section>
+          </div>
         </>
       )}
 

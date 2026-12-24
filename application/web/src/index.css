@@ -360,11 +360,53 @@ legend {
   width: auto;
 }
 
+.workspace {
+  align-items: start;
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(19rem, 24rem) minmax(0, 1fr);
+}
+
+aside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.panel {
+  background: var(--surface);
+  border-radius: 0.6rem;
+  border-top: 6px solid var(--band);
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.panel.alarm {
+  border-color: var(--alarm);
+}
+
+.panel.calm {
+  border-color: var(--vest);
+}
+
+.targets li {
+  color: var(--alarm);
+  font-weight: 600;
+}
+
 .choices,
 .days {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+}
+
+.choices button {
+  display: grid;
+  line-height: 1.3;
+  flex: 1;
+  text-align: start;
 }
 
 .choices button[aria-pressed="true"],
@@ -374,9 +416,64 @@ legend {
   color: var(--ground);
 }
 
+.choices button[aria-pressed="true"] small {
+  color: inherit;
+}
+
+.summary {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.proof {
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.changes {
+  display: grid;
+}
+
+.changes > li {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+  padding-block: 0.75rem;
+}
+
+.lost::before {
+  content: "− ";
+  color: var(--alarm);
+  font-weight: 700;
+}
+
+.gained {
+  font-weight: 600;
+}
+
+.gained::before {
+  content: "+ ";
+}
+
+.reasons {
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+
 summary {
   cursor: pointer;
   padding-block: 0.4rem;
+}
+
+.why {
+  margin-block: 0.5rem 0.9rem;
 }
 
 .why ul,

@@ -9,10 +9,22 @@ import { event } from "./event";
 const plan = planOf(event());
 
 describe("seatsOf", () => {
-  it("does not count the absent", () => {
+  it("shows a proposal before it is applied", () => {
+    const change = { volunteer_id: "bob", added: ["bar"], removed: ["door"], facts: [] };
+    const seats = seatsOf(plan, [change]);
+
+    const shown = (id: string) => seats.get(id)?.map((one) => [one.person.id, one.status]);
+    expect(shown("bar")).toEqual([
+      ["ana", "absent"],
+      ["bob", "coming"],
+    ]);
+    expect(shown("door")).toEqual([["bob", "leaving"]]);
+  });
+
+  it("does not count the absent nor the ones who leave", () => {
     const shift = plan.shifts.get("bar")!;
 
-    expect(free(shift, seatsOf(plan).get("bar")!)).toBe(1);
+    expect(free(shift, seatsOf(plan, []).get("bar")!)).toBe(1);
   });
 });
 

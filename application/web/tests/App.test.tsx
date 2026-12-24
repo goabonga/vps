@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import pkg from "../package.json";
 import { App } from "../src/App";
 import type { EventState, OwnState } from "../src/client";
-import { event, Refusal, serve, volunteer } from "./event";
+import { answer, event, Refusal, serve, volunteer } from "./event";
 
 const config = { apiUrl: "http://api.test", ssrVersion: "1.2.3" };
 const API = "/api/pied-leve";
@@ -66,6 +66,7 @@ describe("the first page", () => {
     serve({
       [`POST ${API}/examples`]: { secret: "piedleve_coordinator_x" },
       [`GET ${API}/event`]: event(),
+      [`POST ${API}/event/repairs`]: answer(),
     });
     open("");
 
@@ -96,11 +97,67 @@ describe("the page of the coordinator", () => {
   function coordinate(replies: Record<string, unknown> = {}, state: EventState = event()) {
     const calls = serve({
       [`GET ${API}/event`]: state,
+      [`POST ${API}/event/repairs`]: answer(),
       ...replies,
     });
     open(REGIE);
     return calls;
   }
+
+  it("proposes the smallest change, with its reasons", async () => {
+    const calls = coordinate();
+
+    expect(await screen.findByText("2 people to tell.")).toBeVisible();
+    expect(screen.getByText(/it cannot disturb fewer people/)).toBeVisible();
+    expect(screen.getByText(/has the skill “adult”/)).toBeVisible();
+    expect(screen.getByText(/was not expected that day · 3 h 30 min/)).toBeVisible();
+    expect(calls.find((one) => one.path.endsWith("/event"))?.secret).toBe(
+      "Bearer piedleve_coordinator_x",
+    );
+  });
+
+  it("does not claim a proof that it does not have", async () => {
+    const [proposal] = answer().proposals;
+    coordinate({
+      [`POST ${API}/event/repairs`]: answer({
+        proposals: [{ ...proposal!, proven: false, missing: 1, under_minimum: 1 }],
+      }),
+    });
+
+    expect(await screen.findByText(/A shorter one may exist/)).toBeVisible();
+    expect(screen.getByText(/1 place left empty, and a post under its minimum/)).toBeVisible();
+  });
+
+  it("shows the proposal in the plan before it is applied", async () => {
+    coordinate();
+    await screen.findByText("2 people to tell.");
+
+    const bar = within(screen.getByRole("region", { name: "Bar" }));
+    expect(bar.getByRole("button", { name: /^Ana.*is not coming/ })).toBeVisible();
+    expect(await bar.findByRole("button", { name: /^Bob.*proposed here/ })).toBeVisible();
+    const door = within(screen.getByRole("region", { name: "Door" }));
+    expect(door.getByRole("button", { name: /^Bob.*would go elsewhere/ })).toBeVisible();
+  });
+
+  it("searches again without the person who says no", async () => {
+    const calls = coordinate();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Says no.*without Cléo/ }));
+
+    expect(await screen.findByText(/^Without Cléo\./)).toBeVisible();
+    await waitFor(() => {
+      const asked = calls.filter((one) => one.path.endsWith("/repairs"));
+      expect(asked.at(-1)?.body).toMatchObject({ excluded: ["cleo"] });
+    });
+  });
+
+  it("says why nobody can come", async () => {
+    coordinate({ [`POST ${API}/event/repairs`]: answer({ proposals: [] }) });
+
+    expect(await screen.findByText(/No change covers/)).toBeVisible();
+    expect(screen.getByText("2 are busy elsewhere at this time")).toBeInTheDocument();
+    expect(screen.getByText("1 does not have the skill")).toBeInTheDocument();
+  });
 
   it("notes an absence for the day that is shown", async () => {
     const calls = coordinate({ [`POST ${API}/event/absences`]: event({ revision: 4 }) });
@@ -117,6 +174,17 @@ describe("the page of the coordinator", () => {
         ends_at: "2027-06-13T06:00",
       }),
     );
+  });
+
+  it("reads the plan again when it changed meanwhile", async () => {
+    const calls = coordinate({
+      [`POST ${API}/event/changes`]: new Refusal(409, { code: "changed" }),
+    });
+
+    fireEvent.click(await screen.findByText("Apply this change"));
+
+    expect(await screen.findByText(/The plan changed in the meantime/)).toBeVisible();
+    expect(calls.filter((one) => one.path.endsWith("/event"))).toHaveLength(2);
   });
 
   it("opens somebody, and notes that they come after all", async () => {

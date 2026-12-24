@@ -3,7 +3,7 @@
 
 import type { CSSProperties } from "react";
 
-import type { Shift } from "./client";
+import type { Change, Shift } from "./client";
 import { free, type Plan, type Seat, seatsOf, type Status } from "./plan";
 import { count } from "./texts";
 import { dayOf, hour, hours, minutes } from "./time";
@@ -13,20 +13,24 @@ const STEP = 15;
 const SPOKEN: Record<Status, string> = {
   there: "",
   absent: " (is not coming)",
+  coming: " (proposed here)",
+  leaving: " (would go elsewhere)",
 };
 
 /** A day: a line for each post, on the scale of the hours. On a phone, a list. */
 export function Board({
   plan,
   day,
+  preview,
   onPerson,
 }: {
   plan: Plan;
   day: number;
+  preview: Change[];
   onPerson: (id: string) => void;
 }) {
   const shifts = plan.state.shifts.filter((one) => dayOf(minutes(one.starts_at)) === day);
-  const seats = seatsOf(plan);
+  const seats = seatsOf(plan, preview);
   const first = Math.min(...shifts.map((one) => minutes(one.starts_at)));
   const start = Math.floor(first / 60) * 60;
   const last = Math.max(...shifts.map((one) => minutes(one.ends_at)));

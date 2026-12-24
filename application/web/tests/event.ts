@@ -3,7 +3,7 @@
 
 import { vi } from "vitest";
 
-import type { EventState, Volunteer } from "../src/client";
+import type { Answer, EventState, Volunteer } from "../src/client";
 
 export function volunteer(name: string, more: Partial<Volunteer> = {}): Volunteer {
   const id = name.toLowerCase();
@@ -67,6 +67,46 @@ export function event(more: Partial<EventState> = {}): EventState {
     notices: [],
     deserted: ["bar"],
     broken: [],
+    ...more,
+  };
+}
+
+export function answer(more: Partial<Answer> = {}): Answer {
+  const fact = {
+    rest: null,
+    day: 480,
+    event: 480,
+    already_there: true,
+    skill: "",
+    wished: false,
+    standby: false,
+  };
+  return {
+    revision: 3,
+    targets: [{ shift_id: "bar", free: [], stopped: { skill: 1, overlap: 2 } }],
+    proposals: [
+      {
+        changes: [
+          {
+            volunteer_id: "bob",
+            added: ["bar"],
+            removed: ["door"],
+            facts: [{ ...fact, shift_id: "bar", skill: "adult" }],
+          },
+          {
+            volunteer_id: "cleo",
+            added: ["door"],
+            removed: [],
+            facts: [{ ...fact, shift_id: "door", already_there: false, day: 210, event: 210 }],
+          },
+        ],
+        missing: 0,
+        under_minimum: 0,
+        to_fill: 1,
+        proven: true,
+        lent: [],
+      },
+    ],
     ...more,
   };
 }

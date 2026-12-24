@@ -63,6 +63,45 @@ export interface EventState {
   broken: { rule: string; about: string[] }[];
 }
 
+export interface Fact {
+  shift_id: string;
+  rest: number | null;
+  day: number;
+  event: number;
+  already_there: boolean;
+  skill: string;
+  wished: boolean;
+  standby: boolean;
+}
+
+export interface Change {
+  volunteer_id: string;
+  added: string[];
+  removed: string[];
+  facts: Fact[];
+}
+
+export interface Proposal {
+  changes: Change[];
+  missing: number;
+  under_minimum: number;
+  to_fill: number;
+  proven: boolean;
+  lent: string[];
+}
+
+export interface Target {
+  shift_id: string;
+  free: string[];
+  stopped: Record<string, number>;
+}
+
+export interface Answer {
+  revision: number;
+  targets: Target[];
+  proposals: Proposal[];
+}
+
 export interface OwnShift {
   id: string;
   post: string;
@@ -155,6 +194,18 @@ export class Client {
   addAbsence = (volunteer_id: string, starts_at: string, ends_at: string) =>
     this.call<EventState>("POST", "/event/absences", { volunteer_id, starts_at, ends_at });
   deleteAbsence = (id: string) => this.call<EventState>("DELETE", `/event/absences/${id}`);
+  repairs = (now: string | null, excluded: string[]) =>
+    this.call<Answer>("POST", "/event/repairs", { now, excluded });
+  fills = (now: string | null) => this.call<Answer>("POST", "/event/fills", { now });
+  apply = (revision: number, changes: Change[]) =>
+    this.call<EventState>("POST", "/event/changes", {
+      revision,
+      changes: changes.map(({ volunteer_id, added, removed }) => ({
+        volunteer_id,
+        added,
+        removed,
+      })),
+    });
   addVolunteer = (name: string, contact: string, skills: string[]) =>
     this.call<EventState>("POST", "/event/volunteers", { name, contact, skills });
   changeVolunteer = (id: string, change: { standby?: boolean; alone?: boolean }) =>
