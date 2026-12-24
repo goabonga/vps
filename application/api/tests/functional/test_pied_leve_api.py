@@ -306,6 +306,76 @@ def test_the_coordinator_notes_who_was_told(crew: Crew) -> None:
     assert again["told_at"] is None
 
 
+def test_a_volunteer_only_sees_their_own_shifts(crew: Crew) -> None:
+    crew.is_absent("Bob")
+    crew.accept(crew.repairs())
+
+    answer = crew.as_volunteer("Cléo").call("GET", "/mine")
+
+    own = answer.json()
+    assert (own["name"], own["event"], own["contact"]) == (
+        *("Cléo", "Fair"),
+        "06 39 98 00 00",
+    )
+    assert [one["post"] for one in own["shifts"]] == ["Parking"]
+    assert own["news"] == {"added": [own["shifts"][0]["id"]], "removed": []}
+    # Neither their names, nor their contacts, nor their secrets.
+    for other in ("Ana", "Bob", "Dan", "Eve"):
+        person = crew.volunteer(other)
+        for private in (person["name"], person["contact"], person["secret"]):
+            assert private not in answer.text
+        assert person["id"] not in answer.text
+
+
+def test_a_volunteer_opens_nothing_else(crew: Crew) -> None:
+    ana = crew.as_volunteer("Ana")
+    bob = crew.volunteer("Bob")
+
+    ana.call("GET", "/event", 401)
+    ana.call("DELETE", "/event", 401)
+    ana.call("POST", "/event/repairs", 401, json={})
+    ana.call("DELETE", f"/event/volunteers/{bob['id']}", 401)
+    ana.call("POST", "/mine/absences", 404, json={"shift_id": bob["shifts"][0]})
+    crew.call("GET", "/mine", 401)
+
+
+def test_a_volunteer_reads_the_news_and_says_no(crew: Crew) -> None:
+    crew.is_absent("Bob")
+    crew.accept(crew.repairs())
+    cleo = crew.as_volunteer("Cléo")
+
+    assert cleo.call("POST", "/mine/seen").json()["news"] is None
+    assert crew.event()["notices"][0]["seen_at"] is not None
+
+    (shift,) = cleo.call("GET", "/mine").json()["shifts"]
+    own = cleo.call("POST", "/mine/absences", 201, json={"shift_id": shift["id"]})
+    assert own.json()["shifts"][0]["absent"] is True
+    cleo.call("POST", "/mine/absences", 201, json={"shift_id": shift["id"]})
+    assert crew.event()["deserted"] == [shift["id"]]
+    assert len(crew.volunteer("Cléo")["away"]) == 1
+
+
+def test_another_event_cannot_be_touched(client: TestClient, crew: Crew) -> None:
+    crew.is_absent("Bob")
+    crew.accept(crew.repairs())
+    event = crew.event()
+    bob = crew.volunteer("Bob")
+    other = Crew(client, new_event(client).json()["secret"])
+
+    other.call("DELETE", f"/event/volunteers/{bob['id']}", 404)
+    other.call("PATCH", f"/event/volunteers/{bob['id']}", 404, json={"contact": "x"})
+    other.call("DELETE", f"/event/absences/{bob['away'][0]['id']}", 404)
+    notice = f"/event/notices/{event['notices'][0]['id']}"
+    other.call("PATCH", notice, 404, json={"told": True})
+    body = {
+        "revision": other.event()["revision"],
+        "changes": [{"volunteer_id": bob["id"], "added": [], "removed": bob["shifts"]}],
+    }
+    other.call("POST", "/event/changes", 422, json=body)
+
+    assert crew.event() == event
+
+
 def test_somebody_offers_to_help_on_the_day(crew: Crew) -> None:
     body = {"name": "Zoé", "contact": "", "skills": ["Adult"]}
     crew.call("POST", "/event/volunteers", 201, json=body)
@@ -329,6 +399,17 @@ def test_friends_can_stop_waiting_for_each_other(crew: Crew) -> None:
     (change,) = crew.repairs()["proposals"][0]["changes"]
     assert change["volunteer_id"] == dan
     assert crew.volunteer("Dan")["skills"] == ["driver"]
+
+
+def test_a_volunteer_can_be_forgotten(
+    crew: Crew, sessions: sessionmaker[Session]
+) -> None:
+    ana = crew.as_volunteer("Ana")
+    crew.call("DELETE", f"/event/volunteers/{crew.volunteer('Ana')['id']}")
+
+    ana.call("GET", "/mine", 401)
+    with sessions() as session:
+        assert "Ana" not in session.scalars(select(Volunteer.name)).all()
 
 
 def rows(sessions: sessionmaker[Session]) -> int:
@@ -364,6 +445,16 @@ def test_no_secret_is_kept(crew: Crew, sessions: sessionmaker[Session]) -> None:
     for secret in secrets:
         assert secret not in kept
         assert secret.split("_", 2)[2] not in kept
+
+
+@pytest.mark.parametrize(
+    "secret", ["", "x", "piedleve_coordinator_x", "piedleve_coordinator_é"]
+)
+def test_a_wrong_secret_opens_nothing(client: TestClient, secret: str) -> None:
+    headers = {b"Authorization": f"Bearer {secret}".encode()}
+
+    for path in ("/event", "/mine"):
+        assert client.get(PREFIX + path, headers=headers).status_code == 401
 
 
 def test_guessing_is_slowed_down(client: TestClient, crew: Crew) -> None:

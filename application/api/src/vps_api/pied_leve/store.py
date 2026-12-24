@@ -104,6 +104,17 @@ def event_of(session: Session, secret: str, lock: bool = False) -> Event | None:
     return session.scalar(query.with_for_update() if lock else query)
 
 
+def volunteer_of(session: Session, secret: str) -> tuple[Event, Volunteer] | None:
+    query = (
+        select(Event, Volunteer)
+        .join(Volunteer, Volunteer.event_id == Event.id)
+        .where(Volunteer.secret_hash == access.hash_of(secret))
+        .where(Event.expires_at > func.now())
+    )
+    row = session.execute(query).first()
+    return (row[0], row[1]) if row else None
+
+
 def content_of(session: Session, event: Event) -> Content:
     mine = select(Volunteer.id).where(Volunteer.event_id == event.id)
     given: dict[UUID, set[UUID]] = {}
@@ -138,6 +149,17 @@ def content_of(session: Session, event: Event) -> Content:
             .order_by(Notice.created_at.desc(), Notice.id)
         ),
     )
+
+
+def given_to(session: Session, volunteer: UUID) -> list[tuple[Shift, Post]]:
+    mine = select(Assignment.shift_id).where(Assignment.volunteer_id == volunteer)
+    return shifts_of(session, session.scalars(mine).all())
+
+
+def shifts_of(session: Session, some: Collection[UUID]) -> list[tuple[Shift, Post]]:
+    query = select(Shift, Post).join(Post).where(Shift.id.in_(some))
+    rows = session.execute(query.order_by(Shift.starts_at, Post.name))
+    return [(row[0], row[1]) for row in rows]
 
 
 def add_volunteer(

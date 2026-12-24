@@ -3,7 +3,7 @@
 """The routes of pied leve, under /api/pied-leve.
 
 The secret of a link goes in the Authorization header. The one of the coordinator opens the
-event.
+event, the one of a volunteer only their own shifts.
 """
 
 from collections import Counter
@@ -14,7 +14,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import AfterValidator, BaseModel, Field, NaiveDatetime, model_validator
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from vps_api.database import DatabaseSession
@@ -33,7 +33,7 @@ from vps_api.pied_leve.plan import (
     violations,
 )
 from vps_api.pied_leve.solver import Repair, fill, repairs
-from vps_bdd.models.pied_leve import Away, Event, Notice, Volunteer
+from vps_bdd.models.pied_leve import Away, Event, Notice, Post, Shift, Volunteer
 
 router = APIRouter(prefix="/api/pied-leve", tags=["pied-leve"])
 
@@ -42,6 +42,7 @@ ALL_NEW_EVENTS = Rate(60, 3600)
 BAD_SECRETS = Rate(30, 600)
 PLANS = Rate(120, 3600)
 WRITES = Rate(900, 3600)
+OWN_WRITES = Rate(30, 3600)
 MAX_EVENTS = 5_000
 MAX_ABSENCES = 40
 FAR = timedelta(days=400)
@@ -138,6 +139,10 @@ class NoticeBody(BaseModel):
     told: bool
 
 
+class OwnAbsence(BaseModel):
+    shift_id: UUID
+
+
 def limiter_of(request: Request) -> Limiter:
     limiter: Limiter = request.app.state.limiter
     return limiter
@@ -182,6 +187,26 @@ class Coordinator:
 
 
 Opened = Annotated[Coordinator, Depends()]
+
+
+def own_place(
+    request: Request,
+    session: DatabaseSession,
+    limiter: Limits,
+    authorization: Annotated[str | None, Header(include_in_schema=False)] = None,
+) -> tuple[Event, Volunteer]:
+    secret = access.bearer(authorization, access.VOLUNTEER)
+    found = store.volunteer_of(session, secret) if secret else None
+    if found is None:
+        raise refuse(limiter, request)
+    if request.method != "GET":
+        limiter.hit("own write", str(found[1].id), OWN_WRITES)
+        # The others who change the plan wait.
+        session.refresh(found[0], with_for_update=True)
+    return found
+
+
+Own = Annotated[tuple[Event, Volunteer], Depends(own_place)]
 
 
 def _iso(moment: datetime | None) -> str | None:
@@ -596,3 +621,82 @@ def delete_volunteer(volunteer_id: UUID, opened: Opened) -> dict[str, Any]:
     opened.session.delete(opened.volunteer(volunteer_id))
     opened.session.flush()
     return _saved(opened)
+
+
+# The page of a volunteer: their own shifts, and nobody else.
+
+
+def _own_state(session: Session, event: Event, volunteer: Volunteer) -> dict[str, Any]:
+    given = store.given_to(session, volunteer.id)
+    absences = session.scalars(
+        select(Away).where(Away.volunteer_id == volunteer.id, Away.unexpected)
+    ).all()
+    notice = session.scalar(
+        select(Notice)
+        .where(Notice.volunteer_id == volunteer.id, Notice.seen_at.is_(None))
+        .order_by(Notice.created_at.desc())
+        .limit(1)
+    )
+
+    def shown(shift: Shift, post: Post) -> dict[str, Any]:
+        return {
+            "id": shift.id,
+            "post": post.name,
+            "place": post.place,
+            "starts_at": _iso(shift.starts_at),
+            "ends_at": _iso(shift.ends_at),
+            "absent": any(
+                one.starts_at < shift.ends_at and shift.starts_at < one.ends_at
+                for one in absences
+            ),
+        }
+
+    return {
+        "event": event.name,
+        "contact": event.contact,
+        "name": volunteer.name,
+        "expires_at": _iso(event.expires_at),
+        "shifts": [shown(shift, post) for shift, post in given],
+        "news": notice
+        and {
+            "added": notice.added,
+            "removed": [
+                shown(shift, post)
+                for shift, post in store.shifts_of(session, notice.removed)
+            ],
+        },
+    }
+
+
+@router.get("/mine")
+def read_own(own: Own, session: DatabaseSession) -> dict[str, Any]:
+    return _own_state(session, *own)
+
+
+@router.post("/mine/seen")
+def mark_seen(own: Own, session: DatabaseSession) -> dict[str, Any]:
+    """The volunteer read the change of their shifts: nobody has to call them."""
+    event, volunteer = own
+    session.execute(
+        update(Notice)
+        .where(Notice.volunteer_id == volunteer.id, Notice.seen_at.is_(None))
+        .values(seen_at=func.now())
+    )
+    session.commit()
+    return _own_state(session, event, volunteer)
+
+
+@router.post("/mine/absences", status_code=201)
+def add_own_absence(
+    body: OwnAbsence, own: Own, session: DatabaseSession
+) -> dict[str, Any]:
+    """The volunteer cannot do one of their shifts. Only the coordinator can undo it."""
+    event, volunteer = own
+    shifts = {shift.id: shift for shift, _ in store.given_to(session, volunteer.id)}
+    shift = shifts.get(body.shift_id)
+    if shift is None:
+        raise problem(404, "unknown", "this is not one of your shifts")
+    _set_absent(session, volunteer.id, shift.starts_at, shift.ends_at)
+    event.revision += 1
+    session.commit()
+    return _own_state(session, event, volunteer)
