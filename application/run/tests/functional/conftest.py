@@ -9,7 +9,6 @@ the one of this machine, or a container of the image that compose.yaml names.
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -32,13 +31,6 @@ def docker(*arguments: str) -> str:
     return subprocess.run(
         command, stdout=subprocess.PIPE, text=True, check=True
     ).stdout.strip()
-
-
-def free_port() -> int:
-    with socket.socket() as probed:
-        probed.bind(("127.0.0.1", 0))
-        port: int = probed.getsockname()[1]
-        return port
 
 
 class Process:
@@ -106,9 +98,9 @@ class Process:
 class Stack:
     """A Redis, and the worker and the clients that use it."""
 
-    def __init__(self, directory: Path) -> None:
+    def __init__(self, directory: Path, port: int) -> None:
         self.directory = directory
-        self.port = free_port()
+        self.port = port
         self.processes: list[Process] = []
 
     def make(self, name: str) -> Path:
@@ -175,10 +167,10 @@ class Stack:
 
 
 @pytest.fixture
-def stack(tmp_path: Path) -> Iterator[Stack]:
+def stack(tmp_path: Path, free_port: Callable[[], int]) -> Iterator[Stack]:
     # Containers read it with another user.
     tmp_path.chmod(0o755)
-    stack = Stack(tmp_path)
+    stack = Stack(tmp_path, free_port())
     try:
         yield stack
     finally:
