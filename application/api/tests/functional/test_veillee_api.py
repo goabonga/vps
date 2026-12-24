@@ -10,16 +10,18 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api.main import create_app
-from vps_api.veillee import example, routes
+from vps_api.veillee import example, routes, store
 from vps_api.veillee.limits import Rate
 from vps_bdd.engine import create_engine, create_sessions
 from vps_bdd.models.veillee import (
+    VeilleeChoice,
     VeilleeNotice,
     VeilleeReading,
+    VeilleeSpace,
 )
 
 PROFILE: dict[str, Any] = example.PROFILE.model_dump()
@@ -57,6 +59,12 @@ def notices(sessions: sessionmaker[Session]) -> None:
                     read_at=now - timedelta(days=2),
                 )
             )
+
+
+def open_space(client: TestClient) -> dict[str, str]:
+    answer = client.post("/spaces", json=PROFILE)
+    assert answer.status_code == 201, answer.text
+    return {"Authorization": f"Bearer {answer.json()['key']}"}
 
 
 def ids(answer: Any, group: str) -> list[str]:
@@ -106,11 +114,101 @@ def test_a_closed_notice_is_not_shown(
     assert found["stages"][0]["count"] == 19
 
 
+@pytest.mark.usefixtures("notices")
+def test_a_space_remembers_the_description_and_the_choices(client: TestClient) -> None:
+    key = open_space(client)
+
+    assert (
+        client.put(
+            "/space/choices/00-101", json={"choice": "go"}, headers=key
+        ).status_code
+        == 204
+    )
+    client.put("/space/choices/00-102", json={"choice": "go"}, headers=key)
+    client.put("/space/choices/00-102", json={"choice": "no"}, headers=key)
+    space = client.get("/space", headers=key).json()
+    assert space["choices"] == {"00-101": "go", "00-102": "no"}
+    assert space["profile"] == PROFILE
+
+    client.put("/space/choices/00-101", json={"choice": ""}, headers=key)
+    client.put("/space", json={**PROFILE, "radius": 60}, headers=key)
+    space = client.get("/space", headers=key).json()
+    assert space["choices"] == {"00-102": "no"}
+    assert space["profile"]["radius"] == 60
+
+    unknown = client.put("/space/choices/00-999", json={"choice": "go"}, headers=key)
+    assert unknown.status_code == 404
+
+
+@pytest.mark.usefixtures("notices")
+def test_what_was_read_since_the_last_visit_is_new(
+    client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    key = open_space(client)
+
+    def new() -> list[str]:
+        answer = client.get("/space", headers=key).json()["answer"]
+        return [item["id"] for item in answer["evening"] if item["new"]]
+
+    assert new() == []
+    now = datetime.now(UTC)
+    with sessions.begin() as session:
+        session.execute(
+            update(VeilleeSpace).values(
+                seen_at=now - timedelta(days=1), new_since=now - timedelta(days=3)
+            )
+        )
+        session.execute(
+            update(VeilleeNotice)
+            .where(VeilleeNotice.id == "00-103")
+            .values(read_at=now - timedelta(hours=1))
+        )
+    assert new() == ["00-103"]
+    # A moment later, it is still the same visit.
+    assert new() == ["00-103"]
+
+
+def test_the_link_is_the_only_key(
+    client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    key = open_space(client)
+    secret = key["Authorization"].removeprefix("Bearer ")
+
+    for header in ("", "Bearer", "Bearer veillee_x", f"Basic {secret}", f"{secret}"):
+        answer = client.get("/space", headers={"Authorization": header})
+        assert answer.status_code == 401
+        assert answer.json()["detail"]["code"] == "unknown_link"
+    with sessions() as session:
+        kept = session.scalars(select(VeilleeSpace)).one()
+        assert secret.encode() not in kept.key_hash
+        assert len(kept.key_hash) == 32
+
+
+@pytest.mark.usefixtures("notices")
+def test_deleting_leaves_nothing(
+    client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    key = open_space(client)
+    client.put("/space/choices/00-101", json={"choice": "go"}, headers=key)
+
+    assert client.delete("/space", headers=key).status_code == 204
+
+    assert client.get("/space", headers=key).status_code == 401
+    with sessions() as session:
+        assert session.scalars(select(VeilleeSpace)).all() == []
+        assert session.scalars(select(VeilleeChoice)).all() == []
+
+
 @pytest.mark.parametrize(
     ("method", "path"),
     [
         ("POST", "/understand"),
         ("POST", "/sort"),
+        ("POST", "/spaces"),
+        ("PUT", "/space"),
+        ("PUT", "/space/choices/00-101"),
+        ("PUT", "/space/choices/%00"),
+        ("PUT", "/space/choices/00-101%0a"),
     ],
 )
 @pytest.mark.parametrize(
@@ -134,8 +232,10 @@ def test_a_closed_notice_is_not_shown(
 def test_a_hostile_request_is_never_an_error_of_the_server(
     client: TestClient, method: str, path: str, body: bytes
 ) -> None:
+    key = open_space(client)
+
     answer = client.request(
-        method, path, content=body, headers={"Content-Type": "application/json"}
+        method, path, content=body, headers={**key, "Content-Type": "application/json"}
     )
 
     assert answer.status_code < 500, answer.text
@@ -161,6 +261,15 @@ def test_too_many_requests_are_refused(
 
     assert [answer.status_code for answer in answers] == [200, 200, 429]
     assert int(answers[-1].headers["retry-after"]) > 0
+
+
+def test_the_number_of_spaces_is_limited(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    open_space(client)
+    monkeypatch.setattr(store, "MAX_SPACES", 1)
+
+    assert client.post("/spaces", json=PROFILE).status_code == 503
 
 
 def test_the_answers_are_not_cached(client: TestClient) -> None:
