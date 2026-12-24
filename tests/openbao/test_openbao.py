@@ -158,16 +158,13 @@ def written(application, owner):
         assert VALUE not in run.stdout + run.stderr
 
 
-def test_refuses_who_has_no_certificate(client):
+def test_refuses_who_has_no_certificate(openbao, client):
     assert client("bao status", "other").rc == 0
-
-    def told_why():
-        run = client("bao status")
-        assert run.rc != 0
-        return "certificate required" in run.stderr
-
-    # The connection may close before the client reads the reason.
-    assert eventually(told_why, 30)
+    assert client("bao status").rc != 0
+    # A client that writes at once may lose the reason with the connection: this one waits.
+    address = openbao.kubectl("-n openbao get service openbao -o jsonpath={.spec.clusterIP}")
+    run = openbao.host.run(f"sleep 2 | openssl s_client -connect {address}:8200 -servername openbao.openbao.svc")
+    assert "certificate required" in run.stderr
 
 
 def test_refuses_a_certificate_with_another_name(client, application):

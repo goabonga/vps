@@ -1,0 +1,27 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: cert-manager
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/gateway
+  prune: true
+  wait: true
+  # The certificate may wait for the public names to point here: the rest does not.
+  healthCheckExprs:
+    - apiVersion: cert-manager.io/v1
+      kind: Certificate
+      current: "true"
+  postBuild:
+    substitute:
+      gateway_names: '["goabonga.com", "www.goabonga.com", "api.goabonga.com"]'
+      gateway_issuer: letsencrypt-production

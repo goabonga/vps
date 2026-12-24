@@ -133,8 +133,8 @@ jobs:
           uv run --no-sync python scripts/kubernetes-render.py "$TAG" "$ENV_NAME" > released.yaml
           pending=false
           diff -u --label deployed --label "$TAG" deployed.yaml released.yaml > plan.diff || pending=true
-          git log --format='- %h %s' --invert-grep --grep='^chore(release)' "origin/${BASE}..${TAG}" -- kubernetes \
-            | head -n 30 > commits.txt
+          git log --max-count=30 --format='- %h %s' --invert-grep --grep='^chore(release)' "origin/${BASE}..${TAG}" -- kubernetes \
+            > commits.txt
           {
             echo "tag=$TAG"
             echo "pending=$pending"
@@ -164,6 +164,9 @@ jobs:
         if: steps.compare.outputs.pending == 'true'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
+          # They sign the commit of the pull request.
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
           ENV_NAME: ${{ matrix.env }}
           TAG: ${{ steps.compare.outputs.tag }}
           # Who the deploy pull request and issue are assigned to (repository
@@ -178,18 +181,9 @@ jobs:
           REVIEWER=${REVIEWER:-$ASSIGNEE}
           if [ "$REVIEWER" = "@me" ]; then REVIEWER=$(gh api user --jq .login); fi
           BASE="kubernetes/${ENV_NAME}"
-          # The pull request head is the last commit of the release that is not a
-          # release commit: those carry [skip ci], and GitHub skips the push
-          # workflows (the apply) when the head of the merge is such a commit.
-          HEAD_SHA=$(git log -1 --format=%H --invert-grep --grep='^chore(release)' "$TAG")
           HEAD_BRANCH="plan/kubernetes-${ENV_NAME}"
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${HEAD_BRANCH}" > /dev/null 2>&1; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/${HEAD_BRANCH}" \
-              -f sha="$HEAD_SHA" -F force=true --silent
-          else
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f ref="refs/heads/${HEAD_BRANCH}" -f sha="$HEAD_SHA" --silent
-          fi
+          PR_TITLE="kubernetes(${ENV_NAME}): deploy ${TAG}"
+          scripts/plan-branch.sh "$BASE" "$HEAD_BRANCH" "$TAG" "$PR_TITLE"
 
           # What is pending: shared by the issue and the pull request.
           {
@@ -231,7 +225,6 @@ jobs:
               echo "The diff is cut: the rest is in the changed files."
             fi
           } > pull-request.md
-          PR_TITLE="kubernetes(${ENV_NAME}): deploy ${TAG}"
           PR_NUMBER=$(gh pr list --base "$BASE" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
           if [ -z "$PR_NUMBER" ]; then
             PR_URL=$(gh pr create --base "$BASE" --head "$HEAD_BRANCH" \
