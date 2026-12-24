@@ -16,6 +16,7 @@ from vps_api.chevetre import emails, texts
 from vps_api.chevetre.emails import Email
 from vps_api.chevetre.mail import compose
 from vps_api.chevetre.settings import Settings, Wording
+from vps_api.inference import texts as ours
 from vps_bdd.models.chevetre import Order, Subscription
 
 APPLICATION = Path(__file__).resolve().parents[3]
@@ -47,6 +48,8 @@ EMAILS: dict[str, Callable[[Settings], Email]] = {
         settings, ORDER, SUBSCRIPTION, MOMENT, False
     ),
     "blocked": lambda settings: texts.blocked(settings, SUBSCRIPTION),
+    "suspended": lambda settings: ours.suspended(settings, "minors", MOMENT),
+    "to_review": lambda settings: ours.report_to_review(settings),
 }
 
 

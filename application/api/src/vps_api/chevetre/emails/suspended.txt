@@ -1,0 +1,17 @@
+{% set subject %}Your {{ product }} account is suspended{% endset %}
+{% set preview %}Your keys are refused until somebody looks at it.{% endset %}
+{% set action %}The rules of use{% endset %}
+{% set reason %}
+You receive this email because this address has an account at {{ product }}.
+{%- endset %}
+Hello,
+
+Your account is suspended since {{ since }}, and your keys are refused.
+
+The reason: requests that the rules of use forbid, {{ because }}. We count these refusals, and do not keep what was asked.
+
+You think that it is a mistake? Answer this email: a person reads it, and can open the account again. Your subscription is not cancelled by itself: you can cancel it online at any time.
+
+{{ action }}:
+{{ link }}
+{% include "layout/footer.txt" %}

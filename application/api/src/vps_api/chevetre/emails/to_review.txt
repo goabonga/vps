@@ -1,0 +1,9 @@
+{% set subject %}To review: {{ what }}{% endset %}
+{% set preview %}{{ product }} waits for you.{% endset %}
+{% set reason %}
+You receive this email because you are the owner of {{ product }}.
+{%- endset %}
+{{ detail }}
+
+Where to look: {{ where }}
+{% include "layout/footer.txt" %}
