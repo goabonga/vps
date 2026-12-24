@@ -367,9 +367,12 @@ The charts have them under `inference` (vps-api) and `watchdog` (vps-run).
 - **No graphics card was used.** The images of the Spaces were not built either, and every number
   about a graphics card is computed.
 - **The real Stripe was never called** either.
-- **Pillow 13.0.0 has a known fault** (CVE-2026-137940) without a corrected version. It is in
-  ImageMath, which nothing here uses. The check `audit` stays red until a correction, or until the
-  owner accepts it.
+- **Pillow is not the published one.** 13.0.0 has CVE-2026-137940 (in ImageMath, which nothing here
+  uses) and no release corrects it yet. `spaces/pillow` takes the published wheel, checks its hash,
+  and compiles again the one library that has the fault, with the correction of Pillow. The
+  workspace and the images of the Spaces install that version. `pip-audit` does not know it and
+  skips it: `make scan-images` looks for the other faults of 13.0.0. A test fails once 13.1.0 is
+  locked with the patch still there; `spaces/pillow/pyproject.toml` tells how to end it.
 - The right of withdrawal: asking for the service to start ends it, as for a digital content in #124.
   For a service, a lawyer must say whether the days that were used must be paid instead.
 - No region, no promise of availability, no invoice of its own: those of Stripe.
