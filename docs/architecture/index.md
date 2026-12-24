@@ -76,7 +76,7 @@ nothing else starts.
 
 There is one server, so each program runs once and keeps its data on the local disk. A restart of a
 pod is a short outage of its service, and a lost disk is a loss of the data: see
-what is missing today.
+[what is missing today](../limits.md).
 
 ## The two environments
 
