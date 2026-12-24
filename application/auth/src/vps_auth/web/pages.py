@@ -554,7 +554,6 @@ def decide(
         text = f"{asked.client.name} was accepted on a device, from {waiting.address}."
         if later:
             warn(ctx, later, account.email, text)
-    service.forget(devices.TYPE_ACCOUNT, str(identifier))
     return page(ctx, "done.html", purpose="device")
 
 
