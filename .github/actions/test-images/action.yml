@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Builds the images of application/ from the working tree, and tests them: each one alone, then all
+# of them together. Once they are built, each step looks for something else: they all run, whatever
+# the others find.
+#
+# A build and an image run code that was downloaded: only for a job without any secret, whose token
+# can only read. The images run in containers, which never get the socket of Docker. The job
+# installs uv and Trivy first.
+
+name: test-images
+description: Builds the images of the application, tests them, and scans them.
+
+runs:
+  using: composite
+  steps:
+    - name: Build the images
+      id: build
+      shell: bash
+      run: make -C application images
+    - name: Test each image alone
+      id: images
+      shell: bash
+      run: make -C application test-images 2>&1 | tee images.txt
+    - name: Look for known vulnerabilities in the images
+      id: scan
+      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      shell: bash
+      run: make -C application scan-images 2>&1 | tee -a images.txt
+    - name: Start the services together
+      id: stack
+      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      shell: bash
+      run: make -C application stack
+    - name: Test the services together
+      id: integration
+      if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+      shell: bash
+      run: make -C application test-stack 2>&1 | tee -a images.txt
+    # ZAP only reaches the containers of this runner: see application/tests/compose.yaml.
+    - name: Look for the weaknesses of the page (OWASP ZAP)
+      id: zap-page
+      if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+      shell: bash
+      run: make -C application zap-page 2>&1 | tee zap.txt
+    - name: Attack every route of the api (OWASP ZAP)
+      id: zap-api
+      if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+      shell: bash
+      run: make -C application zap-api 2>&1 | tee -a zap.txt
+    - name: Show the logs of the services
+      if: failure()
+      shell: bash
+      run: docker compose --file application/tests/compose.yaml logs
+    - name: Keep what ZAP found with the rest
+      if: always()
+      shell: bash
+      run: if [ -f zap.txt ]; then grep -v '^PASS' zap.txt >> images.txt || true; fi
