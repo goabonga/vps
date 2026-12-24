@@ -6,12 +6,26 @@ import smtplib
 import ssl
 from dataclasses import dataclass, field
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 from pathlib import Path
 from typing import Self
 
 # The files of the secret, with the same names as for the emails of the alerts.
 NAMES = ("host", "port", "from", "username", "password")
 TIMEOUT = 15
+
+
+def compose(sender: str, to: str, subject: str, text: str) -> EmailMessage:
+    """A header with a line break is refused by EmailMessage."""
+    message = EmailMessage()
+    message["From"], message["To"], message["Subject"] = sender, to, subject
+    # RFC 5322, 3.6: without them, a server adds its own, or takes the message for spam.
+    message["Date"] = formatdate()
+    domain = parseaddr(sender)[1].rpartition("@")[2]
+    message["Message-ID"] = make_msgid(domain=domain or "localhost")
+    message["Auto-Submitted"] = "auto-generated"
+    message.set_content(text)
+    return message
 
 
 @dataclass(frozen=True)
@@ -45,10 +59,7 @@ class MailServer:
 
     def send(self, to: str, subject: str, text: str) -> None:
         """The certificate and its name are checked before anything is said."""
-        message = EmailMessage()
-        message["From"], message["To"], message["Subject"] = self.sender, to, subject
-        message["Auto-Submitted"] = "auto-generated"
-        message.set_content(text)
+        message = compose(self.sender, to, subject, text)
         context = ssl.create_default_context(cafile=self.authority)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         with self.connect(context) as server:

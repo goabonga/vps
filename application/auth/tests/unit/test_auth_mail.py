@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 import trustme
 
-from vps_auth.mail import MailServer
+from vps_auth.mail import MailServer, compose
 
 
 def test_the_mail_is_off_until_all_of_it_is_there(tmp_path: Path) -> None:
@@ -135,3 +135,21 @@ def test_an_email_only_goes_in_tls(start_smtp: Any, tmp_path: Path) -> None:
         mail(without).send("b@mail.test", "Hello", "The link")
     for server in (wrong_name, without):
         assert not any(line.startswith(("AUTH", "MAIL")) for line in server.clear)
+
+
+def test_an_email_has_a_date_and_a_name() -> None:
+    first, second = (
+        compose("Us <a@auth.test>", "b@mail.test", "Hello", "Text") for _ in "ab"
+    )
+    assert first["Date"]
+    assert first["Message-ID"].endswith("@auth.test>")
+    assert first["Message-ID"] != second["Message-ID"]
+
+
+@pytest.mark.parametrize("place", range(3))
+def test_a_header_has_one_line(place: int) -> None:
+    values = ["a@auth.test", "b@mail.test", "Hello"]
+    values[place] += "\r\nBcc: other@mail.test"
+    sender, to, subject = values
+    with pytest.raises(ValueError, match="linefeed"):
+        compose(sender, to, subject, "Text")
