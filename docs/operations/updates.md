@@ -74,3 +74,58 @@ To see what it would say from here, without any secret:
 ```sh
 scripts/provider-updates.py find 7
 ```
+
+## The Kubernetes components
+
+The workflow `kubernetes-updates` runs every Thursday. By hand:
+
+```sh
+gh workflow run kubernetes-updates                                    # the versions of 7 days and more
+gh workflow run kubernetes-updates -f days=0 -f names="redis grafana" # these ones, now
+```
+
+It reads every version that the files of `kubernetes/` pin: charts, files of a project, images, wherever they are
+written. A new component is followed without any change. **A version that it cannot read is an error of the run**,
+never a silence. Its settings, with their reasons, are in `.github/kubernetes-updates.yaml`: the days to wait, how
+many new proposals a run opens, what stays a draft.
+
+- The tag and the digest change together, at every place that has them. A chart takes the images that it was made
+  for, and Cilium the Gateway API that it was built with.
+- cert-manager and Cilium move one minor version at a time.
+- A version that may break, such as a new major one, is a proposal of its own. Its title says it.
+- A tag whose digest changed without a new version is told in an issue, and never taken: either the image was built
+  again, or someone replaced it.
+- The images of the [application](deploy.md) are only listed in the summary: deploying them has its own order.
+  An image that the charts of `application/` use too is listed there as well.
+
+The work of `test` is done by two jobs, and `publish` asks the registries again whether each tag has this digest:
+
+| Job | What it says | Runs what was downloaded |
+| --- | --- | --- |
+| `compare` | the checks of the ci; what changes in the objects, with the rights, the powers of the containers, the definitions and the network rules first; the known vulnerabilities before and after | no |
+| `cluster` | starts the version of today in a new cluster, upgrades it with Flux as in production, then runs the tests of the component | yes, on a runner of its own |
+
+Redis, OpenBao, PostgreSQL and Loki get some data before the upgrade, and must still have it after.
+
+**What it does not test**: your data and its size, an upgrade with the load of the server, and going back. The
+runner has one node. A component that no test starts is named in the pull request.
+
+**PostgreSQL and OpenBao have no backup**, and an older version may refuse the files of a newer one. Their pull
+requests stay drafts, even when the tests pass. Copy their data first: the repository has
+[no procedure for it](backup.md) yet. Then mark them ready.
+
+After the merge, `kubernetes/` is released and the pull request of the deployment [opens](deploy.md).
+
+When nothing is new, a rehearsal goes back to older versions and shows what the pipeline would write, in its run
+only:
+
+```sh
+gh workflow run kubernetes-updates -f rehearse="redis=8.12.1"
+```
+
+To see the versions that it reads, or what Flux deploys, from here:
+
+```sh
+uv run scripts/kubernetes_pins.py
+uv run scripts/deployed_objects.py production
+```

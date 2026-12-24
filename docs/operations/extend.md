@@ -172,7 +172,8 @@ them, the check `application` tests it without a change of the workflows. It als
 
 ## Upgrade a component
 
-Change its tag and its digest together: the digest, or the commit, is what is installed. They are in the
+A pipeline [proposes the new versions](updates.md#the-kubernetes-components), already tested. To do it by hand,
+change the tag and the digest together: the digest, or the commit, is what is installed. They are in the
 `source.yaml` of the component when Flux downloads something, and next to the name of the image in the other
 files. A test checks that the ones of the `source.yaml` files agree with the registry.
 
