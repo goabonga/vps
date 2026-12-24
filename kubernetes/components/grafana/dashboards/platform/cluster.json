@@ -1,6 +1,10 @@
 {
   "uid": "cluster",
   "title": "Cluster",
+  "description": "The containers: what they use, how close they are to their limit, and which ones restart.",
+  "tags": [
+    "platform"
+  ],
   "schemaVersion": 42,
   "editable": false,
   "refresh": "1m",
@@ -8,6 +12,7 @@
     "from": "now-6h",
     "to": "now"
   },
+  "links": [],
   "templating": {
     "list": [
       {
@@ -36,8 +41,9 @@
   },
   "panels": [
     {
-      "type": "table",
-      "title": "Alerts",
+      "type": "bargauge",
+      "title": "Memory used, of the limit",
+      "description": "The memory that a container cannot give back, of what it may use. At 100 % the kernel stops it. The closest ones come first.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -49,29 +55,73 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "ALERTS{alertstate=\"firing\"}",
-          "instant": true,
-          "range": false,
-          "format": "table"
+          "expr": "sort_desc(max by (pod, container) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"} / (container_spec_memory_limit_bytes{namespace=~\"$namespace\", container!=\"\"} > 0)))",
+          "legendFormat": "{{pod}} / {{container}}",
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "min": 0,
+          "decimals": 0,
+          "max": 1
         },
         "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 22,
+        "minVizWidth": 8,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 15
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
       },
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
-        "h": 6
+        "w": 12,
+        "h": 14
       },
       "id": 1
     },
     {
       "type": "timeseries",
       "title": "Memory by pod",
+      "description": "The 8 pods that use the most over the whole period: the memory that their containers cannot give back.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -83,27 +133,54 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"})",
-          "legendFormat": "{{namespace}}/{{pod}}"
+          "expr": "sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"}) and topk(8, sum by (namespace, pod) (avg_over_time(container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"}[$__range] @ end())))",
+          "legendFormat": "{{pod}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes"
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 180000
+          },
+          "min": 0
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "gridPos": {
-        "x": 0,
-        "y": 6,
-        "w": 24,
-        "h": 9
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 14
       },
       "id": 2
     },
     {
       "type": "timeseries",
       "title": "Processor by pod",
+      "description": "The 8 pods that use the most over the whole period. 1 is a whole core.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -115,27 +192,54 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", container!=\"\"}[$__rate_interval]))",
-          "legendFormat": "{{namespace}}/{{pod}}"
+          "expr": "sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", container!=\"\"}[$__rate_interval])) and topk(8, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", container!=\"\"}[$__range] @ end())))",
+          "legendFormat": "{{pod}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "suffix: cores",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 180000
+          },
+          "min": 0
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "gridPos": {
         "x": 0,
-        "y": 15,
-        "w": 24,
-        "h": 9
+        "y": 14,
+        "w": 12,
+        "h": 12
       },
       "id": 3
     },
     {
       "type": "timeseries",
-      "title": "Memory used, of the limit",
+      "title": "Network received by pod",
+      "description": "The 8 pods that receive the most over the whole period. The pods of Cilium are left out: they use the network of the server.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -147,29 +251,54 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"} / (container_spec_memory_limit_bytes{namespace=~\"$namespace\", container!=\"\"} > 0))",
-          "legendFormat": "{{namespace}}/{{pod}}/{{container}}"
+          "expr": "sum by (namespace, pod) (rate(container_network_receive_bytes_total{namespace=~\"$namespace\", pod!~\"cilium.*\"}[$__rate_interval])) and topk(8, sum by (namespace, pod) (rate(container_network_receive_bytes_total{namespace=~\"$namespace\", pod!~\"cilium.*\"}[$__range] @ end())))",
+          "legendFormat": "{{pod}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1
+          "unit": "Bps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 180000
+          },
+          "min": 0
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "gridPos": {
-        "x": 0,
-        "y": 24,
+        "x": 12,
+        "y": 14,
         "w": 12,
-        "h": 8
+        "h": 12
       },
       "id": 4
     },
     {
       "type": "timeseries",
       "title": "Containers started in the last hour",
+      "description": "A container that nobody deployed and that starts again and again is broken.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -187,13 +316,37 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "noValue": "Nothing started in the last hour",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 180000,
+            "axisSoftMax": 4
+          },
+          "min": 0,
+          "decimals": 0
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "gridPos": {
-        "x": 12,
-        "y": 24,
+        "x": 0,
+        "y": 26,
         "w": 12,
         "h": 8
       },
@@ -201,7 +354,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Network received by pod",
+      "title": "Slowed down by their limit",
+      "description": "The share of the time when a container had to wait because it reached its limit of processor. Only the ones with such a limit are here.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -213,58 +367,45 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace, pod) (rate(container_network_receive_bytes_total{namespace=~\"$namespace\"}[$__rate_interval]))",
-          "legendFormat": "{{namespace}}/{{pod}}"
+          "expr": "sum by (pod, container) (rate(container_cpu_cfs_throttled_seconds_total{namespace=~\"$namespace\", container!=\"\"}[$__rate_interval]))",
+          "legendFormat": "{{pod}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "Bps"
+          "unit": "percentunit",
+          "noValue": "No container here has a limit of processor",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 180000
+          },
+          "min": 0
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "gridPos": {
-        "x": 0,
-        "y": 32,
-        "w": 24,
+        "x": 12,
+        "y": 26,
+        "w": 12,
         "h": 8
       },
       "id": 6
-    },
-    {
-      "type": "table",
-      "title": "What Alloy reads",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "up",
-          "legendFormat": "{{job}} {{instance}}",
-          "instant": true,
-          "range": false,
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 40,
-        "w": 24,
-        "h": 8
-      },
-      "id": 7
     }
   ]
 }
