@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Open an account{% endblock %}
+{% block content %}
+{% if not sign_up_open %}
+<p>Accounts are opened by invitation.</p>
+{% elif sent %}
+<p role="status">Look at your emails: the next step is in the one that was just sent. The link works for 30 minutes.</p>
+{% else %}
+{{ form.problem(error) }}
+<form method="post" action="/sign-up">
+{{ form.hidden(csrf) }}
+{{ form.field("email", "Email address", "email", autocomplete="email", help="A link is sent to it, to check that it is yours.") }}
+<button>Continue</button>
+</form>
+{% endif %}
+<nav aria-label="Other choices"><a href="/sign-in">Sign in</a></nav>
+{% endblock %}

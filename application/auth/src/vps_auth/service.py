@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""What the routes, the commands and the background work share."""
+
+import json
+import logging
+import secrets
+import time
+import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+
+from prometheus_client import Counter
+from sqlalchemy import case, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session, sessionmaker
+
+from vps_auth.models import DEFAULT_DATABASE, Event, Throttle
+from vps_auth.passwords import Passwords
+from vps_auth.protocol.clients import digest
+from vps_auth.settings import Settings
+from vps_bdd.engine import create_engine, create_sessions
+
+logger = logging.getLogger("vps_auth")
+EVENTS = Counter("vps_auth_events", "Events of the audit log", ["kind"])
+
+
+class TooMany(Exception):
+    """Tried too many times: the answer is the same for every account, known or not."""
+
+
+@dataclass(frozen=True)
+class Limit:
+    name: str
+    most: int
+    lasts: timedelta
+
+
+QUARTER, HOUR, DAY = timedelta(minutes=15), timedelta(hours=1), timedelta(days=1)
+# From one address, on one account: guessing stops here first, and only for who guesses.
+SIGN_IN_PAIR = Limit("sign-in pair", 10, QUARTER)
+SIGN_IN_ADDRESS = Limit("sign-in address", 50, QUARTER)
+# From everywhere, on one account. High: whoever reaches it closes the account to its owner
+# for an hour, but for a passkey.
+SIGN_IN_ACCOUNT = Limit("sign-in account", 100, HOUR)
+# Only who has the password gets there.
+SECOND_FACTOR = Limit("second factor", 10, QUARTER)
+MAIL_TO = Limit("mail to", 3, HOUR)
+MAIL_ADDRESS = Limit("mail address", 20, HOUR)
+LINK_ADDRESS = Limit("link address", 60, HOUR)
+PASSKEY_ADDRESS = Limit("passkey address", 100, QUARTER)
+CLIENT_ADDRESS = Limit("client address", 100, QUARTER)
+
+
+@dataclass(frozen=True)
+class Service:
+    settings: Settings
+    sessions: sessionmaker[Session]
+    clock: Callable[[], float] = time.time
+    passwords: Passwords = field(default_factory=Passwords)
+
+    @classmethod
+    def from_environment(cls, environment: Mapping[str, str]) -> "Service":
+        database = {"DATABASE_URL": DEFAULT_DATABASE, **environment}
+        return cls(
+            settings=Settings.from_environment(environment),
+            sessions=create_sessions(create_engine(database)),
+        )
+
+    def now(self) -> datetime:
+        return datetime.fromtimestamp(self.clock(), UTC)
+
+    def throttle(self, limit: Limit, *key: str) -> None:
+        """Counts one more try, then says whether it is one too many.
+
+        In a transaction of its own, before the try: many requests at the same time are all
+        counted. It is in PostgreSQL, that the service cannot do without: when the count
+        cannot be written, nothing is tried.
+        """
+        now = self.now()
+        values = {
+            "key": digest("\n".join([limit.name, *key])),
+            "count": 1,
+            "ends_at": now + limit.lasts,
+        }
+        over = Throttle.ends_at <= now
+        query = (
+            insert(Throttle)
+            .values(values)
+            .on_conflict_do_update(
+                index_elements=[Throttle.key],
+                set_={
+                    "count": case((over, 1), else_=Throttle.count + 1),
+                    "ends_at": case((over, values["ends_at"]), else_=Throttle.ends_at),
+                },
+            )
+            .returning(Throttle.count)
+        )
+        with self.sessions.begin() as db:
+            count = db.scalar(query)
+        if count is None or count > limit.most:
+            EVENTS.labels("throttled").inc()
+            raise TooMany
+
+    def forget(self, limit: Limit, *key: str) -> None:
+        """After a success: the next errors start from zero."""
+        with self.sessions.begin() as db:
+            stored = db.get(Throttle, digest("\n".join([limit.name, *key])))
+            if stored:
+                db.delete(stored)
+
+    def record(
+        self,
+        db: Session,
+        kind: str,
+        account: uuid.UUID | None = None,
+        client: str | None = None,
+        address: str | None = None,
+    ) -> None:
+        """Adds a line to the audit log, in the transaction of what happened."""
+        db.add(
+            Event(
+                at=self.now(),
+                kind=kind,
+                account_id=account,
+                client_id=client,
+                address=address,
+            )
+        )
+        EVENTS.labels(kind).inc()
+        line = {"event": kind, "account": account and str(account), "client": client}
+        logger.info(json.dumps({k: v for k, v in line.items() if v}))
+
+
+def new_secret() -> str:
+    """256 random bits."""
+    return secrets.token_urlsafe(32)
+
+
+def lock(db: Session, number: int) -> None:
+    """Until the end of the transaction, one program at a time."""
+    db.execute(select(func.pg_advisory_xact_lock(number)))

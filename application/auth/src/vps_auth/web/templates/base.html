@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>{% block title %}{% endblock %} - {{ product }}</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/passkeys.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header><p class="product">{{ product }}</p></header>
+<main id="main"{% block width %}{% endblock %}>
+<h1>{{ self.title() }}</h1>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

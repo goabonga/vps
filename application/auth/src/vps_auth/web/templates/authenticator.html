@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Add an authenticator{% endblock %}
+{% block content %}
+{{ form.problem(error) }}
+<ol>
+<li>Open your authenticator application, and scan this image.
+<img class="qr" src="{{ image }}" alt="QR code. The same key is written below."></li>
+<li>If you cannot scan it, type this key: <code class="key">{{ secret }}</code></li>
+<li>Type the 6 digits that the application shows.</li>
+</ol>
+<form method="post" action="/account/authenticator">
+{{ form.hidden(csrf) }}
+{{ form.field("code", "Code", autocomplete="one-time-code") }}
+<button>Add</button>
+</form>
+<nav aria-label="Other choices"><a href="/account">Back to the account</a></nav>
+{% endblock %}

@@ -1,0 +1,735 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""The pages of the accounts."""
+
+import json
+import uuid
+from typing import Any
+from urllib.parse import urlencode
+
+import segno
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from vps_auth import accounts, passkeys, passwords, totp
+from vps_auth.models import (
+    Account,
+    Consent,
+    Grant,
+    Link,
+    Passkey,
+    RecoveryCode,
+    SignIn,
+)
+from vps_auth.protocol.authorization import AuthorizationRequest
+from vps_auth.service import LINK_ADDRESS, MAIL_ADDRESS, MAIL_TO, PASSKEY_ADDRESS
+from vps_auth.sign_ins import end, end_all, start
+from vps_auth.web.context import (
+    ATTEMPT,
+    SESSION,
+    SESSION_LASTS,
+    Body,
+    Context,
+    Ctx,
+    after,
+    drop_cookie,
+    page,
+    read_request,
+    redirect,
+    send,
+    set_cookie,
+)
+from vps_auth.web.protocol import accept, refuse
+
+router = APIRouter()
+WRONG = "The email address or the password is not right."
+WRONG_CODE = "This code is not right, or it was already used."
+WRONG_PASSKEY = "This passkey was not accepted. Start again."
+WRONG_EMAIL = "This is not an email address that can be used."
+NO_EMAIL = "This service sends no email. Ask its administrator."
+OVER = "This link is not valid any more. Ask for another one."
+UNREADABLE = "The request cannot be read."
+
+
+def query_of(ctx: Context) -> str:
+    return ctx.request.query_params.get("request", "")
+
+
+def carry(path: str, request: str) -> str:
+    return f"{path}?{urlencode({'request': request})}" if request else path
+
+
+# Sign in.
+
+
+@router.get("/")
+def home() -> Response:
+    return redirect("/account")
+
+
+@router.get("/sign-in")
+def sign_in_page(ctx: Ctx) -> Response:
+    request = query_of(ctx)
+    _, asked = read_request(ctx, request)
+    hint = asked.login_hint if asked and asked.login_hint else ""
+    return page(ctx, "sign-in.html", request=request, email=hint, error="")
+
+
+@router.post("/sign-in")
+def sign_in(ctx: Ctx, content: Body) -> Response:
+    form = ctx.form(content)
+    request, _ = read_request(ctx, form.get("request", ""))
+    typed = form.get("email", "")
+    email = accounts.read_email(typed)
+    found = None
+    if email:
+        password = form.get("password", "")
+        found = accounts.check_password(ctx.service, email, password, ctx.address)
+    if found is None:
+        return page(
+            ctx, "sign-in.html", 400, request=request, email=typed[:254], error=WRONG
+        )
+    with ctx.service.sessions.begin() as db:
+        account = db.get_one(Account, found)
+        if not accounts.has_second_factor(db, account):
+            return enter(ctx, db, account, ["pwd"], request)
+        token = accounts.begin_attempt(ctx.service, db, accounts.SECOND, account.id)
+    response = redirect(carry("/second-factor", request))
+    set_cookie(response, ATTEMPT, token)
+    return response
+
+
+def enter(
+    ctx: Context, db: Session, account: Account, methods: list[str], request: str
+) -> Response:
+    """Opens the session, and goes to where the person was going."""
+    token = start(
+        ctx.service,
+        db,
+        account,
+        methods,
+        ctx.address,
+        ctx.browser,
+        ctx.cookie(SESSION),
+    )
+    response = redirect(after(request))
+    set_cookie(response, SESSION, token, SESSION_LASTS)
+    drop_cookie(response, ATTEMPT)
+    return response
+
+
+@router.get("/second-factor")
+def second_factor_page(ctx: Ctx) -> Response:
+    return second_factor(ctx, query_of(ctx))
+
+
+def second_factor(ctx: Context, request: str, error: str = "") -> Response:
+    with ctx.service.sessions() as db:
+        attempt = accounts.find_attempt(
+            ctx.service, db, ctx.cookie(ATTEMPT), accounts.SECOND
+        )
+        if attempt is None or attempt.account_id is None:
+            return redirect(carry("/sign-in", request))
+        account = db.get_one(Account, attempt.account_id)
+        return page(
+            ctx,
+            "second-factor.html",
+            400 if error else 200,
+            request=request,
+            error=error,
+            authenticator=account.totp is not None,
+            passkey=bool(passkeys.descriptors(db, account.id)),
+        )
+
+
+@router.post("/second-factor")
+def check_second_factor(ctx: Ctx, content: Body) -> Response:
+    form = ctx.form(content)
+    request, _ = read_request(ctx, form.get("request", ""))
+    service, cookie = ctx.service, ctx.cookie(ATTEMPT)
+    with service.sessions() as db:
+        attempt = accounts.find_attempt(service, db, cookie, accounts.SECOND)
+        account_id = attempt.account_id if attempt else None
+    if account_id is None:
+        return redirect(carry("/sign-in", request))
+    typed = form.get("code", "")
+    if not accounts.check_second_factor(service, account_id, typed, ctx.address):
+        return second_factor(ctx, request, WRONG_CODE)
+    with service.sessions.begin() as db:
+        # Taken after the code, so that an error does not ask the password again.
+        if not accounts.take_attempt(service, db, cookie, accounts.SECOND):
+            return redirect(carry("/sign-in", request))
+        account = db.get_one(Account, account_id)
+        return enter(ctx, db, account, ["pwd", "otp", "mfa"], request)
+
+
+@router.post("/passkey/options")
+def passkey_options(ctx: Ctx, content: Body) -> JSONResponse:
+    """The challenge that the browser gives to the passkey."""
+    purpose = ctx.json(content).get("purpose")
+    service, cookie = ctx.service, ctx.cookie(ATTEMPT)
+    service.throttle(PASSKEY_ADDRESS, ctx.address)
+    with service.sessions.begin() as db:
+        if purpose == accounts.SECOND:
+            attempt = accounts.find_attempt(service, db, cookie, accounts.SECOND)
+            if attempt is None:
+                raise HTTPException(400, "Sign in again.")
+            attempt.challenge, options = passkeys.request_options(
+                service, db, attempt.account_id
+            )
+            return JSONResponse(options)
+        if purpose == accounts.ADD_PASSKEY:
+            _, account = recent(ctx, db)
+            challenge, options = passkeys.creation_options(service, db, account)
+            token = accounts.begin_attempt(
+                service, db, accounts.ADD_PASSKEY, account.id, challenge
+            )
+        elif purpose == accounts.PASSKEY:
+            challenge, options = passkeys.request_options(service, db, None)
+            token = accounts.begin_attempt(
+                service, db, accounts.PASSKEY, None, challenge
+            )
+        else:
+            raise HTTPException(400, UNREADABLE)
+    response = JSONResponse(options)
+    set_cookie(response, ATTEMPT, token)
+    return response
+
+
+def read_credential(form: dict[str, str]) -> dict[str, Any]:
+    try:
+        credential = json.loads(form.get("credential", ""))
+    except (ValueError, RecursionError):
+        return {}
+    return credential if isinstance(credential, dict) else {}
+
+
+@router.post("/passkey")
+def passkey_sign_in(ctx: Ctx, content: Body) -> Response:
+    form = ctx.form(content)
+    request, _ = read_request(ctx, form.get("request", ""))
+    service, cookie = ctx.service, ctx.cookie(ATTEMPT)
+    service.throttle(PASSKEY_ADDRESS, ctx.address)
+    with service.sessions.begin() as db:
+        attempt = accounts.take_attempt(
+            service, db, cookie, accounts.PASSKEY
+        ) or accounts.take_attempt(service, db, cookie, accounts.SECOND)
+        if attempt:
+            account = passkeys.use(service, db, attempt, read_credential(form))
+            if account:
+                return enter(ctx, db, account, ["hwk", "mfa", "user"], request)
+        service.record(db, "passkey-refused", address=ctx.address)
+    return page(
+        ctx, "sign-in.html", 400, request=request, email="", error=WRONG_PASSKEY
+    )
+
+
+# Links sent by email.
+
+
+@router.get("/sign-up")
+def sign_up_page(ctx: Ctx) -> Response:
+    return page(ctx, "sign-up.html", request=query_of(ctx), sent=False, error="")
+
+
+@router.post("/sign-up")
+def sign_up(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    service = ctx.service
+    if not service.settings.sign_up_open:
+        raise HTTPException(403, "Accounts are opened by invitation.")
+    email = accounts.read_email(form.get("email", ""))
+    if email is None:
+        return page(ctx, "sign-up.html", 400, sent=False, error=WRONG_EMAIL)
+    count_mail(ctx, email)
+    # After the answer, the lookup too: the time says nothing about the address.
+    later.add_task(lambda: send(service, accounts.sign_up_message(service, email)))
+    return page(ctx, "sign-up.html", sent=True, error="")
+
+
+@router.get("/recover")
+def recover_page(ctx: Ctx) -> Response:
+    return page(ctx, "recover.html", sent=False, error="")
+
+
+@router.post("/recover")
+def recover(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    service = ctx.service
+    if service.settings.mail is None:
+        raise HTTPException(403, NO_EMAIL)
+    email = accounts.read_email(form.get("email", ""))
+    if email is None:
+        return page(ctx, "recover.html", 400, sent=False, error=WRONG_EMAIL)
+    count_mail(ctx, email)
+    later.add_task(lambda: send(service, accounts.recovery_message(service, email)))
+    return page(ctx, "recover.html", sent=True, error="")
+
+
+def count_mail(ctx: Context, email: str) -> None:
+    """Nobody can fill somebody's mailbox, nor try many addresses."""
+    ctx.service.throttle(MAIL_ADDRESS, ctx.address)
+    ctx.service.throttle(MAIL_TO, email)
+
+
+@router.get("/link")
+def link_page(ctx: Ctx) -> Response:
+    """It only shows: programs that read the emails open the links too."""
+    ctx.service.throttle(LINK_ADDRESS, ctx.address)
+    token = ctx.request.query_params.get("token", "")
+    with ctx.service.sessions() as db:
+        return show_link(ctx, accounts.find_link(ctx.service, db, token), token)
+
+
+def show_link(ctx: Context, link: Link | None, token: str, error: str = "") -> Response:
+    if link is None:
+        return page(ctx, "error.html", 400, message=OVER)
+    return page(
+        ctx,
+        "link.html",
+        400 if error else 200,
+        token=token,
+        email=link.email,
+        purpose=link.purpose,
+        error=error,
+        shortest=passwords.SHORTEST,
+    )
+
+
+@router.post("/link")
+def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    service, token = ctx.service, form.get("token", "")
+    service.throttle(LINK_ADDRESS, ctx.address)
+    password = form.get("password", "")
+    with service.sessions() as db:
+        link = accounts.find_link(service, db, token)
+        if link is None:
+            return show_link(ctx, None, token)
+        purpose = link.purpose
+        if purpose != accounts.NEW_EMAIL and (
+            error := passwords.refusal(password, link.email)
+        ):
+            return show_link(ctx, link, token, error)
+    known = ""
+    if purpose != accounts.NEW_EMAIL:
+        known = service.passwords.hash(password)
+    try:
+        with service.sessions.begin() as db:
+            taken = accounts.take_link(service, db, token)
+            done = taken is not None and apply_link(ctx, db, taken, known, later)
+    except IntegrityError:
+        # Somebody opened an account with this address in the meantime.
+        done = False
+    if not done:
+        return page(ctx, "error.html", 400, message=OVER)
+    return page(ctx, "done.html", purpose=purpose)
+
+
+def apply_link(
+    ctx: Context, db: Session, link: Link, known: str, later: BackgroundTasks
+) -> bool:
+    """What the link was sent for."""
+    service = ctx.service
+    if link.purpose in {accounts.SIGN_UP, accounts.INVITATION, accounts.FIRST}:
+        account = Account(
+            id=uuid.uuid4(),
+            email=link.email,
+            password=known,
+            administrator=link.purpose == accounts.FIRST,
+            created_at=service.now(),
+        )
+        db.add(account)
+        db.flush()
+        service.record(db, "account-opened", account.id, address=ctx.address)
+        return True
+    found = db.get(Account, link.account_id) if link.account_id else None
+    if found is None or found.disabled_at is not None:
+        return False
+    if link.purpose == accounts.RECOVERY:
+        # The second factor stays: who reads the emails does not get the account.
+        accounts.set_password(service, db, found, known)
+        end_all(service, db, found.id)
+        text = "Its password was changed, and every session was ended."
+        later.add_task(send, service, accounts.notice(service, found.email, text))
+        return True
+    previous, found.email = found.email, link.email
+    db.execute(delete(Link).where(Link.account_id == found.id))
+    db.flush()
+    service.record(db, "email-changed", found.id, address=ctx.address)
+    text = "Its email address was changed: this one is not used any more."
+    later.add_task(send, service, accounts.notice(service, previous, text))
+    return True
+
+
+# Consent.
+
+
+@router.get("/consent")
+def consent_page(ctx: Ctx) -> Response:
+    request, asked = read_request(ctx, query_of(ctx))
+    if asked is None:
+        return page(ctx, "error.html", 400, message=UNREADABLE)
+    with ctx.service.sessions.begin() as db:
+        found = ctx.signed_in(db)
+        if found is None:
+            return redirect(carry("/sign-in", request))
+        return page(
+            ctx,
+            "consent.html",
+            request=request,
+            email=found[1].email,
+            scopes=asked.scopes,
+        )
+
+
+@router.post("/consent")
+def consent(ctx: Ctx, content: Body) -> Response:
+    form = ctx.form(content)
+    request, asked = read_request(ctx, form.get("request", ""))
+    if asked is None:
+        return page(ctx, "error.html", 400, message=UNREADABLE)
+    if form.get("answer") != "accept":
+        return refuse(ctx, asked, "access_denied", "the user did not accept")
+    with ctx.service.sessions.begin() as db:
+        found = ctx.signed_in(db)
+        if found is None:
+            return redirect(carry("/sign-in", request))
+        keep_consent(ctx, db, found[1], asked)
+        return accept(ctx, db, asked, found[0])
+
+
+def keep_consent(
+    ctx: Context, db: Session, account: Account, asked: AuthorizationRequest
+) -> None:
+    given = db.get(Consent, (account.id, asked.client.id))
+    scopes = sorted(set(asked.scopes) | set(given.scopes if given else ()))
+    values = {"scopes": scopes, "given_at": ctx.service.now()}
+    db.execute(
+        insert(Consent)
+        .values(account_id=account.id, client_id=asked.client.id, **values)
+        .on_conflict_do_update(
+            index_elements=[Consent.account_id, Consent.client_id], set_=values
+        )
+    )
+    ctx.service.record(db, "consent-given", account.id, asked.client.id)
+
+
+# The account of who is signed in.
+
+
+class SignInFirst(Exception):
+    """The person must sign in, or sign in again, before this."""
+
+
+def mine(ctx: Context, db: Session) -> tuple[SignIn, Account]:
+    found = ctx.signed_in(db)
+    if found is None:
+        raise SignInFirst
+    return found
+
+
+def recent(ctx: Context, db: Session) -> tuple[SignIn, Account]:
+    """For what is sensitive: a browser that was left open is not enough."""
+    found = mine(ctx, db)
+    if not ctx.is_recent(found[0]):
+        raise SignInFirst
+    return found
+
+
+@router.get("/account")
+def account_page(ctx: Ctx) -> Response:
+    return show_account(ctx)
+
+
+def show_account(ctx: Context, error: str = "", message: str = "") -> Response:
+    clients = ctx.service.settings.clients
+    with ctx.service.sessions.begin() as db:
+        sign_in, account = mine(ctx, db)
+        sessions = select(SignIn).where(SignIn.account_id == account.id)
+        keys = select(Passkey).where(Passkey.account_id == account.id)
+        given = select(Consent).where(Consent.account_id == account.id)
+        return page(
+            ctx,
+            "account.html",
+            400 if error else 200,
+            error=error,
+            message=message,
+            account=account,
+            current=sign_in.id,
+            recent=ctx.is_recent(sign_in),
+            sessions=list(db.scalars(sessions.order_by(SignIn.seen_at.desc()))),
+            passkeys=list(db.scalars(keys.order_by(Passkey.created_at))),
+            codes=count_codes(db, account),
+            consents=[
+                (item, clients[item.client_id].name)
+                for item in db.scalars(given)
+                if item.client_id in clients
+            ],
+            shortest=passwords.SHORTEST,
+        )
+
+
+def count_codes(db: Session, account: Account) -> int:
+    query = select(func.count()).where(RecoveryCode.account_id == account.id)
+    return db.scalar(query) or 0
+
+
+@router.post("/account/sign-out")
+def sign_out(ctx: Ctx, content: Body) -> Response:
+    ctx.form(content)
+    with ctx.service.sessions.begin() as db:
+        if found := ctx.signed_in(db):
+            end(ctx.service, db, found[0])
+            ctx.service.record(db, "sign-out", found[1].id, address=ctx.address)
+    response = page(ctx, "signed-out.html")
+    drop_cookie(response, SESSION)
+    return response
+
+
+@router.post("/account/sessions")
+def end_sessions(ctx: Ctx, content: Body) -> Response:
+    """One session, or every other one."""
+    form = ctx.form(content)
+    with ctx.service.sessions.begin() as db:
+        sign_in, account = mine(ctx, db)
+        if form.get("session") == "others":
+            end_all(ctx.service, db, account.id, but=sign_in.id)
+        else:
+            chosen = db.get(SignIn, read_id(form.get("session")))
+            if chosen and chosen.account_id == account.id:
+                end(ctx.service, db, chosen)
+        ctx.service.record(db, "sessions-ended", account.id, address=ctx.address)
+    return redirect("/account")
+
+
+def read_id(text: str | None) -> uuid.UUID:
+    try:
+        return uuid.UUID(text or "")
+    except ValueError as error:
+        raise HTTPException(400, UNREADABLE) from error
+
+
+@router.post("/account/password")
+def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    service = ctx.service
+    with service.sessions.begin() as db:
+        email = mine(ctx, db)[1].email
+    chosen = form.get("password", "")
+    if error := passwords.refusal(chosen, email):
+        return show_account(ctx, error=error)
+    current = form.get("current", "")
+    if accounts.check_password(service, email, current, ctx.address) is None:
+        return show_account(ctx, error="The current password is not right.")
+    known = service.passwords.hash(chosen)
+    with service.sessions.begin() as db:
+        sign_in, account = mine(ctx, db)
+        accounts.set_password(service, db, account, known)
+        end_all(service, db, account.id, but=sign_in.id)
+        text = "Its password was changed, and the other sessions were ended."
+        later.add_task(send, service, accounts.notice(service, account.email, text))
+    return show_account(ctx, message="Your password was changed.")
+
+
+@router.post("/account/email")
+def change_email(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    service = ctx.service
+    with service.sessions.begin() as db:
+        account_id = recent(ctx, db)[1].id
+    if service.settings.mail is None:
+        raise HTTPException(403, NO_EMAIL)
+    email = accounts.read_email(form.get("email", ""))
+    if email is None:
+        return show_account(ctx, error=WRONG_EMAIL)
+    count_mail(ctx, email)
+    later.add_task(
+        lambda: send(service, accounts.new_email_message(service, account_id, email))
+    )
+    return show_account(ctx, message="Open the link that was sent to this address.")
+
+
+@router.get("/account/authenticator")
+def authenticator_page(ctx: Ctx) -> Response:
+    """A new secret, that is only kept once a code proves that the phone has it."""
+    service = ctx.service
+    with service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        secret = totp.new_secret()
+        sealed = service.settings.vault.seal(secret, f"totp {account.id}")
+        token = accounts.begin_attempt(
+            service, db, accounts.ADD_TOTP, account.id, sealed
+        )
+        response = show_authenticator(ctx, account, secret)
+    set_cookie(response, ATTEMPT, token)
+    return response
+
+
+def show_authenticator(
+    ctx: Context, account: Account, secret: bytes, error: str = ""
+) -> Response:
+    address = totp.address(secret, ctx.service.settings.product_name, account.email)
+    code = segno.make(address, error="m")
+    return page(
+        ctx,
+        "authenticator.html",
+        400 if error else 200,
+        image=code.svg_data_uri(scale=5, border=4, light="#ffffff"),
+        secret=totp.readable(secret),
+        error=error,
+    )
+
+
+@router.post("/account/authenticator")
+def add_authenticator(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    service, cookie = ctx.service, ctx.cookie(ATTEMPT)
+    with service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        attempt = accounts.find_attempt(service, db, cookie, accounts.ADD_TOTP)
+        sealed = attempt.challenge if attempt else None
+        if attempt is None or sealed is None or attempt.account_id != account.id:
+            return redirect("/account/authenticator")
+        secret = service.settings.vault.open(sealed, f"totp {account.id}")
+        step = totp.matching_step(secret, form.get("code", ""), service.clock())
+        if step is None:
+            return show_authenticator(ctx, account, secret, WRONG_CODE)
+        account.totp, account.totp_step = sealed, step
+        db.delete(attempt)
+        service.record(db, "authenticator-added", account.id, address=ctx.address)
+        text = "An authenticator application was added to it."
+        return factor_added(ctx, db, account, text, later)
+
+
+def factor_added(
+    ctx: Context, db: Session, account: Account, text: str, later: BackgroundTasks
+) -> Response:
+    """With the first factor come the codes that replace it when it is lost."""
+    service = ctx.service
+    later.add_task(send, service, accounts.notice(service, account.email, text))
+    if count_codes(db, account):
+        return redirect("/account")
+    codes = accounts.new_recovery_codes(service, db, account)
+    return page(ctx, "recovery-codes.html", codes=codes)
+
+
+@router.post("/account/authenticator/remove")
+def remove_authenticator(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    ctx.form(content)
+    with ctx.service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        account.totp = None
+        ctx.service.record(db, "authenticator-removed", account.id, address=ctx.address)
+        factor_removed(ctx, db, account, "Its authenticator was removed.", later)
+    return redirect("/account")
+
+
+def factor_removed(
+    ctx: Context, db: Session, account: Account, text: str, later: BackgroundTasks
+) -> None:
+    """The recovery codes replace a factor: they go away with the last one."""
+    db.flush()
+    if not accounts.has_second_factor(db, account):
+        query = delete(RecoveryCode).where(RecoveryCode.account_id == account.id)
+        db.execute(query)
+    later.add_task(send, ctx.service, accounts.notice(ctx.service, account.email, text))
+
+
+@router.post("/account/recovery-codes")
+def recovery_codes(ctx: Ctx, content: Body) -> Response:
+    ctx.form(content)
+    with ctx.service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        if not accounts.has_second_factor(db, account):
+            return redirect("/account")
+        codes = accounts.new_recovery_codes(ctx.service, db, account)
+        return page(ctx, "recovery-codes.html", codes=codes)
+
+
+@router.post("/account/passkeys")
+def add_passkey(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    service, cookie = ctx.service, ctx.cookie(ATTEMPT)
+    with service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        attempt = accounts.take_attempt(service, db, cookie, accounts.ADD_PASSKEY)
+        credential, name = read_credential(form), form.get("name", "")
+        if attempt and passkeys.create(service, db, account, attempt, credential, name):
+            text = "A passkey was added to it."
+            return factor_added(ctx, db, account, text, later)
+    return show_account(ctx, error="This passkey was not accepted.")
+
+
+@router.post("/account/passkeys/remove")
+def remove_passkey(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    with ctx.service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        passkey = db.get(Passkey, read_id(form.get("passkey")))
+        if passkey and passkey.account_id == account.id:
+            db.delete(passkey)
+            ctx.service.record(db, "passkey-removed", account.id, address=ctx.address)
+            factor_removed(ctx, db, account, "A passkey was removed.", later)
+    return redirect("/account")
+
+
+@router.post("/account/applications/remove")
+def remove_consent(ctx: Ctx, content: Body) -> Response:
+    """Takes the consent back, with every token that the application has."""
+    form = ctx.form(content)
+    name = form.get("client", "")
+    with ctx.service.sessions.begin() as db:
+        _, account = mine(ctx, db)
+        db.execute(
+            delete(Consent).where(
+                Consent.account_id == account.id, Consent.client_id == name
+            )
+        )
+        sessions = select(SignIn.id).where(SignIn.account_id == account.id)
+        db.execute(
+            delete(Grant).where(Grant.client_id == name, Grant.sign_in_id.in_(sessions))
+        )
+        ctx.service.record(db, "consent-removed", account.id, address=ctx.address)
+    return redirect("/account")
+
+
+@router.post("/account/export")
+def export(ctx: Ctx, content: Body) -> JSONResponse:
+    ctx.form(content)
+    with ctx.service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        ctx.service.record(db, "account-exported", account.id, address=ctx.address)
+        headers = {
+            "Content-Disposition": 'attachment; filename="account.json"',
+            "Cache-Control": "no-store",
+        }
+        return JSONResponse(accounts.export(db, account), headers=headers)
+
+
+@router.post("/account/delete")
+def delete_account(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    service = ctx.service
+    with service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        email = account.email
+        confirmed = accounts.read_email(form.get("email", "")) == email
+        if confirmed:
+            accounts.remove(service, db, account)
+    if not confirmed:
+        return show_account(ctx, error="Type the email address of this account.")
+    name = service.settings.product_name
+    message = accounts.Message(
+        email,
+        f"Your account at {name} was deleted",
+        f"Your account at {name} was deleted, with what it held.\n",
+    )
+    later.add_task(send, service, message)
+    response = page(ctx, "done.html", purpose="deleted")
+    drop_cookie(response, SESSION)
+    return response

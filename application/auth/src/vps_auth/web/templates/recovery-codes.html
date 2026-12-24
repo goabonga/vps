@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Keep your recovery codes{% endblock %}
+{% block content %}
+<p>They replace your second factor when you lose it. Each one works once. They are only shown now: print them, or keep them with your passwords.</p>
+<ul class="codes">
+{% for code in codes %}<li><code>{{ code }}</code></li>
+{% endfor %}
+</ul>
+<p><a class="button" href="/account">I kept them</a></p>
+{% endblock %}

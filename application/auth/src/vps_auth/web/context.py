@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""What every route needs: cookies, forms, protection against other sites, answers."""
+
+import hmac
+import ipaddress
+import json
+import secrets
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Any
+from urllib.parse import urlencode
+
+from fastapi import Depends, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, RedirectResponse
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from sqlalchemy.orm import Session
+
+from vps_auth.accounts import Message
+from vps_auth.keyring import Keyring
+from vps_auth.models import Account, SignIn
+from vps_auth.protocol.authorization import AuthorizationRequest, Returned, check
+from vps_auth.protocol.errors import ProtocolError, Untrusted
+from vps_auth.protocol.parameters import LONGEST, decode
+from vps_auth.protocol.redirects import add_parameters, origin
+from vps_auth.service import EVENTS, Service, logger
+from vps_auth.sign_ins import RECENT, find
+
+# The prefix makes the browser refuse a cookie that another host of the domain set, or that
+# came without TLS.
+SESSION, VISIT, ATTEMPT = "__Host-session", "__Host-visit", "__Host-attempt"
+SESSION_LASTS = 30 * 24 * 3600
+FORM = "application/x-www-form-urlencoded"
+
+templates = Environment(
+    loader=FileSystemLoader(Path(__file__).parent / "templates"),
+    autoescape=True,
+    undefined=StrictUndefined,
+    trim_blocks=True,
+    lstrip_blocks=True,
+)
+
+
+async def body(request: Request) -> bytes:
+    """The body, without ever reading more than what a form of ours holds."""
+    content = b""
+    async for part in request.stream():
+        content += part
+        if len(content) > LONGEST * 2:
+            raise HTTPException(413, "too long")
+    return content
+
+
+Body = Annotated[bytes, Depends(body)]
+
+
+@dataclass(frozen=True)
+class Context:
+    """A request, and the service that answers it."""
+
+    request: Request
+    service: Service
+    keyring: Keyring
+
+    @property
+    def address(self) -> str:
+        """Who calls. An IPv6 subscriber has a /64: it counts for one.
+
+        The proxy adds the address that it saw at the end of the header. What comes before is
+        what the caller wrote, and is not read.
+        """
+        name = self.service.settings.address_header
+        text = self.request.client.host if self.request.client else ""
+        if name:
+            text = self.request.headers.get(name, "").rpartition(",")[2].strip()
+        try:
+            address = ipaddress.ip_address(text)
+        except ValueError:
+            return "unknown"
+        if isinstance(address, ipaddress.IPv6Address):
+            if address.ipv4_mapped:
+                return str(address.ipv4_mapped)
+            return str(ipaddress.ip_network((int(address), 64), strict=False))
+        return str(address)
+
+    @property
+    def browser(self) -> str:
+        return describe(self.request.headers.get("user-agent", ""))
+
+    def cookie(self, name: str) -> str | None:
+        return self.request.cookies.get(name)
+
+    def signed_in(self, db: Session) -> tuple[SignIn, Account] | None:
+        sign_in = find(db, self.cookie(SESSION), self.service.now())
+        return (sign_in, db.get_one(Account, sign_in.account_id)) if sign_in else None
+
+    def is_recent(self, sign_in: SignIn) -> bool:
+        return self.service.now() - sign_in.authenticated_at < RECENT
+
+    def form(self, content: bytes) -> dict[str, str]:
+        """The form of one of our pages, and of no other site.
+
+        Two proofs: the origin that the browser writes, and a value that only our page has.
+        """
+        if self.request.headers.get("content-type", "").split(";")[0].strip() != FORM:
+            raise HTTPException(415, "a form is expected")
+        try:
+            values = decode(content.decode("ascii"))
+        except (ProtocolError, UnicodeDecodeError) as error:
+            raise HTTPException(400, "the form cannot be read") from error
+        self.check_ours(values.pop("csrf", ""))
+        return values
+
+    def json(self, content: bytes) -> dict[str, Any]:
+        """The same for a script of our pages."""
+        self.check_ours(self.request.headers.get("x-csrf", ""))
+        try:
+            values = json.loads(content)
+        except (ValueError, RecursionError) as error:
+            raise HTTPException(400, "the request cannot be read") from error
+        if not isinstance(values, dict):
+            raise HTTPException(400, "an object is expected")
+        return values
+
+    def check_ours(self, given: str) -> None:
+        visit = self.cookie(VISIT)
+        same = self.request.headers.get("origin") == self.service.settings.issuer
+        wanted = csrf(visit or "").encode()
+        right = hmac.compare_digest(wanted, given.encode("utf-8", "replace"))
+        if not (visit and same and right):
+            raise HTTPException(403, "This form is not one of ours, or it is too old.")
+
+
+# In this order: most browsers also name the ones that they look like.
+PROGRAMS = {"Edg": "Edge", "OPR": "Opera", "Firefox": "Firefox", "FxiOS": "Firefox"}
+PROGRAMS |= {"Chrome": "Chrome", "CriOS": "Chrome", "Safari": "Safari"}
+SYSTEMS = {"Android": "Android", "iPhone": "iPhone", "iPad": "iPad"}
+SYSTEMS |= {"Windows": "Windows", "Mac OS": "macOS", "Linux": "Linux"}
+
+
+def describe(agent: str) -> str:
+    """What a person recognizes, and nothing more of what the browser says."""
+    program = next((v for k, v in PROGRAMS.items() if k in agent), "Unknown browser")
+    system = next((v for k, v in SYSTEMS.items() if k in agent), "")
+    return f"{program} on {system}" if system else program
+
+
+def context(request: Request) -> Context:
+    return Context(request, request.app.state.service, request.app.state.keyring)
+
+
+Ctx = Annotated[Context, Depends(context)]
+
+
+def csrf(visit: str) -> str:
+    return hmac.digest(visit.encode(), b"form", "sha256").hex()
+
+
+def set_cookie(
+    response: Response, name: str, value: str, lasts: int | None = None
+) -> None:
+    """Lax: the browser sends it when an application sends the user here."""
+    response.set_cookie(
+        name, value, max_age=lasts, path="/", secure=True, httponly=True, samesite="lax"
+    )
+
+
+def drop_cookie(response: Response, name: str) -> None:
+    response.delete_cookie(name, path="/", secure=True, httponly=True, samesite="lax")
+
+
+def redirect(address: str) -> RedirectResponse:
+    """303: the browser never sends a form again to where it is sent (RFC 9700, 4.12)."""
+    return RedirectResponse(address, 303, headers={"Cache-Control": "no-store"})
+
+
+def read_request(ctx: Context, text: str) -> tuple[str, AuthorizationRequest | None]:
+    """The authorization request that a page carries, checked again each time.
+
+    It only ever leads to /authorize, which checks it too: a page cannot be made to send
+    somebody somewhere else.
+    """
+    if not text:
+        return "", None
+    try:
+        values = decode(text)
+        return urlencode(values), check(values, ctx.service.settings.clients)
+    except (ProtocolError, Untrusted):
+        return "", None
+
+
+def after(text: str) -> str:
+    """Where a sign-in leads: to the application that asked, or to the account."""
+    return f"/authorize?{text}" if text else "/account"
+
+
+def page(
+    ctx: Context, template: str, status: int = 200, request: str = "", **values: Any
+) -> HTMLResponse:
+    """A page of ours, with a policy that lets it load and call nothing else."""
+    settings = ctx.service.settings
+    text, asked = read_request(ctx, request)
+    visit = ctx.cookie(VISIT)
+    fresh = visit or secrets.token_urlsafe(32)
+    content = templates.get_template(template).render(
+        product=settings.product_name,
+        csrf=csrf(fresh),
+        request=text,
+        client=asked.client if asked else None,
+        sign_up_open=settings.sign_up_open,
+        mail=settings.mail is not None,
+        **values,
+    )
+    response = HTMLResponse(content, status, headers={"Cache-Control": "no-store"})
+    # The browser follows the policy up to the end of a form's redirections: the address of
+    # the application, that was checked, must be in it.
+    targets = f" {origin(asked.redirect_uri)}" if asked else ""
+    response.headers["Content-Security-Policy"] = policy(targets)
+    if not visit:
+        set_cookie(response, VISIT, fresh)
+    return response
+
+
+def policy(targets: str = "") -> str:
+    return (
+        "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:;"
+        f" connect-src 'self'; form-action 'self'{targets}; base-uri 'none';"
+        " frame-ancestors 'none'"
+    )
+
+
+def answer_error(ctx: Context, error: Returned) -> RedirectResponse:
+    """RFC 6749, 4.1.2.1, with the issuer (RFC 9207, 2)."""
+    values = {
+        "error": error.code,
+        "error_description": error.description,
+        "iss": ctx.service.settings.issuer,
+        **({"state": error.state} if error.state else {}),
+    }
+    return redirect(add_parameters(error.redirect_uri, values))
+
+
+def send(service: Service, message: Message | None) -> None:
+    """After the answer: how long it takes tells nothing."""
+    if message is None or service.settings.mail is None:
+        return
+    try:
+        service.settings.mail.send(message.to, message.subject, message.text)
+    except Exception as error:
+        # Neither the address nor the link is in the log.
+        EVENTS.labels("mail-failed").inc()
+        logger.error(json.dumps({"event": "mail-failed", "why": type(error).__name__}))

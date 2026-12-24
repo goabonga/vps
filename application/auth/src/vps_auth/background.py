@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""What is done without a request: cleaning, keys, and telling the applications."""
+
+import json
+import threading
+import uuid
+from datetime import timedelta
+
+import httpx
+from sqlalchemy import delete, or_, select
+
+from vps_auth.keyring import Keyring
+from vps_auth.models import (
+    Attempt,
+    Code,
+    Event,
+    Grant,
+    Link,
+    LogoutNotice,
+    RefreshToken,
+    SignIn,
+    Throttle,
+)
+from vps_auth.service import Service, logger
+from vps_auth.sign_ins import IDLE, LONGEST, end
+
+EVERY = 5.0
+CLEAN_EVERY = timedelta(minutes=5)
+# The audit log has addresses: it is not kept for longer than what it is for.
+EVENTS_LAST = timedelta(days=90)
+MOST_TRIES = 8
+TIMEOUT = 5.0
+
+
+def clean(service: Service, keyring: Keyring) -> None:
+    now = service.now()
+    with service.sessions.begin() as db:
+        db.execute(delete(Attempt).where(Attempt.expires_at <= now))
+        db.execute(delete(Link).where(Link.expires_at <= now))
+        db.execute(delete(Throttle).where(Throttle.ends_at <= now))
+        db.execute(delete(Event).where(Event.at <= now - EVENTS_LAST))
+        # A code that nobody used leaves nothing behind.
+        unused = select(Code.grant_id).where(
+            Code.used_at.is_(None), Code.expires_at <= now
+        )
+        db.execute(
+            delete(Grant).where(
+                Grant.id.in_(unused),
+                Grant.id.not_in(select(RefreshToken.grant_id)),
+            )
+        )
+        over = or_(SignIn.seen_at <= now - IDLE, SignIn.created_at <= now - LONGEST)
+        query = select(SignIn).where(over).with_for_update(skip_locked=True)
+        for sign_in in list(db.scalars(query)):
+            end(service, db, sign_in)
+        keyring.rotate(db)
+
+
+def tell(service: Service, keyring: Keyring, client: httpx.Client) -> int:
+    """Sends the logout tokens (OpenID Connect Back-Channel Logout, 2.5).
+
+    An application that does not answer is asked again, later and later. The next date is
+    written before the call: two processes do not send the same one.
+    """
+    now = service.now()
+    with service.sessions.begin() as db:
+        query = (
+            select(LogoutNotice)
+            .where(LogoutNotice.next_at <= now)
+            .order_by(LogoutNotice.next_at)
+            .limit(20)
+            .with_for_update(skip_locked=True)
+        )
+        found = []
+        for notice in list(db.scalars(query)):
+            if notice.tries >= MOST_TRIES:
+                db.delete(notice)
+                continue
+            notice.tries += 1
+            notice.next_at = now + timedelta(seconds=10 * 3**notice.tries)
+            subject, session = str(notice.subject), str(notice.session)
+            found.append((notice.id, notice.client_id, subject, session))
+    for identifier, name, subject, session in found:
+        if tell_one(service, keyring, client, name, subject, session):
+            with service.sessions.begin() as db:
+                db.execute(delete(LogoutNotice).where(LogoutNotice.id == identifier))
+    return len(found)
+
+
+def tell_one(
+    service: Service,
+    keyring: Keyring,
+    client: httpx.Client,
+    name: str,
+    subject: str,
+    session: str,
+) -> bool:
+    known = service.settings.clients.get(name)
+    if known is None or not known.backchannel_logout_uri:
+        return True
+    token = keyring.get().logout_token(
+        subject=subject,
+        client_id=name,
+        session=session,
+        identifier=str(uuid.uuid4()),
+        now=int(service.now().timestamp()),
+    )
+    try:
+        answer = client.post(
+            known.backchannel_logout_uri, data={"logout_token": token}, timeout=TIMEOUT
+        )
+    except httpx.HTTPError as error:
+        why = type(error).__name__
+    else:
+        if answer.status_code in {200, 204}:
+            return True
+        why = str(answer.status_code)
+    logger.warning(json.dumps({"event": "logout-not-told", "client": name, "why": why}))
+    return False
+
+
+class Worker(threading.Thread):
+    """Runs until it is stopped. An error is written, and the next turn tries again."""
+
+    def __init__(self, service: Service, keyring: Keyring) -> None:
+        super().__init__(name="background", daemon=True)
+        self.service, self.keyring = service, keyring
+        self.stopping = threading.Event()
+
+    def run(self) -> None:
+        cleaned = None
+        with httpx.Client(follow_redirects=False) as client:
+            while not self.stopping.wait(EVERY):
+                try:
+                    now = self.service.now()
+                    if cleaned is None or now - cleaned >= CLEAN_EVERY:
+                        clean(self.service, self.keyring)
+                        cleaned = now
+                    tell(self.service, self.keyring, client)
+                except Exception as error:
+                    why = type(error).__name__
+                    logger.error(json.dumps({"event": "background-failed", "why": why}))
+
+    def stop(self) -> None:
+        self.stopping.set()
+        self.join(timeout=10)

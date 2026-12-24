@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{% if purpose == "deleted" %}Your account was deleted{% elif purpose == "email" %}Your address was changed{% elif purpose == "recovery" %}Your password was changed{% else %}Your account is open{% endif %}{% endblock %}
+{% block content %}
+{% if purpose == "deleted" %}
+<p>What it held was removed. Close this page.</p>
+{% elif purpose == "recovery" %}
+<p>Every session was ended. Sign in with your new password.</p>
+{% elif purpose == "email" %}
+<p>Use it the next time that you sign in.</p>
+{% else %}
+<p>You can sign in now.</p>
+{% endif %}
+{% if purpose != "deleted" %}<p><a class="button" href="/sign-in">Sign in</a></p>
+{% endif %}
+{% endblock %}

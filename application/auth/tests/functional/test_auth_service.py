@@ -1,0 +1,254 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""The keys, the work without a request, the emails, the losses, and other libraries."""
+
+import threading
+from dataclasses import replace
+from itertools import count
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+import joserfc.jwt
+import jwt
+from auth_world import (
+    API,
+    APP,
+    ISSUER,
+    ME,
+    OURS,
+    PASSWORD,
+    SECRETS,
+    VERIFIER,
+    World,
+    authorize,
+    returned,
+)
+from authlib.integrations.httpx_client import OAuth2Client
+from joserfc.jwk import KeySet
+from sqlalchemy import func, select
+
+from vps_auth.background import clean, tell
+from vps_auth.keyring import Keyring
+from vps_auth.main import create
+from vps_auth.models import Grant, LogoutNotice, StoredKey
+from vps_auth.protocol.tokens import LOGOUT_EVENT
+from vps_auth.service import Service
+from vps_bdd.engine import create_engine, create_sessions
+
+
+def published(world: World) -> list[str]:
+    with world.browser() as browser:
+        return [key["kid"] for key in browser.get("/jwks.json").json()["keys"]]
+
+
+def signer(world: World) -> str:
+    token = world.tokens(world.signed_in())["access_token"]
+    return str(jwt.get_unverified_header(token)["kid"])
+
+
+def test_the_keys_change_and_overlap(world: World) -> None:
+    keyring = world.public.state.keyring
+    first = signer(world)
+    assert published(world) == [first]
+
+    def later(**parts: float) -> None:
+        world.clock.advance(**parts)
+        clean(world.service, keyring)
+        world.clock.advance(minutes=1)
+
+    later(days=88)
+    # The next one is published before it signs.
+    both = published(world)
+    assert both[0] == first
+    assert len(both) == 2
+    assert signer(world) == first
+    later(days=2)
+    assert signer(world) == both[1]
+    # What the first one signed is still accepted.
+    assert published(world) == both
+    later(days=7)
+    assert published(world) == [both[1]]
+    with world.service.sessions() as db:
+        assert db.scalars(select(StoredKey.id)).all() == [both[1]]
+
+
+def test_the_first_key_signs_at_once(world: World) -> None:
+    """Even when the time goes on while it is made."""
+    moments = count(world.clock.moment, 0.001)
+    ticking = replace(world.service, clock=lambda: next(moments))
+    assert Keyring(ticking).get().current.id
+
+
+def test_the_private_keys_are_encrypted(world: World) -> None:
+    keyring = world.public.state.keyring
+    private = keyring.get().current.private.private_numbers()
+    with world.service.sessions() as db:
+        stored = db.scalars(select(StoredKey)).one()
+    for number in (private.d, private.p, private.q):
+        size = (number.bit_length() + 7) // 8
+        assert number.to_bytes(size, "big") not in stored.sealed
+
+
+def test_after_a_leak_every_token_is_refused(world: World) -> None:
+    token = world.tokens(world.signed_in())["access_token"]
+    world.admin("replace-keys")
+    world.clock.advance(minutes=1)
+    assert not world.is_active(token)
+    assert signer(world) != jwt.get_unverified_header(token)["kid"]
+
+
+def test_two_processes_make_one_key(world: World) -> None:
+    keyrings = [Keyring(world.service) for _ in range(4)]
+    threads = [threading.Thread(target=keyring.get) for keyring in keyrings]
+    with world.service.sessions.begin() as db:
+        db.execute(StoredKey.__table__.delete())  # type: ignore[attr-defined]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len({keyring.get().current.id for keyring in keyrings}) == 1
+
+
+def app_session(world: World) -> tuple[Any, dict[str, Any]]:
+    browser = world.signed_in()
+    page = browser.get(authorize("app")).headers["location"]
+    code = returned(browser.submit("/consent", page, answer="accept"))["code"]
+    return browser, world.exchange(code, "app").json()
+
+
+def test_the_applications_are_told_that_a_session_ended(world: World) -> None:
+    """OpenID Connect Back-Channel Logout, 2.4 and 2.5."""
+    browser, tokens = app_session(world)
+    told: list[httpx.Request] = []
+    answers = iter([503, 200])
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        told.append(request)
+        return httpx.Response(next(answers))
+
+    keyring = world.public.state.keyring
+    with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+        browser.submit("/account/sign-out", "/account")
+        assert tell(world.service, keyring, client) == 1
+        # It did not answer well: it is asked again, a little later.
+        assert tell(world.service, keyring, client) == 0
+        world.clock.advance(minutes=1)
+        assert tell(world.service, keyring, client) == 1
+        world.clock.advance(days=1)
+        assert tell(world.service, keyring, client) == 0
+
+    assert str(told[1].url) == f"{APP}/logout"
+    token = parse_qs(told[1].content.decode())["logout_token"][0]
+    claims = jwt.decode(token, options={"verify_signature": False})
+    identity = jwt.decode(tokens["id_token"], options={"verify_signature": False})
+    assert jwt.get_unverified_header(token)["typ"] == "logout+jwt"
+    assert claims["events"] == {LOGOUT_EVENT: {}}
+    assert (claims["sub"], claims["sid"]) == (identity["sub"], identity["sid"])
+    assert (claims["aud"], "nonce" in claims) == ("app", False)
+
+
+def test_an_application_that_never_answers_is_given_up(world: World) -> None:
+    browser, _ = app_session(world)
+    browser.submit("/account/sign-out", "/account")
+
+    def fail(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no", request=request)
+
+    keyring = world.public.state.keyring
+    with httpx.Client(transport=httpx.MockTransport(fail)) as client:
+        for _ in range(9):
+            tell(world.service, keyring, client)
+            world.clock.advance(days=2)
+    with world.service.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(LogoutNotice)) == 0
+
+
+def test_a_code_that_nobody_uses_is_removed(world: World) -> None:
+    browser = world.signed_in()
+    kept = world.tokens(browser)
+    world.give_code(browser)
+    world.clock.advance(minutes=2)
+    clean(world.service, world.public.state.keyring)
+    with world.service.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(Grant)) == 1
+    assert world.is_active(kept["access_token"])
+
+
+def test_nothing_is_accepted_without_the_database(world: World) -> None:
+    token = world.tokens(world.signed_in())["access_token"]
+    closed = create_engine({"DATABASE_URL": "postgresql://a@127.0.0.1:1/a"})
+    lost = Service(world.service.settings, create_sessions(closed))
+    lost_keyring = world.public.state.keyring
+    world.public = create(lost, lost_keyring)
+    world.internal = create(lost, lost_keyring, internal=True)
+
+    answer = world.call("/introspect", API, token=token)
+    assert (answer.status_code, "active" in answer.json()) == (503, False)
+    assert world.refresh("any").status_code == 503
+    browser = world.browser()
+    answer = browser.submit("/sign-in", email=ME, password=PASSWORD)
+    assert answer.status_code == 503
+    assert "__Host-session" not in answer.headers.get("set-cookie", "")
+
+
+def test_an_independent_client_signs_somebody_in(world: World) -> None:
+    """Authlib finds the endpoints, makes the request, and reads the tokens by itself."""
+    browser = world.signed_in()
+    found = browser.get("/.well-known/openid-configuration").json()
+
+    def forward(request: httpx.Request) -> httpx.Response:
+        with world.browser() as server:
+            answer = server.request(
+                request.method,
+                str(request.url),
+                content=request.read(),
+                headers=dict(request.headers),
+            )
+        return httpx.Response(
+            answer.status_code, headers=answer.headers, content=answer.content
+        )
+
+    client = OAuth2Client(
+        "ours",
+        SECRETS["ours"],
+        scope="openid email",
+        redirect_uri=f"{OURS}/back",
+        code_challenge_method="S256",
+        transport=httpx.MockTransport(forward),
+    )
+    url, state = client.create_authorization_url(
+        found["authorization_endpoint"], code_verifier=VERIFIER, nonce="n"
+    )
+    location = browser.get(url).headers["location"]
+    token = client.fetch_token(
+        found["token_endpoint"],
+        authorization_response=location,
+        code_verifier=VERIFIER,
+        state=state,
+    )
+    keys = KeySet.import_key_set(browser.get(found["jwks_uri"]).json())
+    claims = joserfc.jwt.decode(token["id_token"], keys, ["RS256"]).claims
+    rules = joserfc.jwt.JWTClaimsRegistry(
+        now=int(world.clock.moment),
+        iss={"essential": True, "value": ISSUER},
+        aud={"essential": True, "value": "ours"},
+        nonce={"essential": True, "value": "n"},
+    )
+    rules.validate(claims)
+    assert client.get(found["userinfo_endpoint"]).json()["sub"] == claims["sub"]
+    renewed = client.refresh_token(found["token_endpoint"])
+    assert renewed["access_token"] != token["access_token"]
+    revoked: Any = client.revoke_token(found["revocation_endpoint"])
+    assert revoked.status_code == 200
+    assert urlsplit(location).netloc == "ours.test"
+
+
+def test_an_email_that_fails_changes_nothing(world: World, caplog: Any) -> None:
+    def fail(*_: str) -> None:
+        raise OSError("somebody@mail.test cannot be reached")
+
+    object.__setattr__(world.mailbox, "send", fail)
+    assert world.browser().submit("/recover", email=ME).status_code == 200
+    assert "mail-failed" in caplog.text
+    assert "somebody@" not in caplog.text

@@ -1,0 +1,494 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""The endpoints: a sign-in from the application and back, and what must be refused."""
+
+import base64
+import json
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+from urllib.parse import urlsplit
+
+import jwt
+import pytest
+from auth_world import (
+    API,
+    APP,
+    ISSUER,
+    ME,
+    OURS,
+    PASSWORD,
+    SECRETS,
+    World,
+    authorize,
+    request_in,
+    returned,
+)
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select, update
+
+from vps_auth.models import Account, Code, Grant, RefreshToken
+from vps_auth.protocol.clients import digest
+
+
+def claims_of(world: World, token: str, audience: str) -> dict[str, Any]:
+    """As an application reads a token: with the published keys."""
+    with world.browser() as browser:
+        found = jwt.PyJWKSet.from_dict(browser.get("/jwks.json").json())
+    key = found[jwt.get_unverified_header(token)["kid"]]
+    options: Any = {"verify_exp": False, "verify_iat": False}
+    return jwt.decode(token, key, ["RS256"], options, audience=audience, issuer=ISSUER)
+
+
+def test_a_sign_in_goes_from_the_application_and_back(world: World) -> None:
+    """OpenID Connect Core, 3.1."""
+    browser = world.browser()
+
+    asked = browser.get(authorize())
+    page = asked.headers["location"]
+    assert page.startswith("/sign-in?request=")
+    entered = browser.submit("/sign-in", page, email=ME, password=PASSWORD)
+    assert entered.headers["location"].startswith("/authorize?")
+    found = returned(browser.get(entered.headers["location"]))
+    assert (found["state"], found["iss"]) == ("the-state", ISSUER)
+    answer = world.exchange(found["code"])
+
+    assert answer.headers["cache-control"] == "no-store"
+    tokens = answer.json()
+    assert tokens["token_type"] == "Bearer"
+    identity = claims_of(world, tokens["id_token"], "ours")
+    assert (identity["nonce"], identity["amr"]) == ("the-nonce", ["pwd"])
+    assert identity["sub"] == str(world.account().id)
+    assert claims_of(world, tokens["access_token"], API)["client_id"] == "ours"
+    header = {"Authorization": f"Bearer {tokens['access_token']}"}
+    assert browser.get("/userinfo", headers=header).json() == {
+        "sub": identity["sub"],
+        "email": ME,
+        "email_verified": True,
+        "roles": [],
+    }
+
+
+def test_an_error_never_goes_to_an_unknown_address(world: World) -> None:
+    for changed in ({"redirect_uri": f"{OURS}/other"}, {"client_id": "unknown"}):
+        answer = world.browser().get(authorize(**changed))
+        assert answer.status_code == 400
+        assert "location" not in answer.headers
+
+
+def test_an_error_goes_back_with_the_state_and_the_issuer(world: World) -> None:
+    found = returned(world.browser().get(authorize(response_type="token")))
+    assert found["error"] == "unsupported_response_type"
+    assert (found["state"], found["iss"]) == ("the-state", ISSUER)
+
+
+def test_a_request_by_form_comes_back_with_the_cookies(world: World) -> None:
+    browser = world.signed_in()
+    query = urlsplit(authorize()).query
+    answer = browser.post(
+        "/authorize",
+        content=query,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert answer.status_code == 303
+    assert "code" in returned(browser.get(answer.headers["location"]))
+
+
+def test_an_application_can_ask_without_a_page(world: World) -> None:
+    """prompt=none (OpenID Connect Core, 3.1.2.6)."""
+    found = returned(world.browser().get(authorize(prompt="none")))
+    assert found["error"] == "login_required"
+    browser = world.signed_in()
+    assert "code" in returned(browser.get(authorize(prompt="none")))
+    found = returned(browser.get(authorize("app", prompt="none")))
+    assert found["error"] == "consent_required"
+
+
+def test_a_new_sign_in_is_asked_once(world: World) -> None:
+    browser = world.signed_in()
+    before = claims_of(world, world.tokens(browser)["id_token"], "ours")
+    world.clock.advance(minutes=30)
+    for changed in ({"prompt": "login"}, {"max_age": "60"}):
+        asked = browser.get(authorize(**changed))
+        page = asked.headers["location"]
+        assert page.startswith("/sign-in")
+    entered = browser.submit("/sign-in", page, email=ME, password=PASSWORD)
+    code = returned(browser.get(entered.headers["location"]))["code"]
+    after = claims_of(world, world.exchange(code).json()["id_token"], "ours")
+    assert after["auth_time"] - before["auth_time"] >= 1800
+    assert after["sid"] == before["sid"]
+
+
+def test_a_hint_for_somebody_else_asks_again(world: World) -> None:
+    world.open_account("other@mail.test", PASSWORD)
+    mine = world.tokens(world.signed_in())["id_token"]
+    other = world.signed_in("other@mail.test")
+
+    assert "code" in returned(world.signed_in().get(authorize(id_token_hint=mine)))
+    assert "/sign-in" in other.get(authorize(id_token_hint=mine)).headers["location"]
+    found = returned(other.get(authorize(id_token_hint="forged", prompt="none")))
+    assert found["error"] == "login_required"
+
+
+def test_the_user_accepts_another_application_once(world: World) -> None:
+    browser = world.signed_in()
+    asked = browser.get(authorize("app"))
+    page = asked.headers["location"]
+    assert page.startswith("/consent?")
+    assert "Some application" in browser.get(page).text
+
+    refused = browser.submit("/consent", page, answer="refuse")
+    assert returned(refused)["error"] == "access_denied"
+    accepted = browser.submit("/consent", page, answer="accept")
+    assert accepted.headers["location"].startswith(f"{APP}/back?")
+    assert world.exchange(returned(accepted)["code"], "app").status_code == 200
+    assert "code" in returned(browser.get(authorize("app")))
+    again = browser.get(authorize("app", prompt="consent"))
+    assert again.headers["location"].startswith("/consent?")
+
+
+def test_an_application_only_gets_the_scopes_that_it_asked(world: World) -> None:
+    tokens = world.tokens(world.signed_in(), scope="openid")
+    assert tokens["scope"] == "openid"
+    assert "email" not in claims_of(world, tokens["id_token"], "ours")
+
+
+@pytest.mark.parametrize(
+    ("changed", "error"),
+    [
+        ({"code_verifier": ""}, "invalid_request"),
+        ({"code_verifier": "w" * 43}, "invalid_grant"),
+        ({"redirect_uri": ""}, "invalid_grant"),
+        ({"redirect_uri": f"{OURS}/back/"}, "invalid_grant"),
+        ({"code": "unknown"}, "invalid_grant"),
+        ({"code": ""}, "invalid_request"),
+        ({"grant_type": ""}, "invalid_request"),
+        ({"grant_type": "password"}, "unsupported_grant_type"),
+        ({"grant_type": "client_credentials"}, "unsupported_grant_type"),
+        ({"grant_type": "implicit"}, "unsupported_grant_type"),
+    ],
+)
+def test_a_code_needs_everything_it_was_given_with(
+    world: World, changed: dict[str, str], error: str
+) -> None:
+    code = world.give_code(world.signed_in())
+    answer = world.exchange(**{"code": code, **changed})
+    assert (answer.status_code, answer.json()["error"]) == (400, error)
+    # An error does not use the code.
+    assert world.exchange(code).status_code == 200
+
+
+def test_a_code_is_for_one_application(world: World) -> None:
+    code = world.give_code(world.signed_in())
+    answer = world.exchange(code, "app", redirect_uri=f"{OURS}/back")
+    assert answer.json()["error"] == "invalid_grant"
+    assert world.exchange(code).status_code == 200
+
+
+def test_a_code_ends(world: World) -> None:
+    code = world.give_code(world.signed_in())
+    world.clock.advance(seconds=60)
+    assert world.exchange(code).json()["error"] == "invalid_grant"
+
+
+def test_a_code_used_again_ends_what_it_gave(world: World) -> None:
+    """RFC 6749, 4.1.2 and 10.5."""
+    code = world.give_code(world.signed_in())
+    tokens = world.exchange(code).json()
+    assert world.is_active(tokens["access_token"])
+
+    assert world.exchange(code).json()["error"] == "invalid_grant"
+    assert not world.is_active(tokens["access_token"])
+    assert world.refresh(tokens["refresh_token"]).status_code == 400
+
+
+def test_a_refresh_token_gives_the_next_one(world: World) -> None:
+    first = world.tokens(world.signed_in())
+    world.clock.advance(minutes=10)
+    assert not world.is_active(first["access_token"])
+    second = world.refresh(first["refresh_token"]).json()
+
+    assert second["refresh_token"] != first["refresh_token"]
+    assert world.is_active(second["access_token"])
+    before = claims_of(world, first["id_token"], "ours")
+    after = claims_of(world, second["id_token"], "ours")
+    assert {before[n] == after[n] for n in ("sub", "aud", "auth_time", "sid")} == {True}
+    assert "nonce" not in after
+
+
+def test_a_refresh_token_used_again_ends_the_grant(world: World) -> None:
+    """RFC 9700, 4.14.2: whoever comes second, both lose it."""
+    first = world.tokens(world.signed_in())
+    second = world.refresh(first["refresh_token"]).json()
+
+    assert world.refresh(first["refresh_token"]).json()["error"] == "invalid_grant"
+    assert world.refresh(second["refresh_token"]).status_code == 400
+    assert not world.is_active(second["access_token"])
+
+
+def test_a_refresh_token_is_for_one_application(world: World) -> None:
+    tokens = world.tokens(world.signed_in())
+    answer = world.refresh(tokens["refresh_token"], "app")
+    assert answer.json()["error"] == "invalid_grant"
+    assert world.refresh(tokens["refresh_token"]).status_code == 200
+
+
+def test_a_refresh_token_never_gives_more(world: World) -> None:
+    tokens = world.tokens(world.signed_in(), scope="openid email")
+    more = world.refresh(tokens["refresh_token"], scope="openid email roles")
+    assert more.json()["error"] == "invalid_scope"
+    less = world.refresh(tokens["refresh_token"], scope="openid")
+    assert less.json()["scope"] == "openid"
+
+
+@pytest.mark.parametrize("kind", ["code", "refresh"])
+def test_only_one_of_many_requests_at_the_same_time_wins(
+    world: World, kind: str
+) -> None:
+    """On real connections to PostgreSQL. The others are reuses: they end the grant."""
+    browser = world.signed_in()
+    if kind == "code":
+        given = world.give_code(browser)
+    else:
+        given = world.tokens(browser)["refresh_token"]
+    use: Any = world.exchange if kind == "code" else world.refresh
+    with ThreadPoolExecutor(12) as pool:
+        answers = list(pool.map(lambda _: use(given), range(12)))
+
+    won = [answer.json() for answer in answers if answer.status_code == 200]
+    lost = [answer.json()["error"] for answer in answers if answer.status_code == 400]
+    assert len(won) == 1
+    assert lost == ["invalid_grant"] * 11
+    assert not world.is_active(won[0]["access_token"])
+    with world.service.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(Grant)) == 0
+
+
+def test_the_database_only_has_hashes(world: World) -> None:
+    code = world.give_code(world.signed_in())
+    tokens = world.exchange(code).json()
+    with world.service.sessions() as db:
+        assert db.scalars(select(Code.digest)).all() == [digest(code)]
+        found = db.scalars(select(RefreshToken.digest)).all()
+        assert found == [digest(tokens["refresh_token"])]
+
+
+@pytest.mark.parametrize("path", ["/token", "/revoke", "/introspect"])
+def test_a_client_must_prove_who_it_is(world: World, path: str) -> None:
+    app = world.internal if path == "/introspect" else world.public
+    with TestClient(app, base_url=ISSUER) as caller:
+        for wrong in (None, ("ours", "wrong"), ("unknown", SECRETS["ours"])):
+            answer = caller.post(path, data={"token": "a"}, auth=wrong)
+            assert (answer.status_code, answer.json()["error"]) == (
+                401,
+                "invalid_client",
+            )
+            assert answer.headers["www-authenticate"].startswith("Basic")
+
+
+def test_a_secret_cannot_be_guessed(world: World) -> None:
+    with TestClient(world.public, base_url=ISSUER) as caller:
+        for _ in range(100):
+            assert (
+                caller.post("/token", data={"a": "b"}, auth=("ours", "a")).status_code
+                == 401
+            )
+        assert (
+            caller.post("/token", data={"a": "b"}, auth=("ours", "a")).status_code
+            == 429
+        )
+    # The right one is still accepted: nobody can stop an application.
+    assert world.call("/token").json()["error"] == "invalid_request"
+
+
+def test_the_parameters_are_only_read_in_the_body(world: World) -> None:
+    with TestClient(world.public, base_url=ISSUER) as caller:
+        auth = ("ours", SECRETS["ours"])
+        answer = caller.post("/token?grant_type=refresh_token", data={}, auth=auth)
+        assert answer.json()["error"] == "invalid_request"
+        answer = caller.post("/token", json={"grant_type": "a"}, auth=auth)
+        assert answer.json()["error"] == "invalid_request"
+        body = "grant_type=a&grant_type=b"
+        kind = {"Content-Type": "application/x-www-form-urlencoded"}
+        answer = caller.post("/token", content=body, headers=kind, auth=auth)
+        assert "repeated" in answer.json()["error_description"]
+        assert caller.post("/token", content="a" * 99999, auth=auth).status_code == 413
+
+
+def test_either_token_can_be_revoked(world: World) -> None:
+    """RFC 7009, 2.1."""
+    browser = world.signed_in()
+    for name in ("access_token", "refresh_token"):
+        tokens = world.tokens(browser)
+        assert world.call("/revoke", "app", token=tokens[name]).status_code == 200
+        assert world.is_active(tokens["access_token"])
+        assert world.call("/revoke", token=tokens[name]).status_code == 200
+        assert not world.is_active(tokens["access_token"])
+        assert world.refresh(tokens["refresh_token"]).status_code == 400
+    assert world.call("/revoke", token="unknown").status_code == 200
+
+
+def test_who_receives_a_token_learns_what_it_is(world: World) -> None:
+    """RFC 7662, 2.2."""
+    token = world.tokens(world.signed_in())["access_token"]
+    found = world.call("/introspect", API, token=token).json()
+
+    assert found["active"] is True
+    assert (found["client_id"], found["iss"]) == ("ours", ISSUER)
+    assert found["sub"] == str(world.account().id)
+    assert found["roles"] == []
+
+
+def test_a_caller_only_learns_about_its_own_tokens(world: World) -> None:
+    token = world.tokens(world.signed_in())["access_token"]
+    answer = world.call("/introspect", "app", token=token)
+    assert answer.json() == {"active": False}
+
+
+def test_only_access_tokens_are_active(world: World) -> None:
+    tokens = world.tokens(world.signed_in())
+    for name in ("id_token", "refresh_token"):
+        assert not world.is_active(tokens[name])
+    head, body, end = tokens["access_token"].split(".")
+    changed = json.loads(base64.urlsafe_b64decode(body + "=="))
+    changed["roles"] = ["administrator"]
+    text = base64.urlsafe_b64encode(json.dumps(changed).encode()).decode().rstrip("=")
+    assert not world.is_active(f"{head}.{text}.{end}")
+    none = base64.urlsafe_b64encode(b'{"alg":"none","typ":"at+jwt"}').decode()
+    assert not world.is_active(f"{none.rstrip('=')}.{body}.")
+
+
+@pytest.mark.parametrize(
+    "how",
+    [
+        "sign out",
+        "end the session",
+        "end the others",
+        "change the password",
+        "delete the account",
+        "disable",
+        "sign-out",
+        "delete",
+        "let it end",
+    ],
+)
+def test_a_token_is_refused_at_the_next_request(world: World, how: str) -> None:
+    """The applications ask at each request: nothing is left after the session."""
+    browser, other = world.signed_in(), world.signed_in()
+    token = world.tokens(browser)["access_token"]
+    refresh = world.tokens(browser)["refresh_token"]
+    assert world.is_active(token)
+
+    if how == "sign out":
+        browser.submit("/account/sign-out", "/account")
+    elif how == "end the session":
+        page = other.get("/account").text
+        session = page.partition('name="session" value="')[2].partition('"')[0]
+        other.submit("/account/sessions", "/account", session=session)
+    elif how == "end the others":
+        other.submit("/account/sessions", "/account", session="others")
+    elif how == "change the password":
+        values = {"current": PASSWORD, "password": "another long sentence"}
+        other.submit("/account/password", "/account", **values)
+    elif how == "delete the account":
+        other.submit("/account/delete", "/account", email=ME)
+    elif how == "let it end":
+        world.clock.advance(days=8)
+    else:
+        world.admin(how, ME)
+
+    assert not world.is_active(token)
+    assert world.refresh(refresh).json()["error"] == "invalid_grant"
+    with world.browser() as anybody:
+        header = {"Authorization": f"Bearer {token}"}
+        assert anybody.get("/userinfo", headers=header).status_code == 401
+
+
+def test_a_role_that_was_taken_away_is_gone_at_once(world: World) -> None:
+    world.open_account("boss@mail.test", PASSWORD, "--administrator")
+    token = world.tokens(world.signed_in("boss@mail.test"))["access_token"]
+    found = world.call("/introspect", API, token=token).json()
+    assert found["roles"] == ["administrator"]
+    with world.service.sessions.begin() as db:
+        db.execute(update(Account).values(administrator=False))
+    found = world.call("/introspect", API, token=token).json()
+    assert (found["active"], found["roles"]) == (True, [])
+
+
+def test_a_token_goes_in_its_header_only(world: World) -> None:
+    """RFC 6750, 2 and 3."""
+    token = world.tokens(world.signed_in())["access_token"]
+    with world.browser() as browser:
+        answer = browser.get(f"/userinfo?access_token={token}")
+        assert answer.status_code == 401
+        assert "error" not in answer.headers["www-authenticate"]
+        answer = browser.get("/userinfo", headers={"Authorization": "Bearer wrong"})
+        assert 'error="invalid_token"' in answer.headers["www-authenticate"]
+
+
+def test_the_public_port_does_not_have_the_internal_endpoints(world: World) -> None:
+    with world.browser() as browser:
+        assert browser.post("/introspect").status_code in {404, 405}
+        for path in ("/metrics", "/health", "/ready", "/docs", "/openapi.json"):
+            assert browser.get(path).status_code == 404
+
+
+def test_an_application_signs_out_its_user(world: World) -> None:
+    """OpenID Connect RP-Initiated Logout, 2."""
+    browser = world.signed_in()
+    tokens = world.tokens(browser)
+    world.clock.advance(hours=1)
+    # The address must be the one of the application that has the token.
+    wrong = browser.get(
+        "/logout",
+        params={
+            "id_token_hint": tokens["id_token"],
+            "post_logout_redirect_uri": f"{APP}/bye",
+        },
+    )
+    assert wrong.status_code == 400
+    answer = browser.get("/logout", params={"id_token_hint": tokens["id_token"]})
+    assert "You are signed out" in answer.text
+    assert "/sign-in" in browser.get("/account").headers["location"]
+
+
+def test_the_user_goes_back_after_a_sign_out(world: World) -> None:
+    browser = world.signed_in()
+    page = browser.get(authorize("app")).headers["location"]
+    code = returned(browser.submit("/consent", page, answer="accept"))["code"]
+    values = {
+        "id_token_hint": world.exchange(code, "app").json()["id_token"],
+        "post_logout_redirect_uri": f"{APP}/bye",
+        "state": "mine",
+    }
+    answer = browser.get("/logout", params=values)
+    assert answer.headers["location"] == f"{APP}/bye?state=mine"
+    other = {**values, "post_logout_redirect_uri": "https://evil.test"}
+    assert browser.get("/logout", params=other).status_code == 400
+
+
+def test_another_site_cannot_sign_somebody_out(world: World) -> None:
+    browser = world.signed_in()
+    world.open_account("other@mail.test", PASSWORD)
+    theirs = world.tokens(world.signed_in("other@mail.test"))["id_token"]
+    for values in ({}, {"id_token_hint": theirs}):
+        assert "Sign out?" in browser.get("/logout", params=values).text
+    assert browser.get("/account").status_code == 200
+
+
+def test_the_carried_request_leads_nowhere_else(world: World) -> None:
+    """No open redirection by the pages."""
+    for wrong in ("https://evil.test", "//evil.test", "client_id=ours", "a=%ff"):
+        browser = world.browser()
+        browser.get("/sign-in")
+        answer = browser.submit(
+            "/sign-in", "/sign-in", request=wrong, email=ME, password=PASSWORD
+        )
+        assert answer.headers["location"] == "/account"
+    changed = request_in(world.browser().get(authorize())).replace(
+        "ours.test", "evil.t"
+    )
+    browser = world.browser()
+    answer = browser.submit(
+        "/sign-in", "/sign-in", request=changed, email=ME, password=PASSWORD
+    )
+    assert answer.headers["location"] == "/account"

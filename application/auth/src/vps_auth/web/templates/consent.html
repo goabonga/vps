@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Continue to {{ client.name }}?{% endblock %}
+{% block content %}
+<p>You are signed in as <strong>{{ email }}</strong>. <strong>{{ client.name }}</strong> will know:</p>
+<ul>
+<li>that it is you, by a number that only means something here</li>
+{% if "email" in scopes %}<li>your email address</li>
+{% endif %}
+{% if "roles" in scopes %}<li>whether you are an administrator</li>
+{% endif %}
+</ul>
+<form method="post" action="/consent">
+{{ form.hidden(csrf, request) }}
+<div class="buttons">
+<button name="answer" value="accept">Accept</button>
+<button name="answer" value="refuse" class="second">Refuse</button>
+</div>
+</form>
+<p class="help">You can take it back at any time, on the page of your account.</p>
+{% endblock %}

@@ -18,9 +18,12 @@ members = ["api", "auth", "bdd", "run", "ssr"]
 
 [dependency-groups]
 dev = [
+    "authlib>=1.10.0",
+    "cbor2>=5.7.0",
     "celery-types>=0.26.0",
     "httpx>=0.29.0",
     "hypothesis>=6.178.0",
+    "joserfc>=1.8.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
@@ -30,6 +33,8 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["api", "auth", "bdd", "run", "ssr"]
 addopts = ["--import-mode=importlib"]
+# What the tests of auth share.
+pythonpath = ["auth/tests"]
 # Each PostgreSQL of the tests leaves tens of megabytes in /tmp.
 tmp_path_retention_policy = "failed"
 
@@ -46,6 +51,8 @@ ignore = ["E501"]
 # pytest uses assert, and the tests start the servers that they call.
 "**/tests/**" = ["S101", "S603", "S607"]
 "conftest.py" = ["S101", "S603", "S607"]
+# The secrets of its tests protect nothing.
+"auth/tests/**" = ["S105", "S106"]
 # The container has a /tmp of its own, and the file holds nothing but its date.
 "run/src/vps_run/probe.py" = ["S108"]
 

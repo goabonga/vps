@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}{% if purpose == "email" %}Confirm your address{% elif purpose == "recovery" %}Choose a new password{% else %}Open your account{% endif %}{% endblock %}
+{% block content %}
+{{ form.problem(error) }}
+<form method="post" action="/link">
+{{ form.hidden(csrf) }}
+<input type="hidden" name="token" value="{{ token }}">
+{% if purpose == "email" %}
+<p>Your account will use <strong>{{ email }}</strong>.</p>
+<button>Use this address</button>
+{% else %}
+{{ form.field("username", "Email address", "email", email, "username") | replace(" required", " readonly") }}
+{{ form.field("password", "Password", "password", "", "new-password", "At least " ~ shortest ~ " characters. A few words that nobody else would choose are easy to keep.") }}
+<button>Continue</button>
+{% endif %}
+</form>
+{% endblock %}

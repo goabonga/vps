@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Your account{% endblock %}
+{% block width %} class="wide"{% endblock %}
+{% block content %}
+{{ form.problem(error) }}
+{% if message %}<p class="message" role="status">{{ message }}</p>
+{% endif %}
+<p>Signed in as <strong>{{ account.email }}</strong>{% if account.administrator %}, administrator{% endif %}.</p>
+<form method="post" action="/account/sign-out">
+{{ form.hidden(csrf) }}
+<button class="second">Sign out</button>
+</form>
+{% if not recent %}
+<p class="message">To change your address, your second factors, or to export or delete the account, <a href="/sign-in">sign in again</a>.</p>
+{% endif %}
+
+<section aria-labelledby="sessions">
+<h2 id="sessions">Sessions</h2>
+<ul class="rows">
+{% for item in sessions %}
+<li>
+<div><strong>{{ item.browser }}</strong>
+<span class="help">{{ item.address }}, last seen {{ item.seen_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></div>
+{% if item.id == current %}<span class="tag">This one</span>
+{% else %}<form method="post" action="/account/sessions">{{ form.hidden(csrf) }}<button class="small" name="session" value="{{ item.id }}" aria-label="End the session of {{ item.browser }}">End</button></form>
+{% endif %}
+</li>
+{% endfor %}
+</ul>
+{% if sessions | length > 1 %}
+<form method="post" action="/account/sessions">{{ form.hidden(csrf) }}<button class="second" name="session" value="others">End every other session</button></form>
+{% endif %}
+</section>
+
+<section aria-labelledby="password-title">
+<h2 id="password-title">Password</h2>
+<form method="post" action="/account/password">
+{{ form.hidden(csrf) }}
+<input type="text" name="username" value="{{ account.email }}" autocomplete="username" hidden>
+{{ form.field("current", "Current password", "password", "", "current-password") }}
+{{ form.field("password", "New password", "password", "", "new-password", "At least " ~ shortest ~ " characters. The other sessions end.") }}
+<button class="second">Change the password</button>
+</form>
+</section>
+
+<section aria-labelledby="factors">
+<h2 id="factors">Second factors</h2>
+<p>With one of them, your password alone does not open your account.</p>
+<ul class="rows">
+<li><div><strong>Authenticator application</strong>
+<span class="help">{{ "Added" if account.totp else "Not added" }}</span></div>
+{% if recent and account.totp %}<form method="post" action="/account/authenticator/remove">{{ form.hidden(csrf) }}<button class="small" aria-label="Remove the authenticator application">Remove</button></form>
+{% elif recent %}<a class="button small" href="/account/authenticator" aria-label="Add an authenticator application">Add</a>
+{% endif %}
+</li>
+{% for item in passkeys %}
+<li><div><strong>{{ item.name }}</strong>
+<span class="help">Passkey, added {{ item.created_at.strftime("%Y-%m-%d") }}{% if item.used_at %}, last used {{ item.used_at.strftime("%Y-%m-%d") }}{% endif %}</span></div>
+{% if recent %}<form method="post" action="/account/passkeys/remove">{{ form.hidden(csrf) }}<button class="small" name="passkey" value="{{ item.id }}" aria-label="Remove the passkey {{ item.name }}">Remove</button></form>
+{% endif %}
+</li>
+{% endfor %}
+{% if account.totp or passkeys %}
+<li><div><strong>Recovery codes</strong> <span class="help">{{ codes }} left</span></div>
+{% if recent %}<form method="post" action="/account/recovery-codes">{{ form.hidden(csrf) }}<button class="small" aria-label="Make new recovery codes">Make new ones</button></form>
+{% endif %}
+</li>
+{% endif %}
+</ul>
+{% if recent %}
+<form method="post" action="/account/passkeys" data-passkey="add-passkey" hidden>
+{{ form.hidden(csrf) }}
+<input type="hidden" name="credential">
+{{ form.field("name", "Name of the new passkey", value="Passkey", id="passkey-name") }}
+<button class="second">Add a passkey</button>
+<p class="error" role="alert" hidden></p>
+</form>
+{% endif %}
+</section>
+
+{% if consents %}
+<section aria-labelledby="applications">
+<h2 id="applications">Applications</h2>
+<ul class="rows">
+{% for item, name in consents %}
+<li><div><strong>{{ name }}</strong> <span class="help">since {{ item.given_at.strftime("%Y-%m-%d") }}</span></div>
+<form method="post" action="/account/applications/remove">{{ form.hidden(csrf) }}<button class="small" name="client" value="{{ item.client_id }}" aria-label="Remove {{ name }}">Remove</button></form></li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+
+{% if recent %}
+{% if mail %}
+<section aria-labelledby="address">
+<h2 id="address">Email address</h2>
+<form method="post" action="/account/email">
+{{ form.hidden(csrf) }}
+{{ form.field("email", "New email address", "email", autocomplete="email", help="A link is sent to it. The address changes when you open the link.") }}
+<button class="second">Change the address</button>
+</form>
+</section>
+{% endif %}
+<section aria-labelledby="data">
+<h2 id="data">Your data</h2>
+<form method="post" action="/account/export">{{ form.hidden(csrf) }}<button class="second">Download everything</button></form>
+<h3>Delete the account</h3>
+<form method="post" action="/account/delete">
+{{ form.hidden(csrf) }}
+{{ form.field("email", "Type your email address to confirm", "email", id="confirm", help="The account cannot be brought back.") }}
+<button class="danger">Delete the account</button>
+</form>
+</section>
+{% endif %}
+{% endblock %}
