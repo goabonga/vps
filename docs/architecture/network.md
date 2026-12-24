@@ -1,0 +1,86 @@
+# Network
+
+## Three circles
+
+```mermaid
+flowchart LR
+  internet(("Internet"))
+  device["a device of the VPN"]
+  subgraph host["The server"]
+    fw{"firewall"}
+    ssh["SSH, 22"]
+    vpn["OpenVPN, 1194/udp"]
+    api["API of k3s, 6443"]
+    gw["public gateway, 80 and 443"]
+    subgraph pods["cluster"]
+      ssr["page"]
+      vapi["api"]
+      inner["everything else"]
+    end
+  end
+  internet --> fw
+  fw --> ssh
+  fw --> gw
+  fw --> vpn
+  device -. "tunnel" .-> vpn
+  vpn -- "10.8.0.0/24" --> api
+  gw --> ssr
+  gw --> vapi
+```
+
+| From where | What answers |
+| --- | --- |
+| The Internet | SSH (keys only), the web on 80 and 443, OpenVPN |
+| A device of the VPN | the same, and every port of the host at `10.8.0.1`, such as the API of the cluster |
+| Inside the cluster | what the network policies open, service by service |
+
+**Services of the cluster are not offered to the VPN yet.** The network allows it, since Cilium also
+listens on `tun0`, but no service nor internal name is published there. Grafana, for instance, is
+opened with a port-forward.
+
+## The host
+
+The [firewall](../reference/roles/firewall.md) role owns one table of nftables. It closes what is
+not listed, and trusts the VPN and the containers. The range of NodePorts, 30000 to 32767, stays
+closed too, although Kubernetes opens one for each load balancer.
+
+## The cluster
+
+[Cilium](../reference/components/cilium.md) replaces four things that k3s would bring: the network
+(flannel), kube-proxy, the network policies, and the entrance (ServiceLB and Traefik).
+
+The namespaces of the application and of the monitoring are closed by default: a pod only reaches
+the DNS. Each service then opens what it needs, by the labels of the pods.
+
+## The public gateway
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant G as Gateway (Cilium)
+  participant S as Service
+  B->>G: https://api.goabonga.com, certificate of Let's Encrypt
+  G->>S: TLS, checks the internal certificate of the service
+  Note over G,S: the network policy only lets the gateway in
+  S-->>G: answer
+  G-->>B: answer
+```
+
+- The port 80 only redirects, and answers the challenges of Let's Encrypt.
+- A namespace must carry the label `public-gateway: allowed` before its routes are accepted.
+- The gateway cannot show a certificate of its own to a service. The network policy of the service
+  is what proves who calls.
+
+The steps to publish a service are in
+Add to the project.
+
+## Names
+
+| Name | What it is |
+| --- | --- |
+| `goabonga.com` | the page |
+| `www.goabonga.com` | leads to the page |
+| `api.goabonga.com` | the api |
+
+The DNS records are made by hand at the provider: nothing in the repository manages them. In
+development the names are `vps.test`, `www.vps.test` and `api.vps.test`, which no public DNS knows.

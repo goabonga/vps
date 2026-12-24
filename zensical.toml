@@ -17,6 +17,15 @@ site_dir = "site"
 
 nav = [
   { "Home" = "index.md" },
+  { "Architecture" = [
+    "architecture/index.md",
+    "architecture/network.md",
+    "architecture/identity.md",
+    "architecture/secrets.md",
+    "architecture/observability.md",
+    "architecture/data.md",
+    "architecture/application.md",
+  ] },
   { "Reference" = [
     "reference/index.md",
     { "Roles" = [
