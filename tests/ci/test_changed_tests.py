@@ -99,13 +99,14 @@ def expected(*hosts, services=False, charts=False, infra=False):
         ("roles/firewall/templates/rules.nft.j2", expected("firewall", "cilium")),
         ("roles/k3s/defaults/main.yml", expected("k3s", "cilium", "flux", "kubernetes")),
         ("roles/version/tasks/main.yml", expected()),
-        # A component of the cluster, and those that wait for it.
-        ("kubernetes/components/cilium/source.yaml", expected("cilium", "flux", "kubernetes")),
+        # A component of the cluster, and those that wait for it. An upgrade of k3s keeps the
+        # network of Cilium.
+        ("kubernetes/components/cilium/source.yaml", expected("k3s", "cilium", "flux", "kubernetes")),
         ("kubernetes/environments/development/flux.yaml", expected("flux", "kubernetes")),
         ("kubernetes/environments/production/kustomization.yaml", expected("kubernetes")),
         ("tests/k3s/test_k3s.py", expected("k3s")),
-        ("tests/served.py", expected("flux", "kubernetes")),
-        ("tests/cluster.py", expected("kubernetes")),
+        ("tests/served.py", expected("k3s", "flux", "kubernetes")),
+        ("tests/cluster.py", expected("k3s", "kubernetes")),
         ("scripts/kubernetes-wait.py", expected("kubernetes")),
         # Nothing to run for these ones.
         ("README.md", expected()),
