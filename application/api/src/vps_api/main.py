@@ -16,7 +16,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
-from vps_api.building_log import buildings, entries, shares
+from vps_api.building_log import buildings, entries, expenses, shares
 from vps_api.building_log.limits import BodyLimit, Limiter
 from vps_api.database import DatabaseSession
 from vps_bdd.engine import create_engine, create_sessions
@@ -51,7 +51,7 @@ def version() -> dict[str, str]:
 def log_router() -> APIRouter:
     """The log of a building, a module for each subject."""
     log = APIRouter(prefix="/api/building-log", tags=["building log"])
-    for module in (buildings, shares, entries):
+    for module in (buildings, shares, entries, expenses):
         log.include_router(module.router)
     return log
 

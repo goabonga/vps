@@ -15,7 +15,7 @@ from vps_api.building_log import access, buildings, limits
 from vps_api.building_log.limits import Rate
 from vps_api.main import create_app
 from vps_bdd.engine import create_engine, create_sessions
-from vps_bdd.models.building_log import Building, Entry
+from vps_bdd.models.building_log import Building, Entry, Expense
 
 ROOT = "/api/building-log"
 TODAY = datetime.now(UTC).date()
@@ -62,6 +62,16 @@ class Link:
         self.call("PUT", "/shares", 204, {"lots": lots, "keys": [key]})
         number: int = self.call("GET", "/shares")["keys"][0]["id"]
         return number
+
+    def spend(self, key: int, cents: int, **more: Any) -> str:
+        body = expense(key, cents, **more)
+        identifier: str = self.call("POST", "/expenses", 201, body)["id"]
+        return identifier
+
+
+def expense(key: int, cents: int, **more: Any) -> dict[str, Any]:
+    body = {"key": key, "cents": cents, "label": "Repair", "part": "roof"}
+    return {**body, "spent_on": "2026-05-04", **more}
 
 
 def works(**more: Any) -> dict[str, Any]:
@@ -116,13 +126,14 @@ def test_a_building_is_renamed_then_deleted_with_all_it_holds(
 ) -> None:
     owner.call("PUT", "/building", 204, {"name": "  14  rue Haute "})
     assert owner.call("GET", "/building")["name"] == "14 rue Haute"
+    owner.spend(owner.share(1), 100)
     owner.call("POST", "/entries", 201, works())
 
     owner.call("DELETE", "/building", 204)
 
     owner.refused("GET", "/building", 401)
     with sessions() as session:
-        for model in (Building, Entry):
+        for model in (Building, Entry, Expense):
             assert session.scalar(select(func.count()).select_from(model)) == 0
 
 
@@ -183,6 +194,51 @@ def test_using_a_building_puts_off_its_end(
 # The lots and the expenses.
 
 
+def test_an_expense_is_shared_and_explained(owner: Link) -> None:
+    key = owner.share(187, 402, 411)
+    identifier = owner.spend(key, 1001, company="Roofer", paper="Red folder")
+
+    answer = owner.call("GET", f"/expenses/{identifier}")
+
+    assert [part["cents"] for part in answer["parts"]] == [187, 402, 412]
+    assert [part["remainder"] for part in answer["parts"]] == [187, 402, 411]
+    assert [part["extra"] for part in answer["parts"]] == [False, False, True]
+    assert (answer["total"], answer["left"]) == (1000, 1)
+    assert (answer["company"], answer["paper"]) == ("Roofer", "Red folder")
+    listed = owner.call("GET", "/expenses")
+    assert [(one["id"], one["cents"]) for one in listed] == [(identifier, 1001)]
+
+
+def test_shares_that_do_not_reach_their_total_share_nothing(owner: Link) -> None:
+    key = owner.share(500, 498, total=1000)
+
+    assert owner.call("GET", "/shares")["keys"][0]["sum"] == 998
+    assert owner.refused("POST", "/expenses", 409, expense(key, 1)) == "wrong_total"
+    unknown = expense(key + 1, 1)
+    assert owner.refused("POST", "/expenses", 404, unknown) == "unknown_key"
+
+
+def test_changing_the_lots_does_not_change_the_past(owner: Link) -> None:
+    key = owner.share(500, 500)
+    identifier = owner.spend(key, 1000)
+    shares = owner.call("GET", "/shares")
+    first = shares["lots"][0]
+    body = {
+        "lots": [{**first, "name": "Merged"}],
+        "keys": [{"id": key, "name": "General", "total": 1000, "shares": [1000]}],
+    }
+    owner.call("PUT", "/shares", 204, body)
+
+    before = owner.call("GET", f"/expenses/{identifier}")["parts"]
+    assert [part["name"] for part in before] == ["Lot 1", "Lot 2"]
+    owner.spend(key, 300)
+    year = owner.call("GET", "/years/2026")
+    assert [(lot["name"], lot["cents"]) for lot in year["lots"]] == [
+        ("Merged", 800),
+        ("Lot 2", 500),
+    ]
+
+
 def test_a_removed_number_is_never_given_again(owner: Link) -> None:
     owner.share(1, 1)
     numbers = {lot["id"] for lot in owner.call("GET", "/shares")["lots"]}
@@ -193,7 +249,54 @@ def test_a_removed_number_is_never_given_again(owner: Link) -> None:
     assert owner.refused("PUT", "/shares", 409, stale) == "changed"
 
 
+def test_a_year_adds_up_by_lot_and_by_expense(owner: Link) -> None:
+    key = owner.share(333, 333, 334)
+    for cents in (1001, 77, -50, 123_457):
+        owner.spend(key, cents)
+    owner.spend(key, 999, spent_on="2025-12-31")
+
+    year = owner.call("GET", "/years/2026")
+
+    assert year["cents"] == 1001 + 77 - 50 + 123_457
+    assert sum(lot["cents"] for lot in year["lots"]) == year["cents"]
+    for one in year["expenses"]:
+        assert sum(one["parts"].values()) == one["cents"]
+
+
+def test_an_expense_is_deleted(owner: Link, client: TestClient) -> None:
+    identifier = owner.spend(owner.share(1), 5)
+    stranger = opened(client)
+
+    assert stranger.refused("GET", f"/expenses/{identifier}", 404) == "not_found"
+    assert stranger.refused("DELETE", f"/expenses/{identifier}", 404) == "not_found"
+    owner.call("DELETE", f"/expenses/{identifier}", 204)
+    assert owner.call("GET", "/expenses") == []
+
+
 # The log.
+
+
+def test_a_preview_tells_what_may_still_pay(owner: Link) -> None:
+    key = owner.share(1, 1)
+    ran = works(received_on=months_ago(24), guarantees=["completion", "ten_year"])
+    owner.call("POST", "/entries", 201, ran)
+    owner.call("POST", "/entries", 201, {**ran, "part": "facade"})
+    insurance = {"kind": "contract", "part": "building", "title": "Insurance"}
+    insurance["starts_on"] = months_ago(30)
+    owner.call("POST", "/entries", 201, insurance)
+
+    body = expense(key, 1001, spent_on=str(TODAY))
+    preview = owner.call("POST", "/expenses/preview", body=body)
+
+    assert [part["cents"] for part in preview["parts"]] == [501, 500]
+    found = preview["coverage"]
+    assert [work["title"] for work in found["works"]] == ["New roof"]
+    running = [one["guarantee"] for one in found["works"][0]["guarantees"]]
+    assert running == ["ten_year"]
+    assert [one["title"] for one in found["contracts"]] == ["Insurance"]
+    assert owner.call("GET", "/expenses") == []
+    before = f"/coverage?part=roof&on={months_ago(40)}"
+    assert owner.call("GET", before) == {"works": [], "contracts": []}
 
 
 def test_what_is_due_comes_in_order(owner: Link) -> None:
@@ -254,6 +357,12 @@ def test_a_line_is_changed_then_deleted(owner: Link, client: TestClient) -> None
         ("/entries", works(guarantees=["ten_year"] * 4)),
         ("/entries", {**works(), "kind": "check", "every": 0}),
         ("/entries", {"kind": "nothing"}),
+        ("/expenses", expense(1, 0)),
+        ("/expenses", expense(1, 10**30)),
+        ("/expenses", {**expense(1, 1), "cents": 1.5}),
+        ("/expenses", {**expense(1, 1), "cents": "100"}),
+        ("/expenses", {**expense(1, 1), "cents": True}),
+        ("/expenses", {**expense(1, 1), "key": 10**12}),
     ],
 )
 def test_what_makes_no_sense_is_refused(owner: Link, path: str, body: Any) -> None:
