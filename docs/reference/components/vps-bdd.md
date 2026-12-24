@@ -24,4 +24,7 @@ A job creates and changes the tables of [postgresql](postgresql.md), once for ea
 - The job stays with its logs until the next release: `kubectl -n vps logs job/vps-bdd`.
 - **It only goes forward.** Going back to a previous release runs nothing.
 
+[Change the database](../../operations/migrations.md) tells how to add a table, and what to do when a migration
+fails.
+
 There is no table for the application yet: the first migration only starts the history.

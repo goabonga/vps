@@ -6,6 +6,7 @@
 | bring a change to production, approve it, go back | [Deploy](deploy.md) |
 | understand why something did not deploy | [When a deployment fails](failures.md) |
 | add a role, a component, a service, an environment | [Add to the project](extend.md) |
+| change the tables of the database | [Change the database](migrations.md) |
 | give someone access to the VPN | [VPN](vpn.md) |
 | make, renew or rotate keys, certificates and secrets | [Keys and certificates](certificates.md) |
 | know what to keep in a safe place | [Backup and recovery](backup.md) |

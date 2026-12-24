@@ -38,6 +38,7 @@ nav = [
     "operations/deploy.md",
     "operations/failures.md",
     "operations/extend.md",
+    "operations/migrations.md",
     "operations/vpn.md",
     "operations/certificates.md",
     "operations/backup.md",
