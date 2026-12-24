@@ -136,4 +136,4 @@ The rulesets of `.github/rulesets/` are applied with `scripts/apply-rulesets.sh`
 - **In a pull request**, the check `signatures` fails. The owner can add the label `resign`: the workflow
   puts the branch on `main`, signs every commit with the key of the pipelines, and pushes the result.
 - **On `main`**, after a *Rebase and merge*, the job `sign` of the workflow `main` signs the commits again
-  and moves the branch. The hashes change, so pull again. Why.
+  and moves the branch. The hashes change, so pull again. [Why](../decisions/signed-commits.md).

@@ -87,6 +87,25 @@ nav = [
     { "GitHub" = "reference/github.md" },
     { "Scripts" = "reference/scripts.md" },
   ] },
+  { "Decisions" = [
+    "decisions/index.md",
+    "decisions/deployed-state.md",
+    "decisions/reviewed-plans.md",
+    "decisions/signed-commits.md",
+    "decisions/pinned-supply-chain.md",
+    "decisions/scoped-credentials.md",
+    "decisions/careful-changes.md",
+    "decisions/openvpn.md",
+    "decisions/k3s.md",
+    "decisions/cilium.md",
+    "decisions/flux.md",
+    "decisions/production-branch.md",
+    "decisions/internal-authority.md",
+    "decisions/sidecars.md",
+    "decisions/one-collector.md",
+    "decisions/tests-on-real-hosts.md",
+    "decisions/public-certificates.md",
+  ] },
 ]
 
 [project.theme]
