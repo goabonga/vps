@@ -106,6 +106,8 @@ def publish(
     if known := versions.get(said.version):
         if known.sha256 != sha256:
             raise problem(409, "published", "this version exists: publish another one")
+        # The same bytes: when their file was lost, it is back.
+        store.put(sha256, file)
         return known, False
     if all(
         (one.major, one.minor, one.patch) < package.numbers for one in versions.values()

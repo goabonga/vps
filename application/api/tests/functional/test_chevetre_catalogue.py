@@ -196,3 +196,18 @@ def test_the_command_makes_signs_and_checks_a_package(
     assert (output / "paid-server-1.0.0.zip.sig").exists()
     command = ["sha256sum", "--check", "paid-server-1.0.0.zip.sha256"]
     subprocess.run(command, cwd=output, check=True)
+
+
+def test_a_lost_package_is_put_back_when_it_is_sent_again(
+    client: TestClient, publisher: Any, settings: Any
+) -> None:
+    package = publisher.package("1.0.0", slug="sample", free=True)
+    assert publisher.send(client, package).status_code == 201
+    for file in settings.catalogue.iterdir():
+        file.unlink()
+    path = "/api/chevetre/samples/sample/1.0.0"
+    assert client.get(path).status_code == 503
+
+    assert publisher.send(client, package).status_code == 200
+
+    assert client.get(path).content == package.read_bytes()
