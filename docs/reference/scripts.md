@@ -112,6 +112,23 @@ Usage: scripts/check-manifests.sh
   Needs trivy, kubectl, helm, and python with PyYAML.
 ```
 
+### deployed_objects.py
+
+[`scripts/deployed_objects.py`](https://github.com/goabonga/vps/blob/main/scripts/deployed_objects.py)
+
+```text
+Prints the objects that the cluster of an environment gets, without a cluster.
+
+scripts/kubernetes-render.py stops at what the repository holds: the name and the digest of a
+chart. This goes on, as Flux does: it downloads the charts and the files of the other projects,
+checks them against their digest, and makes their objects with the settings of the repository.
+
+What it downloads is not run, but Helm and Kustomize read it: use it in a job without secrets.
+It needs git, helm and kubectl, and no cluster. What it does not know how to make is an error.
+
+Usage: scripts/deployed_objects.py <env> [component...]
+```
+
 ### deployment-request.sh
 
 [`scripts/deployment-request.sh`](https://github.com/goabonga/vps/blob/main/scripts/deployment-request.sh)
@@ -221,6 +238,45 @@ the same thing. It needs kubectl, but no cluster.
 Usage: scripts/kubernetes-render.py <commit> <env>
 ```
 
+### kubernetes-updates.py
+
+[`scripts/kubernetes-updates.py`](https://github.com/goabonga/vps/blob/main/scripts/kubernetes-updates.py)
+
+```text
+Looks for the updates of what kubernetes/ runs, tests them and proposes them.
+
+.github/kubernetes-updates.yaml holds what the files of the components do not say. The workflow
+kubernetes-updates runs these steps, each one in its own job:
+
+  find <plan> [name...]     writes the updates in <plan>/plan.json: for each one, the new tags
+                            with their digest, and what must be tested. Tells what it did not
+                            understand, and exits with 1 after that when there is something.
+                            With names, only looks at these ones, all in the same run.
+  rehearse <plan> <name=version...>
+                            first changes the files to older versions, that find then updates:
+                            the way to try the pipeline when nothing is new. It is only good for
+                            publish with --dry-run.
+  prepare <plan> [name]     commits the files of the rehearsal, if any, then the ones of the
+                            update, with the tables of docs/ about them. Only in a clone that is
+                            thrown away: HEAD~1 is then what runs, and HEAD the update.
+  compare <plan> <name> <results>
+                            compares these two commits, their objects and their images: they are
+                            downloaded and read, never run
+  tested <test> <status> <output> <results>
+                            keeps the result of a test that this script does not run
+  publish <plan> <results> [--dry-run]
+                            opens the issues and the pull requests. The files are made again
+                            from main: of what the other jobs give, only tags and digests are
+                            taken, and the registries are asked whether they belong together.
+
+It needs helm and kubectl for find and compare, and trivy for compare, never a cluster.
+  UPDATE_DAYS for find: how many days a version must be public, instead of the setting
+  GH_TOKEN    read by find to know what is already proposed, and by publish
+  GITHUB_REPOSITORY_OWNER   for find: who opens the issues of the updates
+  ASSIGNEE    for publish: who they are assigned to, the owner of the token by default
+  RUN_URL     for publish: the address of the run
+```
+
 ### kubernetes-wait.py
 
 [`scripts/kubernetes-wait.py`](https://github.com/goabonga/vps/blob/main/scripts/kubernetes-wait.py)
@@ -235,6 +291,38 @@ also have applied the revision that its source gives now.
 Usage: scripts/kubernetes-wait.py <commit> [seconds]
   KUBECTL  how to reach the cluster, "kubectl" by default. Its arguments hold nothing that
            a shell changes, so that they can go through ssh.
+```
+
+### kubernetes_compare.py
+
+[`scripts/kubernetes_compare.py`](https://github.com/goabonga/vps/blob/main/scripts/kubernetes_compare.py)
+
+```text
+Compares what a cluster gets before and after an update, for scripts/kubernetes-updates.py.
+
+It gives three texts: what to look at first, the objects that change, and the known
+vulnerabilities of the images. The charts and the images are downloaded and read, never run.
+The texts hold words of other projects: who shows them must take them as such.
+```
+
+### kubernetes_pins.py
+
+[`scripts/kubernetes_pins.py`](https://github.com/goabonga/vps/blob/main/scripts/kubernetes_pins.py)
+
+```text
+Finds the versions that kubernetes/ pins, and replaces them without touching anything else.
+
+It reads every file, so a new component needs nothing here. It understands:
+
+- an OCIRepository with a tag and a digest, a GitRepository with a tag and a commit;
+- an image written name:tag@sha256:..., wherever it is;
+- in the values of a HelmRelease, a tag with a digest next to it, or tag@sha256:... The chart
+  gives the name of the image.
+
+Anything else that looks like a version is a problem, which is told and never ignored.
+
+Usage: scripts/kubernetes_pins.py
+  Prints what it finds, and exits with 1 when there is a problem.
 ```
 
 ### main-state.sh
@@ -364,6 +452,26 @@ Usage: scripts/provider-updates.py find <days>
            GH_TOKEN   a token that may write the contents, the issues and the pull requests
            ASSIGNEE   who both are assigned to, the owner of the token by default
            RUN_URL    the address of the run
+```
+
+### registry.py
+
+[`scripts/registry.py`](https://github.com/goabonga/vps/blob/main/scripts/registry.py)
+
+```text
+Reads what the registries of images and GitHub publish, for the pipelines of the updates.
+
+It only reads, and nothing that it downloads is run. The content of an image or of a chart is
+checked against its digest. An account is never needed: a registry gives a token to anyone.
+
+  Registry    the tags, the digests and the files of an image or of a chart
+  GitHub      the releases of a project, and the commit of a tag
+  Tag         a tag cut in a version and what surrounds it
+  newer       the tags that follow another one
+  compare     what two reports of Trivy do not share
+
+Usage: scripts/registry.py <repository> <tag>
+  Prints the digest of a tag, such as docker.io/library/redis 8.12.2-alpine, and the newer tags.
 ```
 
 ### step-ca.py

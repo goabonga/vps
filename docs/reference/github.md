@@ -16,6 +16,7 @@ The header of each file tells what it does.
 | [`.github/workflows/ci.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/ci.yml) | a pull request to `main`; called by `main`; every week |
 | [`.github/workflows/kubernetes-apply.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/kubernetes-apply.yml) | a push to `kubernetes/*` |
 | [`.github/workflows/kubernetes-plan.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/kubernetes-plan.yml) | on demand |
+| [`.github/workflows/kubernetes-updates.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/kubernetes-updates.yml) | every week; on demand; a pull request to `main` |
 | [`.github/workflows/main.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/main.yml) | a push to `main` |
 | [`.github/workflows/provider-updates.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/provider-updates.yml) | every week; on demand; a pull request to `main` |
 | [`.github/workflows/release.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/release.yml) | called by `main` |
@@ -38,8 +39,8 @@ The steps that several workflows share are local actions:
 | --- | --- | --- |
 | [`.github/actions/setup-terraform-docs`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-terraform-docs) | Installs a pinned terraform-docs release after checking its checksum. | `ci`, `provider-updates` |
 | [`.github/actions/setup-terragrunt`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-terragrunt) | Installs a pinned Terragrunt release after checking its checksum. | `ci`, `provider-updates`, `terragrunt-apply`, `terragrunt-plan` |
-| [`.github/actions/setup-trivy`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-trivy) | Installs a pinned Trivy release after checking its checksum. | `ci`, `release` |
-| [`.github/actions/signing-key`](https://github.com/goabonga/vps/blob/main/.github/actions/signing-key) | Imports and unlocks the GPG key of the pipelines, and sets git to sign with it. | `ansible-apply`, `kubernetes-apply`, `main`, `provider-updates`, `release`, `terragrunt-apply` |
+| [`.github/actions/setup-trivy`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-trivy) | Installs a pinned Trivy release after checking its checksum. | `ci`, `kubernetes-updates`, `release` |
+| [`.github/actions/signing-key`](https://github.com/goabonga/vps/blob/main/.github/actions/signing-key) | Imports and unlocks the GPG key of the pipelines, and sets git to sign with it. | `ansible-apply`, `kubernetes-apply`, `kubernetes-updates`, `main`, `provider-updates`, `release`, `terragrunt-apply` |
 | [`.github/actions/ssh`](https://github.com/goabonga/vps/blob/main/.github/actions/ssh) | Writes the SSH key of the VPS and the host key that it must have. | `ansible-apply`, `ansible-plan`, `kubernetes-apply` |
 
 <!-- END -->
