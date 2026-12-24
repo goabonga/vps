@@ -38,10 +38,10 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `ansible`: the plan and apply workflows of the Ansible deployment and what they need to run.
 - `terragrunt`: the plan and apply workflows of the Terragrunt deployment and
   what they need to run.
-- `github`: the GitHub repository settings and the ci workflow
-  (`.github/rulesets/`, `.github/environments/`, branch protection, `ci.yml`,
-  `scripts/summary.sh`, `scripts/plan-branch.sh`, `scripts/changed-tests.py` and their
-  tests in `tests/ci/`).
+- `github`: the GitHub repository settings, the ci and main workflows, and what several
+  workflows share (`.github/rulesets/`, `.github/environments/`, `.github/actions/`, branch
+  protection, `ci.yml`, `main.yml`, the scripts that they run and their tests in `tests/ci/`,
+  the settings of the security checks).
 
 ### Environments
 
@@ -127,20 +127,43 @@ tests needs no change in the workflow nor in the branch protection.
 
 A pull request only runs the tests that its files need: the ones of the changed role, and
 the ones that use it (the tests of `cilium` also run `k3s` and `firewall`).
-`scripts/changed-tests.py` reads this in the tests, so there is nothing to declare. A file
-it does not know, such as `uv.lock`, runs them all, and so does `main` before a release. To
-see what a branch runs:
+`scripts/changed-tests.py` reads this in the tests, so there is nothing to declare.
+`multicz changed` names the other components that changed, and the ones that ship them: the
+images of `application/` are only built when one of them would be released, and `infra/` is only
+tested when one of its components changed. A file that nothing knows, such as `uv.lock`, runs
+everything, and so do `main` before a release and the run of every week. To see what the commits
+of a branch run:
 
 ```sh
-scripts/changed-tests.py origin/main
+uv run --only-group release scripts/changed-tests.py origin/main
 ```
 
-The `application` check tests every service of `application/`, its image and its chart, when
-something changed there. A new service with the same files needs no change in the workflows.
+The `application` check sums up the tests of every service of `application/`, of its image, of
+its chart, and of the services together. A new service with the same files needs no change in the
+workflows.
 
-The checkers of the ci (`actionlint`, `zizmor`, `pip-audit`) are the `ci` dependency
+The runs of a pull request are not cancelled by a new push: each commit gets its own result.
+
+The checkers of the ci (`actionlint`, `zizmor`, `ruff`, `pip-audit`) are the `ci` dependency
 group, locked in `uv.lock`. Run them with `uv run --only-group ci <tool>`, and update
 them with `uv lock --upgrade-package <package>`.
+
+## Security checks
+
+| Check | What it looks for | When it fails | Exceptions |
+| --- | --- | --- | --- |
+| `lint` | ruff: unsafe calls in the scripts and the tests | on any finding | `pyproject.toml` |
+| `workflows` | actionlint, zizmor: rights and injections in the workflows | on any finding | a comment on the line |
+| `audit` | gitleaks: a secret in the history of the branch | on any finding | `.gitleaks.toml` |
+| `audit` | pip-audit, npm: known vulnerabilities of the dependencies | on any finding | none |
+| `audit` | Trivy: rights and settings of what Flux applies, of the charts, the Dockerfiles and the Terraform modules (`scripts/check-manifests.sh`) | from medium | `.trivyignore.yaml` |
+| `application` | ruff: unsafe calls in the services | on any finding | `application/pyproject.toml` |
+| `application` | Trivy: known vulnerabilities and secrets in the images | from high, when a fix exists | none |
+| `application` | OWASP ZAP: the page and every route of the api | on a warning | `application/tests/zap/` |
+
+Fix a finding rather than ignore it. An exception names what it is about, as narrowly as the tool
+allows, and says why it is safe. A secret that was pushed is revoked first: removing it from the
+history does not make it secret again.
 
 ## Adding a role
 
