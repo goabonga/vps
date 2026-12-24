@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Collection
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from vps_auth.models import Account, Grant, LogoutNotice, SignIn
@@ -33,8 +33,23 @@ def alive(db: Session, sign_in: SignIn | None, now: datetime) -> SignIn | None:
     if account is None or account.disabled_at is not None:
         return None
     if now - sign_in.seen_at >= SEEN_EVERY:
-        sign_in.seen_at = now
+        # Never waits: when somebody else holds the session, the date can be written later.
+        free = select(SignIn.id).where(SignIn.id == sign_in.id)
+        free = free.with_for_update(skip_locked=True)
+        query = update(SignIn).where(SignIn.id.in_(free)).values(seen_at=now)
+        db.execute(query, execution_options={"synchronize_session": False})
     return sign_in
+
+
+def lock_grant(db: Session, grant: uuid.UUID) -> Grant | None:
+    """The grant, once its session is locked.
+
+    Everything that ends or uses what a session gave locks the session first: two of them
+    wait for one another, and never each for the other.
+    """
+    owner = select(Grant.sign_in_id).where(Grant.id == grant).scalar_subquery()
+    db.execute(select(SignIn.id).where(SignIn.id == owner).with_for_update())
+    return db.get(Grant, grant, populate_existing=True)
 
 
 def find(db: Session, token: str | None, now: datetime) -> SignIn | None:
@@ -85,6 +100,7 @@ def start(
 
 def end(service: Service, db: Session, sign_in: SignIn) -> None:
     """Ends a session, with what it gave, and prepares what the applications are told."""
+    db.execute(select(SignIn.id).where(SignIn.id == sign_in.id).with_for_update())
     clients = set(
         db.scalars(select(Grant.client_id).where(Grant.sign_in_id == sign_in.id))
     )
@@ -108,6 +124,7 @@ def end_all(
 ) -> int:
     """Every session of an account, but the one that asks when it is given."""
     query = select(SignIn).where(SignIn.account_id == account)
+    query = query.order_by(SignIn.id).with_for_update()
     ended = [sign_in for sign_in in db.scalars(query) if sign_in.id != but]
     for sign_in in ended:
         end(service, db, sign_in)

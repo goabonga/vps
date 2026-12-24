@@ -18,6 +18,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
+from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as AnyHTTPException
 
 from vps_auth import __version__
@@ -81,10 +82,11 @@ def create(service: Service, keyring: Keyring, internal: bool = False) -> FastAP
     @app.exception_handler(OperationalError)
     @app.exception_handler(PoolTimeout)
     @app.exception_handler(IntegrityError)
+    @app.exception_handler(StaleDataError)
     def unavailable(request: Request, error: Exception) -> Response:
         """Nothing is accepted without the database.
 
-        IntegrityError: a session that ended while it was giving something.
+        IntegrityError, StaleDataError: a session that ended while it was used.
         """
         logger.error(json.dumps({"event": "unavailable", "why": type(error).__name__}))
         return explain(request, 503, "The service does not answer now. Try again soon.")

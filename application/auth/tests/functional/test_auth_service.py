@@ -3,7 +3,10 @@
 """The keys, the work without a request, the emails, the losses, and other libraries."""
 
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import timedelta
 from itertools import count
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -11,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import joserfc.jwt
 import jwt
+import pytest
 from auth_world import (
     API,
     APP,
@@ -26,12 +30,13 @@ from auth_world import (
 )
 from authlib.integrations.httpx_client import OAuth2Client
 from joserfc.jwk import KeySet
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text, update
 
+from vps_auth import grants, sign_ins
 from vps_auth.background import clean, tell
 from vps_auth.keyring import Keyring
 from vps_auth.main import create
-from vps_auth.models import Grant, LogoutNotice, StoredKey
+from vps_auth.models import Grant, LogoutNotice, SignIn, StoredKey
 from vps_auth.protocol.tokens import LOGOUT_EVENT
 from vps_auth.service import (
     INTERNAL_CONNECTIONS,
@@ -306,3 +311,49 @@ def test_the_two_ports_share_no_connection(auth_database_url: str) -> None:
         assert db.scalar(text("SELECT 1")) == 1
     for db in held:
         db.close()
+
+
+def test_a_refresh_and_a_sign_out_wait_for_each_other(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In the same order: else PostgreSQL ends one of them, and the user stays signed in."""
+    browser = world.signed_in()
+    tokens = world.tokens(browser)
+    look = sign_ins.alive
+    inside, going = threading.Event(), threading.Event()
+
+    def slowly(*arguments: Any) -> Any:
+        inside.set()
+        going.wait(20)
+        return look(*arguments)
+
+    monkeypatch.setattr(grants, "alive", slowly)
+    with ThreadPoolExecutor(2) as pool:
+        refreshed = pool.submit(world.refresh, tokens["refresh_token"])
+        assert inside.wait(20)
+        path = f"/logout?id_token_hint={tokens['id_token']}"
+        left = pool.submit(browser.get, path)
+        time.sleep(0.3)
+        going.set()
+        assert refreshed.result().status_code == 200
+        assert left.result().status_code == 200
+    assert browser.get("/account").status_code == 303
+    assert not world.is_active(refreshed.result().json()["access_token"])
+
+
+def test_a_session_that_ends_during_a_check_gives_no_error(world: World) -> None:
+    token = world.tokens(world.signed_in())["access_token"]
+    # The date of the last visit must be written again.
+    world.clock.advance(minutes=4)
+    world.clock.advance(seconds=59)
+    with world.service.sessions.begin() as db:
+        db.execute(update(SignIn).values(seen_at=SignIn.seen_at - timedelta(hours=1)))
+    db = world.service.sessions()
+    db.execute(delete(SignIn))
+    with ThreadPoolExecutor(1) as pool:
+        asked = pool.submit(world.is_active, token)
+        time.sleep(0.3)
+        db.commit()
+        asked.result()
+    db.close()
+    assert not world.is_active(token)

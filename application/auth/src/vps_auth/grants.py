@@ -25,7 +25,7 @@ from vps_auth.protocol.tokens import (
     claims_of,
 )
 from vps_auth.service import Service, new_secret
-from vps_auth.sign_ins import alive
+from vps_auth.sign_ins import alive, lock_grant
 
 # RFC 6749, 4.1.2: ten minutes at most, and as short as possible.
 CODE_LASTS = timedelta(seconds=60)
@@ -98,9 +98,10 @@ def use_code(
     """
     if not (given := parameters.get("code")):
         raise ProtocolError("invalid_request", "code is required")
-    query = select(Code).where(Code.digest == digest(given)).with_for_update()
-    code = db.scalar(query)
-    grant = db.get(Grant, code.grant_id) if code else None
+    query = select(Code).where(Code.digest == digest(given))
+    found = db.scalar(select(Code.grant_id).where(Code.digest == digest(given)))
+    grant = lock_grant(db, found) if found else None
+    code = db.scalar(query.with_for_update())
     if code is None or grant is None or grant.client_id != client.id:
         raise invalid_grant()
     if code.used_at is not None:
@@ -125,13 +126,12 @@ def use_refresh_token(
     """RFC 6749, 6: a refresh token gives the next one, and works once (RFC 9700, 4.14.2)."""
     if not (given := parameters.get("refresh_token")):
         raise ProtocolError("invalid_request", "refresh_token is required")
-    query = (
-        select(RefreshToken)
-        .where(RefreshToken.digest == digest(given))
-        .with_for_update()
+    query = select(RefreshToken).where(RefreshToken.digest == digest(given))
+    found = db.scalar(
+        select(RefreshToken.grant_id).where(RefreshToken.digest == digest(given))
     )
-    token = db.scalar(query)
-    grant = db.get(Grant, token.grant_id) if token else None
+    grant = lock_grant(db, found) if found else None
+    token = db.scalar(query.with_for_update())
     if token is None or grant is None or grant.client_id != client.id:
         raise invalid_grant()
     if token.used_at is not None:
@@ -209,16 +209,15 @@ def tokens(
 
 def revoke(db: Session, client: Client, issuer: Issuer, token: str, now: int) -> bool:
     """RFC 7009, 2.1. Either token ends the whole grant. Another client's is left alone."""
-    query = select(RefreshToken).where(RefreshToken.digest == digest(token))
-    refresh = db.scalar(query)
-    if refresh:
-        grant = db.get(Grant, refresh.grant_id)
-    else:
+    query = select(RefreshToken.grant_id).where(RefreshToken.digest == digest(token))
+    found = db.scalar(query)
+    if found is None:
         try:
             claims = issuer.read(token, ACCESS, now, expired=True)
-            grant = db.get(Grant, uuid.UUID(claims["grant"]))
+            found = uuid.UUID(claims["grant"])
         except (InvalidToken, KeyError, ValueError):
             return False
+    grant = lock_grant(db, found)
     if grant is None or grant.client_id != client.id:
         return False
     db.delete(grant)
