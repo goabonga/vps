@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 
 from vps_api.database import DatabaseSession
-from vps_api.sillage import access, store
+from vps_api.sillage import access, demo, store
 from vps_api.sillage.findings import Choice, Finding
 from vps_api.sillage.limits import Limiter, Rate, problem
 from vps_api.sillage.sbom import MAX_BYTES, SbomError, read_sbom
@@ -389,6 +389,23 @@ def create_product(
     body: ProductBody, space: CurrentSpace, session: DatabaseSession
 ) -> dict[str, Any]:
     product = _add_product(session, space.id, body.name, body.private_prefixes)
+    session.commit()
+    return _product(product)
+
+
+@router.post("/demo", status_code=201)
+def create_demo(space: CurrentSpace, session: DatabaseSession) -> dict[str, Any]:
+    """Adds an example: an invented product, made of real packages."""
+    product = _add_product(session, space.id, demo.NAME, list(demo.PRIVATE), True)
+    for example in demo.EXAMPLES:
+        store.save_version(
+            session,
+            product,
+            example.name,
+            example.sbom,
+            read_sbom(example.sbom, demo.PRIVATE),
+            Shipment(example.shipped_on, example.supported_until, example.customers),
+        )
     session.commit()
     return _product(product)
 

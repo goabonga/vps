@@ -396,6 +396,14 @@ def test_the_secrets_are_not_kept(
     assert vendor.key not in caplog.text
 
 
+def test_the_example_is_said_to_be_one(vendor: Vendor) -> None:
+    product = vendor.call("POST", "/demo", 201).json()
+
+    assert product["demo"]
+    assert set(vendor.versions()) == {"1.0", "1.4", "2.0"}
+    vendor.call("POST", "/demo", 409)
+
+
 @pytest.mark.parametrize(
     ("content", "status", "code"),
     [
