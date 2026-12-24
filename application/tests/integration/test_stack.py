@@ -84,3 +84,25 @@ def test_a_task_of_the_queue_is_done(stack: Any, versions: dict[str, str]) -> No
     answer = client.send_task(VERSION).get(timeout=30)
 
     assert answer == {"name": "vps-run", "version": versions["run"]}
+
+
+def test_an_example_is_read_by_the_image_of_the_api(stack: Any) -> None:
+    file = httpx.get(
+        f"{stack.api_url}/api/recto/examples/workshop-to-correct.pdf"
+    ).content
+
+    response = httpx.post(f"{stack.api_url}/api/recto/check", content=file, timeout=30)
+
+    report = response.json()
+    assert (report["errors"], report["warnings"]) == (2, 2)
+
+
+def test_a_logbook_is_kept_by_the_database(stack: Any) -> None:
+    logs = httpx.post(f"{stack.api_url}/api/recto/logs", json={"name": "Integration"})
+    key = {"Authorization": f"Bearer {logs.json()['key']}"}
+
+    log = httpx.get(f"{stack.api_url}/api/recto/log", headers=key).json()
+    deleted = httpx.delete(f"{stack.api_url}/api/recto/log", headers=key)
+
+    assert log["name"] == "Integration"
+    assert deleted.status_code == 204
