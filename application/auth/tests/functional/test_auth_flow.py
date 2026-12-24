@@ -283,6 +283,11 @@ def test_a_client_must_prove_who_it_is(world: World, path: str) -> None:
                 "invalid_client",
             )
             assert answer.headers["www-authenticate"].startswith("Basic")
+        for header in (b"Basic \xe9", b"Basic a", b"Basic " + b"\xff" * 3):
+            answer = caller.post(
+                path, data={"token": "a"}, headers={"Authorization": header}
+            )
+            assert answer.status_code == 401
 
 
 def test_a_secret_cannot_be_guessed(world: World) -> None:

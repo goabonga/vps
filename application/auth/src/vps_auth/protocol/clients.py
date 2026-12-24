@@ -3,7 +3,6 @@
 """The applications, and how they prove who they are."""
 
 import base64
-import binascii
 import hashlib
 import hmac
 import re
@@ -67,7 +66,7 @@ def read_basic(header: str) -> tuple[str, str] | None:
             unquote_plus(name, errors="strict"),
             unquote_plus(secret, errors="strict"),
         )
-    except (binascii.Error, UnicodeDecodeError):
+    except ValueError:
         return None
     return pair if found else None
 
