@@ -1,0 +1,69 @@
+# Regular checks
+
+**Nothing sends an alert today: these minutes are the monitoring.** [Connect](index.md#connect) first.
+
+| | |
+| --- | --- |
+| Identifier | `RB-regular-checks` |
+| Use it when | each Monday, each first Monday of the month, each January |
+| Who, access | the owner, with SSH on the server and GitHub |
+| Impact | none, everything here only reads |
+| Duration | 5 minutes a week, 30 a month, half a day a year, estimated |
+| Last verified | deduced: the rhythm is a proposal |
+
+## Check first
+
+The [three addresses](site-or-api-down.md) answer 200.
+
+## Steps
+
+### Each week
+
+```sh
+df -h /; free -m; uptime
+kubectl -n flux-system get kustomizations,helmreleases | grep -v True
+kubectl get certificates --all-namespaces | grep -v True
+kubectl get pods --all-namespaces | grep -v -E 'Running|Completed'
+```
+
+- Only the headers are left: all is well. A line leads to the [table of the symptoms](index.md#what-do-you-see).
+- The [alerts](../operations/daily.md#look-at-the-alerts).
+- On GitHub: the open issues, the pull requests of deployments, and the weekly runs `ci`, `ansible-plan` and
+  `terragrunt-plan`. A plan that shows a change that nobody made is a question to answer.
+
+### Each month
+
+- [Update Ubuntu](update-ubuntu.md), and restart if it asks for it.
+- The releases of k3s and of [the components](../reference/components/index.md), for their vulnerabilities.
+- The devices of the VPN that nobody uses: `ssh vpn@<server> list` shows when each was last seen.
+- The logins: `last -a | head -20`.
+- The space that each volume takes: [The disk fills up](alert-disk-almost-full.md#check-first).
+
+### Each year
+
+- One [rehearsal of the PRA](../continuity/exercises.md), at least.
+- The copies of the keys: open them, and compare them with the real ones.
+- The [private sheet](../continuity/private-sheet.md) and the envelope: are the names, addresses and codes still right?
+- New [SSH key](rotate-ssh-key.md) and [credentials of OVHcloud](rotate-ovhcloud-credentials.md).
+- The invoices of OVHcloud, the domain name and its renewal: a card that ends stops everything.
+
+### The dates that nothing announces
+
+| What ends | When | Runbook |
+| --- | --- | --- |
+| The intermediate of step-ca | December 2028. Do it in the autumn | [Internal certificates](internal-authority.md) |
+| The key that signs the commits | 12 July 2030 | [Rotate the GPG key](rotate-gpg-key.md) |
+| The certificates of the VPN, the one of its server too | 10 years after they were made, so from 2036 | no procedure for the server |
+| The domain name, the offer of the server | see the control panels | |
+
+## It worked when
+
+There is nothing left to explain.
+
+## Go back
+
+Nothing to undo.
+
+## If it fails
+
+Open an issue, without any address nor log: the repository is public.

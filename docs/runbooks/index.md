@@ -1,0 +1,84 @@
+# Runbooks
+
+Something is wrong, or a task is due. Find the line, open the page, follow it.
+
+## Connect
+
+Most commands run on the server. Open a shell on it, once:
+
+```sh
+ssh -i ~/.ssh/ovh_vps ubuntu@<server>
+alias kubectl='sudo k3s kubectl'
+```
+
+No answer? Go to [The site or the api does not answer](site-or-api-down.md) when nothing answers at all,
+or to [SSH access is lost](ssh-lost.md) when only SSH does not.
+
+The scripts of the repository run on your computer, from its root. They reach the cluster through SSH:
+
+```sh
+export KUBECTL="ssh -i ~/.ssh/ovh_vps ubuntu@<server> sudo k3s kubectl"
+```
+
+`<server>` and the contacts are in your [private sheet](../continuity/private-sheet.md).
+
+## What do you see?
+
+| Symptom | Runbook |
+| --- | --- |
+| The site or the api does not answer, or answers with an error | [The site or the api does not answer](site-or-api-down.md) |
+| A browser says that the certificate is not valid | [Public certificate](public-certificate.md) |
+| A pod restarts, `CrashLoopBackOff`, `OOMKilled` | [A pod restarts](pod-restarts.md) |
+| `api/ready` answers 503, PostgreSQL does not start | [PostgreSQL is down](postgresql-down.md) |
+| `openbao-0` is not ready, OpenBao is sealed | [OpenBao is sealed or lost](openbao.md) |
+| Many services refuse each other at once, `x509` in the logs | [Internal certificates](internal-authority.md) |
+| A deployment does not appear, waits, or failed | [A deployment is blocked](deployment-blocked.md) |
+| The last deployment broke something | [Go back to an earlier version](go-back.md) |
+| The job `vps-bdd` failed | [A migration failed](failed-migration.md) |
+| SSH refuses you or does not answer | [SSH access is lost](ssh-lost.md) |
+| A device of the VPN is lost, or the VPN does not answer | [VPN](vpn.md) |
+| A login, a change or a process that nobody knows | [The server](compromised-server.md), [GitHub](compromised-github.md) or [your computer](compromised-computer.md) is compromised |
+| The server is lost, or OVHcloud or GitHub is closed to you | [PRA, the disaster recovery plan](../continuity/disaster-recovery.md) |
+
+## Which alert is it?
+
+Nothing sends the alerts: [look at them](../operations/daily.md#look-at-the-alerts).
+
+| Alert | Severity | Runbook |
+| --- | --- | --- |
+| `MeasuresMissing` | critical | [Nothing measures the server](alert-measures-missing.md) |
+| `DiskAlmostFull` | critical | [The disk fills up](alert-disk-almost-full.md) |
+| `MemoryAlmostFull` | warning | [The memory is almost full](alert-memory-almost-full.md) |
+| `CertificateNotRenewed` | critical | [A certificate is not renewed](alert-certificate-not-renewed.md) |
+| `FluxNotReady` | warning | [Flux is not ready](alert-flux-not-ready.md) |
+
+## Which task is due?
+
+| Task | Runbook |
+| --- | --- |
+| Look at everything each week, month and year | [Regular checks](regular-checks.md) |
+| Restart the server | [Restart the server](restart-server.md) |
+| Update Ubuntu | [Update Ubuntu](update-ubuntu.md) |
+| Update k3s | [Update k3s](update-k3s.md) |
+| Update a program of the cluster | [Update a component](update-component.md) |
+| Replace `GH_PAT` | [Rotate the GitHub token](rotate-github-token.md) |
+| Replace the key that signs | [Rotate the GPG key](rotate-gpg-key.md) |
+| Replace the SSH key | [Rotate the SSH key](rotate-ssh-key.md) |
+| Replace the credentials of OVHcloud and of the bucket | [Rotate the OVHcloud credentials](rotate-ovhcloud-credentials.md) |
+| Replace the key that unlocks OpenBao | [Rotate the seal key](rotate-seal-key.md) |
+| Add or remove a device of the VPN | [VPN](vpn.md) |
+| Renew the intermediate of step-ca, every two years | [Internal certificates](internal-authority.md) |
+
+## How sure is a page?
+
+Each page has an identifier, `RB-` and the name of its file, which does not change: use it in a report, with the
+commit of the page that you followed. Its line "Last verified" says how sure it is. The words mean:
+
+- **Verified**: it was done, and the page says when, or by which test of `tests/`. A test runs in a
+  throwaway cluster, not in production.
+- **Deduced**: it follows from the code or from the documentation of the program. Nobody tried it here.
+- **Estimated**: a duration that nobody measured.
+- **Not possible today**: something is missing, and the page says what.
+
+After you follow a page for real, change this line in a pull request: the date, how, and how long it took.
+Stop and think again when a command does not show what the page says.
