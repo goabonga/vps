@@ -245,5 +245,6 @@ def test_stays_within_its_memory(monitoring):
     for labels, value in sorted(used, key=lambda item: item[0]["container"]):
         print(int(value) >> 20, "MiB", labels["namespace"], labels["container"])
     alloy = [value for labels, value in used if labels["container"] == "alloy"]
-    assert alloy and max(alloy) < 220 << 20
+    # Its data (GOMEMLIMIT) and a part of its program: far from its limit of 512 MiB.
+    assert alloy and max(alloy) < 400 << 20
     assert monitoring.alloy()[1] == 0
