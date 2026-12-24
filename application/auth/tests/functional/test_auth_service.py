@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """The keys, the work without a request, the emails, the losses, and other libraries."""
 
+import asyncio
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -380,3 +381,41 @@ def test_an_address_that_is_almost_right_leads_nowhere(world: World, path: str) 
     answer = world.browser().get(path, headers={"Host": "other.test"})
     assert answer.status_code == 404
     assert "location" not in answer.headers
+
+
+def test_a_body_that_does_not_come_is_not_waited_for(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("vps_auth.web.context.BODY_LASTS", 0.05)
+    scope: dict[str, Any] = {
+        "type": "http",
+        "method": "POST",
+        "path": "/token",
+        "query_string": b"",
+        "headers": [(b"content-type", b"application/x-www-form-urlencoded")],
+        "client": ("192.0.2.1", 1),
+        "server": ("auth.test", 443),
+        "scheme": "https",
+        "http_version": "1.1",
+    }
+
+    async def never() -> dict[str, Any]:
+        await asyncio.sleep(60)
+        raise AssertionError("it was waited for")
+
+    async def gone() -> dict[str, Any]:
+        return {"type": "http.disconnect"}
+
+    async def call(receive: Any) -> list[int]:
+        answered: list[int] = []
+
+        async def send(message: Any) -> None:
+            if message["type"] == "http.response.start":
+                answered.append(message["status"])
+
+        await world.public(dict(scope), receive, send)
+        return answered
+
+    assert asyncio.run(call(never)) == [408]
+    # Who left reads no answer, and it is not an error of the service.
+    assert asyncio.run(call(gone)) in ([], [400])

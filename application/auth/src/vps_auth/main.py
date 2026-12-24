@@ -77,7 +77,9 @@ def create(service: Service, keyring: Keyring, internal: bool = False) -> FastAP
 
     @app.exception_handler(AnyHTTPException)
     def refused(request: Request, error: AnyHTTPException) -> Response:
-        return explain(request, error.status_code, str(error.detail))
+        response = explain(request, error.status_code, str(error.detail))
+        response.headers.update(error.headers or {})
+        return response
 
     @app.exception_handler(TooMany)
     def too_many(request: Request, _: TooMany) -> Response:

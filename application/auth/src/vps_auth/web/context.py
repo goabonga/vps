@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """What every route needs: cookies, forms, protection against other sites, answers."""
 
+import asyncio
 import hmac
 import ipaddress
 import json
@@ -15,6 +16,7 @@ from fastapi import Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from sqlalchemy.orm import Session
+from starlette.requests import ClientDisconnect
 
 from vps_auth.keyring import Keyring
 from vps_auth.models import Account, SignIn
@@ -43,13 +45,25 @@ templates = Environment(
 )
 
 
+# Seconds, for a form of some kilobytes.
+BODY_LASTS = 10.0
+
+
 async def body(request: Request) -> bytes:
-    """The body, without ever reading more than what a form of ours holds."""
+    """The body, without ever reading more than what a form of ours holds, nor waiting."""
     content = b""
-    async for part in request.stream():
-        content += part
-        if len(content) > LONGEST * 2:
-            raise HTTPException(413, "too long")
+    try:
+        async with asyncio.timeout(BODY_LASTS):
+            async for part in request.stream():
+                content += part
+                if len(content) > LONGEST * 2:
+                    raise HTTPException(413, "too long")
+    except TimeoutError as error:
+        # The connection too: the rest would still come.
+        raise HTTPException(408, "too slow", {"Connection": "close"}) from error
+    except ClientDisconnect as error:
+        # Nobody reads this answer: it only keeps an error out of the log.
+        raise HTTPException(400, "not finished") from error
     return content
 
 
