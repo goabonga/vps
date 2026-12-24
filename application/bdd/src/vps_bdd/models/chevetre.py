@@ -101,6 +101,8 @@ class Order(Base):
         ForeignKey(Account.id, ondelete="CASCADE"), index=True
     )
     created_at: Mapped[datetime] = mapped_column(Moment, default=now)
+    # Which of the plans. Empty when only one thing is sold.
+    plan: Mapped[str] = mapped_column(String(40), server_default="", default="")
     period: Mapped[str] = mapped_column(String(5))
     # The price that the page showed, in hundredths.
     amount: Mapped[int]
@@ -124,6 +126,8 @@ class Subscription(Base):
         ForeignKey(Account.id, ondelete="CASCADE"), index=True
     )
     status: Mapped[str] = mapped_column(String(30))
+    # The price of Stripe that is paid now: the customer may change it. It tells the plan.
+    price_id: Mapped[str] = mapped_column(String(255), server_default="", default="")
     period: Mapped[str] = mapped_column(String(5))
     started_at: Mapped[datetime] = mapped_column(Moment)
     period_start: Mapped[datetime] = mapped_column(Moment)
