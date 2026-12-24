@@ -371,8 +371,8 @@ prometheus.relabel "services" {
 
 // ---- Measures that are served in clear -------------------------------------------------
 
-// Flux, cert-manager and Cilium cannot ask for a certificate: a policy only lets Alloy in. The
-// DNS of the cluster cannot either, and any pod may read its counters.
+// Flux, cert-manager, Cilium and PostgreSQL cannot ask for a certificate: a policy only lets Alloy
+// in. The DNS of the cluster cannot either, and any pod may read its counters.
 discovery.relabel "clear" {
 	targets = discovery.kubernetes.pods.targets
 
@@ -384,8 +384,15 @@ discovery.relabel "clear" {
 
 	rule {
 		source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_port_name"]
-		regex         = "flux-system;http-prom|cert-manager;(http-)?metrics|kube-system;(prometheus|envoy-metrics|metrics)"
+		regex         = "flux-system;http-prom|cert-manager;(http-)?metrics|kube-system;(prometheus|envoy-metrics|metrics)|postgresql;metrics"
 		action        = "keep"
+	}
+
+	// The operator of PostgreSQL is in the same namespace: only the database is measured.
+	rule {
+		source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_name"]
+		regex         = "postgresql;manager"
+		action        = "drop"
 	}
 
 	rule {
@@ -420,9 +427,18 @@ prometheus.scrape "clear" {
 prometheus.relabel "clear" {
 	forward_to = [prometheus.remote_write.prometheus.receiver]
 
+	// The empty databases that PostgreSQL copies to make a new one.
 	rule {
-		source_labels = ["__name__"]
-		regex         = "up|controller_runtime_reconcile_(errors_)?total|gotk_reconcile_duration_seconds_(bucket|count|sum)|workqueue_depth|certmanager_certificate_.*|certmanager_controller_sync_error_count|certmanager_approverpolicy_certificaterequests_approval|certmanager_http_acme_client_request_count|cilium_(bpf_map_pressure|controllers_failing|drop_(bytes|count)_total|endpoint_state|errors_warnings_total|forward_(bytes|count)_total|policy|unreachable_nodes)|cilium_operator_errors_warnings_total|coredns_(cache_(hits|misses)_total|dns_(request_duration_seconds_(bucket|count|sum)|responses_total)|panics_total)|envoy_http_downstream_rq_xx|envoy_cluster_upstream_(rq_xx|cx_connect_fail)"
+		source_labels = ["datname"]
+		regex         = "template[01]"
+		action        = "drop"
+	}
+
+	// The name of a setting of PostgreSQL is in a label: the only one that is kept is its limit
+	// of connections.
+	rule {
+		source_labels = ["__name__", "name"]
+		regex         = "cnpg_pg_settings_setting;max_connections|(up|controller_runtime_reconcile_(errors_)?total|gotk_reconcile_duration_seconds_(bucket|count|sum)|workqueue_depth|certmanager_certificate_.*|certmanager_controller_sync_error_count|certmanager_approverpolicy_certificaterequests_approval|certmanager_http_acme_client_request_count|cnpg_(backends_(max_tx_duration_seconds|total|waiting_total)|collector_(last_collection_error|up)|pg_(database_size_bytes|postmaster_start_time|stat_database_(blks_hit|blks_read|deadlocks|xact_commit|xact_rollback)))|cilium_(bpf_map_pressure|controllers_failing|drop_(bytes|count)_total|endpoint_state|errors_warnings_total|forward_(bytes|count)_total|policy|unreachable_nodes)|cilium_operator_errors_warnings_total|coredns_(cache_(hits|misses)_total|dns_(request_duration_seconds_(bucket|count|sum)|responses_total)|panics_total)|envoy_http_downstream_rq_xx|envoy_cluster_upstream_(rq_xx|cx_connect_fail));.*"
 		action        = "keep"
 	}
 }
