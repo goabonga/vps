@@ -28,6 +28,7 @@ from playwright.sync_api import Browser, expect, sync_playwright
 from playwright.sync_api import Page as Tab
 
 from vps_auth import totp
+from vps_auth.protocol.clients import DEVICE_GRANT
 
 BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
 
@@ -53,6 +54,19 @@ class Running:
             check=True,
         )
         return done.stdout.strip()
+
+    def restart(self) -> None:
+        self.process.terminate()
+        self.process.wait(timeout=30)
+        self.process = start(self)
+
+
+def start(running: Running) -> subprocess.Popen[bytes]:
+    process = subprocess.Popen(
+        [*running.command, "vps_auth.main"], env=running.environment
+    )
+    wait(f"{running.internal}/ready", process)
+    return process
 
 
 def serve(app: FastAPI, port: int) -> uvicorn.Server:
@@ -96,7 +110,14 @@ def running(
             "backchannel_logout_uri": f"{page}/logout",
             "audiences": ["api"],
         },
-        {"id": "api", "redirect_uris": [f"{page}/none"]},
+        {
+            "id": "api",
+            "name": "The API",
+            "roles": ["editor"],
+            "personal_tokens": True,
+            "token_scopes": ["read", "write"],
+        },
+        {"id": "tool", "name": "The tool", "device": True, "audiences": ["api"]},
     ]
     settings = {"product_name": "Accounts", "clients": declared}
     (tmp_path / "settings.json").write_text(json.dumps(settings))
@@ -130,7 +151,7 @@ def running(
         protected = make_api(introspection, "api", given["api"])
         servers.append(serve(protected, api_port))
         wait(f"http://127.0.0.1:{internal}/ready", process)
-        yield Running(
+        running = Running(
             issuer,
             f"http://127.0.0.1:{internal}",
             page,
@@ -139,6 +160,8 @@ def running(
             environment,
             process,
         )
+        yield running
+        process = running.process
     finally:
         for server in servers:
             server.should_exit = True
@@ -194,6 +217,17 @@ def sign_in(tab: Tab) -> None:
     tab.get_by_label("Email address").fill(ME)
     tab.get_by_label("Password").fill(PASSWORD)
     tab.get_by_role("button", name="Sign in", exact=True).click()
+
+
+def type_code(tab: Tab, secret: bytes, button: str) -> None:
+    tab.get_by_label("Code").fill(totp.code(secret, int(time.time()) // 30))
+    tab.get_by_role("button", name=button).click()
+
+
+def ask_api(running: Running, token: str, method: str = "GET") -> httpx.Response:
+    path = "/me" if method == "GET" else "/links"
+    headers = {"Authorization": f"Bearer {token}"}
+    return httpx.request(method, running.api + path, headers=headers)
 
 
 def test_somebody_uses_an_application(running: Running, tab: Tab) -> None:
@@ -276,9 +310,7 @@ def test_a_passkey_and_an_authenticator(running: Running, tab: Tab) -> None:
     tab.get_by_role("link", name="Add an authenticator application").click()
     expect(tab.get_by_role("img")).to_be_visible()
     key = tab.locator(".key").inner_text()
-    secret = base64.b32decode(key)
-    tab.get_by_label("Code").fill(totp.code(secret, int(time.time()) // 30))
-    tab.get_by_role("button", name="Add").click()
+    type_code(tab, base64.b32decode(key), "Add")
     expect(tab.get_by_text("Added", exact=True)).to_be_visible()
 
     tab.get_by_role("button", name="Sign out").click()
@@ -342,3 +374,98 @@ def test_many_sign_ins_do_not_delay_the_applications(running: Running) -> None:
             assert answer.json() == {"active": False}
             slowest = max(slowest, time.monotonic() - before)
     assert slowest < 1
+
+
+def test_a_token_for_a_program(running: Running, tab: Tab) -> None:
+    """Made on the page, used on the API, and removed."""
+    open_account(running, tab)
+    for arguments in (
+        ("create", "writers"),
+        ("give", "writers", "api", "editor"),
+        ("add", "writers", ME),
+    ):
+        running.admin("group", *arguments)
+    tab.goto(f"{running.address}/sign-in")
+    sign_in(tab)
+    tab.get_by_role("link", name="Make a token").click()
+    tab.get_by_label("Name").fill("backup")
+    tab.get_by_label("your role editor").check()
+    tab.get_by_role("button", name="Make the token").click()
+    expect(tab.get_by_role("heading", name="Copy your token")).to_be_visible()
+    token = tab.locator(".key").inner_text()
+
+    answer = ask_api(running, token)
+    assert (answer.status_code, answer.json()["roles"]) == (200, ["editor"])
+    assert ask_api(running, token, "DELETE").status_code == 200
+    running.admin("group", "remove", "writers", ME)
+    assert ask_api(running, token, "DELETE").status_code == 403
+
+    tab.get_by_role("link", name="I kept it").click()
+    expect(tab.get_by_text("last used")).to_be_visible()
+    tab.get_by_role("button", name="Remove the token backup").click()
+    expect(tab.get_by_text("backup")).to_have_count(0)
+    assert ask_api(running, token).status_code == 401
+
+
+def test_a_program_without_a_browser(running: Running, tab: Tab) -> None:
+    """The person signs in on the way, reads who asks, accepts, and ends it later."""
+    open_account(running, tab)
+    asked = httpx.post(
+        f"{running.address}/device_authorization",
+        data={"client_id": "tool", "scope": "openid roles"},
+    ).json()
+
+    def poll() -> dict[str, Any]:
+        form = {
+            "client_id": "tool",
+            "grant_type": DEVICE_GRANT,
+            "device_code": asked["device_code"],
+        }
+        found: dict[str, Any] = httpx.post(f"{running.address}/token", data=form).json()
+        return found
+
+    assert poll()["error"] == "authorization_pending"
+    tab.goto(asked["verification_uri_complete"])
+    sign_in(tab)
+    expect(tab.get_by_label("Code")).to_have_value(asked["user_code"])
+    tab.get_by_role("button", name="Continue").click()
+    expect(tab.get_by_role("heading", name="Did you start The tool?")).to_be_visible()
+    expect(tab.get_by_text("Refuse if you did not start it")).to_be_visible()
+    time.sleep(asked["interval"])
+    assert poll()["error"] == "authorization_pending"
+    tab.get_by_role("button", name="I started it: accept").click()
+    expect(tab.get_by_role("heading", name="Your device is connected")).to_be_visible()
+    time.sleep(asked["interval"])
+    token = poll()["access_token"]
+    assert ask_api(running, token).status_code == 200
+
+    tab.get_by_role("link", name="your account").click()
+    expect(tab.get_by_text("Device, ")).to_be_visible()
+    tab.get_by_role("button", name="End every other session").click()
+    expect(tab.get_by_text("Device, ")).to_have_count(0)
+    assert ask_api(running, token).status_code == 401
+
+
+def test_a_factor_that_is_required(running: Running, tab: Tab) -> None:
+    """Somebody without one is led to add it, and then comes to the application."""
+    settings = Path(running.environment["AUTH_SETTINGS"])
+    declared = json.loads(settings.read_text())
+    declared["second_factor"] = True
+    settings.write_text(json.dumps(declared))
+    running.restart()
+    open_account(running, tab)
+    tab.goto(f"{running.page}/enter")
+    sign_in(tab)
+    tab.get_by_role("link", name="Add an authenticator").click()
+    secret = base64.b32decode(tab.locator(".key").inner_text())
+    type_code(tab, secret, "Add")
+    tab.get_by_role("link", name="I kept them").click()
+    tab.get_by_role("button", name="Accept").click()
+    expect(tab.locator("#api")).to_have_text("200")
+
+    # The next time, a password alone does not enter.
+    tab.context.clear_cookies()
+    tab.goto(f"{running.page}/enter")
+    sign_in(tab)
+    expect(tab.get_by_role("heading", name="One more step", exact=True)).to_be_visible()
+    expect(tab.locator("#api")).to_have_count(0)
