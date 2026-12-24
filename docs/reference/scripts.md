@@ -287,6 +287,20 @@ changelog already renders, which gave "- - feat: ...". Idempotent.
 Usage: scripts/format-changelog.sh <changelog.md>...
 ```
 
+### go-back.sh
+
+[`scripts/go-back.sh`](https://github.com/goabonga/vps/blob/main/scripts/go-back.sh)
+
+```text
+Opens the pull request that puts a component of the cluster back as an earlier release of
+kubernetes/ had it. Its settings in kubernetes/environments/ stay: it says so when they changed.
+The commit is signed by the key that git is set to use.
+
+Usage: scripts/go-back.sh <component> <release>, from an up-to-date main with its tags
+  DRY_RUN   "true" only shows the files that would change
+  GH_TOKEN  a token that may push and open pull requests
+```
+
 ### image-updates.py
 
 [`scripts/image-updates.py`](https://github.com/goabonga/vps/blob/main/scripts/image-updates.py)
