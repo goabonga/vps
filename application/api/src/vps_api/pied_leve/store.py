@@ -4,7 +4,7 @@
 
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import Select, delete, func, select
@@ -24,6 +24,7 @@ from vps_bdd.models.pied_leve import (
 )
 
 KEPT_AFTER = timedelta(days=14)
+EXAMPLE_KEPT = timedelta(days=2)
 
 
 @dataclass(frozen=True)
@@ -193,10 +194,13 @@ def add_volunteer(
     return volunteer
 
 
-def create(session: Session, settings: Settings, sheets: sheet.Sheets) -> str:
+def create(
+    session: Session, settings: Settings, sheets: sheet.Sheets, example: bool = False
+) -> str:
     """Writes an event, and gives the secret of its coordinator."""
     secret = access.new_secret()
     ends_at = max(one.ends_at for one in sheets.shifts)
+    now = datetime.now(UTC)
     event = Event(
         id=uuid4(),
         secret_hash=access.hash_of(secret),
@@ -206,7 +210,9 @@ def create(session: Session, settings: Settings, sheets: sheet.Sheets) -> str:
         rest=settings.rest,
         day_limit=settings.day_limit,
         revision=1,
-        expires_at=ends_at.replace(tzinfo=UTC) + KEPT_AFTER,
+        expires_at=(
+            now + EXAMPLE_KEPT if example else ends_at.replace(tzinfo=UTC) + KEPT_AFTER
+        ),
     )
     session.add(event)
     session.flush()

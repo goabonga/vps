@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api.main import create_app
 from vps_api.pied_leve import routes
-from vps_api.pied_leve.limits import MAX_REQUEST, MAX_WHOLE_PLAN
+from vps_api.pied_leve.limits import MAX_REQUEST, MAX_WHOLE_PLAN, Rate
 from vps_bdd.engine import create_engine, create_sessions
 from vps_bdd.models.pied_leve import (
     Assignment,
@@ -447,6 +447,18 @@ def test_no_secret_is_kept(crew: Crew, sessions: sessionmaker[Session]) -> None:
         assert secret.split("_", 2)[2] not in kept
 
 
+def test_the_example_opens_in_one_click(client: TestClient) -> None:
+    crew = Crew(client, client.post(f"{PREFIX}/examples").json()["secret"])
+
+    event = crew.event()
+    assert (len(event["volunteers"]), len(event["posts"])) == (60, 12)
+    assert event["broken"] == []
+    assert len(event["deserted"]) == 4
+    answer = crew.repairs()
+    assert answer["proposals"][0]["missing"] == 0
+    assert crew.accept(answer)["broken"] == []
+
+
 @pytest.mark.parametrize(
     "secret", ["", "x", "piedleve_coordinator_x", "piedleve_coordinator_é"]
 )
@@ -465,6 +477,20 @@ def test_guessing_is_slowed_down(client: TestClient, crew: Crew) -> None:
     assert answers[-1].status_code == 429
     assert int(answers[-1].headers["retry-after"]) > 0
     crew.event()
+
+
+def test_the_events_are_limited(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(routes, "NEW_EVENTS", Rate(2, 3600))
+    new_event(client)
+    client.post(f"{PREFIX}/examples")
+
+    assert new_event(client, 429).json()["detail"]["code"] == "too_many"
+
+    monkeypatch.setattr(routes, "NEW_EVENTS", Rate(9, 3600))
+    monkeypatch.setattr(routes, "MAX_EVENTS", 2)
+    assert new_event(client, 503).json()["detail"]["code"] == "full"
 
 
 def test_a_sheet_that_cannot_be_read_says_where(client: TestClient) -> None:

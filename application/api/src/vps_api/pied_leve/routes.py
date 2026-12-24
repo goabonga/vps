@@ -18,7 +18,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from vps_api.database import DatabaseSession
-from vps_api.pied_leve import access, sheet, store
+from vps_api.pied_leve import access, example, sheet, store
 from vps_api.pied_leve.limits import Limiter, OneAtATime, Rate, problem
 from vps_api.pied_leve.plan import (
     DAY,
@@ -414,12 +414,43 @@ def _create(
     session: Session,
     settings: store.Settings,
     sheets: sheet.Sheets,
+    is_example: bool = False,
 ) -> str:
     if (session.scalar(select(func.count()).select_from(Event)) or 0) >= MAX_EVENTS:
         raise problem(503, "full", "no more event can be opened for now")
-    secret = store.create(session, settings, sheets)
+    secret = store.create(session, settings, sheets, is_example)
     session.commit()
     return secret
+
+
+@router.post("/examples", status_code=201)
+def create_example(
+    request: Request, session: DatabaseSession, limiter: Limits, solver: Solver
+) -> dict[str, str]:
+    """Opens an invented festival, where three volunteers do not come on Saturday."""
+    limiter.hit("new event", address(request), NEW_EVENTS)
+    limiter.hit("new event", "", ALL_NEW_EVENTS)
+    friday = example.next_friday(datetime.now(UTC).replace(tzinfo=None))
+    with solver.turn():
+        sheets = example.example(friday)
+    settings = store.Settings(
+        name=example.NAME,
+        contact=example.CONTACT,
+        pause=example.RULES.pause,
+        rest=example.RULES.rest,
+        day_limit=example.RULES.day_limit,
+    )
+    secret = _create(session, settings, sheets, is_example=True)
+    event = store.event_of(session, secret)
+    assert event  # noqa: S101
+    absent = select(Volunteer.id).where(
+        Volunteer.event_id == event.id, Volunteer.name.in_(example.ABSENT)
+    )
+    saturday = friday + timedelta(days=1, hours=6)
+    for volunteer in session.scalars(absent).all():
+        _set_absent(session, volunteer, saturday, saturday + timedelta(days=1))
+    session.commit()
+    return {"secret": secret}
 
 
 @router.get("/event")
