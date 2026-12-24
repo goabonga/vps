@@ -3,8 +3,10 @@
 """Fixtures of the integration tests: the application of tests/compose.yaml, which runs."""
 
 import json
+import os
 import shutil
 import subprocess
+import sys
 import time
 import tomllib
 from collections.abc import Callable, Iterator
@@ -16,13 +18,24 @@ import pytest
 
 APPLICATION = Path(__file__).resolve().parents[2]
 BROWSERS = ("google-chrome", "chromium", "chromium-browser")
+# Run where the api writes its emails: the container has no shell.
+EMAILS = """
+import email, email.policy, pathlib, sys
+for path in sorted(pathlib.Path(sys.argv[1]).glob("*.eml")):
+    message = email.message_from_bytes(path.read_bytes(), policy=email.policy.default)
+    if message["To"] == sys.argv[2]:
+        print(message.get_body(("plain",)).get_content())
+"""
+# The MAIL_DIRECTORY of tests/compose.yaml.
+MAIL = "/tmp/mail"  # noqa: S108 - in the container, which has its own
 
 
 class Stack:
     """The running containers, seen from this machine as a visitor sees them."""
 
-    page_url = "http://127.0.0.1:8001"
-    api_url = "http://127.0.0.1:8000"
+    page_url = os.environ.get("PAGE_URL", "http://127.0.0.1:8001")
+    api_url = os.environ.get("API_URL", "http://127.0.0.1:8000")
+    browsers = BROWSERS
     redis_url = "redis://127.0.0.1:6379/0"
     database_url = "postgresql://vps@127.0.0.1:5432/vps"
 
@@ -40,6 +53,17 @@ class Stack:
                 return True
             time.sleep(0.5)
         return False
+
+    def emails(self, address: str) -> str:
+        """The texts of the emails that an address received, from the first to the last."""
+        if directory := os.environ.get("MAIL_DIRECTORY"):
+            command = [sys.executable, "-c", EMAILS, directory, address]
+        else:
+            file = APPLICATION / "tests" / "compose.yaml"
+            command = ["docker", "compose", "--file", str(file), "exec", "--no-TTY"]
+            command += ["api", "python3", "-c", EMAILS, MAIL, address]
+        done = subprocess.run(command, check=True, capture_output=True, text=True)
+        return done.stdout
 
     def answers(self, url: str) -> bool:
         try:

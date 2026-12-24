@@ -24,11 +24,70 @@ services:
     environment:
       CORS_ORIGINS: http://127.0.0.1:8001
       DATABASE_URL: &database postgresql://vps@postgresql:5432/vps
+      # The inference: the emails are written in a file, the double of Stripe takes no money, and the
+      # one of Hugging Face computes nothing.
+      PAGE_URL: http://127.0.0.1:8001
+      MAIL_DIRECTORY: /tmp/mail
+      STRIPE_API_URL: http://stripe:8002
+      # The names that tests/integration/stripe_double.py knows. They open nothing.
+      STRIPE_SECRET_KEY: sk_${STRIPE_DOUBLE:-test_chevetredouble0000}
+      STRIPE_WEBHOOK_SECRET: whsec_${STRIPE_DOUBLE_WEBHOOK:-chevetredouble0000}
+      PLANS: >-
+        [{"name": "starter", "title": "Starter", "price_month": 900, "price_year": 9000,
+        "credits": 100, "per_minute": 20,
+        "stripe_month": "price_starter_month", "stripe_year": "price_starter_year"},
+        {"name": "pro", "title": "Pro", "price_month": 2900, "price_year": 29000,
+        "credits": 500, "per_minute": 60,
+        "stripe_month": "price_pro_month", "stripe_year": "price_pro_year"}]
+      PRICE_NOTE: Example prices.
+      TERMS_VERSION: "2026-12-24"
+      INFERENCE_SPACES: &spaces >-
+        [{"name": "photo", "repository": "example/photo", "hardware": "cpu-upgrade",
+        "url": "http://hub:8003/run/photo"},
+        {"name": "qwen3-1.7b", "repository": "example/qwen3-1.7b", "hardware": "cpu-upgrade",
+        "url": "http://hub:8003/run/qwen3-1.7b"},
+        {"name": "qwen3-embedding-0.6b", "repository": "example/qwen3-embedding-0.6b", "hardware": "cpu-upgrade",
+        "url": "http://hub:8003/run/qwen3-embedding-0.6b"},
+        {"name": "whisper-base", "repository": "example/whisper-base", "hardware": "cpu-upgrade",
+        "url": "http://hub:8003/run/whisper-base"},
+        {"name": "pocket-tts-english", "repository": "example/pocket-tts-english", "hardware": "cpu-upgrade",
+        "url": "http://hub:8003/run/pocket-tts-english"},
+        {"name": "z-image-turbo", "repository": "example/z-image-turbo", "hardware": "cpu-upgrade",
+        "url": "http://hub:8003/run/z-image-turbo"}]
+      INFERENCE_HUB_URL: http://hub:8003
+      HF_ADMIN_TOKEN: hf_test_admin
+      HF_CALL_TOKEN: hf_test_call
+      # In cents of a dollar.
+      INFERENCE_BUDGET_DAY: 100
+      INFERENCE_BUDGET_MONTH: 1000
     ports: ["127.0.0.1:8000:8000"]
     # As in the cluster, the migrations come first.
     depends_on:
       bdd:
         condition: service_completed_successfully
+
+  # What Stripe would be: the image of the api has all that it needs.
+  stripe:
+    <<: *service
+    image: vps-api:test
+    entrypoint: [/usr/bin/python3, /double/stripe_double.py]
+    command:
+      - --host=0.0.0.0
+      - --url=http://127.0.0.1:8002
+      - --webhook=http://api:8000/api/chevetre/stripe
+    volumes: ["./integration/stripe_double.py:/double/stripe_double.py:ro"]
+    networks: [default]
+    ports: ["127.0.0.1:8002:8002"]
+
+  # What Hugging Face would be. A Space takes five seconds to start.
+  hub:
+    <<: *service
+    image: vps-api:test
+    entrypoint: [/usr/bin/python3, /double/hub_double.py]
+    command: ["8003"]
+    volumes: ["./integration/hub_double.py:/double/hub_double.py:ro"]
+    networks: [default]
+    ports: ["127.0.0.1:8003:8003"]
 
   bdd:
     <<: *service
@@ -54,6 +113,21 @@ services:
       REDIS_URL: redis://redis:6379/0
     networks: [default]
     depends_on: [redis]
+
+  watchdog:
+    <<: *service
+    image: vps-run:test
+    entrypoint: [/usr/bin/python3, -m, vps_run.watchdog]
+    command: []
+    environment:
+      DATABASE_URL: *database
+      INFERENCE_SPACES: *spaces
+      INFERENCE_HUB_URL: http://hub:8003
+      HF_ADMIN_TOKEN: hf_test_admin
+    networks: [default]
+    depends_on:
+      bdd:
+        condition: service_completed_successfully
 
   redis:
     extends:
