@@ -152,7 +152,8 @@ installed wins.
 ## Releases and deployment
 
 Components are versioned by [multicz](https://goabonga.github.io/multicz/)
-from Conventional Commits (see `multicz.toml`):
+from Conventional Commits. `multicz.toml` holds the rules and the collection; every other
+component is described next to its files, in a `multicz.component.toml`:
 
 - `collection` (roles, playbooks, plugins, `galaxy.yml`) is released on
   every push to `main`, tagged `collection-v<version>`;
@@ -180,6 +181,28 @@ the collection in `inventories/<env>/requirements.yml` (a git tag such as
 mirror of an environment to pin it by hand, for instance to let staging
 follow the releases while production waits. Only one version of the
 collection can be used in a run.
+
+Everything that a push to `main` starts is in one run of the **main** workflow:
+
+1. **sign**: when the push holds commits without a signature, it signs them, moves `main`, and
+   stops there. That push starts the run that does the rest;
+2. **ci**: every test;
+3. **release**: one version, tag, changelog and GitHub release for each component that
+   changed. The images and the charts of `application/` are published on `ghcr.io`;
+4. **plans**: starts the plan workflow of each deployment that has something to ship, as
+   `multicz changed` says (`scripts/pending-plans.sh`).
+
+Nothing is cancelled when `main` moves on meanwhile: the older run ends without a release, and
+the newer one releases for both.
+
+Each published image comes with two signed attestations: the commit and the workflow that built
+it, and the list of what it holds (SBOM). To check them:
+
+```sh
+gh attestation verify oci://ghcr.io/goabonga/vps-api:<version> --repo goabonga/vps
+gh attestation verify oci://ghcr.io/goabonga/vps-api:<version> --repo goabonga/vps \
+  --predicate-type https://cyclonedx.org/bom
+```
 
 Deployment follows a plan, pull request, apply flow:
 
