@@ -123,20 +123,10 @@ jobs:
           enable-cache: false
       - run: uv sync --frozen --no-dev
       - name: Configure ssh
-        env:
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          VPS_SSH_KEY_CONTENT: ${{ secrets.VPS_SSH_KEY }}
-        run: |
-          # The host key comes from a secret, never from a scan of the
-          # network: an unexpected host makes the run fail.
-          if [ -z "$VPS_KNOWN_HOSTS" ]; then
-            echo "::error::the VPS_KNOWN_HOSTS secret (known_hosts line of the VPS) is required"
-            exit 1
-          fi
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY_CONTENT" > ~/.ssh/ovh_vps
-          chmod 600 ~/.ssh/ovh_vps
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+        uses: ./.github/actions/ssh # zizmor: ignore[self-repository]
+        with:
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
 
       - name: Install the pinned collection
         env:
