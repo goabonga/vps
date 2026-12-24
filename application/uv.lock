@@ -1270,10 +1270,14 @@ version = "0.1.0"
 source = { editable = "run" }
 dependencies = [
     { name = "celery", extra = ["redis"] },
+    { name = "vps-bdd" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "celery", extras = ["redis"], specifier = ">=5.7.0" }]
+requires-dist = [
+    { name = "celery", extras = ["redis"], specifier = ">=5.7.0" },
+    { name = "vps-bdd", editable = "bdd" },
+]
 
 [[package]]
 name = "vps-ssr"
