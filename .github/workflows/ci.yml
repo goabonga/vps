@@ -25,17 +25,20 @@ jobs:
           enable-cache: true
           cache-suffix: ${{ github.job }}
       # multicz too: it says what the ci must test.
-      - run: uv sync --frozen --group release
+      - run: uv sync --frozen --group release --group ci
       - name: ansible-lint
         shell: bash
         run: uv run --no-sync ansible-lint 2>&1 | tee ansible-lint.txt
+      - name: Analyse the scripts and the tests
+        shell: bash
+        run: uv run --no-sync ruff check . 2>&1 | tee -a ansible-lint.txt
       - name: Test what the ci chooses to run
         run: uv run --no-sync pytest tests/ci -q
       - name: Summary
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "ansible-lint" "$JOB_STATUS" --file ansible-lint.txt
+        run: scripts/summary.sh "ansible-lint and ruff" "$JOB_STATUS" --file ansible-lint.txt
 
   syntax:
     name: syntax
