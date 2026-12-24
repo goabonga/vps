@@ -1,0 +1,837 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+# yamllint disable rule:line-length
+
+# The statement of applicability. The titles are short and our own: the text of the standard is
+# protected and is not copied.
+#
+# state:
+#   in place        applied; at least one proof whose text is found in the code
+#   partial         a part applies, "gap" says what is missing
+#   planned         decided, written or delegated, but nothing in service can be verified
+#   absent          nothing is done
+#   not applicable  excluded, "justification" says why
+# proofs: a path of this repository at the commit code.commit, and if possible a text that it holds.
+code:
+  commit: 195580726b60e893fafa09e64cdd3454e2a99181
+  date: "2026-12-24"
+
+controls:
+  # --- Organisational --------------------------------------------------------------------------
+  - id: A.5.1
+    title: Rules for security
+    applicable: true
+    state: planned
+    justification: Sets the rules that everything else applies.
+    gap: The policy and the detailed ones are written, none is approved.
+    documents: [ISMS-ISP]
+    proofs: []
+  - id: A.5.2
+    title: Who is responsible for what
+    applicable: true
+    state: partial
+    justification: One person holds every role; it must be said and compensated.
+    gap: The roles are not approved, and no deputy is named.
+    documents: [ISMS-ISP]
+    proofs:
+      - {path: .github/environments/kubernetes-production-apply.json, contains: '"goabonga"'}
+  - id: A.5.3
+    title: Keeping conflicting duties apart
+    applicable: true
+    state: absent
+    justification: The risk exists, even if a person alone cannot separate their duties.
+    gap: The same account writes, reviews and approves the changes. The compensations are in the information security policy; none of them is a separation.
+    documents: [ISMS-ISP]
+    proofs:
+      - {path: .github/environments/kubernetes-production-apply.json, contains: '"prevent_self_review": false'}
+  - id: A.5.4
+    title: Commitment of the management
+    applicable: true
+    state: planned
+    justification: The owner is the management; approving the policy is their commitment.
+    gap: The information security policy waits for its approval.
+    documents: [ISMS-ISP]
+    proofs: []
+  - id: A.5.5
+    title: Links with the authorities
+    applicable: true
+    state: planned
+    justification: A personal data breach or an intrusion is reported, sometimes within 72 hours.
+    gap: The contacts are listed in the incident policy, never tried.
+    documents: [ISMS-POL-07]
+    proofs: []
+  - id: A.5.6
+    title: Links with security communities
+    applicable: true
+    state: absent
+    justification: A person alone depends on the warnings of others.
+    gap: No known subscription to a security bulletin or to a security list of the components.
+    documents: [ISMS-POL-04]
+    proofs: []
+  - id: A.5.7
+    title: Knowing the threats
+    applicable: true
+    state: absent
+    justification: The server is exposed to the Internet and depends on many open source projects.
+    gap: No watch is organised. Only the vulnerabilities already published are looked for.
+    documents: [ISMS-POL-04]
+    proofs: []
+  - id: A.5.8
+    title: Security in the projects
+    applicable: true
+    state: partial
+    justification: Each addition changes the attack surface.
+    gap: The choices are explained, but no addition goes through a written risk assessment.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: docs/decisions/index.md}
+      - {path: docs/operations/extend.md, contains: Close its namespace with a network policy}
+  - id: A.5.9
+    title: List of the assets
+    applicable: true
+    state: partial
+    justification: Only what is known can be protected.
+    gap: The components are described in the code. The accounts, keys, devices and copies are only in an inventory that is still to be completed.
+    documents: [ISMS-RSK-02]
+    proofs:
+      - {path: docs/reference/components/index.md}
+      - {path: docs/architecture/secrets.md, contains: Where each kind lives}
+  - id: A.5.10
+    title: Proper use of the assets
+    applicable: true
+    state: planned
+    justification: The administration computer gives access to the whole platform.
+    gap: The rules are written, not approved.
+    documents: [ISMS-POL-09]
+    proofs: []
+  - id: A.5.11
+    title: Giving the assets back
+    applicable: false
+    state: not applicable
+    justification: Nobody else holds an asset. To review as soon as somebody is given an access.
+    proofs: []
+  - id: A.5.12
+    title: Classifying information
+    applicable: true
+    state: planned
+    justification: The repository is public; what never goes there must be known.
+    gap: The scale is written, neither approved nor applied outside the ISMS. The documents of the ISMS are public by decision of the owner, whatever their content.
+    documents: [ISMS-POL-10]
+    proofs: []
+  - id: A.5.13
+    title: Marking information
+    applicable: true
+    state: partial
+    justification: A confidential document must be recognisable.
+    gap: Each page of the ISMS shows its classification; the other media are not marked.
+    documents: [ISMS-POL-10]
+    proofs: []
+  - id: A.5.14
+    title: Passing information on
+    applicable: true
+    state: partial
+    justification: Keys and profiles move from one medium to another.
+    gap: The exchanges between machines are encrypted. What is handed over by a person, such as a VPN profile, only has an instruction.
+    documents: [ISMS-POL-10]
+    proofs:
+      - {path: docs/operations/vpn.md, contains: 'The profile holds the key of the'}
+      - {path: kubernetes/components/gateway/gateway.yaml, contains: 'protocol: HTTPS'}
+  - id: A.5.15
+    title: Deciding who has access
+    applicable: true
+    state: partial
+    justification: Several accesses lead to production.
+    gap: The technical rules exist, the policy is not approved, and the accesses of the automation are not distinct from those of the owner.
+    documents: [ISMS-POL-01]
+    proofs:
+      - {path: inventories/production/group_vars/all/ssh.yml, contains: 'PasswordAuthentication: false'}
+      - {path: infra/configs/production/config.yaml, contains: 'ci_access:'}
+  - id: A.5.16
+    title: Managing identities
+    applicable: true
+    state: partial
+    justification: People, services and pipelines each act under an identity.
+    gap: Each service has its own. The automation uses the owner's, and the VPN devices have no inventory outside the server.
+    documents: [ISMS-POL-01]
+    proofs:
+      - {path: docs/architecture/identity.md, contains: its name is its}
+      - {path: kubernetes/components/cert-manager/approval.yaml}
+  - id: A.5.17
+    title: Keys, passwords and tokens
+    applicable: true
+    state: partial
+    justification: The keys and the tokens open everything else.
+    gap: The OpenBao keys are written without encryption, and the replacement of most secrets was never tried.
+    documents: [ISMS-POL-02]
+    proofs:
+      - {path: .github/workflows/token.yml, contains: 'WARN_DAYS: 14'}
+      - {path: docs/operations/certificates.md, contains: They are not encrypted}
+  - id: A.5.18
+    title: Giving and removing rights
+    applicable: true
+    state: partial
+    justification: A forgotten right stays open.
+    gap: The pipelines have limited rights, in writing. No periodic review of the accesses exists.
+    documents: [ISMS-POL-01]
+    proofs:
+      - {path: infra/configs/production/config.yaml, contains: 'read: ["plans/ansible-production/"]'}
+  - id: A.5.19
+    title: Security with the suppliers
+    applicable: true
+    state: planned
+    justification: The service depends on OVHcloud, GitHub, the DNS and the registries.
+    gap: The suppliers are listed, none is evaluated.
+    documents: [ISMS-POL-08]
+    proofs: []
+  - id: A.5.20
+    title: Security in the contracts
+    applicable: true
+    state: absent
+    justification: The general terms say who answers for what.
+    gap: No analysis of the accepted terms is recorded.
+    documents: [ISMS-POL-08]
+    proofs: []
+  - id: A.5.21
+    title: Software supply chain
+    applicable: true
+    state: partial
+    justification: Almost everything that runs comes from other projects.
+    gap: Everything is pinned, but the attestations are not checked before anything runs, and the charts have none.
+    documents: [ISMS-POL-04]
+    proofs:
+      - {path: docs/decisions/pinned-supply-chain.md, contains: Everything is locked}
+      - {path: .github/workflows/release.yml, contains: actions/attest@}
+      - {path: docs/limits.md, contains: nothing checks them before the cluster runs an image}
+  - id: A.5.22
+    title: Following the suppliers
+    applicable: true
+    state: absent
+    justification: A change at a supplier can stop the service.
+    gap: No follow-up and no review are organised.
+    documents: [ISMS-POL-08]
+    proofs: []
+  - id: A.5.23
+    title: Security of the cloud services
+    applicable: true
+    state: partial
+    justification: The server, the storage and the delivery chain are at third parties.
+    gap: The resources and the rights are described in the code. There are no criteria of choice and no exit plan.
+    documents: [ISMS-POL-08]
+    proofs:
+      - {path: infra/configs/production/config.yaml, contains: 'bucket_versioning: true'}
+      - {path: infra/modules/bootstrap/main.tf}
+  - id: A.5.24
+    title: Preparing for incidents
+    applicable: true
+    state: planned
+    justification: A person alone does not improvise well.
+    gap: The policy and the runbooks are written, neither approved nor published on the main branch.
+    documents: [ISMS-POL-07]
+    proofs: []
+  - id: A.5.25
+    title: Judging the events
+    applicable: true
+    state: planned
+    justification: Not every alert is an incident.
+    gap: The criteria are written, never used.
+    documents: [ISMS-POL-07]
+    proofs: []
+  - id: A.5.26
+    title: Responding to incidents
+    applicable: true
+    state: planned
+    justification: Reduces the duration and the damage.
+    gap: The runbooks are proposed, not merged, without an exercise.
+    documents: [ISMS-POL-07]
+    proofs: []
+  - id: A.5.27
+    title: Learning from incidents
+    applicable: true
+    state: partial
+    justification: A failure that is corrected without a record comes back.
+    gap: The history of the project tells failures and their correction. No incident register is kept.
+    documents: [ISMS-POL-07]
+    proofs:
+      - {path: docs/history.md, contains: what the tests had not}
+  - id: A.5.28
+    title: Collecting evidence
+    applicable: true
+    state: absent
+    justification: After an intrusion, what happened must be known.
+    gap: The logs are only on the server and last 14 days. No procedure to copy them is in service.
+    documents: [ISMS-POL-07]
+    proofs: []
+  - id: A.5.29
+    title: Security during a disruption
+    applicable: true
+    state: planned
+    justification: A rebuild in a hurry must not reopen accesses.
+    gap: The disaster recovery plan and the business continuity plan are proposed, never merged nor exercised.
+    documents: [ISMS-POL-06]
+    proofs: []
+  - id: A.5.30
+    title: Technical readiness for continuity
+    applicable: true
+    state: planned
+    justification: The owner accepts 10 minutes of interruption and 20 minutes of loss.
+    gap: Neither target is met after the loss of the server, and nothing was measured.
+    documents: [ISMS-POL-06]
+    proofs: []
+  - id: A.5.31
+    title: Legal and contractual duties
+    applicable: true
+    state: planned
+    justification: A public site and logs with IP addresses fall under the law.
+    gap: A first list is written, to be validated by the owner.
+    documents: [ISMS-CTX]
+    proofs: []
+  - id: A.5.32
+    title: Copyright and licences
+    applicable: true
+    state: partial
+    justification: The code is published and reuses the code of others.
+    gap: The code has a licence. Those of the dependencies are not checked.
+    documents: [ISMS-POL-04]
+    proofs:
+      - {path: LICENSE, contains: MIT License}
+  - id: A.5.33
+    title: Protecting the records
+    applicable: true
+    state: partial
+    justification: Evidence that can be changed proves nothing.
+    gap: The history is signed and protected against rewriting, except by the administrator, and no rule protects the version tags. The records of the ISMS are only starting.
+    documents: [ISMS-MGT-01]
+    proofs:
+      - {path: .github/rulesets/main.json, contains: non_fast_forward}
+  - id: A.5.34
+    title: Privacy and personal data
+    applicable: true
+    state: planned
+    justification: IP addresses may appear in the logs of the system.
+    gap: There is no record of processing and no information for the visitors. To do before the first table.
+    documents: [ISMS-POL-10]
+    proofs: []
+  - id: A.5.35
+    title: Independent review
+    applicable: true
+    state: absent
+    justification: Those who do the work do not see their own mistakes.
+    gap: No audit by an independent person took place.
+    documents: [ISMS-MGT-01]
+    proofs: []
+  - id: A.5.36
+    title: Checking that the rules are followed
+    applicable: true
+    state: partial
+    justification: A rule that is not checked is forgotten.
+    gap: The CI checks the technical rules. Nothing checks the organisational ones, nor the settings of GitHub.
+    documents: [ISMS-MGT-01]
+    proofs:
+      - {path: .github/workflows/ci.yml, contains: scripts/check-manifests.sh}
+      - {path: .github/rulesets/main.json, contains: required_status_checks}
+  - id: A.5.37
+    title: Written operating procedures
+    applicable: true
+    state: partial
+    justification: The owner must be able to act fast, and one day somebody else.
+    gap: The guides exist; several procedures are marked there as not verified, and the runbooks are not published.
+    documents: [ISMS-POL-06]
+    proofs:
+      - {path: docs/operations/index.md}
+      - {path: docs/operations/failures.md, contains: Not verified}
+
+  # --- People -----------------------------------------------------------------------------
+  - id: A.6.1
+    title: Checks before hiring
+    applicable: false
+    state: not applicable
+    justification: No staff. To review before another person is given an access.
+    proofs: []
+  - id: A.6.2
+    title: Terms of employment
+    applicable: false
+    state: not applicable
+    justification: No employment contract.
+    proofs: []
+  - id: A.6.3
+    title: Awareness and training
+    applicable: true
+    state: absent
+    justification: The skills of the owner are the first defence.
+    gap: No training is recorded.
+    documents: [ISMS-ISP]
+    proofs: []
+  - id: A.6.4
+    title: Sanctions
+    applicable: false
+    state: not applicable
+    justification: No staff.
+    proofs: []
+  - id: A.6.5
+    title: Duties after leaving
+    applicable: false
+    state: not applicable
+    justification: No staff. To review with the first trusted person.
+    proofs: []
+  - id: A.6.6
+    title: Promises of confidentiality
+    applicable: false
+    state: not applicable
+    justification: Nobody else has access to confidential information. To review with the first trusted person or the first auditor.
+    proofs: []
+  - id: A.6.7
+    title: Working at a distance
+    applicable: true
+    state: partial
+    justification: All the administration is done remotely.
+    gap: The accesses are encrypted and need a key. The rules for the place and the computer are not approved.
+    documents: [ISMS-POL-09]
+    proofs:
+      - {path: roles/openvpn/templates/server.conf.j2, contains: remote-cert-tls client}
+      - {path: inventories/production/group_vars/all/ssh.yml, contains: 'PermitRootLogin: false'}
+  - id: A.6.8
+    title: Reporting events
+    applicable: true
+    state: partial
+    justification: A third party may see a flaw before the owner.
+    gap: An address and a delay are published, and the private reporting of GitHub is enabled. No report was used as a test.
+    documents: [ISMS-POL-07]
+    proofs:
+      - {path: SECURITY.md, contains: Reporting a vulnerability}
+
+  # --- Physical ------------------------------------------------------------------------------
+  - id: A.7.1
+    title: Physical limits
+    applicable: true
+    state: planned
+    justification: The server is in a data centre of OVHcloud.
+    gap: Delegated to the supplier; no evidence was collected.
+    documents: [ISMS-POL-08]
+    proofs: []
+  - id: A.7.2
+    title: Control of who enters
+    applicable: true
+    state: planned
+    justification: Whoever touches the server bypasses everything else.
+    gap: Delegated to the supplier; no evidence was collected.
+    documents: [ISMS-POL-08]
+    proofs: []
+  - id: A.7.3
+    title: Offices and rooms
+    applicable: true
+    state: planned
+    justification: The platform is administered from a place that the owner chooses.
+    gap: The measures of that place are not described; only the owner knows them.
+    documents: [ISMS-POL-09]
+    proofs: []
+  - id: A.7.4
+    title: Physical surveillance
+    applicable: true
+    state: planned
+    justification: Detects an intrusion in the data centre.
+    gap: Delegated to the supplier; no evidence was collected.
+    documents: [ISMS-POL-08]
+    proofs: []
+  - id: A.7.5
+    title: Fire, flood and other hazards
+    applicable: true
+    state: planned
+    justification: A fire or a flood destroys the only server.
+    gap: Delegated to the supplier, without collected evidence. There is no second site.
+    documents: [ISMS-POL-06, ISMS-POL-08]
+    proofs: []
+  - id: A.7.6
+    title: Work in secure areas
+    applicable: false
+    state: not applicable
+    justification: The owner runs no secure area; the server is rented and administered remotely.
+    proofs: []
+  - id: A.7.7
+    title: Tidy desk and locked screen
+    applicable: true
+    state: planned
+    justification: An open screen gives the production.
+    gap: The rule is written, neither approved nor checked.
+    documents: [ISMS-POL-09]
+    proofs: []
+  - id: A.7.8
+    title: Place and protection of the equipment
+    applicable: true
+    state: planned
+    justification: Concerns the server and the administration computer.
+    gap: Delegated for the server, to be described for the computer.
+    documents: [ISMS-POL-08, ISMS-POL-09]
+    proofs: []
+  - id: A.7.9
+    title: Equipment outside the premises
+    applicable: true
+    state: planned
+    justification: A VPN device or the computer can be lost or stolen.
+    gap: The rules are written, not approved.
+    documents: [ISMS-POL-09]
+    proofs: []
+  - id: A.7.10
+    title: Storage media
+    applicable: true
+    state: planned
+    justification: The copies of the keys will be on a medium.
+    gap: The encrypted medium and its place are still to be chosen.
+    documents: [ISMS-POL-02]
+    proofs: []
+  - id: A.7.11
+    title: Power, cooling and other utilities
+    applicable: true
+    state: planned
+    justification: Electricity, cooling and network of the data centre.
+    gap: Delegated to the supplier; no evidence was collected.
+    documents: [ISMS-POL-08]
+    proofs: []
+  - id: A.7.12
+    title: Cables
+    applicable: true
+    state: planned
+    justification: Concerns the data centre.
+    gap: Delegated to the supplier; no evidence was collected.
+    documents: [ISMS-POL-08]
+    proofs: []
+  - id: A.7.13
+    title: Upkeep of the equipment
+    applicable: true
+    state: planned
+    justification: A disk that fails loses the data.
+    gap: Delegated to the supplier; no evidence was collected.
+    documents: [ISMS-POL-08]
+    proofs: []
+  - id: A.7.14
+    title: Getting rid of equipment
+    applicable: true
+    state: planned
+    justification: A disk that is returned or thrown away may hold keys.
+    gap: Delegated for the server, a rule not approved for the computer.
+    documents: [ISMS-POL-08, ISMS-POL-09]
+    proofs: []
+
+  # --- Technical -----------------------------------------------------------------------------
+  - id: A.8.1
+    title: Computers and devices of the users
+    applicable: true
+    state: planned
+    justification: The administration computer opens the whole platform.
+    gap: The rules are written, not approved. No check against them is recorded.
+    documents: [ISMS-POL-09]
+    proofs: []
+  - id: A.8.2
+    title: Administrator rights
+    applicable: true
+    state: partial
+    justification: One administrator access is enough to take everything.
+    gap: Root is refused over SSH and the deployments ask for an approval. The administrator can bypass the protections, and the token of the pipelines has broad rights.
+    documents: [ISMS-POL-01]
+    proofs:
+      - {path: inventories/production/group_vars/all/ssh.yml, contains: 'PermitRootLogin: false'}
+      - {path: docs/limits.md, contains: the administrators can bypass them}
+  - id: A.8.3
+    title: Limiting access to information
+    applicable: true
+    state: in place
+    justification: A compromised service must not read the data of the others.
+    documents: [ISMS-POL-01]
+    proofs:
+      - {path: kubernetes/components/postgresql/cluster.yaml, contains: host all all all reject}
+      - {path: kubernetes/components/redis/config/redis.conf}
+      - {path: kubernetes/components/openbao/config/server.hcl, contains: tls_require_and_verify_client_cert = true}
+  - id: A.8.4
+    title: Access to the source code
+    applicable: true
+    state: partial
+    justification: Whoever changes the code changes the production.
+    gap: Only the owner's account writes and the commits are signed. The administrator bypasses the branch rules, and the pipeline itself signs the commits that are not signed.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: .github/rulesets/main.json, contains: required_signatures}
+      - {path: .github/rulesets/main.json, contains: '"bypass_mode": "always"'}
+  - id: A.8.5
+    title: Strong authentication
+    applicable: true
+    state: partial
+    justification: The entry points are exposed to the Internet.
+    gap: Only keys and certificates on the server. No check of the second factor of the accounts is recorded.
+    documents: [ISMS-POL-01]
+    proofs:
+      - {path: inventories/production/group_vars/all/ssh.yml, contains: 'KbdInteractiveAuthentication: false'}
+      - {path: roles/openvpn/templates/server.conf.j2, contains: ccd-exclusive}
+  - id: A.8.6
+    title: Sizing
+    applicable: true
+    state: partial
+    justification: Everything runs on 4 processors and 8 GB of memory.
+    gap: Limits and alerts exist. Nobody receives the alerts, and the size of the volumes is not enforced.
+    documents: [ISMS-POL-05]
+    proofs:
+      - {path: kubernetes/components/prometheus/files/rules.yaml, contains: MemoryAlmostFull}
+      - {path: docs/architecture/data.md, contains: k3s does not enforce}
+  - id: A.8.7
+    title: Defence against malware
+    applicable: true
+    state: partial
+    justification: A trapped package or an infected computer leads to production.
+    gap: Our images are minimal and scanned. Nothing is described for the server or for the administration computer.
+    documents: [ISMS-POL-04, ISMS-POL-09]
+    proofs:
+      - {path: application/api/Dockerfile, contains: gcr.io/distroless/python3-debian13}
+      - {path: application/Makefile, contains: '--scanners vuln,secret'}
+  - id: A.8.8
+    title: Technical vulnerabilities
+    applicable: true
+    state: partial
+    justification: The server is exposed, and flaws are published every day.
+    gap: Our packages and our images are scanned at each change; the weekly check has not run yet. Dependabot gives alerts since 24 December 2026, without opening updates. Neither the images of the cluster components nor Ubuntu are followed.
+    documents: [ISMS-POL-04]
+    proofs:
+      - {path: .github/workflows/ci.yml, contains: pip-audit}
+      - {path: .github/workflows/ci.yml, contains: scan-images}
+  - id: A.8.9
+    title: Managing the configuration
+    applicable: true
+    state: partial
+    justification: A known configuration can be compared and made again.
+    gap: The infrastructure, the system and the cluster are in the code, and compared with it before each deployment. The settings of GitHub are applied by hand, and nothing compares them with the code.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: playbooks/site.yml, contains: goabonga.vps.firewall}
+      - {path: docs/operations/deploy.md, contains: What is applied is what you read}
+      - {path: kubernetes/environments/production/kustomization.yaml}
+  - id: A.8.10
+    title: Deleting information
+    applicable: true
+    state: partial
+    justification: What no longer exists does not leak.
+    gap: The logs last 14 days and the plans 7. No duration is set for the system journal or for the other data.
+    documents: [ISMS-POL-10]
+    proofs:
+      - {path: kubernetes/components/loki/loki.yaml, contains: 'retention_period: 336h'}
+      - {path: infra/configs/production/config.yaml, contains: 'plans_retention_days: 7'}
+  - id: A.8.11
+    title: Hiding data
+    applicable: false
+    state: not applicable
+    justification: The application stores no data, its database has no table. To review with the first one.
+    proofs: []
+  - id: A.8.12
+    title: Preventing leaks
+    applicable: true
+    state: partial
+    justification: The repository is public; a published secret is lost.
+    gap: The CI looks for secrets, after they are pushed. The secret scanning and the push protection of GitHub are enabled since 24 December 2026, outside the code, and their effect was not verified.
+    documents: [ISMS-POL-10]
+    proofs:
+      - {path: .github/workflows/ci.yml, contains: gitleaks git}
+      - {path: .gitleaks.toml, contains: useDefault = true}
+  - id: A.8.13
+    title: Backups
+    applicable: true
+    state: planned
+    justification: The owner accepts 20 minutes of loss at most.
+    gap: No backup is in service. The storage and the jobs are written as a draft.
+    documents: [ISMS-POL-06]
+    proofs: []
+  - id: A.8.14
+    title: Spare capacity
+    applicable: true
+    state: absent
+    justification: The owner accepts 10 minutes of interruption at most.
+    gap: One server, one disk, one region. No standby.
+    documents: [ISMS-POL-06]
+    proofs: []
+  - id: A.8.15
+    title: Keeping logs
+    applicable: true
+    state: partial
+    justification: Helps to understand a failure or an intrusion.
+    gap: The logs of the services and of the system are gathered, on the server itself. The code does not enable the audit of the cluster API.
+    documents: [ISMS-POL-05]
+    proofs:
+      - {path: kubernetes/components/alloy/files/config.alloy, contains: loki.source.kubernetes}
+      - {path: kubernetes/components/openbao/config/server.hcl, contains: 'audit "file" "stdout"'}
+  - id: A.8.16
+    title: Watching the systems
+    applicable: true
+    state: partial
+    justification: Ten minutes of interruption suppose that it is seen.
+    gap: Five rules are evaluated. Nothing sends the alerts, and nothing watches from outside.
+    documents: [ISMS-POL-05]
+    proofs:
+      - {path: kubernetes/components/prometheus/files/rules.yaml, contains: Nothing sends these alerts yet}
+  - id: A.8.17
+    title: Same time everywhere
+    applicable: true
+    state: absent
+    justification: Certificates of 24 hours and logs depend on the time.
+    gap: The code neither sets nor checks the time of the server. The setting of Ubuntu was not verified.
+    documents: [ISMS-POL-05]
+    proofs: []
+  - id: A.8.18
+    title: Powerful system tools
+    applicable: true
+    state: partial
+    justification: A tool that is present also serves the attacker.
+    gap: Our containers have neither a shell nor rights. On the server, the use of the administration tools has no rule.
+    documents: [ISMS-POL-01]
+    proofs:
+      - {path: application/api/Dockerfile, contains: No shell and no package manager}
+      - {path: kubernetes/components/vps/namespace.yaml, contains: 'pod-security.kubernetes.io/enforce: restricted'}
+  - id: A.8.19
+    title: Installing software in production
+    applicable: true
+    state: partial
+    justification: Only what was reviewed must run.
+    gap: The cluster only installs what the repository names by digest. The Ubuntu packages are not pinned.
+    documents: [ISMS-POL-04]
+    proofs:
+      - {path: roles/k3s/defaults/main.yml, contains: k3s_checksum}
+      - {path: kubernetes/components/redis/release.yaml, contains: '@sha256:'}
+  - id: A.8.20
+    title: Protecting the networks
+    applicable: true
+    state: in place
+    justification: The server has a public address.
+    documents: [ISMS-POL-01]
+    proofs:
+      - {path: roles/firewall/templates/rules.nft.j2, contains: hook input priority filter; policy drop}
+      - {path: inventories/production/group_vars/all/firewall.yml, contains: 'firewall_enabled: true'}
+  - id: A.8.21
+    title: Protecting the network services
+    applicable: true
+    state: in place
+    justification: The web, SSH and the VPN are open to the Internet.
+    documents: [ISMS-POL-02]
+    proofs:
+      - {path: roles/openvpn/templates/server.conf.j2, contains: tls-crypt}
+      - {path: kubernetes/components/gateway/gateway.yaml, contains: 'statusCode: 301'}
+      - {path: kubernetes/components/postgresql/cluster.yaml, contains: 'ssl_min_protocol_version: TLSv1.3'}
+  - id: A.8.22
+    title: Separating the networks
+    applicable: true
+    state: in place
+    justification: A service that is taken over must not reach the others.
+    documents: [ISMS-POL-01]
+    proofs:
+      - {path: kubernetes/components/vps/policies.yaml, contains: 'podSelector: {}'}
+      - {path: kubernetes/components/monitoring/policies.yaml, contains: 'podSelector: {}'}
+      - {path: kubernetes/components/redis/network.yaml, contains: 'app.kubernetes.io/name: vps-run'}
+  - id: A.8.23
+    title: Filtering outgoing web access
+    applicable: true
+    state: partial
+    justification: A program that is taken over tries to reach the outside.
+    gap: The outgoing traffic of the application services is closed. Nothing is described for that of the server or of the administration computer.
+    documents: [ISMS-POL-09]
+    proofs:
+      - {path: kubernetes/components/vps/policies.yaml, contains: Egress}
+  - id: A.8.24
+    title: Cryptography
+    applicable: true
+    state: partial
+    justification: Protects the exchanges and the secrets.
+    gap: The exchanges are encrypted, with known exceptions. The OpenBao keys are written without encryption, and their replacement was never exercised.
+    documents: [ISMS-POL-02]
+    proofs:
+      - {path: roles/k3s/templates/config.yaml.j2, contains: 'secrets-encryption: true'}
+      - {path: docs/architecture/identity.md, contains: The root stays offline}
+      - {path: scripts/openbao.py, contains: What this computer keeps is not encrypted}
+  - id: A.8.25
+    title: Secure way of developing
+    applicable: true
+    state: in place
+    justification: Code developed for the platform is deployed in production.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: CONTRIBUTING.md, contains: Every commit that reaches}
+      - {path: .github/workflows/main.yml}
+      - {path: .github/rulesets/main.json, contains: '"context": "audit"'}
+  - id: A.8.26
+    title: Security needs of the applications
+    applicable: true
+    state: partial
+    justification: The page and the api are public.
+    gap: Protections are coded. The requirements are not written, and the code of the api does not limit the rate.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: application/ssr/src/vps_ssr/main.py, contains: Content-Security-Policy}
+      - {path: application/api/src/vps_api/main.py, contains: nosniff}
+  - id: A.8.27
+    title: Principles of a sound architecture
+    applicable: true
+    state: in place
+    justification: The overall choices last longer than the code.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: docs/decisions/scoped-credentials.md, contains: Each GitHub environment has its own}
+      - {path: docs/decisions/careful-changes.md}
+      - {path: docs/decisions/internal-authority.md}
+  - id: A.8.28
+    title: Safe code
+    applicable: true
+    state: partial
+    justification: A coding mistake becomes a flaw.
+    gap: Analysers look for the known mistakes. No rule for safe coding is written.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: application/pyproject.toml, contains: '"S"'}
+      - {path: pyproject.toml, contains: with the rules of bandit}
+  - id: A.8.29
+    title: Security tests
+    applicable: true
+    state: in place
+    justification: Check before shipping.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: .github/workflows/ci.yml, contains: OWASP ZAP}
+      - {path: scripts/check-manifests.sh, contains: trivy config}
+      - {path: tests/firewall/test_firewall.py}
+  - id: A.8.30
+    title: Development by others
+    applicable: false
+    state: not applicable
+    justification: No development is entrusted to another person or company. The development tools are dealt with among the suppliers.
+    proofs: []
+  - id: A.8.31
+    title: Separate environments
+    applicable: true
+    state: in place
+    justification: A test must not touch the production.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: inventories/development/hosts.yml}
+      - {path: kubernetes/environments/development/kustomization.yaml}
+      - {path: docs/architecture/index.md, contains: a virtual machine on your computer}
+  - id: A.8.32
+    title: Managing changes
+    applicable: true
+    state: partial
+    justification: Most failures follow a change.
+    gap: The pipelines enforce the plan, the review, the approval and the apply. Automation works with the owner's account, so an approval does not prove that a person read the plan.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: docs/decisions/reviewed-plans.md, contains: Each deployment is a pull request}
+      - {path: .github/environments/ansible-production-apply.json, contains: reviewers}
+  - id: A.8.33
+    title: Data for tests
+    applicable: true
+    state: partial
+    justification: A copy of production in a test is a leak.
+    gap: There is no production data to copy yet. The rule that forbids it is written, not approved, and nothing checks it.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: docs/limits.md, contains: there is no table yet}
+      - {path: application/bdd/tests/functional/conftest.py}
+  - id: A.8.34
+    title: Protection during audits
+    applicable: true
+    state: partial
+    justification: An attack test can stop a service.
+    gap: The attack tests of the CI target a disposable copy. No approved rule frames the access of an auditor or a test on production.
+    documents: [ISMS-POL-03]
+    proofs:
+      - {path: application/Makefile, contains: 'zap-api-scan.py -t http://api:8000'}
+      - {path: application/tests/compose.yaml}

@@ -13,8 +13,9 @@ help: ## Show the targets.
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-8s %s\n", $$1, $$2}'
 
 .PHONY: check
-check: ## Check the registers of the documents.
+check: ## Check the registers, and the proofs of the statement of applicability.
 	$(RUN) scripts/documents.py check
+	$(RUN) scripts/soa.py
 
 .PHONY: test
 test: ## Run the tests: they build a sample.
