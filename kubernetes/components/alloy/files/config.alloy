@@ -371,7 +371,8 @@ prometheus.relabel "services" {
 
 // ---- Measures that are served in clear -------------------------------------------------
 
-// Flux, cert-manager and Cilium cannot ask for a certificate: a policy only lets Alloy in.
+// Flux, cert-manager and Cilium cannot ask for a certificate: a policy only lets Alloy in. The
+// DNS of the cluster cannot either, and any pod may read its counters.
 discovery.relabel "clear" {
 	targets = discovery.kubernetes.pods.targets
 
@@ -383,7 +384,7 @@ discovery.relabel "clear" {
 
 	rule {
 		source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_port_name"]
-		regex         = "flux-system;http-prom|cert-manager;(http-)?metrics|kube-system;(prometheus|envoy-metrics)"
+		regex         = "flux-system;http-prom|cert-manager;(http-)?metrics|kube-system;(prometheus|envoy-metrics|metrics)"
 		action        = "keep"
 	}
 
@@ -421,7 +422,7 @@ prometheus.relabel "clear" {
 
 	rule {
 		source_labels = ["__name__"]
-		regex         = "up|controller_runtime_reconcile_(errors_)?total|gotk_reconcile_duration_seconds_(bucket|count|sum)|workqueue_depth|certmanager_certificate_.*|certmanager_controller_sync_error_count|certmanager_approverpolicy_certificaterequests_approval|certmanager_http_acme_client_request_count|cilium_(bpf_map_pressure|controllers_failing|drop_(bytes|count)_total|endpoint_state|errors_warnings_total|forward_(bytes|count)_total|policy|unreachable_nodes)|cilium_operator_errors_warnings_total|envoy_http_downstream_rq_xx|envoy_cluster_upstream_(rq_xx|cx_connect_fail)"
+		regex         = "up|controller_runtime_reconcile_(errors_)?total|gotk_reconcile_duration_seconds_(bucket|count|sum)|workqueue_depth|certmanager_certificate_.*|certmanager_controller_sync_error_count|certmanager_approverpolicy_certificaterequests_approval|certmanager_http_acme_client_request_count|cilium_(bpf_map_pressure|controllers_failing|drop_(bytes|count)_total|endpoint_state|errors_warnings_total|forward_(bytes|count)_total|policy|unreachable_nodes)|cilium_operator_errors_warnings_total|coredns_(cache_(hits|misses)_total|dns_(request_duration_seconds_(bucket|count|sum)|responses_total)|panics_total)|envoy_http_downstream_rq_xx|envoy_cluster_upstream_(rq_xx|cx_connect_fail)"
 		action        = "keep"
 	}
 }
