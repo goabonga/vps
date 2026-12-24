@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# What scripts/kubernetes-updates.py cannot read in kubernetes/. A new component needs nothing
+# here: its versions are found in its files. A name is the one of a chart in its source.yaml, or
+# the last word of an image.
+
+# A version is proposed once it is this old, in days: a bad release is often noticed, or removed,
+# in its first days.
+cooldown: 7
+
+# How many pull requests a run opens, besides the ones that wait already. Each merge into main
+# starts a deployment.
+limit: 3
+
+# Never more than one minor version at a time: their projects do not support a jump.
+one_minor_at_a_time:
+  - cert-manager
+  - cilium
+
+# What takes the version that another one was built with, and moves with it.
+follows:
+  gateway-api:
+    name: cilium
+    module: sigs.k8s.io/gateway-api
+
+# Proposed as a draft that stays one, whatever the tests say.
+draft:
+  openbao: >-
+    OpenBao has no backup. A new version may change its storage, and an older one may then refuse
+    it: going back is not possible. Copy its volume and its keys first.
+  postgresql: >-
+    PostgreSQL has no backup. A new major version changes the files of the database, and an older
+    one refuses them: going back is not possible. Make a dump first.
+
+# What to know before the merge, next to what the pipeline finds.
+warnings:
+  cloudnative-pg: The operator holds the database, which has no backup.
+  loki: The format of its data only changes with a new entry in schema_config, for a day to come.
+  redis: It restarts. The worker waits, then connects again.
+  step-ca: It restarts. Its database is on its volume, which has no backup.
+
+# Never proposed, only told.
+by_hand:
+  ghcr.io/goabonga/: >-
+    The application is deployed after its release, once its attestation is checked, the migrations
+    before the api: see docs/operations/deploy.md.
+
+# The project on GitHub that publishes the notes, for an image that does not name it.
+projects:
+  docker.io/ghostunnel/ghostunnel: ghostunnel/ghostunnel
+  docker.io/grafana/loki: grafana/loki
+  docker.io/library/redis: redis/redis
+  docker.io/smallstep/step-ca: smallstep/certificates
+  registry.k8s.io/kube-state-metrics/kube-state-metrics: kubernetes/kube-state-metrics
