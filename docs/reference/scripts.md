@@ -514,6 +514,45 @@ Usage: scripts/registry.py <repository> <tag>
   Prints the digest of a tag, such as docker.io/library/redis 8.12.2-alpine, and the newer tags.
 ```
 
+### role-updates.py
+
+[`scripts/role-updates.py`](https://github.com/goabonga/vps/blob/main/scripts/role-updates.py)
+
+```text
+Proposes the new releases of the programs that the roles download.
+
+Nothing is listed here: a role says where its program comes from, in a comment right before the
+two variables that pin it, <name>_version or <name>_url, then <name>_checksum:
+
+  # Updates:
+  #   releases: k3s-io/k3s           the project on GitHub that publishes it
+  #   series: minor                  what is proposed apart, one step at a time: minor or major
+  #   checksums: sha256sum.txt       the file of the publisher that holds the SHA-256: its address,
+  #                                  or its name when it is next to the program
+  #   signature: none                the address of the signature of this file, or none
+  #   keys: https://...              with a signature: the public keys of the publisher
+  #   signer: 0123...                with a signature: the fingerprint of a key that may sign, once
+  #                                  for each key
+  #   channel: https://...#stable    when the publisher has one: nothing newer is proposed
+
+{file} is the name of the program, {version} its version. The command check fails when a role
+pins a download without this comment.
+
+What a new release publishes is only data here: nothing that is downloaded is run.
+
+Usage:
+  scripts/role-updates.py check
+    Names what the roles download.
+  scripts/role-updates.py find [--days 7] [--owner NAME]
+    Prints in JSON the updates to propose, once their programs are downloaded and compared: the
+    releases of some days and more. With who opens the issues, it leaves out the refused ones.
+  scripts/role-updates.py apply
+    Writes the update of $UPDATE in the files.
+  scripts/role-updates.py publish [--dry-run] [--owner NAME]
+    Writes the issues and the pull requests of $UPDATES, with the results of the jobs of this
+    run, or only prints them.
+```
+
 ### step-ca.py
 
 [`scripts/step-ca.py`](https://github.com/goabonga/vps/blob/main/scripts/step-ca.py)
