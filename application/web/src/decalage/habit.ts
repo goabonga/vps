@@ -208,6 +208,20 @@ export function usualStart(curve: Curve, habit: Habit): { from: number; days: nu
   return best && { from: best.from, days: best.days };
 }
 
+/** Common sizes, to correct with the ones of the house. */
+const USUAL: Record<Kind, Omit<Habit, "id" | "kind" | "from" | "to">> = {
+  water: { kwh: 5, minutes: 150, perWeek: 7 },
+  car: { kwh: 11, minutes: 180, perWeek: 3 },
+  washing: { kwh: 1, minutes: 60, perWeek: 4 },
+  other: { kwh: 1, minutes: 60, perWeek: 7 },
+};
+
+/** A new habit, at the hour when the curve shows it the most. */
+export function newHabit(kind: Kind, id: number, curve: Curve, to: number): Habit {
+  const habit: Habit = { id, kind, ...USUAL[kind], from: 19 * 60, to };
+  return { ...habit, from: usualStart(curve, habit)?.from ?? habit.from };
+}
+
 /** The half-hours whose average power is above the one of the contract. */
 export function overloads(curve: Curve, kva: number): number {
   return curve.wh.reduce((count, wh) => count + (wh * 2 > kva * 1000 ? 1 : 0), 0);
