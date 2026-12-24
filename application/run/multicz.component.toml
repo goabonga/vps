@@ -11,6 +11,7 @@ paths = [
     "/pyproject.toml",
     "/Dockerfile",
 ]
+depends_on = ["bdd"]
 bump_files = [
     { file = "pyproject.toml", key = "project.version" },
     { file = "src/vps_run/__init__.py", key = 'regex:__version__\s*=\s*"([^"]+)"' },
