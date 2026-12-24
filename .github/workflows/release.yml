@@ -100,42 +100,11 @@ jobs:
           cache-suffix: ${{ github.job }}
       - name: Install multicz
         run: uv sync --frozen --inexact --only-group release
-      - name: Configure git author from the PAT owner
-        env:
-          GH_TOKEN: ${{ secrets.GH_PAT }}
-        run: |
-          user=$(gh api user)
-          login=$(echo "$user" | jq -r .login)
-          git config user.name  "$(echo "$user" | jq -r '.name // .login')"
-          git config user.email "$(echo "$user" | jq -r .id)+${login}@users.noreply.github.com"
-      - name: Detect GPG availability
-        id: gpg
-        env:
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: |
-          if [ -n "$GPG_PRIVATE_KEY" ] && [ -n "$GPG_PASSPHRASE" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Import and unlock GPG key
-        if: steps.gpg.outputs.available == 'true'
-        env:
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: |
-          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
-          echo test | gpg --batch --yes --passphrase "$GPG_PASSPHRASE" \
-            --pinentry-mode loopback --sign > /dev/null
-          KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec/{print $5; exit}')
-          git config user.signingkey "$KEY_ID"
-          # GitHub only marks a signature "Verified" when the committer
-          # e-mail is one of the key's identities: use the key's first uid
-          # instead of the PAT owner's noreply address.
-          UID_LINE=$(gpg --list-secret-keys --with-colons | awk -F: '/^uid/{print $10; exit}')
-          git config user.name  "${UID_LINE% <*}"
-          git config user.email "$(echo "$UID_LINE" | sed -E 's/.*<(.*)>/\1/')"
+      - name: Sign the commits and the tags
+        uses: ./.github/actions/signing-key # zizmor: ignore[self-repository]
+        with:
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
       - name: Plan release
         id: plan
         run: |
@@ -157,13 +126,10 @@ jobs:
         if: steps.plan.outputs.has_bumps == 'true'
         env:
           ARGS: ${{ steps.plan.outputs.args }}
-          GPG_AVAILABLE: ${{ steps.gpg.outputs.available }}
         run: |
           set -euo pipefail
-          SIGN_FLAG=""
-          if [ "$GPG_AVAILABLE" = "true" ]; then SIGN_FLAG="--sign"; fi
           # shellcheck disable=SC2086
-          uv run --no-sync multicz bump $ARGS --commit --tag --push $SIGN_FLAG --output json | tee bump-result.json
+          uv run --no-sync multicz bump $ARGS --commit --tag --push --sign --output json | tee bump-result.json
       - name: List the images and the charts to publish
         id: artifacts
         if: steps.plan.outputs.has_bumps == 'true'
