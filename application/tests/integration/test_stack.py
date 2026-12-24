@@ -43,6 +43,24 @@ def test_the_page_says_that_the_api_is_away(stack: Any, tmp_path: Path) -> None:
     assert shown(page, "api-version") == "unknown"
 
 
+@pytest.mark.parametrize("page", ["/", "/embed"])
+def test_the_example_opens_without_the_public_service(
+    stack: Any, tmp_path: Path, page: str
+) -> None:
+    html = stack.shown(tmp_path, f"{page}#/example/EXAMPLE01")
+
+    assert "Fontvive-sur-Aure" in html
+    assert "Not looked for" in html
+
+
+def test_a_town_says_that_the_public_service_is_not_asked(
+    stack: Any, tmp_path: Path
+) -> None:
+    html = stack.shown(tmp_path, "/#/35238")
+
+    assert "This server does not ask Hub'Eau" in html
+
+
 def test_the_page_may_only_call_the_api(stack: Any) -> None:
     policy = httpx.get(stack.page_url).headers["content-security-policy"]
 
