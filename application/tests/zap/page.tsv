@@ -1,0 +1,3 @@
+# The rules of ZAP that are not a failure on the page. The others are: a warning fails the job.
+# <rule><tab>IGNORE<tab>(<why>)
+10109	IGNORE	(Says that the page is made by a script and that a real browser would see more: this is what it is.)
