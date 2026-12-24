@@ -1,0 +1,20 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vps-bdd
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: vps
+    - name: step-issuer
+    - name: postgresql
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/vps-bdd
+  prune: true
+  wait: true
