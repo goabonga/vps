@@ -51,6 +51,10 @@ Nothing sends the alerts: [look at them](../operations/daily.md#look-at-the-aler
 | `MemoryAlmostFull` | warning | [The memory is almost full](alert-memory-almost-full.md) |
 | `CertificateNotRenewed` | critical | [A certificate is not renewed](alert-certificate-not-renewed.md) |
 | `FluxNotReady` | warning | [Flux is not ready](alert-flux-not-ready.md) |
+| `BackupTooOld` | critical | [The last copy is too old](alert-backup-too-old.md) |
+| `BackupFailed` | warning | [A copy failed](alert-backup-failed.md) |
+| `BackupSlow` | warning | [A copy is slow](alert-backup-slow.md) |
+| `BackupLarge` | warning | [A copy is large](alert-backup-large.md) |
 
 ## Which task is due?
 

@@ -43,3 +43,39 @@ groups:
           severity: warning
         annotations:
           summary: "{{ $labels.customresource_kind }} {{ $labels.name }} of Flux is not ready."
+  # At most 20 minutes of data may be lost: a copy starts every 5 minutes, and these say it
+  # before the limit is reached.
+  - name: backup
+    rules:
+      - alert: BackupTooOld
+        expr: >-
+          time() - (kube_cronjob_status_last_successful_time{cronjob=~".+-backup"}
+          or kube_cronjob_created{cronjob=~".+-backup"}) > 12 * 60
+          and on (cronjob) kube_cronjob_spec_suspend == 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "The last copy of {{ $labels.cronjob }} was made {{ $value | humanizeDuration }} ago."
+      - alert: BackupFailed
+        expr: kube_job_failed{job_name=~".+-backup-.+", condition="true"} == 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job_name }} failed."
+      # A fifth of the time between two copies: see what to do in docs/operations/backup.md.
+      - alert: BackupSlow
+        expr: >-
+          max by (cronjob) (label_replace(kube_job_status_completion_time - kube_job_status_start_time,
+          "cronjob", "$1", "job_name", "(.+-backup)-.+")) > 60
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A copy of {{ $labels.cronjob }} takes {{ $value | humanizeDuration }}."
+      - alert: BackupLarge
+        expr: loki_process_custom_backup_size_bytes > 100 * 1024 * 1024
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A copy of {{ $labels.namespace }} is {{ $value | humanize1024 }}B, and 1500 of them are kept."

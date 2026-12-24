@@ -20,6 +20,24 @@ tests:
         values: 1x60
       - series: gotk_resource_info{name="b", ready="False", suspended="true"}
         values: 1x60
+      # A copy every 5 minutes, that takes 20 seconds.
+      - series: kube_cronjob_created{cronjob="a-backup"}
+        values: 0x60
+      - series: kube_cronjob_status_last_successful_time{cronjob="a-backup"}
+        values: 0x4 300x4 600x4 900x4 1200x4 1500x4 1800x4 2100x4 2400x4 2700x4 3000x4 3300x5
+      - series: kube_cronjob_spec_suspend{cronjob="a-backup"}
+        values: 0x60
+      - series: kube_job_status_start_time{job_name="a-backup-1"}
+        values: 0x60
+      - series: kube_job_status_completion_time{job_name="a-backup-1"}
+        values: 20x60
+      - series: loki_process_custom_backup_size_bytes{namespace="a"}
+        values: 20000x60
+      # Not started yet, on purpose.
+      - series: kube_cronjob_created{cronjob="b-backup"}
+        values: 0x60
+      - series: kube_cronjob_spec_suspend{cronjob="b-backup"}
+        values: 1x60
     promql_expr_test:
       - expr: count(ALERTS)
         eval_time: 1h
@@ -53,6 +71,56 @@ tests:
             value: 1
           - labels: '{alertname="FluxNotReady"}'
             value: 2
+  - name: backups in trouble
+    interval: 1m
+    input_series:
+      - series: node_memory_MemAvailable_bytes
+        values: 50x60
+      # Its last copy was made at the start, and the next one failed.
+      - series: kube_cronjob_created{cronjob="late-backup"}
+        values: 0x60
+      - series: kube_cronjob_status_last_successful_time{cronjob="late-backup"}
+        values: 0x60
+      - series: kube_cronjob_spec_suspend{cronjob="late-backup"}
+        values: 0x60
+      - series: kube_job_failed{job_name="late-backup-2", condition="true"}
+        values: 1x60
+      # Never succeeded.
+      - series: kube_cronjob_created{cronjob="never-backup"}
+        values: 0x60
+      - series: kube_cronjob_spec_suspend{cronjob="never-backup"}
+        values: 0x60
+      # Too big, in jobs that follow each other.
+      - series: kube_job_status_start_time{job_name="big-backup-1"}
+        values: 0x9 _x50
+      - series: kube_job_status_completion_time{job_name="big-backup-1"}
+        values: 90x9 _x50
+      - series: kube_job_status_start_time{job_name="big-backup-2"}
+        values: _x9 600x50
+      - series: kube_job_status_completion_time{job_name="big-backup-2"}
+        values: _x9 700x50
+      - series: loki_process_custom_backup_size_bytes{namespace="big"}
+        values: 200000000x60
+    promql_expr_test:
+      # Before 20 minutes of data can be lost.
+      - expr: count by (alertname, cronjob) (ALERTS{alertstate="firing", alertname="BackupTooOld"})
+        eval_time: 14m
+        exp_samples:
+          - labels: '{alertname="BackupTooOld", cronjob="late-backup"}'
+            value: 1
+          - labels: '{alertname="BackupTooOld", cronjob="never-backup"}'
+            value: 1
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 40m
+        exp_samples:
+          - labels: '{alertname="BackupTooOld"}'
+            value: 2
+          - labels: '{alertname="BackupFailed"}'
+            value: 1
+          - labels: '{alertname="BackupSlow"}'
+            value: 1
+          - labels: '{alertname="BackupLarge"}'
+            value: 1
   - name: nothing is measured
     interval: 1m
     input_series: []
