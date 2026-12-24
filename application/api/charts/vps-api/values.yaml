@@ -103,8 +103,9 @@ resources:
   requests:
     cpu: 100m
     memory: 128Mi
+  # An invoice is read in a process of its own, that may take 160 MB beside the api.
   limits:
-    memory: 256Mi
+    memory: 384Mi
 
 nodeSelector: {}
 tolerations: []
