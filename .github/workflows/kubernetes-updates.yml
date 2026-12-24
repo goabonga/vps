@@ -1,0 +1,308 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Looks every week for new versions of what kubernetes/ runs, upgrades a new cluster to each one,
+# and opens an issue and a pull request for it. It merges nothing and deploys nothing: after the
+# merge, main.yml releases kubernetes/ and kubernetes-plan.yml proposes the deployment.
+#
+# The images and the charts are made by others, and to test them is to run them. So the jobs are
+# apart:
+#
+#   find     reads the registries, and what Helm makes of the new charts. No secret.
+#   compare  compares the objects and the vulnerabilities before and after. It downloads the
+#            images, and runs none. No secret.
+#   cluster  runs them, in a cluster on a runner of its own. No secret. The images have every
+#            right on this runner: nothing that it says is trusted, and no job with a secret
+#            restores a cache.
+#   publish  has the GH_PAT token and the GPG key. It runs neither Helm nor an image. It makes the
+#            changes again from main, asks the registries whether the tags and the digests belong
+#            together, and only commits versions.
+#
+# When everything is up to date, there is nothing to test. A rehearsal first goes back to older
+# versions, in the clone of each job only, and shows what publish would write. So does a pull
+# request that changes this pipeline.
+
+name: kubernetes-updates
+
+on:
+  schedule:
+    - cron: "29 5 * * 4"
+  workflow_dispatch:
+    inputs:
+      names:
+        description: only look at these ones, such as "redis grafana"
+        default: ""
+      days:
+        description: how many days a version must be public before it is proposed
+        default: ""
+      rehearse:
+        description: go back to older versions to try the pipeline, such as "redis=8.12.1"; writes nothing
+        default: ""
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/kubernetes-updates.yml
+      - .github/kubernetes-updates.yaml
+      - scripts/kubernetes-updates.py
+      - scripts/kubernetes_compare.py
+      - scripts/kubernetes_pins.py
+      - scripts/deployed_objects.py
+      - scripts/registry.py
+      - scripts/updates.py
+      - tests/cluster.py
+
+concurrency:
+  group: kubernetes-updates-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REHEARSE: ${{ inputs.rehearse || (github.event_name == 'pull_request' && 'redis=8.12.1 cert-manager=1.21.4 postgresql=18.6') || '' }}
+
+jobs:
+  find:
+    name: find
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read # what is already proposed, or refused
+      pull-requests: read
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+      names: ${{ steps.find.outputs.names }}
+      tests: ${{ steps.find.outputs.tests }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+      - run: uv sync --frozen --group release
+      - name: Go back to older versions
+        if: env.REHEARSE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -ra versions <<< "$REHEARSE"
+          uv run --no-sync scripts/kubernetes-updates.py rehearse "$RUNNER_TEMP/plan" "${versions[@]}"
+      - name: Look for new versions
+        id: find
+        env:
+          # Only reads: the public releases, and what this pipeline proposed before.
+          GH_TOKEN: ${{ github.token }}
+          NAMES: ${{ inputs.names }}
+          UPDATE_DAYS: ${{ inputs.days || (github.event_name == 'pull_request' && '0') || '' }}
+        run: |
+          set -euo pipefail
+          if [ -n "$REHEARSE" ]; then NAMES=$(tr ' ' '\n' <<< "$REHEARSE" | cut -d= -f1 | tr '\n' ' '); fi
+          read -ra names <<< "$NAMES" || true
+          code=0
+          uv run --no-sync scripts/kubernetes-updates.py find "$RUNNER_TEMP/plan" "${names[@]}" \
+            >> "$GITHUB_STEP_SUMMARY" || code=$?
+          plan="$RUNNER_TEMP/plan/plan.json"
+          jq -r '"found=true",
+            "names=\([.updates[].name] | tojson)",
+            "tests=\([.updates[] | .name as $name | .tests[] | {name: $name, test: .}] | tojson)"' "$plan" \
+            | tee -a "$GITHUB_OUTPUT"
+          if [ -n "$REHEARSE" ] && [ "$(jq '.updates | length' "$plan")" = 0 ]; then
+            echo "::error::the rehearsal found nothing to update"
+            exit 1
+          fi
+          # What was understood goes on.
+          exit "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.find.outputs.found == 'true' }}
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+          retention-days: 7
+
+  compare:
+    name: compare (${{ matrix.name }})
+    needs: [find]
+    if: ${{ !cancelled() && needs.find.outputs.names && needs.find.outputs.names != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJson(needs.find.outputs.names) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NAME: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+      - run: uv sync --frozen
+      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - name: Change the versions
+        run: uv run --no-sync scripts/kubernetes-updates.py prepare "$RUNNER_TEMP/plan" "$NAME"
+      - name: Check the rights and the settings, as the ci does
+        id: files
+        shell: bash
+        run: uv run --no-sync scripts/check-manifests.sh 2>&1 | tee files.txt
+      - name: Keep the result
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.files.outcome }}
+        run: >-
+          uv run --no-sync scripts/kubernetes-updates.py tested files "$OUTCOME" files.txt "$RUNNER_TEMP/results"
+      - name: Compare the objects and the images
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          # Words of other projects: the runner must not read them as commands.
+          stop=$(openssl rand -hex 16)
+          echo "::stop-commands::${stop}"
+          code=0
+          uv run --no-sync scripts/kubernetes-updates.py compare "$RUNNER_TEMP/plan" "$NAME" "$RUNNER_TEMP/results" || code=$?
+          echo "::${stop}::"
+          exit "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.name }}-files
+          path: ${{ runner.temp }}/results
+          retention-days: 7
+
+  cluster:
+    name: cluster (${{ matrix.name }}, ${{ matrix.test }})
+    needs: [find]
+    if: ${{ !cancelled() && needs.find.outputs.tests && needs.find.outputs.tests != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.find.outputs.tests) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      NAME: ${{ matrix.name }}
+      TEST: ${{ matrix.test }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+      - run: uv sync --frozen
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - name: Change the versions, and keep the old files
+        run: |
+          set -euo pipefail
+          uv run --no-sync scripts/kubernetes-updates.py prepare "$RUNNER_TEMP/plan" "$NAME"
+          mkdir "$RUNNER_TEMP/old"
+          git archive HEAD~1 kubernetes | tar -x -C "$RUNNER_TEMP/old"
+      - name: Start the old version, upgrade it, and test the new one
+        id: test
+        shell: bash
+        run: |
+          stop=$(openssl rand -hex 16)
+          echo "::stop-commands::${stop}"
+          code=0
+          uv run --no-sync pytest "tests/${TEST}" --target runner --upgrade-from "$RUNNER_TEMP/old/kubernetes" -v 2>&1 \
+            | tee cluster.txt || code=$?
+          echo "::${stop}::"
+          exit "$code"
+      - name: Keep the result
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.test.outcome }}
+        run: >-
+          uv run --no-sync scripts/kubernetes-updates.py tested "cluster-${TEST}" "$OUTCOME" cluster.txt "$RUNNER_TEMP/results"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.name }}-cluster-${{ matrix.test }}
+          path: ${{ runner.temp }}/results
+          retention-days: 7
+
+  # What publish would write, for a rehearsal, a pull request or a branch.
+  preview:
+    name: preview
+    needs: [find, compare, cluster]
+    if: ${{ !cancelled() && needs.find.outputs.found && (inputs.rehearse || github.ref != 'refs/heads/main') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+      - run: uv sync --frozen --no-dev
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      # All of them, the plan too: a single one would lose the directory of its name.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/results
+      - name: Show what would be published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          uv run --no-sync scripts/kubernetes-updates.py prepare "$RUNNER_TEMP/plan"
+          stop=$(openssl rand -hex 16)
+          echo "::stop-commands::${stop}"
+          uv run --no-sync scripts/kubernetes-updates.py publish "$RUNNER_TEMP/plan" "$RUNNER_TEMP/results" --dry-run
+
+  publish:
+    name: publish
+    needs: [find, compare, cluster]
+    if: ${{ !cancelled() && needs.find.outputs.found && !inputs.rehearse && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          # This job holds secrets: nothing comes from what another run stored.
+          enable-cache: false
+      - run: uv sync --frozen --no-dev
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/results
+      - uses: ./.github/actions/signing-key # zizmor: ignore[self-repository]
+        with:
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Open or update the issues and the pull requests
+        env:
+          # Not the token of the workflow: the ci does not start for its pull requests.
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          ASSIGNEE: ${{ vars.DEPLOY_ASSIGNEE }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::the GH_PAT secret (personal access token) is required"
+            exit 1
+          fi
+          uv run --no-sync scripts/kubernetes-updates.py publish "$RUNNER_TEMP/plan" "$RUNNER_TEMP/results"
