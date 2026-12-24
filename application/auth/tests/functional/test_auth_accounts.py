@@ -17,6 +17,7 @@ from vps_auth.background import clean
 from vps_auth.models import Account, Attempt, Event, Link, SignIn, Throttle
 from vps_auth.passwords import Passwords
 from vps_auth.protocol.clients import digest
+from vps_auth.vault import Vault
 from vps_auth.web.context import describe
 
 OTHER = "friend@mail.test"
@@ -655,3 +656,30 @@ def test_wrong_codes_do_not_close_the_account_to_its_owner(world: World) -> None
     for _ in range(10):
         assert owner.submit("/second-factor", code="000000").status_code == 400
     assert owner.submit("/second-factor", code="000000").status_code == 429
+
+
+def test_a_false_cookie_does_not_tell_who_has_an_account(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same work with and without an account, and none once the limit is reached."""
+    made: list[int] = []
+    all_macs = Vault.all_macs
+
+    def count(self: Vault, text: str) -> list[str]:
+        made.append(len(text))
+        return all_macs(self, text)
+
+    monkeypatch.setattr(Vault, "all_macs", count)
+    work = {}
+    for email in (ME, OTHER):
+        browser = world.browser()
+        browser.get("/sign-in")
+        browser.cookies.set("__Host-known", "a." + "b." * 5)
+        for _ in range(10):
+            made.clear()
+            assert try_password(browser, "wrong", email).status_code == 400
+        work[email] = list(made)
+        made.clear()
+        assert try_password(browser, "wrong", email).status_code == 429
+        assert made == []
+    assert work[ME] == work[OTHER] != []

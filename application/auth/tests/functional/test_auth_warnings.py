@@ -263,3 +263,20 @@ def test_a_recovery_removes_the_codes_that_were_just_made(world: World) -> None:
     assert browser.submit("/second-factor", code=made[0]).status_code == 400
     entered = browser.submit("/second-factor", code=world.code(secret))
     assert entered.headers["location"] == "/account"
+
+
+@pytest.mark.parametrize("how", ["change", "recovery"])
+def test_a_new_password_makes_every_other_browser_new(world: World, how: str) -> None:
+    """Whoever used the previous password has no limit of their own left, and is told."""
+    thief, owner = world.signed_in(), world.signed_in()
+    if how == "recovery":
+        assert recover(world) == 200
+    else:
+        form = {"current": PASSWORD, "password": NEW}
+        owner.submit("/account/password", "/account", **form)
+    before = len(world.mailbox.messages)
+    for browser, told_of in ((thief, 1), (owner, how == "recovery")):
+        browser.submit("/account/sign-out", "/sign-in")
+        browser.submit("/sign-in", email=ME, password=NEW)
+        assert len(world.mailbox.messages) == before + told_of
+        before = len(world.mailbox.messages)

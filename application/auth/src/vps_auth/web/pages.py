@@ -101,7 +101,7 @@ def sign_in(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     if email:
         password = form.get("password", "")
         found = accounts.check_password(
-            ctx.service, email, password, ctx.address, ctx.known_browser(email)
+            ctx.service, email, password, ctx.address, ctx.known_browser
         )
     with ctx.service.sessions.begin() as db:
         account = accounts.still_right(db, found) if found else None
@@ -127,7 +127,7 @@ def enter(
     later: BackgroundTasks,
 ) -> Response:
     """Opens the session, and goes to where the person was going."""
-    if not ctx.known_browser(account.email):
+    if not ctx.known_browser(account):
         text = f"A browser that was not used before signed in: {ctx.browser}, {ctx.address}."
         warn(ctx, later, account.email, text)
     token = start(
@@ -146,7 +146,7 @@ def enter(
         response = redirect(after(request))
     set_cookie(response, SESSION, token, SESSION_LASTS)
     drop_cookie(response, ATTEMPT)
-    ctx.remember_browser(response, account.email)
+    ctx.remember_browser(response, account, MULTIPLE in methods)
     return response
 
 
@@ -188,7 +188,7 @@ def check_second_factor(ctx: Ctx, content: Body, later: BackgroundTasks) -> Resp
         attempt = accounts.find_attempt(service, db, cookie, accounts.SECOND)
         account_id = attempt.account_id if attempt else None
         owner = db.get(Account, account_id) if account_id else None
-        known = ctx.known_browser(owner.email) if owner else None
+        known = ctx.known_browser(owner, strong=True)
     if account_id is None:
         return redirect(carry("/sign-in", request))
     typed = form.get("code", "")
@@ -373,8 +373,11 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     if not done:
         return page(ctx, "error.html", 400, message=OVER)
     response = page(ctx, "done.html", purpose=purpose)
+    with service.sessions() as db:
+        owner = db.scalar(select(Account).where(Account.email == email))
     # Who reads the emails of an address is its owner: guesses from elsewhere do not count.
-    ctx.remember_browser(response, email)
+    if owner:
+        ctx.remember_browser(response, owner)
     return response
 
 
@@ -686,7 +689,7 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
         return show_account(ctx, error=error)
     current = form.get("current", "")
     checked = accounts.check_password(
-        service, email, current, ctx.address, ctx.known_browser(email)
+        service, email, current, ctx.address, ctx.known_browser
     )
     if checked is None:
         return show_account(ctx, error="The current password is not right.")
@@ -700,7 +703,12 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
         end_all(service, db, account.id, but=sign_in.id)
         text = "Its password was changed, and the other sessions were ended."
         warn(ctx, later, account.email, text)
-    return show_account(ctx, message="Your password was changed.")
+        strong = MULTIPLE in sign_in.methods
+    response = show_account(ctx, message="Your password was changed.")
+    with service.sessions() as db:
+        if owner := db.get(Account, checked.account):
+            ctx.remember_browser(response, owner, strong)
+    return response
 
 
 @router.post("/account/email")
@@ -810,10 +818,12 @@ def factor_added(
     db.flush()
     end_all(ctx.service, db, account.id, without=MULTIPLE)
     warn(ctx, later, account.email, text)
-    if count_codes(db, account):
-        return redirect(after(request))
-    codes = accounts.new_recovery_codes(ctx.service, db, account)
-    return page(ctx, "recovery-codes.html", codes=codes, then=after(request))
+    response: Response = redirect(after(request))
+    if not count_codes(db, account):
+        codes = accounts.new_recovery_codes(ctx.service, db, account)
+        response = page(ctx, "recovery-codes.html", codes=codes, then=after(request))
+    ctx.remember_browser(response, account, strong=True)
+    return response
 
 
 @router.post("/account/authenticator/remove")

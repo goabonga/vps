@@ -56,6 +56,12 @@ async def body(request: Request) -> bytes:
 Body = Annotated[bytes, Depends(body)]
 
 
+def proved_by(browser: str, account: Account | None, kind: str) -> str:
+    """For an address without an account, something as long: it takes the same time."""
+    owner = f"{account.id} {account.password}" if account else "-" * 134
+    return f"browser {browser} {owner} {kind}"
+
+
 @dataclass(frozen=True)
 class Context:
     """A request, and the service that answers it."""
@@ -97,23 +103,40 @@ class Context:
         sign_in = find(db, self.cookie(SESSION), self.service.now())
         return (sign_in, db.get_one(Account, sign_in.account_id)) if sign_in else None
 
-    def known_browser(self, email: str) -> str | None:
-        """The identifier of this browser, if this address signed in with it before."""
+    def known_browser(
+        self, account: Account | None, strong: bool = False
+    ) -> str | None:
+        """The identifier of this browser, if this account signed in with it before.
+
+        Or if it did with a second factor. The proof ends with the password: a browser of
+        somebody who had the previous one is a new browser again.
+        """
         browser, *proofs = (self.cookie(KNOWN) or "").split(".")
-        macs = self.service.settings.vault.all_macs(f"browser {browser} {email}")
+        if not browser:
+            return None
+        macs = [
+            mac
+            for kind in (("mfa",) if strong else ("mfa", "pwd"))
+            for mac in self.service.settings.vault.all_macs(
+                proved_by(browser, account, kind)
+            )
+        ]
         found = any(
             hmac.compare_digest(mac.encode(), proof.encode("utf-8", "replace"))
             for mac in macs
             for proof in proofs[:KNOWN_MOST]
         )
-        return browser if browser and found else None
+        return browser if account and found else None
 
-    def remember_browser(self, response: Response, email: str) -> None:
+    def remember_browser(
+        self, response: Response, account: Account, strong: bool = False
+    ) -> None:
         browser, *proofs = (self.cookie(KNOWN) or "").split(".")
-        if not self.known_browser(email):
+        if not self.known_browser(account, strong):
             if not proofs:
                 browser = secrets.token_urlsafe(16)
-            proof = self.service.settings.vault.mac(f"browser {browser} {email}")
+            kind = "mfa" if strong else "pwd"
+            proof = self.service.settings.vault.mac(proved_by(browser, account, kind))
             proofs = [proof, *proofs][:KNOWN_MOST]
         value = ".".join([browser, *proofs])
         set_cookie(response, KNOWN, value, KNOWN_LASTS)

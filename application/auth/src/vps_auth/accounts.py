@@ -6,6 +6,7 @@ import json
 import re
 import secrets
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -102,23 +103,28 @@ def still_right(db: Session, checked: Checked) -> Account | None:
 
 
 def check_password(
-    service: Service, email: str, password: str, address: str, browser: str | None
+    service: Service,
+    email: str,
+    password: str,
+    address: str,
+    known_browser: Callable[[Account | None], str | None],
 ) -> Checked | None:
     """The account of this address and password.
 
-    browser is the identifier of one where this address signed in before, if it is one.
+    known_browser gives the identifier of the browser, if this account signed in with it before.
 
     An unknown address, a wrong password and a disabled account give the same answer, in the
     same time.
     """
     service.throttle(SIGN_IN_ADDRESS, address)
     service.throttle(SIGN_IN_PAIR, address, email)
-    if browser:
+    # Read after the first limits: a request that they refuse says nothing by its time.
+    with service.sessions() as db:
+        account = db.scalar(select(Account).where(Account.email == email))
+    if browser := known_browser(account):
         service.throttle(SIGN_IN_BROWSER, browser, email)
     else:
         service.throttle(SIGN_IN_ACCOUNT, email)
-    with service.sessions() as db:
-        account = db.scalar(select(Account).where(Account.email == email))
     # No connection is held while the password is checked: that takes time.
     right = service.passwords.matches(password, account.password if account else None)
     if account is None or not right or account.disabled_at is not None:
