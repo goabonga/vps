@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import pkg from "../package.json";
 import { App } from "../src/App";
 import { link } from "../src/route";
-import { building, log, SECRET, shares } from "./data";
+import { building, explained, log, SECRET, shares } from "./data";
 
 const config = { apiUrl: "http://api.test", ssrVersion: "1.2.3" };
 const running = { "GET /api/health": { status: "ok" }, "GET /api/version": { version: "9.9.9" } };
@@ -16,6 +16,7 @@ const opened = {
   "GET /building": building,
   "GET /shares": shares,
   "GET /entries": log,
+  "GET /expenses": [],
 };
 const covered = {
   works: [
@@ -125,6 +126,40 @@ describe("a building", () => {
     expect(screen.getByText(/A date that still runs does not prove/)).toBeInTheDocument();
   });
 
+  it("shows who owes what and what still runs, before anything is written", async () => {
+    const sent = serve({
+      ...opened,
+      "POST /expenses/preview": { ...explained, coverage: covered },
+      "POST /expenses": { id: "x" },
+    });
+    show(link(SECRET, "expenses"));
+    fireEvent.click(await screen.findByRole("button", { name: "Share an expense" }));
+    // The key whose shares do not add up is not offered.
+    expect(screen.queryByRole("option", { name: /Wrong/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Expense"), { target: { value: "Tiles" } });
+    fireEvent.change(screen.getByLabelText("Amount in euros"), { target: { value: "10.01" } });
+    fireEvent.click(screen.getByRole("button", { name: "See who owes what" }));
+
+    expect(await screen.findByText(/a guarantee still runs/)).toBeInTheDocument();
+    const row = screen.getByRole("row", { name: /Upper/ });
+    expect(within(row).getByText("+ 1")).toBeInTheDocument();
+    expect(row.textContent!.replace(/\s/g, "")).toContain("667/1,000+1€6.68");
+    expect(sent("/expenses/preview")[0]!.body).toMatchObject({ cents: 1001, key: 3 });
+    expect(sent("POST http://api.test/api/building-log/expenses")).toHaveLength(0);
+
+    // Another amount: what was computed does not hold any more.
+    fireEvent.change(screen.getByLabelText("Amount in euros"), { target: { value: "10.02" } });
+    expect(screen.queryByText("Save this sharing")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/This is a refund/));
+    fireEvent.click(screen.getByRole("button", { name: "See who owes what" }));
+    fireEvent.click(await screen.findByText("Save this sharing"));
+    await waitFor(() =>
+      expect(sent("POST http://api.test/api/building-log/expenses")[0]!.body).toMatchObject({
+        cents: -1002,
+      }),
+    );
+  });
+
   it("tells how many shares are missing", async () => {
     const sent = serve({ ...opened, "PUT /shares": null });
     show(link(SECRET, "shares"));
@@ -164,5 +199,13 @@ describe("a building", () => {
       every: 60,
       done_on: ["2021-11-24", "2026-12-20"],
     });
+  });
+
+  it("offers nothing to change to who only reads", async () => {
+    serve({ ...opened, "GET /building": { ...building, editor: false } });
+    show(link(SECRET, "expenses"));
+
+    expect(await screen.findByText(/This link changes nothing/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Share an expense" })).not.toBeInTheDocument();
   });
 });

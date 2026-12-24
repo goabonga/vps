@@ -785,8 +785,43 @@ tfoot > :first-child > * {
   font-weight: 700;
 }
 
+.split table {
+  width: 100%;
+  max-width: 52rem;
+}
+
+.split .extra td:nth-of-type(4),
+.split .extra td:nth-of-type(3) {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.split td {
+  white-space: nowrap;
+}
+
+.preview {
+  margin-top: 1rem;
+}
+
+.warning {
+  background: var(--good-wash);
+  border-radius: 4px;
+  padding: 0.25rem 1.25rem 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
 .scroll {
   overflow-x: auto;
+}
+
+.matrix td {
+  white-space: nowrap;
+}
+
+.matrix th small {
+  display: block;
+  font-weight: 400;
 }
 
 .shares th input {
@@ -819,6 +854,37 @@ tfoot > :first-child > * {
 .right {
   color: var(--good);
   font-weight: 700;
+}
+
+.year h3 {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 3px double var(--ink);
+  padding-bottom: 0.3rem;
+  margin-top: 2rem;
+}
+
+.expenses {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.expenses li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.expenses small {
+  grid-column: 1;
+}
+
+.expenses strong {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 45rem) {
@@ -854,6 +920,43 @@ tfoot > :first-child > * {
     padding: 0.5rem 0.4rem;
     font-size: 0.85rem;
   }
+
+  /* Each lot becomes a small sheet: nothing to scroll sideways. */
+  .split table,
+  .split tbody,
+  .split tfoot,
+  .split tr,
+  .split caption {
+    display: block;
+  }
+
+  .split thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .split tr {
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .split th,
+  .split td {
+    display: flex;
+    justify-content: space-between;
+    border: 0 !important;
+    padding: 0.1rem 0;
+  }
+
+  .split td::before {
+    content: attr(data-label);
+    font-weight: 400;
+    color: var(--quiet);
+  }
+
+  .split td:empty {
+    display: none;
+  }
 }
 
 @media print {
@@ -871,5 +974,9 @@ tfoot > :first-child > * {
 
   .scroll {
     overflow: visible;
+  }
+
+  .matrix {
+    font-size: 0.75rem;
   }
 }

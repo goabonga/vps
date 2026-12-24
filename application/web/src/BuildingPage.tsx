@@ -5,6 +5,8 @@ import { useCallback } from "react";
 
 import type { Client } from "./client";
 import { EntryPage } from "./EntryPage";
+import { ExpensePage, YearPage } from "./ExpensePage";
+import { ExpensesPage } from "./ExpensesPage";
 import { address, link, type Route, type Screen } from "./route";
 import { SharesPage } from "./SharesPage";
 import { TimelinePage } from "./TimelinePage";
@@ -15,6 +17,7 @@ import { useData } from "./useData";
 const TABS: [Screen, string, Screen[]][] = [
   ["today", "Today", []],
   ["timeline", "Timeline", ["entry"]],
+  ["expenses", "Expenses", ["expense", "year"]],
   ["shares", "Lots", []],
 ];
 
@@ -32,18 +35,19 @@ export function BuildingPage({
 }) {
   const { screen, secret, id } = route;
   const read = useCallback(async () => {
-    const [building, shares, log] = await Promise.all([
+    const [building, shares, log, expenses] = await Promise.all([
       client.building(),
       client.shares(),
       client.log(),
+      client.expenses(),
     ]);
-    return { building, shares, log };
+    return { building, shares, log, expenses };
   }, [client]);
   const data = useData(read);
 
   return (
     <Loaded data={data}>
-      {({ building, shares, log }) => {
+      {({ building, shares, log, expenses }) => {
         const { editor } = building;
         const about = { client, secret, editor, changed: data.reload };
         const entry = log.entries.find((one) => one.id === id);
@@ -88,6 +92,11 @@ export function BuildingPage({
               ) : (
                 <EntryPage key={id} {...about} entry={entry} />
               ))}
+            {screen === "expenses" && (
+              <ExpensesPage {...about} shares={shares} expenses={expenses} />
+            )}
+            {screen === "expense" && <ExpensePage key={id} {...about} id={id} />}
+            {screen === "year" && <YearPage key={id} {...about} year={Number(id)} />}
             {screen === "shares" && <SharesPage {...about} shares={shares} />}
           </>
         );
