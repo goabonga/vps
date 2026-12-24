@@ -1,77 +1,44 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
-# Releases the components whose paths changed, once ci succeeded on a push
-# to main. A separate workflow so that pull requests never show a release
-# job. Commits, tags and releases are made with the GH_PAT personal access
-# token, never with github-actions[bot].
+# Releases the components that multicz finds changed, once the ci of main succeeded: main.yml
+# calls it. Commits, tags and releases are made with the GH_PAT personal access token, never
+# with github-actions[bot].
 #
-# The gate job holds the release back while the commits of main are not
-# signed (see resign-main.yml, which re-signs them and starts a new chain).
+# The commit that was tested must still be the last one of main, but for the records of the
+# deployments. Otherwise nothing is released: the run of the newer push does it.
 
 name: release
 
-on: # zizmor: ignore[dangerous-triggers]
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
-    branches: [main]
+on:
+  workflow_call:
+    secrets:
+      GH_PAT:
+        required: true
+      GPG_PRIVATE_KEY:
+        required: true
+      GPG_PASSPHRASE:
+        required: true
+    outputs:
+      state:
+        description: ready when main holds the release, superseded when a newer push will do it
+        value: ${{ jobs.release.outputs.state }}
 
 concurrency:
   group: release
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
 
 jobs:
-  gate:
-    name: gate
-    # Runs once ci succeeded on a push to main (never on pull requests).
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push'
-    runs-on: ubuntu-24.04
-    outputs:
-      signed: ${{ steps.check.outputs.signed }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Check that the commits since the last release are signed
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          last=$(git describe --tags --abbrev=0 --match 'collection-v*' "$HEAD_SHA" 2>/dev/null || true)
-          signed=true
-          : > gate.txt
-          for sha in $(git rev-list "${last:+${last}..}${HEAD_SHA}"); do
-            reason=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${sha}" --jq .commit.verification.reason)
-            echo "${sha:0:7} ${reason} $(git log -1 --format=%s "$sha")" >> gate.txt
-            if [ "$reason" = "unsigned" ]; then signed=false; fi
-          done
-          echo "signed=$signed" >> "$GITHUB_OUTPUT"
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-          SIGNED: ${{ steps.check.outputs.signed }}
-        run: |
-          NOTE="Every commit since the last release is signed."
-          if [ "$SIGNED" = "false" ]; then NOTE="Unsigned commits: the release waits for resign-main."; fi
-          scripts/summary.sh "release gate" "$JOB_STATUS" --note "$NOTE" --file gate.txt
-
   release:
     name: release
-    needs: [gate]
-    if: needs.gate.outputs.signed == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs:
+      state: ${{ steps.publish.outputs.state || steps.state.outputs.state }}
       commit: ${{ steps.artifacts.outputs.commit }}
       images: ${{ steps.artifacts.outputs.images }}
       charts: ${{ steps.artifacts.outputs.charts }}
@@ -89,24 +56,39 @@ jobs:
           fi
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          ref: ${{ github.event.workflow_run.head_branch }}
+          ref: main
           fetch-depth: 0
-          token: ${{ secrets.GH_PAT }}
-          persist-credentials: true
+          persist-credentials: false
       # NOTE: no python-version pin here - multicz needs Python >=3.12.
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
-          enable-cache: true
-          cache-suffix: ${{ github.job }}
+          # This job holds the token and the key: nothing comes from what another run stored.
+          enable-cache: false
       - name: Install multicz
         run: uv sync --frozen --inexact --only-group release
+      - name: Check that main still is what was tested
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          state=$(scripts/main-state.sh "$GITHUB_SHA")
+          if [ "$state" = "unsigned" ]; then
+            echo "::error::main holds commits that are not signed: nothing is released"
+            exit 1
+          fi
+          # What was read above, if main moved since the checkout.
+          git switch --quiet --force-create main origin/main
+          echo "state=$state" | tee -a "$GITHUB_OUTPUT"
       - name: Sign the commits and the tags
+        if: steps.state.outputs.state == 'ready'
         uses: ./.github/actions/signing-key # zizmor: ignore[self-repository]
         with:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
       - name: Plan release
         id: plan
+        if: steps.state.outputs.state == 'ready'
         run: |
           set -euo pipefail
           uv run --no-sync multicz plan --summary "$GITHUB_STEP_SUMMARY"
@@ -114,30 +96,49 @@ jobs:
           # state, not a library: they release only from their apply workflow after a successful
           # apply, never from this generic push-to-main job.
           PLAN=$(uv run --no-sync multicz plan --output json)
-          # `plan --output json` may print a second JSON document (plugin
-          # advice) without `bumps`: only read the document that has them.
-          COMPONENTS=$(echo "$PLAN" | jq -r 'select(.bumps != null) | .bumps | keys[] | select(test("^(ansible|terragrunt|kubernetes)-") | not)')
+          COMPONENTS=$(echo "$PLAN" | jq -r '.bumps | keys[] | select(test("^(ansible|terragrunt|kubernetes)-") | not)')
           ARGS=""
           for c in $COMPONENTS; do ARGS="$ARGS --component $c"; done
           echo "args=$ARGS" >> "$GITHUB_OUTPUT"
           if [ -n "$COMPONENTS" ]; then echo "has_bumps=true" >> "$GITHUB_OUTPUT";
           else echo "has_bumps=false" >> "$GITHUB_OUTPUT"; fi
-      - name: Bump, commit, tag, push
+      - name: Bump, commit and tag
         if: steps.plan.outputs.has_bumps == 'true'
         env:
           ARGS: ${{ steps.plan.outputs.args }}
         run: |
           set -euo pipefail
           # shellcheck disable=SC2086
-          uv run --no-sync multicz bump $ARGS --commit --tag --push --sign --output json | tee bump-result.json
+          uv run --no-sync multicz bump $ARGS --commit --tag --sign --output json | tee bump-result.json
+      - name: Push the release commit and its tags
+        id: publish
+        if: steps.plan.outputs.has_bumps == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          set -euo pipefail
+          mapfile -t tags < <(jq -r '.git.tags[] | "refs/tags/\(.)"' bump-result.json)
+          # Atomic: without the commit on main, no tag is pushed either.
+          if git -c credential.helper= -c credential.helper='!gh auth git-credential' \
+            push --atomic origin HEAD:refs/heads/main "${tags[@]}"; then
+            echo "state=ready" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          state=$(scripts/main-state.sh "$GITHUB_SHA")
+          if [ "$state" != "superseded" ]; then
+            echo "::error::main refused the release: run this job again"
+            exit 1
+          fi
+          rm bump-result.json
+          echo "state=$state" >> "$GITHUB_OUTPUT"
       - name: List the images and the charts to publish
         id: artifacts
-        if: steps.plan.outputs.has_bumps == 'true'
+        if: steps.publish.outputs.state == 'ready'
         env:
           ARGS: ${{ steps.plan.outputs.args }}
         run: |
           set -euo pipefail
-          # What multicz.toml declares for the released components: [{component, type, ref}].
+          # What the released components declare: [{component, type, ref}].
           uv run --no-sync multicz artifacts --all --output json > artifacts.json
           list() {
             jq -c --arg type "$1" --arg released "$ARGS " '
@@ -153,7 +154,7 @@ jobs:
       - name: Create GitHub Releases
         # `bump` only tags and pushes. `--target` pins each release to the
         # release commit explicitly.
-        if: steps.plan.outputs.has_bumps == 'true'
+        if: steps.publish.outputs.state == 'ready'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |
@@ -167,8 +168,10 @@ jobs:
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
+          STATE: ${{ steps.publish.outputs.state || steps.state.outputs.state }}
         run: |
           NOTE="No release: no component bump pending."
+          if [ "$STATE" = "superseded" ]; then NOTE="main moved on: the run of the newer push releases."; fi
           if [ -f bump-result.json ]; then
             NOTE="Released: $(jq -r '[.git.tags[] | "`" + . + "`"] | join(", ")' bump-result.json)."
           fi
@@ -180,7 +183,7 @@ jobs:
     # no secret, and no right to publish.
     needs: [release]
     if: >-
-      !cancelled() && needs.release.outputs.images != '' &&
+      needs.release.outputs.images != '' &&
       needs.release.outputs.images != '[]'
     runs-on: ubuntu-24.04
     steps:
