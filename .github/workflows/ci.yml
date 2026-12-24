@@ -30,7 +30,7 @@ jobs:
           enable-cache: true
           cache-suffix: ${{ github.job }}
       # multicz too: it says what the ci must test.
-      - run: uv sync --frozen --group release --group ci
+      - run: uv sync --frozen --group release --group ci --group docs
       - name: ansible-lint
         shell: bash
         run: uv run --no-sync ansible-lint 2>&1 | tee ansible-lint.txt
@@ -39,6 +39,8 @@ jobs:
         run: uv run --no-sync ruff check . 2>&1 | tee -a ansible-lint.txt
       - name: Test what the ci chooses to run
         run: uv run --no-sync pytest tests/ci -q
+      - name: Build the documentation, whose links must all lead somewhere
+        run: uv run --no-sync zensical build --strict
       - name: Summary
         if: always()
         env:

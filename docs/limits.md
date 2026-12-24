@@ -56,4 +56,4 @@ request.
 - The base of the images has known vulnerabilities that Debian has not fixed yet. The ci only fails once
   a fix exists.
 - The images have attestations, but nothing checks them before the cluster runs an image.
-- The ci does not check this site: neither its links, nor that its tables are up to date.
+- The ci checks the links of this site, but not that its tables are up to date.
