@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# --- kubernetes: what Flux applies in the clusters, a library too --------
+[components.kubernetes]
+paths = ["**"]
+# Written when a release is deployed: not part of a release.
+exclude_paths = ["environments/production/CHANGELOG.md"]
+bump_files = [
+    { file = "README.md", key = "regex:\\| version (\\S+)" },
+]
+changelog = "CHANGELOG.md"
+
+# --- kubernetes-production: what runs in the cluster, not a library ------
+# Bumped only once Flux applied a release, never by the generic release. Its files belong
+# to `kubernetes`, which it deploys: only the changelog is its own.
+[components.kubernetes-production]
+paths = ["environments/production/CHANGELOG.md"]
+changelog = "environments/production/CHANGELOG.md"
+post_bump = ["scripts/format-changelog.sh kubernetes/environments/production/CHANGELOG.md"]
+depends_on = ["kubernetes"]
