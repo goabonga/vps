@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
+import redis
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -263,3 +264,24 @@ def test_what_nobody_uses_is_deleted(watch: Watch) -> None:
     with watch.sessions() as session:
         for model in (Space, Product, Version, Component, Advisory, Match):
             assert session.scalar(select(func.count()).select_from(model)) == 0
+
+
+def test_the_worker_checks_by_itself(watch: Watch, stack: Any) -> None:
+    """The api only writes in the database: the worker finds the version."""
+    watch.server.found = {A: ["GHSA-1"]}
+    watch.now = datetime.now(UTC)
+    watch.upload("1.0", A)
+    stack.start_redis()
+    stack.wait_for_redis(redis.Redis(port=stack.port))
+    engine = watch.sessions.kw["bind"]
+    worker = stack.start_worker(
+        {
+            "REDIS_URL": f"redis://127.0.0.1:{stack.port}/0",
+            "DATABASE_URL": engine.url.set(drivername="postgresql").render_as_string(),
+            "OSV_ENABLED": "true",
+            "OSV_URL": watch.server.url,
+        }
+    )
+
+    assert stack.eventually(lambda: bool(watch.matches())), worker.read()
+    assert stack.eventually(lambda: watch.version("1.0").first_checked_at is not None)
