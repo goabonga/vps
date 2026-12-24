@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from vps_auth.grants import Refused, tokens
@@ -35,8 +35,6 @@ QUARTER = timedelta(minutes=15)
 START_ADDRESS = Limit("device start", 20, QUARTER)
 TYPE_ACCOUNT = Limit("device code account", 10, QUARTER)
 TYPE_ADDRESS = Limit("device code address", 30, QUARTER)
-# Waiting at the same time: more of them would make a guess easier.
-MOST_WAITING = 10_000
 
 WAITING, ACCEPTED, REFUSED = "waiting", "accepted", "refused"
 
@@ -65,9 +63,6 @@ def start(
 ) -> dict[str, Any]:
     """RFC 8628, 3.2."""
     now = service.now()
-    waiting = select(func.count()).where(DeviceRequest.expires_at > now)
-    if (db.scalar(waiting) or 0) >= MOST_WAITING:
-        raise ProtocolError("temporarily_unavailable", "too many requests wait", 503)
     code, device_code = "".join(secrets.choice(LETTERS) for _ in range(8)), new_secret()
     db.add(
         DeviceRequest(
