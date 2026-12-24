@@ -15,7 +15,8 @@
 # --- ansible-production: deployed state, not a library -------------------
 # Bumped only after a successful apply, never by the generic release.
 [components.ansible-production]
-paths = ["production/**"]
+# The key is the one that Flux trusts: the inventory of the environment reads it.
+paths = ["production/**", "signing-key.asc"]
 # Written by multicz itself: not part of what a deployment ships.
 exclude_paths = [
     "production/CHANGELOG.md",
