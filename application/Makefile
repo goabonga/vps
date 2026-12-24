@@ -143,8 +143,23 @@ stack: ## Run the images together (make images builds them).
 
 .PHONY: stop-stack
 stop-stack: ## Stop them.
-	$(STACK) down --volumes
+	$(STACK) --profile zap down --volumes
 
 .PHONY: test-stack
 test-stack: ## Run the integration tests against the stack. They need Chrome or Chromium.
 	$(UV) run --all-packages pytest tests/integration
+
+# Each warning is a failure, but for the rules that tests/zap/ gives a reason to ignore. The
+# reports are in .zap/. "-silent": ZAP asks nothing to the Internet, which it cannot reach.
+ZAP = $(STACK) run --rm --no-deps zap $(1) -J $(2).json -r $(2).html -z -silent
+
+.zap: $(wildcard tests/zap/*)
+	@mkdir -p .zap && cp tests/zap/*.tsv .zap/ && chmod a+rwx .zap && touch .zap
+
+.PHONY: zap-page
+zap-page: .zap ## Look for the weaknesses of the page of the stack, with OWASP ZAP.
+	$(call ZAP,zap-baseline.py -t http://ssr:8000 -c page.tsv,page)
+
+.PHONY: zap-api
+zap-api: .zap ## Attack every route that the api of the stack describes, with OWASP ZAP.
+	$(call ZAP,zap-api-scan.py -t http://api:8000/api/openapi.json -f openapi,api)
