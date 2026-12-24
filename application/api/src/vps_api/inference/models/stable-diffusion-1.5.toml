@@ -1,0 +1,12 @@
+title = "Stable Diffusion 1.5"
+task = "generation"
+engine = "torch"
+license = "CreativeML-OpenRAIL-M"
+origin = "stable-diffusion-v1-5/stable-diffusion-v1-5, on Hugging Face."
+credits = 0.06
+hardware = "t4-small"
+
+[weights]
+repository = "stable-diffusion-v1-5/stable-diffusion-v1-5"
+revision = "451f4fe16113bff5a5d2269ed5ad43b0592e9a14"
+size = 4265076690

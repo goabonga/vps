@@ -1,0 +1,16 @@
+title = "DeBERTa, sort by your own labels"
+task = "pipeline"
+engine = "torch"
+license = "MIT"
+origin = "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33, on Hugging Face."
+credits = 0.05
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, through the service: a sentence and 2 labels in 0.6 s, right. 0.6 GB."
+
+[weights]
+repository = "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33"
+revision = "262ae02f29173eec1c250f90804dc7edc677dcff"
+size = 141685964
+
+[options]
+pipeline = "zero-shot-classification"

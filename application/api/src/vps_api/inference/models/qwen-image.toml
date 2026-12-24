@@ -1,0 +1,12 @@
+title = "Qwen Image"
+task = "generation"
+engine = "torch"
+license = "Apache-2.0"
+origin = "Qwen/Qwen-Image, on Hugging Face."
+credits = 0.78
+hardware = "a100-large"
+
+[weights]
+repository = "Qwen/Qwen-Image"
+revision = "75e0b4be04f60ec59a75f475837eced720f823b6"
+size = 57699249390

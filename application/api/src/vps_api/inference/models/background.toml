@@ -1,0 +1,9 @@
+title = "Remove a background"
+task = "images"
+engine = "photo"
+space = "photo"
+license = "MIT"
+origin = "BiRefNet lite finds the subject. Its data (DIS5K) is for research: its author allows a commercial use of the weights."
+tried = "24 December 2026, 2 threads: 18 to 27 s a picture, 6.8 GB."
+credits = 0.5
+risk = "background"

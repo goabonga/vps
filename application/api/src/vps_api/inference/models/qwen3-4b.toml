@@ -1,0 +1,16 @@
+title = "Qwen3 4B"
+task = "chat"
+engine = "llama"
+license = "Apache-2.0"
+origin = "Qwen/Qwen3-4B-GGUF, on Hugging Face."
+context = 8192
+abilities = ["stream", "json", "tools"]
+credits = 0.06
+hardware = "cpu-upgrade"
+
+[weights]
+repository = "Qwen/Qwen3-4B-GGUF"
+revision = "bc640142c66e1fdd12af0bd68f40445458f3869b"
+file = "Qwen3-4B-Q4_K_M.gguf"
+sha256 = "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+size = 2497280256

@@ -1,0 +1,14 @@
+title = "Phi-4 mini"
+task = "chat"
+engine = "vllm"
+license = "MIT"
+origin = "microsoft/Phi-4-mini-instruct, on Hugging Face."
+context = 16384
+abilities = ["stream", "json"]
+credits = 0.27
+hardware = "t4-small"
+
+[weights]
+repository = "microsoft/Phi-4-mini-instruct"
+revision = "cfbefacb99257ffa30c83adab238a50856ac3083"
+size = 7672066216

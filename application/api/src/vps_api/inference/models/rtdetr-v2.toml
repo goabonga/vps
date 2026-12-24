@@ -1,0 +1,16 @@
+title = "RT-DETR v2, objects"
+task = "pipeline"
+engine = "torch"
+license = "Apache-2.0"
+origin = "PekingU/rtdetr_v2_r18vd, on Hugging Face."
+credits = 0.05
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, through the service: a photograph of a building in 0.9 s, nothing to find in it. 0.7 GB."
+
+[weights]
+repository = "PekingU/rtdetr_v2_r18vd"
+revision = "5650961749fa93567c0d46fc7f43ea4f9e914107"
+size = 80904640
+
+[options]
+pipeline = "object-detection"

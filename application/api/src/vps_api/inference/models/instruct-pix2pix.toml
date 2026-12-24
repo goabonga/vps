@@ -1,0 +1,12 @@
+title = "InstructPix2Pix"
+task = "edit"
+engine = "torch"
+license = "CreativeML-OpenRAIL-M"
+origin = "timbrooks/instruct-pix2pix, on Hugging Face. Labelled MIT, but made from Stable Diffusion, whose licence follows it."
+credits = 0.06
+hardware = "t4-small"
+
+[weights]
+repository = "timbrooks/instruct-pix2pix"
+revision = "31519b5cb02a7fd89b906d88731cd4d6a7bbf88d"
+size = 4265122777

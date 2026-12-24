@@ -1,0 +1,17 @@
+title = "Qwen2.5 Coder 0.5B"
+task = "chat"
+engine = "llama"
+license = "Apache-2.0"
+origin = "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF, on Hugging Face."
+context = 8192
+abilities = ["stream", "json", "tools"]
+credits = 0.05
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, through the service: 100 tokens in 1.8 s. 0.9 GB."
+
+[weights]
+repository = "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF"
+revision = "ebb2015119c907b064c512bf053e945850b5875f"
+file = "qwen2.5-coder-0.5b-instruct-q8_0.gguf"
+sha256 = "e1a77721fa97d412f121878223eec81fb4ae6f271e18f922d746711f67b344d1"
+size = 675710848

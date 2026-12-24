@@ -1,0 +1,8 @@
+title = "Straighten the verticals"
+task = "images"
+engine = "photo"
+space = "photo"
+license = "MIT"
+origin = "No model: geometry on the pixels, so nothing is invented."
+tried = "24 December 2026, 2 threads: 0.05 to 3.4 s a picture of 1920 px, 152 MB."
+credits = 0.2

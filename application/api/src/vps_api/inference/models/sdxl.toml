@@ -1,0 +1,12 @@
+title = "Stable Diffusion XL"
+task = "generation"
+engine = "torch"
+license = "OpenRAIL++-M"
+origin = "stabilityai/stable-diffusion-xl-base-1.0, on Hugging Face."
+credits = 0.41
+hardware = "l4x1"
+
+[weights]
+repository = "stabilityai/stable-diffusion-xl-base-1.0"
+revision = "462165984030d82259a11f4367a4eed129e94a7b"
+size = 14210331704

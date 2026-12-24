@@ -1,0 +1,16 @@
+title = "ViT, what a picture shows"
+task = "pipeline"
+engine = "torch"
+license = "Apache-2.0"
+origin = "google/vit-base-patch16-224, on Hugging Face."
+credits = 0.05
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, through the service: a photograph in 0.5 s, a villa named as a monastery. 0.8 GB."
+
+[weights]
+repository = "google/vit-base-patch16-224"
+revision = "3f49326eb077187dfe1c2a2bb15fbd74e6ab91e3"
+size = 346293852
+
+[options]
+pipeline = "image-classification"

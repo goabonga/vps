@@ -1,0 +1,8 @@
+title = "Even the exposure and the white balance"
+task = "images"
+engine = "photo"
+space = "photo"
+license = "MIT"
+origin = "No model: arithmetic on the pixels, so nothing is invented."
+tried = "24 December 2026, 2 threads: 0.03 to 2 s a picture of 1920 px, 152 MB."
+credits = 0.2

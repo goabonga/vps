@@ -1,0 +1,15 @@
+title = "Gemma 3 4B"
+task = "chat"
+engine = "vllm"
+license = "Gemma"
+origin = "google/gemma-3-4b-it, on Hugging Face."
+risk = "gate-gemma-3-4b"
+context = 16384
+abilities = ["stream", "json", "vision"]
+credits = 0.31
+hardware = "t4-small"
+
+[weights]
+repository = "google/gemma-3-4b-it"
+revision = "093f9f388b31de276ce2de164bdc2081324b9767"
+size = 8600277880

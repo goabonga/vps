@@ -1,0 +1,13 @@
+title = "Parakeet TDT 0.6B v3"
+task = "transcription"
+engine = "torch"
+license = "CC-BY-4.0"
+origin = "nvidia/parakeet-tdt-0.6b-v3, on Hugging Face."
+attribution = "parakeet-tdt-0.6b-v3 by nvidia, CC-BY-4.0, not modified."
+credits = 0.05
+hardware = "cpu-upgrade"
+
+[weights]
+repository = "nvidia/parakeet-tdt-0.6b-v3"
+revision = "541d1f99c6b0c3cd0b11a95167540bb8edefd82b"
+size = 2508311120

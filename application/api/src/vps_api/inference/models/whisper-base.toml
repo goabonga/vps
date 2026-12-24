@@ -1,0 +1,13 @@
+title = "Whisper base"
+task = "transcription"
+engine = "torch"
+license = "Apache-2.0"
+origin = "openai/whisper-base, on Hugging Face."
+credits = 0.05
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, through the service: 6 s of English written in 7 s without a mistake, a French sentence with two mistakes. 1.2 GB."
+
+[weights]
+repository = "openai/whisper-base"
+revision = "e37978b90ca9030d5170a5c07aadb050351a65bb"
+size = 290403936

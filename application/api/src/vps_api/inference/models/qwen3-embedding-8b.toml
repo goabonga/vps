@@ -1,0 +1,13 @@
+title = "Qwen3 Embedding 8B"
+task = "embeddings"
+engine = "vllm"
+license = "Apache-2.0"
+origin = "Qwen/Qwen3-Embedding-8B, on Hugging Face."
+context = 8192
+credits = 0.11
+hardware = "l4x1"
+
+[weights]
+repository = "Qwen/Qwen3-Embedding-8B"
+revision = "1d8ad4ca9b3dd8059ad90a75d4983776a23d44af"
+size = 15134634568

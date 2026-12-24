@@ -1,0 +1,18 @@
+title = "Ministral 3 3B"
+task = "chat"
+engine = "llama"
+license = "Apache-2.0"
+origin = "mistralai/Ministral-3-3B-Instruct-2512-GGUF, on Hugging Face."
+context = 8192
+abilities = ["stream", "json", "tools", "vision"]
+credits = 0.07
+hardware = "cpu-upgrade"
+
+[weights]
+repository = "mistralai/Ministral-3-3B-Instruct-2512-GGUF"
+revision = "eb599d408350ea2bb60452cb86be7c7b2fc28227"
+file = "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf"
+sha256 = "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8"
+size = 2988524864
+projector = "Ministral-3-3B-Instruct-2512-BF16-mmproj.gguf"
+projector_sha256 = "70ca26e41ecea9da997e2887462ad68b848fbf64da011ff4107bbe7353519ee0"

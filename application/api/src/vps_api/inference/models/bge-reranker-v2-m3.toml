@@ -1,0 +1,13 @@
+title = "BGE Reranker v2 M3"
+task = "rerank"
+engine = "vllm"
+license = "Apache-2.0"
+origin = "BAAI/bge-reranker-v2-m3, on Hugging Face."
+context = 8192
+credits = 0.05
+hardware = "t4-small"
+
+[weights]
+repository = "BAAI/bge-reranker-v2-m3"
+revision = "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+size = 2271071852
