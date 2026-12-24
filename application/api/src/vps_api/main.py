@@ -16,7 +16,15 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
-from vps_api.building_log import buildings, entries, example, expenses, links, shares
+from vps_api.building_log import (
+    buildings,
+    entries,
+    example,
+    expenses,
+    handover,
+    links,
+    shares,
+)
 from vps_api.building_log.limits import BodyLimit, Limiter
 from vps_api.database import DatabaseSession
 from vps_bdd.engine import create_engine, create_sessions
@@ -51,7 +59,7 @@ def version() -> dict[str, str]:
 def log_router() -> APIRouter:
     """The log of a building, a module for each subject."""
     log = APIRouter(prefix="/api/building-log", tags=["building log"])
-    for module in (buildings, links, shares, entries, expenses, example):
+    for module in (buildings, links, shares, entries, expenses, handover, example):
         log.include_router(module.router)
     return log
 
@@ -95,7 +103,10 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
     )
     app.state.sessions = sessions
     app.state.limiter = Limiter()
-    app.add_middleware(BodyLimit)
+    app.add_middleware(
+        BodyLimit,
+        larger={"/api/building-log/buildings/handover": handover.MAX_FILE},
+    )
     app.middleware("http")(not_stored)
     if cors_origins:
         app.add_middleware(

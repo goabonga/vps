@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """Functional tests of the log of a building: the routes on a real PostgreSQL."""
 
+import json
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from vps_api.building_log import access, buildings, limits
+from vps_api.building_log import access, buildings, handover, limits
 from vps_api.building_log.limits import Rate
 from vps_api.main import create_app
 from vps_bdd.engine import create_engine, create_sessions
@@ -134,7 +135,7 @@ def test_the_link_of_the_co_owners_only_reads(owner: Link) -> None:
     reader = Link(owner.client, owner.call("POST", "/building/reader")["secret"])
 
     assert reader.call("GET", "/building")["editor"] is False
-    for path in ("/shares", "/entries", "/expenses", "/years/2026"):
+    for path in ("/shares", "/entries", "/expenses", "/years/2026", "/handover"):
         reader.call("GET", path)
     assert reader.call("GET", f"/expenses/{identifier}")["cents"] == 1000
     for method, path, body in (
@@ -374,6 +375,78 @@ def test_a_line_is_changed_then_deleted(owner: Link, client: TestClient) -> None
 # The file of the next volunteer.
 
 
+def test_the_file_makes_the_same_building_again(client: TestClient) -> None:
+    first = opened(client, "/example")
+    file = first.call("GET", "/handover")
+
+    second = opened(client, "/buildings/handover", file)
+
+    again = second.call("GET", "/handover")
+    for one in (file, again):
+        one["entries"].sort(key=json.dumps)
+    assert again == file
+    assert second.secret != first.secret
+    assert first.secret not in json.dumps(file)
+    assert second.call("GET", "/building")["example"] is False
+    # The numbers go on after the ones of the file.
+    shares = second.call("GET", "/shares")
+    used = {item["id"] for item in (*shares["lots"], *shares["keys"])}
+    second.share(1)
+    assert not used & {lot["id"] for lot in second.call("GET", "/shares")["lots"]}
+
+
+def _one_cent_more(file: Any) -> None:
+    file["expenses"][0]["parts"][1]["cents"] += 1
+
+
+def _moved_cent(file: Any) -> None:
+    file["expenses"][0]["parts"][1]["cents"] += 1
+    file["expenses"][0]["parts"][2]["cents"] -= 1
+
+
+def _twice(file: Any) -> None:
+    parts = file["expenses"][0]["parts"]
+    parts[1]["lot"] = parts[2]["lot"]
+
+
+def _no_share(file: Any) -> None:
+    for part in file["expenses"][0]["parts"]:
+        part["share"] = 0
+
+
+@pytest.mark.parametrize("break_it", [_one_cent_more, _moved_cent, _twice, _no_share])
+def test_a_file_with_wrong_sums_is_refused(client: TestClient, break_it: Any) -> None:
+    file = opened(client, "/example").call("GET", "/handover")
+    break_it(file)
+
+    answer = client.post(f"{ROOT}/buildings/handover", json=file)
+
+    assert answer.status_code == 422
+    assert answer.json()["detail"]["code"] == "wrong_sum"
+
+
+def test_a_full_building_fits_in_its_file(
+    client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    file = opened(client, "/example").call("GET", "/handover")
+    lots = [{"id": number, "name": f"{number:0>80}"} for number in range(1, 51)]
+    parts = [
+        {"lot": lot["id"], "name": lot["name"], "share": 1, "cents": 20_000_000}
+        for lot in lots
+    ]
+    one = {**file["expenses"][0], "cents": 1_000_000_000, "parts": parts}
+    file["shares"] = {"lots": lots, "keys": []}
+    file["expenses"] = [one] * 500
+    assert len(json.dumps(file)) < handover.MAX_FILE
+
+    full = opened(client, "/buildings/handover", file)
+
+    key = {"name": "Equal", "total": 50, "shares": [1] * 50}
+    full.call("PUT", "/shares", 204, {"lots": lots, "keys": [key]})
+    number = full.call("GET", "/shares")["keys"][0]["id"]
+    assert full.refused("POST", "/expenses", 409, expense(number, 1)) == "full"
+
+
 # What a hostile client sends.
 
 
@@ -386,6 +459,7 @@ def test_a_line_is_changed_then_deleted(owner: Link, client: TestClient) -> None
         ("/buildings", {"name": "x" * 81}),
         ("/buildings", {"name": "x", "example": True}),
         ("/buildings", []),
+        ("/buildings/handover", {"format": "main-courante", "version": 1}),
         ("/entries", works(part="moon")),
         ("/entries", works(received_on="0001-01-01")),
         ("/entries", works(received_on="9999-12-31")),
@@ -438,6 +512,8 @@ def test_too_large_a_body_is_refused(
 ) -> None:
     large = {"name": "x" * limits.MAX_REQUEST}
     assert client.post(f"{ROOT}/buildings", json=large).status_code == 413
+    huge = b" " * (handover.MAX_FILE + 1)
+    assert client.post(f"{ROOT}/buildings/handover", content=huge).status_code == 413
 
 
 def test_the_requests_are_counted(
