@@ -225,10 +225,10 @@ jobs:
           JOB_STATUS: ${{ job.status }}
         run: scripts/summary.sh "kubernetes" "$JOB_STATUS" --file kubernetes.txt --tail 60
 
-  application:
-    name: application
-    # Every service of application/, its image and its chart. This job runs code that it
-    # downloads: it has no secret and publishes nothing.
+  application-sources:
+    name: application (sources)
+    # The sources of every service of application/, and its charts. The jobs of application/ run
+    # code that they download: they have no secret and publish nothing.
     needs: [changes]
     if: needs.changes.outputs.services == 'true' || needs.changes.outputs.charts == 'true'
     runs-on: ubuntu-24.04
@@ -248,16 +248,96 @@ jobs:
           make -C application install
           make -C application format-check lint typecheck test 2>&1 | tee application.txt
       - name: Check the charts
-        run: make -C application chart-lint
-      - name: Build and test the images
-        if: needs.changes.outputs.services == 'true'
+        if: ${{ !cancelled() }}
         shell: bash
-        run: make -C application images test-images 2>&1 | tee -a application.txt
+        run: make -C application chart-lint 2>&1 | tee -a application.txt
       - name: Summary
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "application" "$JOB_STATUS" --file application.txt --tail 40
+        run: scripts/summary.sh "application (sources)" "$JOB_STATUS" --file application.txt --tail 40
+
+  application-images:
+    name: application (images)
+    # The images as they are published: each one alone, then all of them together. Once they are
+    # built, each step looks for something else: they all run, whatever the others find.
+    needs: [changes]
+    if: needs.changes.outputs.services == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+          cache-dependency-glob: application/uv.lock
+      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
+      - name: Build the images
+        id: build
+        run: make -C application images
+      - name: Test each image alone
+        shell: bash
+        run: make -C application test-images 2>&1 | tee images.txt
+      - name: Look for known vulnerabilities in the images
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash
+        run: make -C application scan-images 2>&1 | tee -a images.txt
+      - name: Start the services together
+        id: stack
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: make -C application stack
+      - name: Test the services together
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        shell: bash
+        run: make -C application test-stack 2>&1 | tee -a images.txt
+      # ZAP only reaches the containers of this runner: see application/tests/compose.yaml.
+      - name: Look for the weaknesses of the page (OWASP ZAP)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        shell: bash
+        run: make -C application zap-page 2>&1 | tee zap.txt
+      - name: Attack every route of the api (OWASP ZAP)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        shell: bash
+        run: make -C application zap-api 2>&1 | tee -a zap.txt
+      - name: Show the logs of the services
+        if: failure()
+        run: docker compose --file application/tests/compose.yaml logs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        with:
+          name: zap
+          path: application/.zap/*.html
+          include-hidden-files: true
+          retention-days: 7
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ -f zap.txt ]; then grep -v '^PASS' zap.txt >> images.txt; fi
+          scripts/summary.sh "application (images)" "$JOB_STATUS" --file images.txt --tail 60
+
+  application:
+    name: application
+    needs: [changes, application-sources, application-images]
+    # GitHub takes a skipped check for a success: always run, and look.
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check that the application passed its tests
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SERVICES: ${{ needs.changes.outputs.services }}
+          CHARTS: ${{ needs.changes.outputs.charts }}
+          SOURCES_RESULT: ${{ needs.application-sources.result }}
+          IMAGES_RESULT: ${{ needs.application-images.result }}
+        run: |
+          echo "sources: ${SOURCES_RESULT}, images: ${IMAGES_RESULT}" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$CHANGES" = "success" ]
+          if [ "$SERVICES" = "true" ]; then [ "$IMAGES_RESULT" = "success" ]; fi
+          if [ "$SERVICES" = "true" ] || [ "$CHARTS" = "true" ]; then [ "$SOURCES_RESULT" = "success" ]; fi
 
   workflows:
     name: workflows

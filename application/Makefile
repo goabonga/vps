@@ -134,6 +134,16 @@ test-images: ## Run the functional tests of each service against its image.
 		if [ $$status -ne 0 ]; then exit $$status; fi; \
 	done
 
+TRIVY ?= trivy
+
+# Only what has a fix: a new image is the answer. The others wait for one.
+.PHONY: scan-images
+scan-images: ## Look for known vulnerabilities and secrets in the image of each service.
+	@for file in */Dockerfile; do \
+		$(TRIVY) image --quiet --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed \
+			--exit-code 1 vps-$$(dirname $$file):test || exit 1; \
+	done
+
 # The whole application, on this machine only: the page is on http://127.0.0.1:8001.
 STACK := $(DOCKER) compose --file tests/compose.yaml
 
