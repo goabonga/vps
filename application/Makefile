@@ -108,6 +108,22 @@ HELM ?= helm
 GATEWAY := --set mtls.enabled=true --set mtls.secretName=test --set mtls.forGateway=true \
 	--set ciliumNetworkPolicy.enabled=true
 
+# The inference, open: the chart must refuse to render without a secret that it needs.
+INFERENCE := --set ciliumNetworkPolicy.enabled=true \
+	--set "corsOrigins={https://page.test}" --set inference.pageUrl=https://page.test \
+	--set inference.termsVersion=1 --set "inference.plans[0].name=starter" \
+	--set inference.mail.enabled=true --set inference.mail.host=smtp.test \
+	--set inference.mail.from=shop@page.test --set inference.mail.owner=owner@page.test \
+	--set inference.mail.existingSecret=smtp \
+	--set inference.stripe.enabled=true --set inference.stripe.existingSecret=stripe \
+	--set inference.compute.enabled=true --set inference.compute.existingSecret=hf \
+	--set "inference.compute.spaces[0].name=photo" \
+	--set "inference.compute.spaces[0].repository=example/photo" \
+	--set "inference.compute.models.mine=title = 1"
+WATCHDOG := --set ciliumNetworkPolicy.enabled=true --set database.enabled=true \
+	--set watchdog.enabled=true --set watchdog.existingSecret=hf \
+	--set "watchdog.spaces[0].name=photo" --set "watchdog.spaces[0].repository=example/photo"
+
 .PHONY: chart-lint
 chart-lint: ## Check the charts and what they render.
 	@for chart in */charts/*; do \
@@ -126,6 +142,19 @@ chart-lint: ## Check the charts and what they render.
 					echo "$$chart: $$refused must be refused"; exit 1; \
 				fi; \
 			done; \
+		fi; \
+	done
+	@$(HELM) lint --strict --quiet api/charts/vps-api $(INFERENCE)
+	@$(HELM) lint --strict --quiet run/charts/vps-run $(WATCHDOG)
+	@for refused in "inference.stripe.existingSecret=" "inference.mail.enabled=false" \
+		"inference.pageUrl=https://other.test" "inference.compute.existingSecret="; do \
+		if $(HELM) template test api/charts/vps-api $(INFERENCE) --set "$$refused" > /dev/null 2>&1; then \
+			echo "vps-api: $$refused must be refused"; exit 1; \
+		fi; \
+	done
+	@for refused in "watchdog.existingSecret=" "database.enabled=false"; do \
+		if $(HELM) template test run/charts/vps-run $(WATCHDOG) --set "$$refused" > /dev/null 2>&1; then \
+			echo "vps-run: $$refused must be refused"; exit 1; \
 		fi; \
 	done
 
