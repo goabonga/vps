@@ -2,6 +2,13 @@
 
 All notable changes to this component are documented here.
 
+## [0.7.1] - 2026-12-24
+
+### Upstream: collection (v0.8.0 → v0.8.1)
+
+- refactor(collection): list what the archive holds (6de1296)
+- fix(k3s): fetch the images of the cluster over ipv4 (c5e1f53)
+
 ## [0.7.0] - 2026-12-23
 
 ### Added

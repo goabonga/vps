@@ -300,4 +300,5 @@ def test_renews_the_intermediate(authority):
 def test_uses_little_memory(authority):
     peak = authority.cluster.kubectl("-n step-ca exec step-ca-0 -c step-ca -- cat /sys/fs/cgroup/memory.peak")
     print(f"step-ca: {int(peak) // 2**20} MiB at most")
-    assert int(peak) < 80 * 2**20
+    # Its database sometimes takes 80 MiB more at once: half of its limit at most.
+    assert int(peak) < 128 * 2**20

@@ -65,8 +65,9 @@ spec:
             requests:
               cpu: 10m
               memory: 32Mi
+            # It uses 16 MiB, but its database sometimes takes 80 more at once.
             limits:
-              memory: 96Mi
+              memory: 256Mi
           securityContext: &security
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -92,7 +93,7 @@ spec:
             - /run/step-ca/ca.json
           env:
             - name: GOMEMLIMIT
-              value: 80MiB
+              value: 200MiB
           ports:
             - name: https
               containerPort: 9000
