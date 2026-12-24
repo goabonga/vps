@@ -107,6 +107,25 @@ loki.process "pods" {
 	stage.label_drop {
 		values = ["instance", "pod"]
 	}
+
+	// The size of the last copy of a backup, which only its logs tell.
+	stage.match {
+		selector = "{namespace=~\"postgresql|openbao\", container=~\"dump|snapshot\"}"
+
+		stage.regex {
+			expression = "^copied bytes=(?P<bytes>\\d+)$"
+		}
+
+		stage.metrics {
+			metric.gauge {
+				name              = "backup_size_bytes"
+				description       = "Size of the last copy"
+				source            = "bytes"
+				action            = "set"
+				max_idle_duration = "1h"
+			}
+		}
+	}
 }
 
 discovery.relabel "journal" {
@@ -465,7 +484,7 @@ prometheus.relabel "alloy" {
 
 	rule {
 		source_labels = ["__name__"]
-		regex         = "up|alloy_(build_info|component_controller_running_components)|loki_write_(dropped|sent)_entries_total|process_resident_memory_bytes|prometheus_remote_storage_(samples_(dropped|failed|pending)|queue_highest_sent_timestamp_seconds).*"
+		regex         = "up|alloy_(build_info|component_controller_running_components)|loki_process_custom_backup_size_bytes|loki_write_(dropped|sent)_entries_total|process_resident_memory_bytes|prometheus_remote_storage_(samples_(dropped|failed|pending)|queue_highest_sent_timestamp_seconds).*"
 		action        = "keep"
 	}
 
