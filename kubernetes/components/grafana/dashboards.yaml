@@ -27,3 +27,11 @@ providers:
     disableDeletion: true
     options:
       path: /etc/grafana/dashboards/observability
+  - name: application
+    folder: Application
+    folderUid: application
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /etc/grafana/dashboards/application
