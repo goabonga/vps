@@ -647,6 +647,75 @@ dt {
 
 /* The page of a volunteer. */
 
+.mine {
+  margin-inline: auto;
+  max-width: 34rem;
+}
+
+.mine .of {
+  color: var(--soft);
+  margin-bottom: -1rem;
+}
+
+.mine section {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.mine li {
+  background: var(--surface);
+  border-inline-start: 8px solid var(--vest);
+  border-radius: 0.4rem;
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+  padding: 0.9rem 1rem;
+}
+
+.mine li + li {
+  margin-top: 0.6rem;
+}
+
+.mine .danger:not(.filled) {
+  border-color: var(--line);
+  color: var(--soft);
+}
+
+.mine li.absent {
+  border-color: var(--band);
+}
+
+.mine li.absent .hours,
+.mine li.absent h3 {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+
+.mine li .hours {
+  font: 800 1.6rem/1.1 var(--display);
+}
+
+.mine em {
+  background: var(--fresh-ground);
+  border-radius: 0.25rem;
+  font:
+    600 0.85rem system-ui,
+    sans-serif;
+  margin-inline-start: 0.6rem;
+  padding: 0.1rem 0.4rem;
+}
+
+.mine .news {
+  background: var(--fresh-ground);
+  border-radius: 0.6rem;
+  justify-items: start;
+  padding: 1rem;
+}
+
+.call {
+  font-size: 1.1rem;
+}
+
 .service {
   color: var(--soft);
   font-size: 0.8rem;

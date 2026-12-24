@@ -3,13 +3,17 @@
 
 import { describe, expect, it } from "vitest";
 
-import { eventHash, readRoute } from "../src/route";
+import { eventHash, ownLink, readRoute } from "../src/route";
 
 describe("readRoute", () => {
-  it("opens the event of a link", () => {
+  it("opens the page of each link", () => {
     expect(readRoute(eventHash("piedleve_coordinator_a-b_C"))).toEqual({
       page: "event",
       secret: "piedleve_coordinator_a-b_C",
+    });
+    expect(readRoute(new URL(ownLink("piedleve_volunteer_x")).hash)).toEqual({
+      page: "mine",
+      secret: "piedleve_volunteer_x",
     });
   });
 

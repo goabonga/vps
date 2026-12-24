@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import pkg from "../package.json";
 import { App } from "../src/App";
-import type { EventState } from "../src/client";
+import type { EventState, OwnState } from "../src/client";
 import { event, Refusal, serve, volunteer } from "./event";
 
 const config = { apiUrl: "http://api.test", ssrVersion: "1.2.3" };
@@ -156,5 +156,53 @@ describe("the page of the coordinator", () => {
     open(REGIE);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This link opens nothing");
+  });
+});
+
+describe("the page of a volunteer", () => {
+  const shift = {
+    id: "bar",
+    post: "Bar",
+    place: "Hall",
+    starts_at: "2027-06-12T22:00",
+    ends_at: "2027-06-13T02:00",
+    absent: false,
+  };
+  const own: OwnState = {
+    event: "Meadow Fair",
+    contact: "06 39 98 00 00",
+    name: "Cléo",
+    expires_at: "2027-06-27T02:00+00:00",
+    shifts: [shift],
+    news: { added: ["bar"], removed: [] },
+  };
+
+  it("shows the news, and says that they were read", async () => {
+    const calls = serve({
+      [`GET ${API}/mine`]: own,
+      [`POST ${API}/mine/seen`]: { ...own, news: null },
+    });
+    open("#/volunteer/piedleve_volunteer_x");
+
+    expect(await screen.findByText("22:00 – 02:00")).toBeVisible();
+    expect(screen.getByText("Saturday 12 June")).toBeVisible();
+    fireEvent.click(screen.getByText("I have seen it"));
+
+    await waitFor(() => expect(screen.queryByText("Your shifts have changed")).toBeNull());
+    expect(calls.at(-1)?.secret).toBe("Bearer piedleve_volunteer_x");
+  });
+
+  it("notes an absence after a second question", async () => {
+    const calls = serve({
+      [`GET ${API}/mine`]: own,
+      [`POST ${API}/mine/absences`]: { ...own, shifts: [{ ...shift, absent: true }] },
+    });
+    open("#/volunteer/piedleve_volunteer_x");
+
+    fireEvent.click(await screen.findByText("I cannot come"));
+    fireEvent.click(screen.getByText("Confirm my absence"));
+
+    expect(await screen.findByText("Your absence is noted.")).toBeVisible();
+    expect(calls.at(-1)?.body).toEqual({ shift_id: "bar" });
   });
 });

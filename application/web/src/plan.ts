@@ -74,3 +74,12 @@ export function free(shift: Shift, seats: Seat[]): number {
   const working = seats.filter(({ status }) => status === "there");
   return Math.max(0, shift.needed - working.length);
 }
+
+/** How to reach somebody, from what was noted for them. */
+export function reach(contact: string): { phone?: string; mail?: string } {
+  const digits = contact.replace(/[\s.()-]/g, "");
+  if (/^\+?\d{6,15}$/.test(digits)) {
+    return { phone: digits };
+  }
+  return /^[^\s@?&]+@[^\s@?&]+$/.test(contact) ? { mail: contact } : {};
+}

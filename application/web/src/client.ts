@@ -63,6 +63,24 @@ export interface EventState {
   broken: { rule: string; about: string[] }[];
 }
 
+export interface OwnShift {
+  id: string;
+  post: string;
+  place: string;
+  starts_at: string;
+  ends_at: string;
+  absent: boolean;
+}
+
+export interface OwnState {
+  event: string;
+  contact: string;
+  name: string;
+  expires_at: string;
+  shifts: OwnShift[];
+  news: { added: string[]; removed: OwnShift[] } | null;
+}
+
 export interface SheetProblem {
   sheet: string;
   line: number;
@@ -142,4 +160,7 @@ export class Client {
   changeVolunteer = (id: string, change: { standby?: boolean; alone?: boolean }) =>
     this.call<EventState>("PATCH", `/event/volunteers/${id}`, change);
   deleteVolunteer = (id: string) => this.call<EventState>("DELETE", `/event/volunteers/${id}`);
+  mine = () => this.call<OwnState>("GET", "/mine");
+  seen = () => this.call<OwnState>("POST", "/mine/seen");
+  cannotCome = (shift_id: string) => this.call<OwnState>("POST", "/mine/absences", { shift_id });
 }

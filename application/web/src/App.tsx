@@ -7,6 +7,7 @@ import { type ApiState, fetchApiState } from "./api";
 import type { AppConfig } from "./config";
 import { EventPage } from "./EventPage";
 import { Home } from "./Home";
+import { MyPage } from "./MyPage";
 import { readRoute } from "./route";
 
 function useRoute() {
@@ -31,6 +32,9 @@ export function App({ config }: { config: AppConfig }) {
       {route.page === "home" && <Home apiUrl={config.apiUrl} />}
       {route.page === "event" && (
         <EventPage key={route.secret} apiUrl={config.apiUrl} secret={route.secret} />
+      )}
+      {route.page === "mine" && (
+        <MyPage key={route.secret} apiUrl={config.apiUrl} secret={route.secret} />
       )}
       <ServiceState config={config} />
     </>

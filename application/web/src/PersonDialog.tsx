@@ -3,9 +3,10 @@
 
 import type { Volunteer } from "./client";
 import { isAbsent, type Plan, shiftName, sorted } from "./plan";
+import { ownLink } from "./route";
 import { list } from "./texts";
 import { dayName, dayOf, dayStart, hour, minutes, moment } from "./time";
-import { Dialog, ErrorNote, SureButton } from "./ui";
+import { CopyButton, Dialog, ErrorNote, SureButton } from "./ui";
 
 export function PersonDialog({
   plan,
@@ -141,6 +142,7 @@ export function PersonDialog({
       </section>
 
       <footer>
+        <CopyButton text={ownLink(person.secret)}>Copy their personal link</CopyButton>
         <SureButton sure="Yes, delete them" disabled={busy} onSure={onDelete}>
           Delete their data
         </SureButton>

@@ -4,8 +4,10 @@
 import { type FormEvent, useState } from "react";
 
 import type { Plan } from "./plan";
+import { ownLink } from "./route";
 import { count } from "./texts";
 import { duration, minutes } from "./time";
+import { CopyButton } from "./ui";
 
 /** Without the accents, to search. */
 function plain(text: string): string {
@@ -77,6 +79,9 @@ export function People({
             </button>
             <span>{person.shifts.length ? duration(worked(person.shifts)) : "no shift"}</span>
             <span className="skills">{person.skills.join(", ")}</span>
+            <CopyButton text={ownLink(person.secret)}>
+              Copy their link<span className="hidden"> ({person.name})</span>
+            </CopyButton>
           </li>
         ))}
       </ul>
