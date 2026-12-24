@@ -45,7 +45,7 @@ spec:
             - --disable-reporting
           env:
             - name: GOMEMLIMIT
-              value: 200MiB
+              value: 250MiB
             - name: NODE_IP
               valueFrom:
                 fieldRef:
@@ -77,9 +77,11 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 128Mi
-            limits:
               memory: 256Mi
+            # Its data (GOMEMLIMIT) and its program, about 180 MiB. With less, the kernel drops
+            # the program and reads it from the disk again and again.
+            limits:
+              memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
