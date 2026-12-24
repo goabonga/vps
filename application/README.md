@@ -80,7 +80,8 @@ make stop-stack
 - The integration tests open the page in a real browser, with and without the api, check which
   origins the api accepts, and send a task to the worker through Redis.
 - [OWASP ZAP](https://www.zaproxy.org) looks at the page and its files (`zap-page`), then attacks
-  every route that the OpenAPI schema of the api describes (`zap-api`). A warning is a failure,
+  every route that the OpenAPI schema of the api describes (`zap-api`), without a secret, then with
+  the one of a space and without the limits of requests. A warning is a failure,
   unless `tests/zap/` gives a reason to ignore its rule. A new route is attacked without any
   change here. ZAP runs in a network without a way out: it only reaches these containers.
 - `scan-images` fails on a known vulnerability, high or critical, that has a fix, and on a secret
