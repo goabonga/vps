@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { centsOf, day, euros, inDays, span } from "../src/format";
+import { link, parse, secretIn } from "../src/route";
 
 describe("the amounts", () => {
   it("shows integers of cents", () => {
@@ -46,5 +47,27 @@ describe("the days", () => {
     expect(inDays(1)).toBe("in 1 day");
     expect(inDays(-90)).toBe("3 months ago");
     expect(span(-3653)).toBe("10 years");
+  });
+});
+
+describe("the addresses", () => {
+  const secret = `mc_edit_${"a".repeat(43)}`;
+
+  it("keeps the secret after the #", () => {
+    expect(link(secret, "year", "2026")).toBe(`#/b/${secret}/year/2026`);
+    expect(parse(link(secret, "year", "2026"))).toEqual({ screen: "year", secret, id: "2026" });
+    expect(parse(link(secret))).toEqual({ screen: "today", secret, id: "" });
+  });
+
+  it("does not follow what is not one", () => {
+    for (const hash of ["", "#/", "#/b/", `#/x/${secret}`, "#/b/mc_edit_short", `#/b/${secret}x`]) {
+      expect(parse(hash)).toEqual({ screen: "home" });
+    }
+    expect(parse(`#/b/${secret}/expense/../../x`)).toMatchObject({ id: "" });
+  });
+
+  it("finds the secret of a pasted link", () => {
+    expect(secretIn(`  https://page.test/#/b/${secret}/timeline `)).toBe(secret);
+    expect(secretIn("https://page.test/")).toBe("");
   });
 });
