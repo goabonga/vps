@@ -2,6 +2,16 @@
 
 All notable changes to this component are documented here.
 
+## [0.6.1] - 2026-12-24
+
+### Fixed
+
+- **kubernetes**: give alloy the memory of its program (`797f8df`)
+- **kubernetes**: give grafana the memory of its program (`7a1adb1`)
+- **kubernetes**: let the database of step-ca take its memory (`eaf1671`)
+- **kubernetes**: give external-secrets the memory of its program (`1ff29b7`)
+- **kubernetes**: give more memory to the tls entrance of loki (`81be732`)
+
 ## [0.6.0] - 2026-12-24
 
 ### Added
