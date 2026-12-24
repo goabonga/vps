@@ -12,7 +12,7 @@ import pytest
 from served import eventually
 
 COMPONENT = Path(__file__).resolve().parents[2] / "kubernetes" / "components" / "grafana"
-DASHBOARDS = [json.loads(path.read_text()) for path in sorted(COMPONENT.glob("dashboards/*.json"))]
+DASHBOARDS = [json.loads(path.read_text()) for path in sorted(COMPONENT.glob("dashboards/*/*.json"))]
 FORWARD = "goabonga-vps-grafana-test"
 CALLER = "grafana.monitoring.svc"
 
