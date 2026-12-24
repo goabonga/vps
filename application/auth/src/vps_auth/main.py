@@ -60,6 +60,8 @@ def create(service: Service, keyring: Keyring, internal: bool = False) -> FastAP
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        # It would send the browser to the name that the request gives.
+        redirect_slashes=False,
     )
     app.state.service, app.state.keyring = service, keyring
     app.state.internal = internal

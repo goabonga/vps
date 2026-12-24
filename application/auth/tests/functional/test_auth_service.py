@@ -373,3 +373,10 @@ def test_an_application_is_told_when_it_loses_its_tokens(
     with world.service.sessions() as db:
         assert db.scalars(select(LogoutNotice.client_id)).all() == ["app"]
     assert not world.is_active(tokens["access_token"])
+
+
+@pytest.mark.parametrize("path", ["/account/", "/link/?token=a", "/sign-in/"])
+def test_an_address_that_is_almost_right_leads_nowhere(world: World, path: str) -> None:
+    answer = world.browser().get(path, headers={"Host": "other.test"})
+    assert answer.status_code == 404
+    assert "location" not in answer.headers
