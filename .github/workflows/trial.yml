@@ -1,0 +1,72 @@
+name: trial-app
+'on':
+  push:
+    branches:
+    - trial/app
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    services:
+      registry:
+        image: docker.io/library/registry:3
+        ports:
+        - 5000:5000
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        persist-credentials: false
+    - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+      with:
+        enable-cache: false
+    - uses: ./.github/actions/setup-trivy
+    - name: Build and test the released images
+      env:
+        IMAGES: '[{"component":"api","ref":"localhost:5000/owner/vps-api:0.1.0"},{"component":"run","ref":"localhost:5000/owner/vps-run:0.1.0"}]'
+        CHARTS: '[]'
+      run: make -C application images test-images SERVICES="$(jq -r 'map(.component)
+        | join(" ")' <<< "$IMAGES")"
+    - name: Save the released images
+      env:
+        IMAGES: '[{"component":"api","ref":"localhost:5000/owner/vps-api:0.1.0"},{"component":"run","ref":"localhost:5000/owner/vps-run:0.1.0"}]'
+        CHARTS: '[]'
+      run: "set -euo pipefail\njq -r '.[] | \"\\(.component) \\(.ref)\"' <<< \"$IMAGES\"\
+        \ | while read -r service ref; do\n  docker tag \"vps-${service}:test\" \"\
+        $ref\"\ndone\njq -r '.[].ref' <<< \"$IMAGES\" | xargs docker save --output\
+        \ images.tar\n"
+    - name: List what each image holds (SBOM)
+      env:
+        IMAGES: '[{"component":"api","ref":"localhost:5000/owner/vps-api:0.1.0"},{"component":"run","ref":"localhost:5000/owner/vps-run:0.1.0"}]'
+        CHARTS: '[]'
+      run: "set -euo pipefail\njq -r '.[] | \"\\(.component) \\(.ref)\"' <<< \"$IMAGES\"\
+        \ | while read -r service ref; do\n  trivy image --quiet --format cyclonedx\
+        \ --output \"${service}.cdx.json\" \"$ref\"\ndone\n"
+    - run: docker image rm $(jq -r '.[].ref' <<< '[{"component":"api","ref":"localhost:5000/owner/vps-api:0.1.0"},{"component":"run","ref":"localhost:5000/owner/vps-run:0.1.0"}]')
+        vps-api:test vps-run:test
+    - name: Publish the images, then the charts that deploy them
+      env:
+        IMAGES: '[{"component":"api","ref":"localhost:5000/owner/vps-api:0.1.0"},{"component":"run","ref":"localhost:5000/owner/vps-run:0.1.0"}]'
+        CHARTS: '[]'
+      run: "set -euo pipefail\nif [ \"$IMAGES\" != \"[]\" ]; then\n  docker load --input\
+        \ images.tar\n  jq -r '.[].ref' <<< \"$IMAGES\" | while read -r ref; do\n\
+        \    docker push \"$ref\"\n    echo \"$ref\" >> published.txt\n  done\n  #\
+        \ The digest that the registry gave to each: what the next job signs.\n  jq\
+        \ -c '.[]' <<< \"$IMAGES\" | while read -r image; do\n    name=$(jq -r '.ref\
+        \ | sub(\":[^:/]*$\"; \"\")' <<< \"$image\")\n    digest=$(docker image inspect\
+        \ \"$(jq -r .ref <<< \"$image\")\" \\\n      | jq -r --arg name \"$name\"\
+        \ '.[0].RepoDigests[] | select(startswith($name + \"@\")) | sub(\".*@\"; \"\
+        \")')\n    jq -c --arg name \"$name\" --arg digest \"$digest\" '. + {name:\
+        \ $name, digest: $digest}' <<< \"$image\"\n  done | jq -cs . > digests.json\n\
+        \  echo \"images=$(cat digests.json)\" | tee -a \"$GITHUB_OUTPUT\"\nfi\n#\
+        \ chart-<service> is in application/<service>/charts/<name>, and its reference\
+        \ is\n# oci://<registry>/<name>:<version>.\njq -r '.[] | \"\\(.component)\
+        \ \\(.ref)\"' <<< \"$CHARTS\" | while read -r component ref; do\n  chart=${ref%:*}\n\
+        \  name=${chart##*/}\n  helm package \"application/${component#chart-}/charts/${name}\"\
+        \ --destination charts\n  helm push \"charts/${name}-${ref##*:}.tgz\" \"${chart%/*}\"\
+        \n  echo \"$ref\" >> published.txt\ndone"
+      id: publish
+    - run: echo '${{ steps.publish.outputs.images }}' | jq . ; for n in api run; do
+        docker buildx imagetools inspect localhost:5000/owner/vps-$n:0.1.0 | head
+        -4; jq -r '[.bomFormat,.specVersion,(.components|length)]|@tsv' $n.cdx.json;
+        done; cat published.txt
