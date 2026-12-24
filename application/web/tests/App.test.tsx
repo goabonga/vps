@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import pkg from "../package.json";
@@ -65,5 +65,22 @@ describe("App", () => {
 
     expect(screen.getByTestId("ssr-version")).toHaveTextContent("development");
     await screen.findByText("healthy");
+  });
+
+  it("finds a town, and opens the first one with the keyboard", async () => {
+    const towns = [{ code: "35238", name: "Rennes", department: "35" }];
+    serve({ ...running, "/api/carafe/towns": { count: 30, towns } });
+    render(<App config={config} />);
+
+    const input = screen.getByRole("searchbox", { name: "Your town in France" });
+    fireEvent.change(input, { target: { value: "renn" } });
+    expect(await screen.findByRole("link", { name: "Rennes 35" })).toHaveAttribute(
+      "href",
+      "#/35238",
+    );
+    expect(screen.getByText("30 towns, among them:")).toBeVisible();
+    fireEvent.submit(input);
+    expect(window.location.hash).toBe("#/35238");
+    window.history.replaceState(null, "", "/");
   });
 });
