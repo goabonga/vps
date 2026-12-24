@@ -7,7 +7,7 @@ token, that only sends the components of a version.
 """
 
 import asyncio
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -612,7 +612,59 @@ def delete_version(
     session.commit()
 
 
-# What is decided.
+# What changed, and what is decided.
+
+
+@router.get("/changes")
+def read_changes(
+    space: CurrentSpace,
+    session: DatabaseSession,
+    days: Annotated[int, Query(ge=1, le=90)] = 7,
+) -> list[dict[str, Any]]:
+    """What changed for the versions already checked, the last change first.
+
+    What the first check of a version finds is not a change: it is where it starts.
+    """
+    since = store.utc_now() - timedelta(days=days)
+    view = store.load(session, space.id, gone_since=since)
+    changes: dict[tuple[str, UUID, str], dict[str, Any]] = {}
+
+    def add(kind: str, item: VersionView, finding: Finding, at: datetime) -> None:
+        change = changes.setdefault(
+            (kind, item.product.id, finding.vulnerability.key),
+            {
+                "kind": kind,
+                "at": _iso(at),
+                "product": _product(item.product),
+                "versions": [],
+                **_finding(finding),
+                "previous": finding.vulnerability.rated.previous_severity,
+            },
+        )
+        change["at"] = max(change["at"], _iso(at) or "")
+        change["versions"].append(
+            {
+                "id": str(item.version.id),
+                "name": item.version.name,
+                "customers": item.version.customers,
+                "status": finding.status,
+            }
+        )
+
+    for item in view.versions:
+        first = item.version.first_checked_at
+        if first is None:
+            continue
+        for finding in item.findings:
+            changed = finding.vulnerability.rated.severity_changed_at
+            if finding.gone_at:
+                if finding.gone_at > first:
+                    add("withdrawn", item, finding, finding.gone_at)
+            elif finding.found_at >= since and finding.found_at > first:
+                add("new", item, finding, finding.found_at)
+            elif changed and changed >= since and changed > first:
+                add("severity", item, finding, changed)
+    return sorted(changes.values(), key=lambda change: change["at"], reverse=True)
 
 
 @router.post("/decisions", status_code=201)

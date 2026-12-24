@@ -5,7 +5,7 @@
 import json
 import logging
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -216,6 +216,47 @@ def test_from_a_file_to_a_decision(vendor: Vendor, worker: Worker) -> None:
     assert [one["status"] for one in history] == ["not_affected", "investigating"]
     assert history[0]["detail"] == "never called"
     assert decided["open"] == {"high": 1}
+
+
+def test_what_changed_is_not_what_was_there(vendor: Vendor, worker: Worker) -> None:
+    product = vendor.product()
+    old = vendor.send(product, "1.0", LODASH, customers=3)
+    now = datetime.now(UTC)
+    for name in ("GHSA-1", "GHSA-2", "GHSA-3"):
+        worker.advisory(name)
+    worker.check({LODASH: ["GHSA-1", "GHSA-3"]}, now - timedelta(days=2))
+    assert vendor.call("GET", "/changes").json() == []
+
+    worker.check({LODASH: ["GHSA-2"]}, now)
+    new = vendor.send(product, "2.0", LODASH)
+    worker.check()
+    with worker.sessions.begin() as session:
+        session.execute(
+            update(Advisory)
+            .where(Advisory.id == "GHSA-1")
+            .values(
+                severity="critical",
+                previous_severity="high",
+                severity_changed_at=now - timedelta(hours=1),
+            )
+        )
+        session.execute(
+            update(Match)
+            .where(Match.advisory_id == "GHSA-3")
+            .values(gone_at=now - timedelta(hours=2))
+        )
+
+    changes = vendor.call("GET", "/changes", params={"days": 1}).json()
+
+    assert [(one["kind"], one["key"]) for one in changes] == [
+        ("new", "GHSA-2"),
+        ("severity", "GHSA-1"),
+        ("withdrawn", "GHSA-3"),
+    ]
+    # The version 2.0 came after: this is where it starts.
+    assert [one["name"] for one in changes[0]["versions"]] == ["1.0"]
+    assert changes[1]["previous"] == "high"
+    assert vendor.version(old)["found"] == vendor.version(new)["found"] == 2
 
 
 def test_a_file_sent_again_replaces_the_previous_one(
