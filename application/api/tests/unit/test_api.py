@@ -43,6 +43,11 @@ def test_unknown_path_is_not_found() -> None:
     assert client.get("/api/unknown").status_code == 404
 
 
+@pytest.mark.parametrize("path", ["/api/version", "/api/openapi.json", "/missing"])
+def test_the_browser_must_not_guess_a_type(path: str) -> None:
+    assert client.get(path).headers["x-content-type-options"] == "nosniff"
+
+
 def test_no_origin_is_allowed_by_default() -> None:
     response = client.get("/api/version", headers={"Origin": "http://page.test"})
 
