@@ -2,6 +2,29 @@
 
 All notable changes to this component are documented here.
 
+## [0.3.0] - 2026-12-24
+
+### Upstream: kubernetes (v0.5.0 → v0.6.0)
+
+- feat(production): run cert-manager (d082615)
+- feat(production): run gateway (3a151e8)
+- feat(production): run letsencrypt (b915129)
+- feat(production): run step-ca (a6d74e9)
+- feat(production): run step-issuer (768c524)
+- feat(production): run redis (2195451)
+- feat(production): run postgresql (28ea87f)
+- feat(production): run openbao (377b85d)
+- feat(production): run external-secrets (3845217)
+- feat(production): run the namespace of the monitoring (6ce9f94)
+- feat(production): run prometheus (ee0d3aa)
+- feat(production): run loki (fd642d1)
+- feat(production): run alloy (910f113)
+- feat(production): run grafana (0276588)
+- feat(production): run the namespace of the application (b1e2de1)
+- feat(production): run the api (d45cdd2)
+- feat(production): run the page (2e91a06)
+- feat(production): run the worker (533d875)
+
 ## [0.2.0] - 2026-12-23
 
 ### Upstream: kubernetes (v0.1.1 → v0.5.0)
