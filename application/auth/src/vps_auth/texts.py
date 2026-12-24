@@ -15,6 +15,11 @@ def known_address(settings: Settings) -> Email:
     return render("known_address", product=settings.product_name, link=link)
 
 
+def left_address(settings: Settings, days: int) -> Email:
+    link = f"{settings.issuer}/recover"
+    return render("left_address", product=settings.product_name, link=link, days=days)
+
+
 def recovery(settings: Settings, link: str, days: int) -> Email:
     return render("recovery", product=settings.product_name, link=link, days=days)
 

@@ -317,6 +317,9 @@ def sign_up_message(service: Service, email: str) -> Message:
     with service.sessions.begin() as db:
         if db.scalar(select(Account.id).where(Account.email == email)):
             return Message(email, texts.known_address(service.settings))
+        if formerly(service, db, email):
+            # Another account with this address would close the way back to the first one.
+            return Message(email, texts.left_address(service.settings, REGRET.days))
         link = new_link(service, db, SIGN_UP, email)
     return Message(email, texts.sign_up(service.settings, link))
 

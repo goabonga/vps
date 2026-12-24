@@ -27,6 +27,7 @@ WHAT = "A browser that was not used before signed in: Firefox on Linux, 192.0.2.
 EMAILS: dict[str, Callable[[Settings], Email]] = {
     "sign_up": lambda settings: texts.sign_up(settings, LINK),
     "known_address": texts.known_address,
+    "left_address": lambda settings: texts.left_address(settings, 3),
     "recovery": lambda settings: texts.recovery(settings, LINK, 3),
     "new_address": lambda settings: texts.new_address(settings, LINK),
     "taken_address": texts.taken_address,

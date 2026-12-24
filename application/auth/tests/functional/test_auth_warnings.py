@@ -225,3 +225,22 @@ def test_the_address_that_a_recovery_removes_is_told(world: World) -> None:
     assert "password was changed" in messages[ME]
     assert "does not open it any more" in messages["new@mail.test"]
     assert "/recover" not in messages["new@mail.test"]
+
+
+def test_signing_up_again_does_not_close_the_way_back(world: World) -> None:
+    """The owner does not find their account, and opens another one."""
+    owner = world.account().id
+    move(world, world.signed_in(), "thief@mail.test")
+    world.browser().submit("/sign-up", email=ME)
+    text = world.mailbox.messages[-1][2]
+    assert "/link?" not in text
+    assert f"{ISSUER}/recover" in text
+    assert recover(world) == 200
+    assert world.account().id == owner
+
+
+def test_an_address_is_free_once_its_way_back_is_closed(world: World) -> None:
+    move(world, world.signed_in(), "new@mail.test")
+    world.clock.advance(days=3)
+    world.browser().submit("/sign-up", email=ME)
+    assert "/link?" in world.mailbox.messages[-1][2]
