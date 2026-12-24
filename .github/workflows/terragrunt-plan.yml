@@ -255,28 +255,13 @@ jobs:
           REVIEWER: ${{ vars.DEPLOY_REVIEWER }}
         run: |
           set -euo pipefail
-          ASSIGNEE=${ASSIGNEE:-@me}
-          REVIEWER=${REVIEWER:-$ASSIGNEE}
-          if [ "$REVIEWER" = "@me" ]; then REVIEWER=$(gh api user --jq .login); fi
-          BASE="terragrunt/${ENV_NAME}"
-          if ! gh api "repos/${{ github.repository }}/branches/${BASE}" >/dev/null 2>&1; then
-            echo "::error::branch ${BASE} does not exist on origin - create it once from main (see infra/README.md)"
-            exit 1
-          fi
-          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          HEAD_BRANCH="plan/terragrunt-${ENV_NAME}"
-          PR_TITLE="terragrunt(${ENV_NAME}): apply pending infrastructure changes"
-          scripts/plan-branch.sh "$BASE" "$HEAD_BRANCH" HEAD "$PR_TITLE"
-
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           # Counts only, summed over the units: no Terragrunt output in the issue.
           # grep finds nothing when the plan is empty (only the commits are
           # pending): that must not stop the script.
           PLAN_SUMMARY=$({ grep -E '^Plan: ' "plan-${ENV_NAME}.txt" || true; } \
             | awk '{a += $2; c += $5; d += $8} END {if (NR) printf "%d to add, %d to change, %d to destroy", a, c, d}')
           PLAN_SUMMARY=${PLAN_SUMMARY:-"no resource to change"}
-
-          # What is pending: shared by the issue and the pull request.
-          SUMMARY_FILE=$(mktemp)
           {
             echo "A deployment of **${ENV_NAME}** infrastructure is pending."
             echo
@@ -285,28 +270,9 @@ jobs:
               echo "- Commits not deployed yet:"
               sed 's/^/  /' "commits-${ENV_NAME}.txt"
             fi
-          } > "$SUMMARY_FILE"
-
-          # The tracking issue comes first so that the pull request can
-          # reference it; the apply closes it (a pull request into a
-          # non-default branch cannot).
-          ISSUE_TITLE="terragrunt(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$ISSUE_TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -z "$ISSUE" ]; then
-            ISSUE_URL=$(gh issue create --title "$ISSUE_TITLE" --body-file "$SUMMARY_FILE" --assignee "$ASSIGNEE")
-            ISSUE=${ISSUE_URL##*/}
-          else
-            gh issue edit "$ISSUE" --body-file "$SUMMARY_FILE" --add-assignee "$ASSIGNEE"
-          fi
-
-          # Pull request: tracking issue and summary only. The diff and the full
-          # plan are not posted: this repository may be public.
-          PR_FILE=$(mktemp)
+          } > summary.md
+          # The diff and the full plan are not posted: this repository may be public.
           {
-            echo "Tracking issue: #${ISSUE}"
-            echo
-            cat "$SUMMARY_FILE"
             if [ -s "stat-${ENV_NAME}.txt" ]; then
               echo
               echo "Changed files:"
@@ -321,38 +287,15 @@ jobs:
             echo '```sh'
             echo "aws s3 cp s3://${PLAN_BUCKET}/${PLAN_KEY} - --endpoint-url ${PLAN_ENDPOINT} --region ${PLAN_REGION}"
             echo '```'
-          } > "$PR_FILE"
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$PR_NUMBER" ]; then
-            PR_URL=$(gh pr create --base "$BASE" --head "$HEAD_BRANCH" \
-              --title "$PR_TITLE" \
-              --assignee "$ASSIGNEE" --body-file "$PR_FILE")
-            PR_NUMBER=${PR_URL##*/}
-          else
-            gh pr edit "$PR_NUMBER" --body-file "$PR_FILE" --add-assignee "$ASSIGNEE"
-          fi
-          # GitHub refuses a review request addressed to the pull request's
-          # author: do not fail the run on it.
-          if ! gh pr edit "$PR_NUMBER" --add-reviewer "$REVIEWER"; then
-            echo "::warning::could not request a review from ${REVIEWER} (is it the author of the pull request?)"
-          fi
+          } > details.md
+          scripts/deployment-request.sh open "terragrunt/${ENV_NAME}" HEAD \
+            "terragrunt(${ENV_NAME}): apply pending infrastructure changes" summary.md details.md
 
       - name: Close the stale pull request and issue (plan is clean)
         if: steps.terragrunt.outputs.exit_code == '0'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
           ENV_NAME: ${{ matrix.env }}
-        run: |
-          set -euo pipefail
-          BASE="terragrunt/${ENV_NAME}"
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "plan/terragrunt-${ENV_NAME}" --state open --json number --jq '.[0].number // empty')
-          if [ -n "$PR_NUMBER" ]; then
-            gh pr comment "$PR_NUMBER" --body "The plan is now clean (no pending changes) - closing."
-            gh pr close "$PR_NUMBER"
-          fi
-          TITLE="terragrunt(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -n "$ISSUE" ]; then
-            gh issue close "$ISSUE" --comment "No pending changes anymore - closing."
-          fi
+        run: >-
+          scripts/deployment-request.sh close "terragrunt/${ENV_NAME}"
+          "The plan is clean: nothing is pending anymore."
