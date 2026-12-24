@@ -38,7 +38,7 @@ def test_the_page_loads_the_built_assets(web_dist: Path) -> None:
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "<title>vps</title>" in response.text
+    assert "<title>Recto Verso</title>" in response.text
     assert f'<script type="module" src="/{SCRIPT}"></script>' in response.text
     assert f'<link rel="stylesheet" href="/{STYLE}" />' in response.text
 
