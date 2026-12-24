@@ -14,7 +14,7 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["api", "bdd", "run", "spaces/photo", "ssr"]
+members = ["api", "bdd", "run", "spaces/photo", "spaces/torch", "ssr"]
 
 [dependency-groups]
 dev = [
@@ -52,3 +52,16 @@ ignore = ["E501"]
 
 [tool.mypy]
 strict = true
+
+[[tool.mypy.overrides]]
+# Without types, or only installed in the images of the Spaces, where they weigh gigabytes.
+module = [
+    "diffusers",
+    "huggingface_hub",
+    "pocket_tts.*",
+    "soundfile",
+    "torch",
+    "transformers",
+    "yaml",
+]
+ignore_missing_imports = true

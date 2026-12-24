@@ -1,0 +1,17 @@
+# What the image installs. The workspace does not: these libraries weigh more than a gigabyte.
+--extra-index-url https://download.pytorch.org/whl/cu132
+accelerate==1.16.0
+diffusers==0.43.0
+fastapi==0.168.4
+huggingface-hub==2.8.0
+pillow==13.0.0
+pocket-tts==4.0.1
+protobuf
+pyyaml
+sacremoses
+sentencepiece
+soundfile
+# 2.16 removes what Diffusers 0.43 imports.
+torch==2.15.0
+transformers==5.27.1
+uvicorn==0.58.0
