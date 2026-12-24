@@ -76,6 +76,11 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `run`: the background worker (`application/run/`, without its chart).
 - `chart-run`: the Helm chart of the worker (`application/run/charts/`).
 
+### Security management
+
+- `isms`: the `isms/` directory: the documents of the information security management system, their
+  data, and what builds, checks and approves them.
+
 ### Infrastructure
 
 - `infra`: the `infra/` directory: the Terragrunt wiring (`infra/ovh/`), the
