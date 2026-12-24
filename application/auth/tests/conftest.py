@@ -6,6 +6,7 @@ import os
 import secrets
 import subprocess
 import sys
+import threading
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -13,6 +14,7 @@ from typing import Any
 
 import pytest
 from auth_world import ISSUER, Clock, Mailbox, World, clients
+from sqlalchemy import Engine, event
 
 from vps_auth.keyring import Keyring
 from vps_auth.main import create
@@ -40,9 +42,26 @@ def auth_database_url(postgresql: Any, auth_migrated: str) -> str:
     return url
 
 
+def refuse_two_connections(engine: Engine) -> None:
+    """A request that waits for a second connection while it holds one stops the service, as
+    soon as there are as many of them as connections."""
+    held = threading.local()
+
+    @event.listens_for(engine, "checkout")
+    def take(*_: Any) -> None:
+        if getattr(held, "count", 0):
+            raise AssertionError("this thread already holds a connection")
+        held.count = 1
+
+    @event.listens_for(engine, "checkin")
+    def give(*_: Any) -> None:
+        held.count = 0
+
+
 @pytest.fixture
 def make_world(auth_database_url: str) -> Iterator[Callable[..., World]]:
     engine = create_engine({"DATABASE_URL": auth_database_url})
+    refuse_two_connections(engine)
 
     def make(**changed: Any) -> World:
         clock, mailbox = Clock(), Mailbox("mail.test", 587, "a@auth.test", "u", "p")

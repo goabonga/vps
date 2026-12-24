@@ -354,7 +354,7 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         if link is None:
             return show_link(ctx, None, token)
         purpose, email = link.purpose, link.email
-        if purpose == accounts.NEW_EMAIL and not is_mine(ctx, link):
+        if purpose == accounts.NEW_EMAIL and not is_mine(ctx, db, link):
             return page(ctx, "error.html", 403, message=ELSEWHERE)
         if purpose != accounts.NEW_EMAIL and (
             error := passwords.refusal(password, link.email)
@@ -378,15 +378,14 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     return response
 
 
-def is_mine(ctx: Context, link: Link) -> bool:
+def is_mine(ctx: Context, db: Session, link: Link) -> bool:
     """The browser is signed in to the account of the link.
 
     Somebody who receives a link that they did not ask for would else give their address to
     the account of another.
     """
-    with ctx.service.sessions.begin() as db:
-        found = ctx.signed_in(db)
-        return found is not None and found[1].id == link.account_id
+    found = ctx.signed_in(db)
+    return found is not None and found[1].id == link.account_id
 
 
 def apply_link(
