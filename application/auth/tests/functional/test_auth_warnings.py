@@ -168,3 +168,23 @@ def test_an_address_is_only_given_to_the_account_that_asked(
     assert answer.status_code == 403
     assert world.account(THIEF).email == THIEF
     assert thief.submit("/link", path).status_code == 200
+
+
+def test_a_thief_cannot_close_the_recovery(world: World) -> None:
+    """With the password, they use up the emails and change it again: the last link works."""
+    thief, password = world.signed_in(), PASSWORD
+    move(world, thief, "thief@mail.test")
+    other = world.browser("203.0.113.9")
+    for _ in range(3):
+        other.submit("/recover", email=ME)
+    path = link_in([text for to, _, text in world.mailbox.messages if to == ME][-1])
+    for number in range(2):
+        chosen = f"another long sentence {number}"
+        form = {"current": password, "password": chosen}
+        assert (
+            "was changed" in thief.submit("/account/password", "/account", **form).text
+        )
+        password = chosen
+    assert world.browser().submit("/link", path, password=NEW).status_code == 200
+    assert enter(world) == "/account"
+    assert thief.get("/account").status_code == 303

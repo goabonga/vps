@@ -347,7 +347,8 @@ def change_address(service: Service, db: Session, account: Account, email: str) 
     if account.email_changed_at is None or account.email_changed_at <= now - REGRET:
         account.former_email, account.email_changed_at = account.email, now
     account.email = email
-    db.execute(delete(Link).where(Link.account_id == account.id))
+    other = Link.purpose != RECOVERY
+    db.execute(delete(Link).where(Link.account_id == account.id, other))
     db.flush()
 
 
@@ -367,6 +368,7 @@ def recover(
             None,
             None,
         )
+    db.execute(delete(Link).where(Link.account_id == account.id))
     set_password(service, db, account, known)
     end_all(service, db, account.id)
     since = service.now() - REGRET
@@ -410,7 +412,10 @@ def set_password(service: Service, db: Session, account: Account, known: str) ->
     account.password = known
     db.execute(delete(Attempt).where(Attempt.account_id == account.id))
     db.execute(delete(PersonalToken).where(PersonalToken.account_id == account.id))
-    db.execute(delete(Link).where(Link.account_id == account.id))
+    # Not the links of a recovery: somebody else with the password would change it again and
+    # again, so that the owner finds none that works.
+    other = Link.purpose != RECOVERY
+    db.execute(delete(Link).where(Link.account_id == account.id, other))
     service.record(db, "password-changed", account.id)
 
 
