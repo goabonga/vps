@@ -78,6 +78,13 @@ def test_the_assets_are_served(web_dist: Path) -> None:
     assert response.text == "console.log('test');\n"
 
 
+@pytest.mark.parametrize("path", ["/", "/health", f"/{SCRIPT}", "/missing"])
+def test_the_browser_must_not_guess_a_type(web_dist: Path, path: str) -> None:
+    client = TestClient(create_app(Settings(web_dist)))
+
+    assert client.get(path).headers["x-content-type-options"] == "nosniff"
+
+
 def test_the_page_is_unavailable_until_the_web_app_is_built(tmp_path: Path) -> None:
     client = TestClient(create_app(Settings(tmp_path / "missing")))
 
