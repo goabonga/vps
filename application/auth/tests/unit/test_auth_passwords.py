@@ -74,3 +74,30 @@ def test_a_weak_password_is_refused(password: str) -> None:
 
 def test_a_long_password_needs_no_symbol() -> None:
     assert refusal("four plain words here", "somebody@mail.test") is None
+
+
+def test_a_long_line_is_refused_at_once() -> None:
+    """Each request that waits holds a thread, that the others need."""
+    known = Passwords()
+    refused: list[float] = []
+
+    def ask() -> None:
+        began = time.monotonic()
+        try:
+            known.matches("a", None)
+        except Busy:
+            refused.append(time.monotonic() - began)
+
+    with known.place(), known.place():
+        threads = [threading.Thread(target=ask) for _ in range(passwords.LINE + 5)]
+        for thread in threads:
+            thread.start()
+        end = time.monotonic() + 5
+        while len(refused) < 5 and time.monotonic() < end:
+            time.sleep(0.01)
+        assert max(refused) < 1
+    for thread in threads:
+        thread.join()
+    # The others had their turn, and every place is free again.
+    assert len(refused) == 5
+    assert not known.matches("a", None)

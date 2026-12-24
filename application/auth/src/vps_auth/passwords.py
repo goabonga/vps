@@ -15,6 +15,9 @@ MEMORY_KIB, PASSES, LANES = 32 * 1024, 3, 1
 AT_ONCE = 2
 SERIES = "abcdefghijklmnopqrstuvwxyz 01234567890123456789"
 WAIT = 10
+# How many wait for their turn. The others are told to come back: each one that waits holds a
+# thread, and the applications need the threads too.
+LINE = 16
 
 
 class Busy(Exception):
@@ -50,6 +53,7 @@ class Passwords:
             time_cost=PASSES, memory_cost=MEMORY_KIB, parallelism=LANES
         )
         self.places = threading.BoundedSemaphore(AT_ONCE)
+        self.line = threading.BoundedSemaphore(AT_ONCE + LINE)
         # What an unknown account is compared with, to take the same time.
         self.nobody = self.hasher.hash("nobody has this password")
 
@@ -69,19 +73,25 @@ class Passwords:
         return known is not None
 
     def place(self) -> "Place":
-        return Place(self.places)
+        return Place(self.places, self.line)
 
     def outdated(self, known: str) -> bool:
         return self.hasher.check_needs_rehash(known)
 
 
 class Place:
-    def __init__(self, places: threading.BoundedSemaphore) -> None:
-        self.places = places
+    def __init__(
+        self, places: threading.BoundedSemaphore, line: threading.BoundedSemaphore
+    ) -> None:
+        self.places, self.line = places, line
 
     def __enter__(self) -> None:
+        if not self.line.acquire(blocking=False):
+            raise Busy
         if not self.places.acquire(timeout=WAIT):
+            self.line.release()
             raise Busy
 
     def __exit__(self, *_: object) -> None:
         self.places.release()
+        self.line.release()
