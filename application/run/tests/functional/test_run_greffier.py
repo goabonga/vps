@@ -3,6 +3,9 @@
 """Functional tests: rounds written in a real PostgreSQL, alone and by a real worker."""
 
 import json
+import os
+import subprocess
+import sys
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Any
@@ -212,3 +215,23 @@ def test_the_worker_writes_a_round_by_itself(stack: Any, database_url: str) -> N
     with sessions() as session:
         read = select(Action).where(Action.last_read_at.is_not(None))
         assert len(session.scalars(read).all()) > 200
+
+
+def test_the_demonstration_never_mixes_with_a_real_register(
+    database_url: str,
+) -> None:
+    command = [sys.executable, "-m", "vps_run.greffier.demonstration"]
+    environment = {**os.environ, "DATABASE_URL": database_url}
+
+    subprocess.run(command, env=environment, check=True)
+    again = subprocess.run(command, env=environment, capture_output=True, check=False)
+
+    assert b"not empty" in again.stderr
+    register = Register(create_sessions(create_engine({"DATABASE_URL": database_url})))
+    with register.sessions() as session:
+        head = session.scalars(select(Head).order_by(Head.size.desc())).first()
+        assert head and head.note.startswith("greffier.invalid/demonstration\n")
+        events = session.scalars(select(Entry.event).distinct()).all()
+    assert {"first", "new", "moved", "deleted", "round"} <= set(events)
+    with pytest.raises(Refused, match="another key"):
+        register.write(24 * 3650, a={"v1": A})
