@@ -10,11 +10,14 @@ license = "MIT"
 authors = [{ name = "Chris", email = "goabonga@pm.me" }]
 dependencies = [
     "celery[redis]>=5.7.0",
+    "sqlalchemy>=2.1.10",
     "vps-bdd",
+    "vps-escales",
 ]
 
 [tool.uv.sources]
 vps-bdd = { workspace = true }
+vps-escales = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
