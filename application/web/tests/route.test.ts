@@ -9,9 +9,12 @@ import { keyIn, link, parse } from "../src/route";
 import { finding, KEY, VERSION } from "./api";
 
 describe("The addresses", () => {
-  it.each(["send", "version", "report"] as const)("reads back its link: %s", (screen) => {
-    expect(parse(link(KEY, screen, VERSION))).toMatchObject({ screen, key: KEY });
-  });
+  it.each(["send", "product", "version", "report"] as const)(
+    "reads back its link: %s",
+    (screen) => {
+      expect(parse(link(KEY, screen, VERSION))).toMatchObject({ screen, key: KEY });
+    },
+  );
 
   it("goes home when there is no key, and to the space when the rest is unknown", () => {
     expect(parse("#/e/secret/version/1")).toEqual({ screen: "home" });

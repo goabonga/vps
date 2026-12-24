@@ -137,4 +137,7 @@ export const full = {
   "GET /api/sillage/space": space(),
   "GET /api/sillage/changes": [change()],
   [`GET /api/sillage/versions/${VERSION}`]: version(),
+  [`GET /api/sillage/products/${PRODUCT}/tokens`]: [
+    { id: OTHER, name: "CI", created_at: "2026-01-01T00:00:00Z", used_at: null },
+  ],
 };

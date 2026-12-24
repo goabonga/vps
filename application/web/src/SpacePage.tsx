@@ -103,6 +103,9 @@ function ProductSection({
               {asked ? t.asked : t.check}
             </button>
           )}
+          <a className="button" href={link(client.key, "product", product.id)}>
+            {t.settings}
+          </a>
         </div>
       </header>
       <ErrorNote code={error} />

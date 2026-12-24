@@ -104,6 +104,13 @@ export interface Change extends Finding {
   versions: { id: string; name: string; customers: number | null; status: Status }[];
 }
 
+export interface Token {
+  id: string;
+  name: string;
+  created_at: string;
+  used_at: string | null;
+}
+
 export interface NewDecision {
   versions: string[];
   vulnerabilities: string[];
@@ -202,8 +209,23 @@ export class Client {
   createProduct(name: string, prefixes: string[]) {
     return this.ask<Product>("POST", "/products", { name, private_prefixes: prefixes });
   }
+  changeProduct(id: string, name: string, prefixes: string[]) {
+    return this.ask<Product>("PUT", `/products/${id}`, { name, private_prefixes: prefixes });
+  }
+  deleteProduct(id: string) {
+    return this.ask<void>("DELETE", `/products/${id}`);
+  }
   check(product: string) {
     return this.ask<void>("POST", `/products/${product}/check`);
+  }
+  tokens(product: string) {
+    return this.ask<Token[]>("GET", `/products/${product}/tokens`);
+  }
+  createToken(product: string, name: string) {
+    return this.ask<{ token: string }>("POST", `/products/${product}/tokens`, { name });
+  }
+  deleteToken(product: string, id: string) {
+    return this.ask<void>("DELETE", `/products/${product}/tokens/${id}`);
   }
   async upload(product: string, name: string, file: Blob, shipment: Shipment) {
     const query = new URLSearchParams(

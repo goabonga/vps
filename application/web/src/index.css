@@ -889,6 +889,28 @@ dd {
   margin-top: 1rem;
 }
 
+.two form + h3 {
+  margin-top: 2rem;
+}
+
+.tokens {
+  list-style: none;
+  padding: 0;
+}
+
+.tokens li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tokens button {
+  margin-left: auto;
+}
+
 /* Tables and report */
 
 .scroll {

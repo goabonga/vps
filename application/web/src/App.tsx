@@ -7,6 +7,7 @@ import { type ApiState, fetchApiState } from "./api";
 import { Client } from "./client";
 import type { AppConfig } from "./config";
 import { Home } from "./Home";
+import { ProductPage } from "./ProductPage";
 import { ReportPage } from "./ReportPage";
 import { link, parse, type Route } from "./route";
 import { SendPage } from "./SendPage";
@@ -94,6 +95,9 @@ export function App({ config }: { config: AppConfig }) {
       break;
     case "send":
       screen = <SendPage client={client} product={route.product} />;
+      break;
+    case "product":
+      screen = <ProductPage client={client} id={route.product} apiUrl={config.apiUrl} />;
       break;
     case "version":
       screen = <VersionPage key={route.version} client={client} id={route.version} />;

@@ -49,6 +49,7 @@ describe("The page", () => {
     ["home", "#/"],
     ["space", link(KEY)],
     ["send", link(KEY, "send")],
+    ["product", link(KEY, "product", PRODUCT)],
     ["version", link(KEY, "version", VERSION)],
     ["report", link(KEY, "report", VERSION)],
   ])("has no accessibility fault that axe sees: %s", async (_, hash) => {
@@ -285,5 +286,19 @@ describe("The sending of a version", () => {
     await fill(6 * 1024 * 1024);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/5 MB/));
     expect(calls).toHaveLength(before);
+  });
+});
+
+describe("The tokens", () => {
+  it("shows a new token once, with an example that does not hold it", async () => {
+    const token = "sillage_push_" + "p".repeat(43);
+    serve({ ...full, [`POST /api/sillage/products/${PRODUCT}/tokens`]: { token } });
+    open(link(KEY, "product", PRODUCT));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Create a token" }));
+    expect(await screen.findByDisplayValue(token)).toBeVisible();
+    const example = screen.getByRole("region", { name: "Example for GitHub Actions" });
+    expect(example).toHaveTextContent("http://api.test/api/sillage/push/${VERSION#v}");
+    expect(example).not.toHaveTextContent(token);
   });
 });

@@ -9,6 +9,7 @@ export type Route =
   | { screen: "home" }
   | { screen: "space"; key: string }
   | { screen: "send"; key: string; product: string }
+  | { screen: "product"; key: string; product: string }
   | { screen: "version"; key: string; version: string }
   | { screen: "report"; key: string; version: string };
 
@@ -29,6 +30,8 @@ export function parse(hash: string): Route {
   }
   if (ID.test(id)) {
     switch (screen) {
+      case "product":
+        return { screen: "product", key, product: id };
       case "version":
         return { screen: "version", key, version: id };
       case "report":
@@ -38,7 +41,7 @@ export function parse(hash: string): Route {
   return { screen: "space", key };
 }
 
-type Screen = "send" | "version" | "report";
+type Screen = "send" | "product" | "version" | "report";
 
 export function link(key: string, screen?: Screen, id?: string): string {
   return ["#/e", key, ...(screen ? [screen] : []), ...(id ? [id] : [])].join("/");
