@@ -32,7 +32,7 @@ from vps_api.pied_leve.plan import (
     staff,
     violations,
 )
-from vps_api.pied_leve.solver import Repair, repairs
+from vps_api.pied_leve.solver import Repair, fill, repairs
 from vps_bdd.models.pied_leve import Away, Event, Volunteer
 
 router = APIRouter(prefix="/api/pied-leve", tags=["pied-leve"])
@@ -459,6 +459,22 @@ def propose_repairs(
         "revision": revision,
         "targets": [_why(board, one, excluded) for one in targets],
         "proposals": [_proposal(board, one) for one in found],
+    }
+
+
+@router.post("/event/fills")
+def propose_fill(
+    body: Question, opened: Opened, limiter: Limits, solver: Solver
+) -> dict[str, Any]:
+    """Gives every free place of the plan. Nothing is written."""
+    board, revision = _computing(opened, limiter)
+    now = minutes(body.now) if body.now else None
+    with solver.turn():
+        found = fill(board, now)
+    return {
+        "revision": revision,
+        "targets": [],
+        "proposals": [_proposal(board, found)] if found.changed else [],
     }
 
 

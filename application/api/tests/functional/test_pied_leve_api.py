@@ -3,6 +3,7 @@
 """Functional tests of pied leve: the api and a real PostgreSQL."""
 
 import json
+import re
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Any
@@ -232,6 +233,19 @@ def test_a_change_that_breaks_a_rule_is_refused(crew: Crew) -> None:
     assert refused(bob, [], [bar]) == "bad_change"
     assert refused(bob, [], []) == "bad_change"
     assert crew.event() == event
+
+
+def test_an_empty_plan_is_filled(client: TestClient) -> None:
+    shifts = re.sub(r";[^;\n]*$", ";", SHIFTS, flags=re.MULTILINE)
+    shifts = shifts.replace("skill;\n", "skill;team\n")
+    crew = Crew(client, new_event(client, shifts=shifts).json()["secret"])
+
+    answer = crew.call("POST", "/event/fills", json={}).json()
+    assert answer["proposals"][0]["to_fill"] == 4
+    after = crew.accept(answer)
+
+    assert sum(len(names) for names in crew.who().values()) == 4
+    assert after["broken"] == []
 
 
 def test_somebody_who_comes_back_takes_their_shift_again(crew: Crew) -> None:
