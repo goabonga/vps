@@ -271,9 +271,7 @@ jobs:
         run: |
           set -euo pipefail
           PLAN=$(uv run --no-sync multicz plan --output json)
-          # `plan --output json` may print a second JSON document (plugin
-          # advice) without `bumps`: only read the document that has them.
-          PENDING=$(echo "$PLAN" | jq -r --arg c "$COMPONENT" 'select(.bumps != null) | .bumps[$c].kind // empty')
+          PENDING=$(echo "$PLAN" | jq -r --arg c "$COMPONENT" '.bumps[$c].kind // empty')
           if [ -n "$PENDING" ]; then
             uv run --no-sync multicz bump --component "$COMPONENT" --commit --tag --sign --output json | tee bump-result.json
           else
