@@ -78,7 +78,8 @@ make stop-stack
 ```
 
 - The integration tests open the page in a real browser, with and without the api, check which
-  origins the api accepts, and send a task to the worker through Redis.
+  origins the api accepts, check an example of invoice, keep a logbook in the database, and send
+  a task to the worker through Redis.
 - [OWASP ZAP](https://www.zaproxy.org) looks at the page and its files (`zap-page`), then attacks
   every route that the OpenAPI schema of the api describes (`zap-api`). A warning is a failure,
   unless `tests/zap/` gives a reason to ignore its rule. A new route is attacked without any
@@ -94,10 +95,18 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `/api/recto/check` | what is wrong in the invoice that is sent (`POST`) |
+| `/api/recto/examples/{name}` | an invoice of an invented company |
+| `/api/recto/logs`, `/api/recto/log`, `/api/recto/log/checks` | the logbook of an invoicing tool |
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
 while it does not answer, the api is not ready, but Kubernetes does not restart it.
+
+The routes of `/api/recto` are those of [Recto Verso](docs/recto-verso.md). An invoice is a file that
+nobody vouches for: a process of its own reads it, with 160 MB of memory and 5 seconds of
+processor, without the variables of the api. One file is read at a time. The page of each logbook has its
+key after the `#` of its address; the database only keeps the hash of it.
 
 Its image has no shell and no package manager, and does not run as root:
 
@@ -152,11 +161,13 @@ adds what they can ignore. What they use is removed by a later release, once not
 | `/assets/` | the files of the web app |
 | `/health` | `{"status": "ok"}`, for the probes of Kubernetes |
 
-The page shows the health and the version of the api, which the browser calls itself.
+The page is the one of [Recto Verso](docs/recto-verso.md): it explains the faults of an electronic
+invoice. Its footer shows the health and the version of the api, which the browser calls itself.
 `API_URL` is where it finds the api, such as `https://api.example.com`: empty, it is the origin
 of the page. The ssr writes it in the page when it answers, so the same image runs everywhere.
 On another origin, `CORS_ORIGINS` of the api must name the one of the page. The
-`Content-Security-Policy` of the page only lets it call its origin and `API_URL`.
+`Content-Security-Policy` of the page only lets it call its origin and `API_URL`, and show the
+images that the answers of the api hold.
 
 Its image is built as the one of the api, after the web app. Its chart, `ssr/charts/vps-ssr`,
 takes `API_URL` from `apiUrl`, and has the same network policy.
