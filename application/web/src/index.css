@@ -1,20 +1,788 @@
+@import "@fontsource-variable/archivo/wdth.css";
+
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  --paper: light-dark(#e4e8e5, #14191b);
+  --sheet: light-dark(#f3f5f3, #1c2325);
+  --ink: light-dark(#17201f, #e2e8e5);
+  --soft: light-dark(#4a5654, #a3b0ad);
+  --line: light-dark(#a9b4b0, #46534f);
+  --concrete: light-dark(#c9d1cd, #38433f);
+  --form: #f2c230;
+  --on-form: #17201f;
+  --link: light-dark(#1f5570, #93c9df);
+  --bad: light-dark(#a02c1c, #ffa899);
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 74rem;
+  padding: 0 clamp(1rem, 4vw, 2.5rem);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.15;
+  text-wrap: balance;
+  margin: 0 0 0.6em;
+}
+
+h1 {
+  font-size: clamp(2.1rem, 5.4vw, 3.6rem);
+  font-stretch: 118%;
+  font-weight: 780;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-stretch: 112%;
+  font-weight: 700;
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 680;
+}
+
+h4 {
+  font-size: 1rem;
+}
+
+small {
+  font-weight: 400;
+  color: var(--soft);
+}
+
+p,
+li,
+dd {
+  max-width: 68ch;
+}
+
+a,
+button.link {
+  color: var(--link);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 3px;
 }
 
 main {
-  max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
+  min-height: 60vh;
+  padding: 1.5rem 0 4rem;
 }
 
-dl {
+main:focus {
+  outline: none;
+}
+
+main > section {
+  margin-top: 4.5rem;
+}
+
+main > section:first-child {
+  margin-top: 1rem;
+}
+
+.narrow {
+  max-width: 40rem;
+}
+
+.narrow h1,
+.page h1,
+.doc h1 {
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+}
+
+.lead {
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+
+.note {
+  color: var(--soft);
+}
+
+.skip {
+  position: absolute;
+  left: -999rem;
+}
+
+.skip:focus {
+  left: 1rem;
+  top: 0.5rem;
+  background: var(--sheet);
+  padding: 0.5rem 1rem;
+  z-index: 1;
+}
+
+.unseen {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* The frame of the page. */
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 1.25rem 0 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.name {
+  color: inherit;
+  text-decoration: none;
+  font-weight: 780;
+  font-stretch: 122%;
+  font-size: 1.3rem;
+  border-top: 0.45rem solid var(--form);
+  padding-top: 0.1rem;
+}
+
+nav a + a {
+  margin-left: 1.5rem;
+}
+
+footer {
+  border-top: 1px solid var(--line);
+  padding: 1.5rem 0 3rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+  justify-content: space-between;
+  font-size: 0.95rem;
+}
+
+footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.5rem;
+}
+
+footer nav a + a {
+  margin: 0;
+}
+
+.site {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.5rem 1.5rem;
+  gap: 0.2rem 1rem;
+}
+
+.site dd {
+  margin: 0;
+}
+
+/* Actions and forms. */
+
+button,
+.button {
+  display: inline-block;
+  font: inherit;
+  font-weight: 650;
+  color: var(--on-form);
+  background: var(--form);
+  border: 1.5px solid var(--on-form);
+  border-radius: 2px;
+  padding: 0.6rem 1.1rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover,
+.button:hover {
+  background: #ffd552;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button.quiet,
+.button.quiet {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+button.quiet:hover,
+.button.quiet:hover {
+  border-color: var(--ink);
+}
+
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+button.danger {
+  color: var(--bad);
+  background: transparent;
+  border-color: currentColor;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.5rem;
+  align-items: center;
+}
+
+form {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+}
+
+form.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+}
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+input:not([type="radio"], [type="checkbox"]) {
+  font: inherit;
+  width: min(24rem, 80vw);
+  padding: 0.55rem 0.7rem;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--soft);
+  border-radius: 2px;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+legend {
+  font-weight: 700;
+  padding: 0;
+  margin-bottom: 0.5rem;
+}
+
+.choice {
+  display: flex;
+  gap: 0.7rem;
+  align-items: baseline;
+  font-weight: 400;
+}
+
+.choice input {
+  accent-color: var(--link);
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  transform: translateY(0.15rem);
+}
+
+form h2 {
+  margin: 1rem 0 0;
+}
+
+.recap {
+  margin: 0 0 0.5rem;
+  border-top: 1px solid var(--line);
+  width: 100%;
+}
+
+.recap > div {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+dt {
+  color: var(--soft);
 }
 
 dd {
   margin: 0;
+}
+
+.notice {
+  border-left: 0.4rem solid var(--form);
+  background: var(--sheet);
+  padding: 0.8rem 1rem;
+  margin: 1rem 0;
+}
+
+.notice.error {
+  border-color: var(--bad);
+}
+
+.notice > :first-child {
+  margin-top: 0;
+}
+
+.notice > :last-child {
+  margin-bottom: 0;
+}
+
+dialog {
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 1.5rem;
+  max-width: min(34rem, 92vw);
+}
+
+dialog::backdrop {
+  background: rgb(10 15 15 / 60%);
+}
+
+mark {
+  background: var(--form);
+  color: var(--on-form);
+  padding: 0 0.25em;
+}
+
+.tag {
+  background: var(--form);
+  color: var(--on-form);
+  font-size: 0.9rem;
+  font-weight: 650;
+  padding: 0.1rem 0.45rem;
+}
+
+/* The home page. */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 2rem 3.5rem;
+  align-items: center;
+}
+
+.drawing {
+  width: 100%;
+  height: auto;
+  font-size: 15px;
+  text-anchor: middle;
+}
+
+.drawing text {
+  fill: var(--ink);
+}
+
+.deck path,
+.footing {
+  fill: var(--sheet);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.deck text {
+  font-stretch: 110%;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.bearings rect {
+  fill: var(--ink);
+}
+
+.beam {
+  fill: var(--form);
+  stroke: var(--on-form);
+  stroke-width: 1.5;
+}
+
+.drawing .beam-name {
+  fill: var(--on-form);
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: 21px;
+}
+
+.column rect {
+  fill: var(--concrete);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.column.free rect {
+  fill: var(--sheet);
+}
+
+.joint {
+  stroke: var(--ink);
+  stroke-dasharray: 5 4;
+}
+
+.ground {
+  fill: url("#earth");
+}
+
+.hair {
+  stroke: var(--line);
+}
+
+.line {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.dimension path {
+  stroke: var(--soft);
+  fill: none;
+}
+
+.drawing .dimension text {
+  fill: var(--soft);
+  font-stretch: 88%;
+}
+
+.solutions,
+.mine,
+.offers,
+.tokens,
+.versions {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.solution {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 3rem;
+  padding: 1.4rem 0;
+  border-top: 1px solid var(--line);
+  max-width: none;
+  align-items: start;
+}
+
+.solution h3 {
+  font-size: 1.3rem;
+}
+
+.solution p {
+  margin: 0;
+}
+
+.solution dl {
+  display: flex;
+  gap: 2rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.solution dl > div:nth-child(1) {
+  width: 4rem;
+}
+
+.solution dl > div:nth-child(2) {
+  width: 9.5rem;
+}
+
+.solution dl > div:nth-child(3) {
+  width: 6.5rem;
+}
+
+.solution .button {
+  justify-self: start;
+}
+
+.prices {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: 2rem 3.5rem;
+}
+
+.offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+
+.offers li {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+
+.offers .best {
+  border: 1.5px solid var(--ink);
+  border-top: 0.6rem solid var(--form);
+  padding-bottom: 2.25rem;
+}
+
+.price {
+  font-size: 2.6rem;
+  font-weight: 760;
+  font-stretch: 112%;
+  line-height: 1;
+  margin: 0.5rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.how dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: 1.5rem 3rem;
+  margin: 0;
+}
+
+.how dt {
+  color: inherit;
+  font-weight: 680;
+  margin-bottom: 0.25rem;
+}
+
+/* A solution, and its documentation. */
+
+.back {
+  margin: 0 0 0.75rem;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: 1rem 3rem;
+  margin-top: 3rem;
+}
+
+ul,
+ol {
+  padding-left: 1.2rem;
+}
+
+.versions > li {
+  border-top: 1px solid var(--line);
+  padding: 1.25rem 0;
+  max-width: none;
+}
+
+.versions button,
+.versions .button,
+.versions details {
+  margin-top: 0.75rem;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.files {
+  columns: 20rem;
+  list-style: none;
+  padding: 0;
+}
+
+code,
+pre {
+  font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.long {
+  overflow-wrap: anywhere;
+}
+
+pre {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  padding: 0.8rem 1rem;
+  overflow-x: auto;
+  margin: 0;
+  max-height: 24rem;
+}
+
+.command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: start;
+  margin: 0.75rem 0;
+}
+
+.doc {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: 2rem 3.5rem;
+}
+
+.doc nav ul {
+  list-style: none;
+  padding: 0;
+}
+
+.doc nav li {
+  padding: 0.25rem 0;
+}
+
+.doc [aria-current] {
+  color: inherit;
+  font-weight: 680;
+  text-decoration-color: var(--form);
+  text-decoration-thickness: 0.2em;
+}
+
+.prose ul {
+  list-style: disc;
+}
+
+.prose h2 {
+  margin-top: 2.2rem;
+}
+
+.prose h3 {
+  margin-top: 1.8rem;
+}
+
+.prose pre {
+  margin: 1rem 0;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.45rem 1.25rem 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* The account. */
+
+.state {
+  background: var(--sheet);
+  border-left: 0.6rem solid var(--concrete);
+  padding: 1.25rem 1.5rem;
+}
+
+.state.active,
+.state.ending {
+  border-color: var(--form);
+}
+
+.state.unpaid,
+.state.blocked {
+  border-color: var(--bad);
+}
+
+.page + .state {
+  margin-top: 1.5rem;
+}
+
+.mine > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 3rem;
+  max-width: none;
+  border-top: 1px solid var(--line);
+  padding: 1.25rem 0;
+}
+
+.mine h3 {
+  margin-bottom: 0.25rem;
+}
+
+.mine p {
+  margin: 0 0 0.5rem;
+}
+
+.new {
+  border-left: 2px solid var(--line);
+  padding-left: 1rem;
+}
+
+.new h4 {
+  margin: 0.75rem 0 0;
+}
+
+.get {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  align-content: start;
+}
+
+.tokens li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+@media (max-width: 52rem) {
+  .hero,
+  .prices,
+  .doc,
+  .solution,
+  .mine > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  main > section {
+    margin-top: 3rem;
+  }
+}
+
+@media (max-width: 34rem) {
+  .offers,
+  .command,
+  .recap > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recap > div {
+    gap: 0;
+  }
+
+  .solution dl {
+    gap: 1rem;
+  }
+
+  .drawing {
+    font-size: 19px;
+  }
 }
