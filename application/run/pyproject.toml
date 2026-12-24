@@ -10,7 +10,11 @@ license = "MIT"
 authors = [{ name = "Chris", email = "goabonga@pm.me" }]
 dependencies = [
     "celery[redis]>=5.7.0",
+    "vps-bdd",
 ]
+
+[tool.uv.sources]
+vps-bdd = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

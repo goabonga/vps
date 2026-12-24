@@ -18,9 +18,11 @@ WORKDIR /app
 # The locked dependencies first: this layer is reused until uv.lock or a pyproject.toml of
 # the workspace changes.
 COPY pyproject.toml uv.lock ./
+COPY bdd/pyproject.toml bdd/
 COPY run/pyproject.toml run/
 RUN uv sync --frozen --no-dev --no-install-workspace --package vps-run
 
+COPY bdd/src/ bdd/src/
 COPY run/src/ run/src/
 RUN uv sync --frozen --no-dev --no-editable --package vps-run
 
