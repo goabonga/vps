@@ -107,6 +107,7 @@ nav = [
     "decisions/tests-on-real-hosts.md",
     "decisions/public-certificates.md",
   ] },
+  { "Known limits" = "limits.md" },
 ]
 
 [project.theme]

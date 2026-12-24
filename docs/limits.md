@@ -1,0 +1,59 @@
+# Known limits
+
+What is missing, or not decided, today. When one of these is solved, change this page in the same pull
+request.
+
+## Data
+
+- **PostgreSQL has no backup.** If the server or its disk is lost, the database is lost. There is no table for
+  the application yet, but a backup is needed before the first real data. The operator can send them to a
+  bucket: nothing is configured.
+- **Nothing else has one either**: OpenBao, the VPN and the rest only exist on the server.
+- **No tested recovery.** [Rebuilding the server](operations/backup.md#rebuild-the-server) is a list of steps
+  that nobody ran from end to end.
+- **One server.** Everything runs once, on one disk. A restart is a short outage.
+
+## Monitoring
+
+- **No alert is sent.** Five rules are evaluated, and are only seen in Prometheus and Grafana.
+- **Nothing watches from outside.** When the server stops, its monitoring stops too.
+- Nothing warns before the intermediate of step-ca expires, after two years.
+- Let's Encrypt has no e-mail address to warn.
+
+## Network
+
+- **Services are not reachable from the VPN.** A device reaches the host, not the services of the
+  cluster. The internal names (the DNS that the devices would use) are not decided, and Grafana waits
+  for them.
+- **No device uses the internal authority yet**, although step-ca is ready to sign for them by ACME.
+- The gateway does not show a certificate to the services: Cilium 1.20 cannot. A network policy proves
+  who calls.
+- The records of the public DNS are made by hand.
+
+## Application
+
+- The api has no function but its health and its version. The worker has one task, and nothing sends it.
+- The api connects to PostgreSQL, but there is no table yet. The worker does not use it.
+- OpenBao runs, but no service uses it.
+- A new release of a service is not deployed by itself: its version is
+  [changed by hand](operations/deploy.md#deploy-a-new-version-of-the-application) in `kubernetes/`.
+
+## Environments
+
+- Development does not run by itself what needs the internal authority:
+  [see why](start/development.md#the-cluster-of-the-vm).
+- The names of the owner are in several files: a fork must
+  [change them](start/first-deployment.md#what-to-change-first).
+- The roles `k3s` and `cilium` are for amd64 only.
+
+## Pipelines
+
+- They act with a personal access token that has wide rights on the repository, and expires.
+- The rulesets do not ask for an approval, and the administrators can bypass them. The approval of the
+  applies is what protects production.
+- A merge into `main` during an apply [makes its record fail](operations/failures.md#a-push-to-main-was-refused-at-the-end-of-an-apply).
+- For Ansible, what is compared before the apply is a check mode: it cannot see everything.
+- The base of the images has known vulnerabilities that Debian has not fixed yet. The ci only fails once
+  a fix exists.
+- The images have attestations, but nothing checks them before the cluster runs an image.
+- The ci does not check this site: neither its links, nor that its tables are up to date.
