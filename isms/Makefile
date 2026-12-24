@@ -18,7 +18,7 @@ check: ## Check the registers, and the proofs of the statement of applicability.
 	$(RUN) scripts/soa.py
 
 .PHONY: test
-test: ## Run the tests: they build a sample.
+test: ## Run the tests: they build a sample, and approve it with a key of their own.
 	$(RUN) pytest -q tests
 
 .PHONY: build

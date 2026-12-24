@@ -13,3 +13,9 @@ typst:
 pdf:
   # PDF/A-2a: a file for the archives, with the structure that a screen reader needs.
   standards: a-2a
+
+timestamp:
+  # A server of RFC 3161: it receives a SHA-256, never a document. The same company offers a
+  # qualified one in the sense of eIDAS, at http://timestamp.sectigo.com/qualified: read its
+  # conditions, which may include a price, before you use it.
+  url: http://timestamp.sectigo.com

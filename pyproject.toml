@@ -44,6 +44,7 @@ isms = [
     "pypdf>=6",
     "pytest>=8",
     "ruamel-yaml>=0.18",
+    { include-group = "release" },
 ]
 
 [tool.uv]

@@ -1626,6 +1626,7 @@ docs = [
     { name = "zensical" },
 ]
 isms = [
+    { name = "multicz" },
     { name = "pypdf" },
     { name = "pytest" },
     { name = "ruamel-yaml" },
@@ -1654,6 +1655,7 @@ dev = [
 ]
 docs = [{ name = "zensical", specifier = "==0.1.7" }]
 isms = [
+    { name = "multicz", specifier = "==1.11.1" },
     { name = "pypdf", specifier = ">=6" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruamel-yaml", specifier = ">=0.18" },
