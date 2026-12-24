@@ -8,6 +8,10 @@ from typing import Any
 
 import redis
 import trustme
+from sqlalchemy import text
+
+from vps_bdd.engine import create_engine, create_sessions
+from vps_run.app import create_app
 
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 
@@ -39,6 +43,42 @@ def test_the_worker_waits_for_redis(stack: Any) -> None:
     stack.start_redis()
     assert_answers(stack, environment)
     assert worker.probe("ready")
+
+
+TASK = """
+from celery import shared_task
+from sqlalchemy import text
+
+from vps_run.database import sessions
+
+
+@shared_task(name="test.count")
+def count():
+    with sessions.begin() as session:
+        session.execute(text("INSERT INTO done VALUES (1)"))
+    with sessions() as session:
+        return session.scalar(text("SELECT count(*) FROM done"))
+"""
+
+
+def test_a_task_writes_in_the_database(stack: Any, database_url: str) -> None:
+    """Two processes do the tasks: each one has its own connections."""
+    with create_sessions(create_engine({"DATABASE_URL": database_url})).begin() as made:
+        made.execute(text("CREATE TABLE done (value integer)"))
+    tasks = stack.make("tasks") / "test_tasks.py"
+    tasks.write_text(TASK)
+    environment = {
+        "REDIS_URL": f"redis://127.0.0.1:{stack.port}/0",
+        "DATABASE_URL": database_url,
+        "WORKER_CONCURRENCY": "2",
+    }
+    stack.start_redis()
+    stack.wait_for_redis(redis.Redis(port=stack.port))
+    stack.start_worker(environment, tasks)
+
+    app = create_app(environment)
+    results = [app.send_task("test.count") for _ in range(20)]
+    assert max(result.get(timeout=20) for result in results) == 20
 
 
 class Tls:
