@@ -2,6 +2,15 @@
 
 All notable changes to this component are documented here.
 
+## [0.3.2] - 2026-12-24
+
+### Upstream: kubernetes (v0.6.1 → v0.6.2)
+
+- chore: split the configuration of multicz by directory (3580bda)
+- docs(kubernetes): follow the new files of multicz and the run of main (0c4b49b)
+- fix(kubernetes): deploy the api whose answers keep their type (5ea21ab)
+- fix(kubernetes): deploy the page whose files keep their type (d9363c1)
+
 ## [0.3.1] - 2026-12-24
 
 ### Upstream: kubernetes (v0.6.0 → v0.6.1)
