@@ -73,7 +73,6 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `ssr`: the server that renders the page of the web app (`application/ssr/`, without its
   chart).
 - `chart-ssr`: the Helm chart of the ssr (`application/ssr/charts/`).
-- `run`: the background worker (`application/run/`).
 - `run`: the background worker (`application/run/`, without its chart).
 - `chart-run`: the Helm chart of the worker (`application/run/charts/`).
 
