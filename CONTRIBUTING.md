@@ -110,7 +110,7 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 ## Checking a change
 
 Run the checks on the working tree, then try the change on the development VM
-(see "Development environment" in the [README](README.md)) before proposing it:
+(see [Development](docs/start/development.md)) before proposing it:
 
 ```sh
 uv run ansible-lint
@@ -218,8 +218,8 @@ Versions, changelogs and the pinned collection are never edited by hand.
 Versions, tags, changelogs and releases are produced by the pipelines with
 [multicz](https://goabonga.github.io/multicz/) from the commit messages: do
 not bump a version or edit a changelog by hand. A change reaches the VPS only
-through the deployment pull request the plan workflow opens; see "Releases and
-deployment" in the [README](README.md).
+through the deployment pull request the plan workflow opens; see
+[Deploy](docs/operations/deploy.md).
 
 ## Pull requests
 
@@ -227,7 +227,7 @@ Every commit that reaches `main` must be signed. If a pull request fails the
 `signatures` check, ask the owner to add the `resign` label: the pipeline
 re-signs the commits. The `lint`, `syntax`, `collection`, `roles`, `workflows`,
 `kubernetes`, `application`, `audit`, `infra-fmt`, `infra-test`, `infra-docs` and `multicz` checks must
-pass too (see "Branch protection and signed commits" in the [README](README.md)).
+pass too (see [GitHub](docs/reference/github.md#protections)).
 
 ## Reporting bugs and asking for features
 
