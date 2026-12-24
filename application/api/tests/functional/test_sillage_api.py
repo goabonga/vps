@@ -201,6 +201,22 @@ def test_from_a_file_to_a_decision(vendor: Vendor, worker: Worker) -> None:
         }
     ]
 
+    decision = {"versions": [version], "vulnerabilities": ["GHSA-1"]}
+    vendor.call("POST", "/decisions", 201, json={**decision, "status": "investigating"})
+    explained = {
+        "status": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "never  called",
+        "author": "team",
+    }
+    vendor.call("POST", "/decisions", 201, json={**decision, **explained})
+
+    decided = vendor.version(version)
+    history = decided["findings"][0]["history"]
+    assert [one["status"] for one in history] == ["not_affected", "investigating"]
+    assert history[0]["detail"] == "never called"
+    assert decided["open"] == {"high": 1}
+
 
 def test_a_file_sent_again_replaces_the_previous_one(
     vendor: Vendor, worker: Worker
@@ -265,6 +281,8 @@ def test_a_space_is_closed_to_the_others(vendor: Vendor, client: TestClient) -> 
     ]:
         other.call(method, path, 404)
     other.call("PUT", f"/products/{product}/versions/1.0", 404, content=sbom(LODASH))
+    body = {"versions": [version], "vulnerabilities": ["x"], "status": "affected"}
+    other.call("POST", "/decisions", 404, json=body)
     for header in ("", "Bearer", "Bearer x", f"Basic {vendor.key}"):
         answer = client.get("/api/sillage/space", headers={"Authorization": header})
         assert answer.status_code == 401
@@ -281,9 +299,11 @@ def test_a_renewed_link_closes_the_previous_one(vendor: Vendor) -> None:
 
 
 def test_a_deleted_space_leaves_nothing(vendor: Vendor, worker: Worker) -> None:
-    vendor.send(vendor.product(), "1.0", LODASH)
+    version = vendor.send(vendor.product(), "1.0", LODASH)
     worker.advisory("GHSA-1")
     worker.check({LODASH: ["GHSA-1"]})
+    body = {"versions": [version], "vulnerabilities": ["GHSA-1"], "status": "affected"}
+    vendor.call("POST", "/decisions", 201, json=body)
 
     vendor.call("DELETE", "/space", 204)
 
@@ -353,6 +373,60 @@ def test_a_bad_version_name_is_refused(vendor: Vendor, name: str) -> None:
 
     assert answer.status_code in (404, 405, 422)
     assert vendor.versions() == {}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"status": "not_affected"},
+        {"status": "not_affected", "justification": "code_not_present"},
+        {"status": "not_affected", "justification": "because", "detail": "x"},
+        {"status": "affected", "justification": "code_not_present"},
+        {"status": "fixed"},
+        {"status": "affected", "fixed_in": "2"},
+        {"status": "affected", "detail": "x" * 1001},
+        {"status": "affected", "detail": "\u202e"},
+        {"status": "solved"},
+        {"status": "affected", "versions": []},
+    ],
+)
+def test_a_decision_must_be_explained(vendor: Vendor, body: dict[str, Any]) -> None:
+    version = vendor.send(vendor.product(), "1.0", LODASH)
+    decision = {"versions": [version], "vulnerabilities": ["GHSA-1"], **body}
+
+    vendor.call("POST", "/decisions", 422, json=decision)
+
+
+def test_a_decision_needs_a_vulnerability_of_the_version(vendor: Vendor) -> None:
+    version = vendor.send(vendor.product(), "1.0", LODASH)
+    body = {"versions": [version], "vulnerabilities": ["GHSA-1"], "status": "affected"}
+
+    answer = vendor.call("POST", "/decisions", 404, json=body)
+
+    assert answer.json()["detail"]["code"] == "unknown_vulnerability"
+
+
+def test_one_decision_answers_for_several_vulnerabilities(
+    vendor: Vendor, worker: Worker
+) -> None:
+    product = vendor.product()
+    first = vendor.send(product, "1.0", LODASH, AXIOS)
+    second = vendor.send(product, "2.0", AXIOS)
+    for name in ("GHSA-1", "GHSA-2"):
+        worker.advisory(name)
+    worker.check({LODASH: ["GHSA-1"], AXIOS: ["GHSA-2"]})
+
+    body = {
+        "versions": [first, second],
+        "vulnerabilities": ["GHSA-1", "GHSA-2"],
+        "status": "fixed",
+        "fixed_in": "3.0",
+    }
+    answer = vendor.call("POST", "/decisions", 201, json=body)
+
+    # The version 2.0 does not have the first one.
+    assert answer.json() == {"decisions": 3}
+    assert vendor.version(first)["open"] == vendor.version(second)["open"] == {}
 
 
 def test_the_details_of_a_version_can_change(vendor: Vendor) -> None:

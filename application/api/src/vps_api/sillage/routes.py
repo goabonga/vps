@@ -8,11 +8,11 @@ token, that only sends the components of a version.
 
 import asyncio
 from datetime import date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Request
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
@@ -83,6 +83,48 @@ class VersionBody(BaseModel):
         Annotated[date, Field(ge=date(1990, 1, 1), le=date(2100, 1, 1))] | None
     )
     customers: Annotated[int, Field(ge=0, le=1_000_000)] | None
+
+
+Justification = Literal[
+    "code_not_present",
+    "code_not_reachable",
+    "requires_configuration",
+    "requires_dependency",
+    "requires_environment",
+    "protected_by_compiler",
+    "protected_at_runtime",
+    "protected_at_perimeter",
+    "protected_by_mitigating_control",
+]
+
+
+class DecisionBody(BaseModel):
+    """What the vendor says of some vulnerabilities, in some versions.
+
+    An update of one component often answers for many of them at once.
+    """
+
+    versions: Annotated[list[UUID], Field(min_length=1, max_length=50)]
+    vulnerabilities: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=100)]],
+        Field(min_length=1, max_length=200),
+    ]
+    status: Literal["investigating", "affected", "not_affected", "fixed"]
+    justification: Justification | Literal[""] = ""
+    detail: Annotated[str, Field(max_length=1000), Line] = ""
+    fixed_in: Annotated[str, Field(max_length=64), Line] = ""
+    author: Annotated[str, Field(max_length=60), Line] = ""
+
+    @model_validator(mode="after")
+    def explained(self) -> "DecisionBody":
+        """ "Not affected" needs its reason, and "fixed" its version."""
+        if (self.status == "not_affected") != bool(self.justification):
+            raise ValueError("a justification goes with not_affected")
+        if self.status == "not_affected" and not self.detail:
+            raise ValueError("not_affected needs an explanation")
+        if (self.status == "fixed") != bool(self.fixed_in):
+            raise ValueError("fixed_in goes with fixed")
+        return self
 
 
 def limiter_of(request: Request) -> Limiter:
@@ -568,3 +610,33 @@ def delete_version(
 ) -> None:
     session.delete(store.version_in(session, space.id, version_id))
     session.commit()
+
+
+# What is decided.
+
+
+@router.post("/decisions", status_code=201)
+def decide(
+    body: DecisionBody, space: CurrentSpace, session: DatabaseSession
+) -> dict[str, int]:
+    """Adds a dated decision to the log of each version. Nothing is ever replaced.
+
+    A version that does not have one of the vulnerabilities gets no decision about it.
+    """
+    store.lock(session, space.id)
+    names: list[tuple[UUID, str]] = []
+    for version in dict.fromkeys(body.versions):
+        findings = _load_version(session, space.id, version).findings
+        for name in dict.fromkeys(body.vulnerabilities):
+            if vulnerability := store.named(findings, name):
+                names.append((version, vulnerability.key))
+    if not names:
+        text = "none of the versions has one of these vulnerabilities"
+        raise problem(404, "unknown_vulnerability", text)
+    names = list(dict.fromkeys(names))
+    if store.count_decisions(session, space.id) + len(names) > store.MAX_DECISIONS:
+        raise problem(409, "full", f"a space holds {store.MAX_DECISIONS} decisions")
+    decision = body.model_dump(exclude={"versions", "vulnerabilities"})
+    store.add_decisions(session, names, decision)
+    session.commit()
+    return {"decisions": len(names)}
