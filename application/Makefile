@@ -111,7 +111,8 @@ chart-lint: ## Check the charts and what they render.
 		$(HELM) template test $$chart --set ciliumNetworkPolicy.enabled=true > /dev/null || exit 1; \
 		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true \
 			--set mtls.enabled=true --set mtls.secretName=test \
-			--set "mtls.allowedDnsNames={client.test.svc}" || exit 1; \
+			--set "mtls.allowedDnsNames={client.test.svc}" \
+			--set database.mtls.enabled=true --set database.mtls.secretName=test || exit 1; \
 		if grep -q '^  forGateway:' $$chart/values.yaml; then \
 			$(HELM) lint --strict --quiet $$chart $(GATEWAY) || exit 1; \
 			for refused in "mtls.forGateway=false" "ciliumNetworkPolicy.enabled=false" \
