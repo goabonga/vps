@@ -26,6 +26,17 @@ nav = [
     "architecture/data.md",
     "architecture/application.md",
   ] },
+  { "Operations" = [
+    "operations/index.md",
+    "operations/daily.md",
+    "operations/deploy.md",
+    "operations/failures.md",
+    "operations/extend.md",
+    "operations/vpn.md",
+    "operations/certificates.md",
+    "operations/backup.md",
+    "operations/ovhcloud.md",
+  ] },
   { "Reference" = [
     "reference/index.md",
     { "Roles" = [

@@ -1,0 +1,15 @@
+# Operations
+
+| I want to | Page |
+| --- | --- |
+| look at the server, the cluster, the logs | [Daily commands](daily.md) |
+| bring a change to production, approve it, go back | [Deploy](deploy.md) |
+| understand why something did not deploy | [When a deployment fails](failures.md) |
+| add a role, a component, a service, an environment | [Add to the project](extend.md) |
+| give someone access to the VPN | [VPN](vpn.md) |
+| make, renew or rotate keys, certificates and secrets | [Keys and certificates](certificates.md) |
+| know what to keep in a safe place | [Backup and recovery](backup.md) |
+| manage the server at OVHcloud and the state storage | [OVHcloud](ovhcloud.md) |
+
+In these pages, `<server>` is the address of the server, and `<env>` is `development` or
+`production`. A procedure that the repository does not show as tested says so.

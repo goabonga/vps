@@ -36,7 +36,7 @@ flowchart LR
 
 **Services of the cluster are not offered to the VPN yet.** The network allows it, since Cilium also
 listens on `tun0`, but no service nor internal name is published there. Grafana, for instance, is
-opened with a port-forward.
+opened [with a port-forward](../operations/daily.md#open-grafana).
 
 ## The host
 
@@ -72,7 +72,7 @@ sequenceDiagram
   is what proves who calls.
 
 The steps to publish a service are in
-Add to the project.
+[Add to the project](../operations/extend.md#publish-a-service-on-the-internet).
 
 ## Names
 

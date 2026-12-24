@@ -35,7 +35,7 @@ database yet.
 3. The cluster changes when `kubernetes/components/vps-<service>/source.yaml` names the new chart.
 
 **The third step is made by hand**: a release of the application alone deploys nothing. See
-Deploy a new version of the application.
+[Deploy a new version of the application](../operations/deploy.md#deploy-a-new-version-of-the-application).
 
 How to develop the services, their variables and their charts are in
 [application/README.md](https://github.com/goabonga/vps/blob/main/application/README.md).
