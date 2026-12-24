@@ -35,9 +35,15 @@ addopts = ["--import-mode=importlib"]
 src = ["*/src"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM"]
+select = ["E", "F", "I", "B", "S", "UP", "SIM"]
 # The line length is enforced by the formatter.
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest uses assert, and the tests start the servers that they call.
+"**/tests/**" = ["S101", "S603", "S607"]
+# The container has a /tmp of its own, and the file holds nothing but its date.
+"run/src/vps_run/probe.py" = ["S108"]
 
 [tool.mypy]
 strict = true
