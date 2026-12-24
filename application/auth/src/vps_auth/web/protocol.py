@@ -21,7 +21,7 @@ from vps_auth.grants import (
     use_refresh_token,
 )
 from vps_auth.groups import roles_of
-from vps_auth.models import Consent, SignIn
+from vps_auth.models import Account, Consent, SignIn
 from vps_auth.protocol.authorization import (
     AuthorizationRequest,
     Returned,
@@ -120,9 +120,7 @@ def authorize(ctx: Ctx) -> Response:
             return redirect(f"/sign-in?{urlencode({'request': again(asked)})}")
         sign_in, account = found
         methods = sign_in.methods
-        if not factors.enough(service, db, account, asked.client, methods) or (
-            asked.wants_factor and not factors.proved(db, account, methods)
-        ):
+        if needs_factor(ctx, db, account, asked, methods):
             if "none" in asked.prompts:
                 return refuse(ctx, asked, "interaction_required", "a second factor")
             # With a factor, a new sign-in asks for it. Without one, it is added first.
@@ -135,6 +133,18 @@ def authorize(ctx: Ctx) -> Response:
                 return refuse(ctx, asked, "consent_required", "the user must accept")
             return redirect(f"/consent?{urlencode({'request': again(asked)})}")
         return accept(ctx, db, asked, sign_in)
+
+
+def needs_factor(
+    ctx: Context,
+    db: Session,
+    account: Account,
+    asked: AuthorizationRequest,
+    methods: list[str],
+) -> bool:
+    if asked.wants_factor and not factors.proved(db, account, methods):
+        return True
+    return not factors.enough(ctx.service, db, account, asked.client, methods)
 
 
 def hinted(ctx: Context, asked: AuthorizationRequest) -> str | None:

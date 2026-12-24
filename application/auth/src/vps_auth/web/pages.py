@@ -53,7 +53,7 @@ from vps_auth.web.context import (
     redirect,
     set_cookie,
 )
-from vps_auth.web.protocol import accept, refuse
+from vps_auth.web.protocol import accept, needs_factor, refuse
 
 router = APIRouter()
 WRONG = "The email address or the password is not right."
@@ -460,6 +460,9 @@ def consent(ctx: Ctx, content: Body) -> Response:
         if found is None:
             return redirect(carry("/sign-in", request))
         keep_consent(ctx, db, found[1], asked)
+        if needs_factor(ctx, db, found[1], asked, found[0].methods):
+            # It was lost since the page was shown, or the page was never asked for.
+            return redirect(after(request))
         return accept(ctx, db, asked, found[0])
 
 

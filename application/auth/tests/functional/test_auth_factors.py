@@ -197,3 +197,15 @@ def test_a_new_factor_ends_the_sessions_of_a_password_alone(world: World) -> Non
     assert owner.get("/account").status_code == 200
     assert thief.get("/account").status_code == 303
     assert thief.get(authorize()).headers["location"].startswith("/sign-in")
+
+
+def test_the_consent_does_not_go_around_the_factor(world: World) -> None:
+    browser = world.signed_in()
+    csrf = browser.get("/account").text.partition('name="csrf" value="')[2][:64]
+    demand(world, "ours")
+    for address in (authorize("ours"), authorize("app", acr_values="mfa")):
+        request = address.partition("?")[2]
+        form = {"csrf": csrf, "request": request, "answer": "accept"}
+        led = browser.send_form("/consent", **form).headers["location"]
+        assert led.startswith("/authorize?")
+        assert browser.get(led).headers["location"].startswith("/factor")
