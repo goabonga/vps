@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """What the routes, the commands and the background work share."""
 
+import ipaddress
 import json
 import logging
 import secrets
@@ -40,6 +41,8 @@ class Limit:
     lasts: timedelta
 
 
+# How many times a limit of one /64 a whole /48 has.
+WIDE = 10
 QUARTER, HOUR, DAY = timedelta(minutes=15), timedelta(hours=1), timedelta(days=1)
 # From one address, on one account: guessing stops here first, and only for who guesses.
 SIGN_IN_PAIR = Limit("sign-in pair", 10, QUARTER)
@@ -114,6 +117,18 @@ class Service:
         if count is None or count > limit.most:
             EVENTS.labels("throttled").inc()
             raise TooMany
+
+    def throttle_address(self, limit: Limit, address: str) -> None:
+        """The same for who calls. A /64 of IPv6 counts for one, and its /48 for ten.
+
+        Who has a /48, as many hosts give, has 65536 of the first. But some providers give one
+        to many people: they must not be cut for a single one.
+        """
+        self.throttle(limit, address)
+        if ":" in address:
+            network = ipaddress.IPv6Network(address).supernet(new_prefix=48)
+            wide = replace(limit, name=f"{limit.name} /48", most=limit.most * WIDE)
+            self.throttle(wide, str(network))
 
     def forget(self, limit: Limit, *key: str) -> None:
         """After a success: the next errors start from zero."""

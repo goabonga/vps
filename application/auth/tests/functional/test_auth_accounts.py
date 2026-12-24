@@ -7,6 +7,7 @@ import re
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -17,6 +18,7 @@ from vps_auth.background import clean
 from vps_auth.models import Account, Attempt, Event, Link, SignIn, Throttle
 from vps_auth.passwords import Passwords
 from vps_auth.protocol.clients import digest
+from vps_auth.service import LINK_ADDRESS
 from vps_auth.vault import Vault
 from vps_auth.web.context import describe
 
@@ -683,3 +685,17 @@ def test_a_false_cookie_does_not_tell_who_has_an_account(
         assert try_password(browser, "wrong", email).status_code == 429
         assert made == []
     assert work[ME] == work[OTHER] != []
+
+
+def test_a_large_network_does_not_guess_without_end(world: World) -> None:
+    """A /48 has 65536 networks of a home, and ten times the tries of one of them."""
+
+    def ask(address: str) -> int:
+        return int(world.browser(address).get("/link?token=wrong").status_code)
+
+    limit = replace(LINK_ADDRESS, most=2)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("vps_auth.web.pages.LINK_ADDRESS", limit)
+        answers = [ask(f"2001:db8:7:{number:x}::1") for number in range(25)]
+        assert answers == [answers[0]] * 20 + [429] * 5
+        assert ask("2001:db8:8::1") == ask("192.0.2.77") == answers[0] != 429

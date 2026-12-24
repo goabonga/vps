@@ -118,7 +118,7 @@ def check_password(
     An unknown address, a wrong password and a disabled account give the same answer, in the
     same time.
     """
-    service.throttle(SIGN_IN_ADDRESS, address)
+    service.throttle_address(SIGN_IN_ADDRESS, address)
     service.throttle(SIGN_IN_PAIR, address, email)
     # Read after the first limits: a request that they refuse says nothing by its time.
     with service.sessions() as db:

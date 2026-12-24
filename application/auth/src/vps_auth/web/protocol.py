@@ -240,7 +240,7 @@ def read_client_call(ctx: Context, content: bytes) -> tuple[Client, dict[str, st
         # Only the errors are counted: an application calls from one address for everybody.
         if error.status == 401:
             try:
-                ctx.service.throttle(CLIENT_ADDRESS, ctx.address)
+                ctx.service.throttle_address(CLIENT_ADDRESS, ctx.address)
             except TooMany:
                 raise ProtocolError("invalid_client", "too many errors", 429) from error
         raise
@@ -288,7 +288,7 @@ def start_device(ctx: Ctx, content: Body) -> JSONResponse:
         scopes = read_scopes(parameters.get("scope", ""), client)
         if not scopes:
             raise ProtocolError("invalid_scope", "scope has nothing for this client")
-        ctx.service.throttle(devices.START_ADDRESS, ctx.address)
+        ctx.service.throttle_address(devices.START_ADDRESS, ctx.address)
         with ctx.service.sessions.begin() as db:
             answer = devices.start(ctx.service, db, client, scopes, ctx.address)
     except TooMany:

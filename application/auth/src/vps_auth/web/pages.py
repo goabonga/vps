@@ -211,7 +211,7 @@ def passkey_options(ctx: Ctx, content: Body) -> JSONResponse:
     """The challenge that the browser gives to the passkey."""
     purpose = ctx.json(content).get("purpose")
     service, cookie = ctx.service, ctx.cookie(ATTEMPT)
-    service.throttle(PASSKEY_ADDRESS, ctx.address)
+    service.throttle_address(PASSKEY_ADDRESS, ctx.address)
     with service.sessions.begin() as db:
         if purpose == accounts.SECOND:
             attempt = accounts.find_attempt(service, db, cookie, accounts.SECOND)
@@ -252,7 +252,7 @@ def passkey_sign_in(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
     form = ctx.form(content)
     request, _ = read_request(ctx, form.get("request", ""))
     service, cookie = ctx.service, ctx.cookie(ATTEMPT)
-    service.throttle(PASSKEY_ADDRESS, ctx.address)
+    service.throttle_address(PASSKEY_ADDRESS, ctx.address)
     with service.sessions.begin() as db:
         attempt = accounts.take_attempt(
             service, db, cookie, accounts.PASSKEY
@@ -315,14 +315,14 @@ def recover(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
 
 def count_mail(ctx: Context, purpose: str, email: str) -> None:
     """Nobody can fill somebody's mailbox, nor try many addresses."""
-    ctx.service.throttle(MAIL_ADDRESS, ctx.address)
+    ctx.service.throttle_address(MAIL_ADDRESS, ctx.address)
     ctx.service.throttle(MAIL_TO, purpose, email)
 
 
 @router.get("/link")
 def link_page(ctx: Ctx) -> Response:
     """It only shows: programs that read the emails open the links too."""
-    ctx.service.throttle(LINK_ADDRESS, ctx.address)
+    ctx.service.throttle_address(LINK_ADDRESS, ctx.address)
     token = ctx.request.query_params.get("token", "")
     with ctx.service.sessions() as db:
         return show_link(ctx, accounts.find_link(ctx.service, db, token), token)
@@ -347,7 +347,7 @@ def show_link(ctx: Context, link: Link | None, token: str, error: str = "") -> R
 def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     form = ctx.form(content)
     service, token = ctx.service, form.get("token", "")
-    service.throttle(LINK_ADDRESS, ctx.address)
+    service.throttle_address(LINK_ADDRESS, ctx.address)
     password = form.get("password", "")
     with service.sessions() as db:
         link = accounts.find_link(service, db, token)
@@ -527,7 +527,7 @@ def decide(
     request = urlencode({"user_code": typed[:20] or "-"})
     with service.sessions.begin() as db:
         identifier = recent(ctx, db, request)[1].id
-    service.throttle(devices.TYPE_ADDRESS, ctx.address)
+    service.throttle_address(devices.TYPE_ADDRESS, ctx.address)
     service.throttle(devices.TYPE_ACCOUNT, str(identifier))
     with service.sessions.begin() as db:
         sign_in, account = recent(ctx, db, request)
