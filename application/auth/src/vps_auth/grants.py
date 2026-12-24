@@ -27,7 +27,7 @@ from vps_auth.protocol.tokens import (
     class_of,
 )
 from vps_auth.service import Service, new_secret
-from vps_auth.sign_ins import alive, lock_grant, prepare_notice
+from vps_auth.sign_ins import alive, lock_grant, prepare_notice, remember_application
 
 # RFC 6749, 4.1.2: ten minutes at most, and as short as possible.
 CODE_LASTS = timedelta(seconds=60)
@@ -114,6 +114,7 @@ def use_code(
         raise invalid_grant()
     check_verifier(parameters.get("code_verifier"), code.challenge)
     code.used_at = service.now()
+    remember_application(db, grant)
     return tokens(service, db, client, issuer, grant, nonce=code.nonce)
 
 
@@ -206,7 +207,11 @@ def tokens(
 
 
 def revoke(db: Session, client: Client, issuer: Issuer, token: str, now: int) -> bool:
-    """RFC 7009, 2.1. Either token ends the whole grant. Another client's is left alone."""
+    """RFC 7009, 2.1. Either token ends the whole grant. Another client's is left alone.
+
+    It is not a sign-out (Back-Channel Logout, 2.5): the session goes on, for the other
+    applications and for the other grants of this one. It is told when the session ends.
+    """
     query = select(RefreshToken.grant_id).where(RefreshToken.digest == digest(token))
     found = db.scalar(query)
     if found is None:

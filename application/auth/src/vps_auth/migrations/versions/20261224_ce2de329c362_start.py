@@ -301,6 +301,18 @@ def upgrade() -> None:
     )
     op.create_index(op.f("ix_grant_sign_in_id"), "grant", ["sign_in_id"], unique=False)
     op.create_table(
+        "signed_into",
+        sa.Column("sign_in_id", sa.Uuid(), nullable=False),
+        sa.Column("client_id", sa.String(length=63), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["sign_in_id"],
+            ["sign_in.id"],
+            name=op.f("fk_signed_into_sign_in_id_sign_in"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("sign_in_id", "client_id", name=op.f("pk_signed_into")),
+    )
+    op.create_table(
         "code",
         sa.Column("digest", sa.String(length=64), nullable=False),
         sa.Column("grant_id", sa.Uuid(), nullable=False),
@@ -380,6 +392,7 @@ def downgrade() -> None:
     op.drop_table("code")
     op.drop_index(op.f("ix_grant_sign_in_id"), table_name="grant")
     op.drop_table("grant")
+    op.drop_table("signed_into")
     op.drop_index(op.f("ix_sign_in_account_id"), table_name="sign_in")
     op.drop_table("sign_in")
     op.drop_table("recovery_code")

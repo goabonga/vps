@@ -419,3 +419,23 @@ def test_a_body_that_does_not_come_is_not_waited_for(
     assert asyncio.run(call(never)) == [408]
     # Who left reads no answer, and it is not an error of the service.
     assert asyncio.run(call(gone)) in ([], [400])
+
+
+@pytest.mark.parametrize("end", ["sign-out", "take back"])
+def test_an_application_that_gave_its_tokens_back_is_told_too(
+    world: World, end: str
+) -> None:
+    """Back-Channel Logout, 2.3: it may have a session of its own, without tokens."""
+    browser, tokens = app_session(world)
+    world.call("/revoke", "app", token=tokens["refresh_token"])
+    query = select(LogoutNotice.client_id)
+    with world.service.sessions() as db:
+        assert not db.scalars(query).all()
+        assert db.scalars(select(SignIn)).one()
+    assert browser.get("/account").status_code == 200
+    if end == "sign-out":
+        browser.submit("/account/sign-out", "/account")
+    else:
+        browser.submit("/account/applications/remove", "/account", client="app")
+    with world.service.sessions() as db:
+        assert db.scalars(query).all() == ["app"]

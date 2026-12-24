@@ -7,9 +7,10 @@ from collections.abc import Collection
 from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from vps_auth.models import Account, Grant, LogoutNotice, SignIn
+from vps_auth.models import Account, Grant, LogoutNotice, SignedInto, SignIn
 from vps_auth.protocol.clients import digest
 from vps_auth.service import Service, new_secret
 
@@ -102,12 +103,20 @@ def end(service: Service, db: Session, sign_in: SignIn) -> None:
     """Ends a session, with what it gave, and prepares what the applications are told."""
     db.execute(select(SignIn.id).where(SignIn.id == sign_in.id).with_for_update())
     clients = set(
-        db.scalars(select(Grant.client_id).where(Grant.sign_in_id == sign_in.id))
+        db.scalars(
+            select(SignedInto.client_id).where(SignedInto.sign_in_id == sign_in.id)
+        )
     )
     for name in sorted(clients):
         prepare_notice(service, db, sign_in, name)
     db.delete(sign_in)
     db.flush()
+
+
+def remember_application(db: Session, grant: Grant) -> None:
+    """OpenID Connect Back-Channel Logout, 2.3."""
+    values = {"sign_in_id": grant.sign_in_id, "client_id": grant.client_id}
+    db.execute(insert(SignedInto).values(values).on_conflict_do_nothing())
 
 
 def prepare_notice(service: Service, db: Session, sign_in: SignIn, name: str) -> None:
@@ -128,10 +137,13 @@ def take_back(service: Service, db: Session, account: uuid.UUID, name: str) -> N
     """Everything that one application has from the sessions of an account."""
     query = select(SignIn).where(SignIn.account_id == account)
     for sign_in in db.scalars(query.order_by(SignIn.id).with_for_update()).all():
-        given = delete(Grant).where(
-            Grant.sign_in_id == sign_in.id, Grant.client_id == name
+        db.execute(
+            delete(Grant).where(Grant.sign_in_id == sign_in.id, Grant.client_id == name)
         )
-        if db.scalars(given.returning(Grant.id)).all():
+        known = delete(SignedInto).where(
+            SignedInto.sign_in_id == sign_in.id, SignedInto.client_id == name
+        )
+        if db.scalars(known.returning(SignedInto.client_id)).all():
             prepare_notice(service, db, sign_in, name)
 
 

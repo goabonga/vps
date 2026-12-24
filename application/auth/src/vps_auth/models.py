@@ -275,6 +275,18 @@ class PersonalToken(Base):
     used_at: Mapped[datetime | None]
 
 
+class SignedInto(Base):
+    """An application that got tokens from a session. It stays when they are given back: the
+    application may still know the person, and is told when the session ends."""
+
+    __tablename__ = "signed_into"
+
+    sign_in_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sign_in.id", ondelete="CASCADE"), primary_key=True
+    )
+    client_id: Mapped[str] = mapped_column(String(63), primary_key=True)
+
+
 class LogoutNotice(Base):
     """An application that must be told that a session ended."""
 
