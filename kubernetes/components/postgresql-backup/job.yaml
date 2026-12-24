@@ -1,0 +1,158 @@
+---
+# A pod every 5 minutes: it makes a copy, checks it and sends it.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgresql-backup
+  namespace: postgresql
+spec:
+  schedule: "2-57/5 * * * *"
+  timeZone: Etc/UTC
+  # "false" once OpenBao has the access to the buckets.
+  suspend: ${backup_suspended}
+  # Never two copies at once: one that is still running after 5 minutes makes the next one wait.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 240
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: postgresql-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          # The full names are asked for first: the network policy answers to no other.
+          dnsConfig:
+            options:
+              - name: ndots
+                value: "1"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 26
+            runAsGroup: 26
+            fsGroup: 26
+            seccompProfile:
+              type: RuntimeDefault
+          # What fails here sends nothing.
+          initContainers:
+            - name: dump
+              image: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:ab3f69f6704b134a409636e74c0f7f6c6550826511687d9ae720ff0488612da0
+              command:
+                - bash
+                - /config/dump.sh
+              env:
+                - name: BUCKET
+                  value: ${backup_bucket}
+                - name: PGHOST
+                  value: postgresql.postgresql.svc.cluster.local
+                - name: PGDATABASE
+                  value: vps
+                - name: PGUSER
+                  value: backup
+                - name: PGCONNECT_TIMEOUT
+                  value: "10"
+                - name: PGSSLMODE
+                  value: verify-full
+                - name: PGSSLROOTCERT
+                  value: /tls/ca.crt
+                - name: PGSSLCERT
+                  value: /tls/tls.crt
+                - name: PGSSLKEY
+                  value: /tls/tls.key
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              securityContext: &security
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                - name: tls
+                  mountPath: /tls
+                - name: certificate
+                  mountPath: /certificate
+                - name: work
+                  mountPath: /work
+          containers:
+            - name: send
+              image: ghcr.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              # Each directory of /work/copy is a bucket. The access may only add: it cannot
+              # look at what is there first.
+              args:
+                - copy
+                - --no-traverse
+                - --no-check-dest
+                - --contimeout=10s
+                - --timeout=60s
+                - --retries=2
+                # In several streams, which is for the big files, it would look at the result.
+                - --multi-thread-streams=0
+                # One part at a time, to stay small.
+                - --s3-upload-concurrency=1
+                - /work/copy
+                - ":s3:"
+              env:
+                - name: RCLONE_CONFIG
+                  value: /dev/null
+                - name: RCLONE_S3_PROVIDER
+                  value: Other
+                - name: RCLONE_S3_ENDPOINT
+                  value: ${backup_endpoint}
+                - name: RCLONE_S3_REGION
+                  value: ${backup_region}
+                - name: RCLONE_S3_NO_CHECK_BUCKET
+                  value: "true"
+                - name: RCLONE_S3_NO_HEAD
+                  value: "true"
+                - name: RCLONE_S3_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: backup-storage
+                      key: access-key
+                - name: RCLONE_S3_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: backup-storage
+                      key: secret-key
+                - name: GOMEMLIMIT
+                  value: 96MiB
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 48Mi
+                limits:
+                  memory: 128Mi
+              securityContext: *security
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+          volumes:
+            - name: config
+              configMap:
+                name: postgresql-backup
+            - name: tls
+              secret:
+                secretName: backup-tls
+                defaultMode: 288 # 0440
+            - name: certificate
+              secret:
+                secretName: backup-storage
+                items:
+                  - key: certificate
+                    path: tls.crt
+            - name: work
+              emptyDir:
+                sizeLimit: 4Gi
