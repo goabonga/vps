@@ -19,6 +19,9 @@ LimitNPROC=infinity
 LimitCORE=infinity
 TasksMax=infinity
 TimeoutStartSec=0
+# The cluster has no IPv6. Without this k3s fetches the images over it when the host has
+# some, and Google refuses that from some servers. It then falls back to IPv4.
+IPAddressDeny=2000::/3
 Restart=always
 RestartSec=5s
 

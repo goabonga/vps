@@ -125,6 +125,20 @@ def test_runs_only_what_nothing_else_provides(cluster):
     assert "cni plugin not initialized" in cluster.kubectl(f"get nodes -o {reason}")
 
 
+def test_only_uses_ipv4_with_the_internet(cluster):
+    def answers(address):
+        return cluster.host.run(f"curl --insecure --silent --max-time 3 https://{address}:6443/readyz").rc == 0
+
+    # An address of the Internet, that the host gives to itself for the test.
+    cluster.host.check_output("ip -6 address add 2001:db8::1/128 dev lo nodad")
+    try:
+        assert cluster.host.run("ping -6 -c 1 -W 2 2001:db8::1").rc == 0
+        assert answers("127.0.0.1")
+        assert not answers("[2001:db8::1]")
+    finally:
+        cluster.host.check_output("ip -6 address del 2001:db8::1/128 dev lo")
+
+
 def test_the_credentials_are_for_root_only(cluster):
     for path in (CONFIG, CREDENTIALS, f"{DATA}/server/token"):
         file = cluster.host.file(path)
