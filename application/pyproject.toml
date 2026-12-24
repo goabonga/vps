@@ -50,3 +50,7 @@ ignore = ["E501"]
 
 [tool.mypy]
 strict = true
+
+[[tool.mypy.overrides]]
+module = ["pypdfium2.*"]
+ignore_missing_imports = true
