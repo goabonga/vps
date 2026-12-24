@@ -56,6 +56,7 @@ jobs:
     if: >-
       !startsWith(github.event.head_commit.message, 'chore(release): bump terragrunt-')
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       env: ${{ steps.name.outputs.env }}
     steps:
@@ -72,6 +73,7 @@ jobs:
     name: apply (${{ needs.resolve-env.outputs.env }})
     needs: [resolve-env]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     # Protect this environment (Settings -> Environments -> required
     # reviewers, on a plan that supports it) for a second gate on top of
     # terragrunt/<env> branch protection.
@@ -342,6 +344,7 @@ jobs:
     needs: [apply]
     if: failure() && needs.apply.outputs.replan == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       actions: write # starts terragrunt-plan
     steps:

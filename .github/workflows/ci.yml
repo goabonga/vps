@@ -16,6 +16,7 @@ jobs:
   lint:
     name: lint
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -43,6 +44,7 @@ jobs:
   syntax:
     name: syntax
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -73,6 +75,7 @@ jobs:
   collection:
     name: collection
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -103,6 +106,7 @@ jobs:
   changes:
     name: changes
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       roles: ${{ steps.decide.outputs.roles }}
       kubernetes: ${{ steps.decide.outputs.kubernetes }}
@@ -160,6 +164,7 @@ jobs:
     # The tests really change their host: each role has its own runner, a
     # virtual machine thrown away afterwards.
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -188,6 +193,7 @@ jobs:
     # GitHub takes a skipped check for a success: always run, and look.
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Check that every role passed its tests
         env:
@@ -207,6 +213,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.kubernetes == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -232,6 +239,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.services == 'true' || needs.changes.outputs.charts == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -264,6 +272,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.services == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -325,6 +334,7 @@ jobs:
     # GitHub takes a skipped check for a success: always run, and look.
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Check that the application passed its tests
         env:
@@ -342,6 +352,7 @@ jobs:
   workflows:
     name: workflows
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -367,6 +378,7 @@ jobs:
     name: audit
     # Each step looks for something else: they all run, whatever the others find.
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -417,6 +429,7 @@ jobs:
   multicz:
     name: multicz
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -445,6 +458,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -468,6 +482,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -490,6 +505,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
