@@ -208,6 +208,12 @@ stack: ## Run the images together (make images builds them).
 stop-stack: ## Stop them.
 	$(STACK) --profile zap down --volumes
 
+.PHONY: demo-emails
+demo-emails: ## Show the last email that the stack wrote instead of sending it.
+	@$(STACK) exec --no-TTY api python3 -c 'import email, email.policy, pathlib; \
+		last = max(pathlib.Path("/tmp/mail").glob("*.eml")); \
+		print(email.message_from_bytes(last.read_bytes(), policy=email.policy.default).get_body(("plain",)).get_content())'
+
 .PHONY: test-stack
 test-stack: ## Run the integration tests against the stack. They need Chrome or Chromium.
 	$(UV) run --all-packages pytest tests/integration
