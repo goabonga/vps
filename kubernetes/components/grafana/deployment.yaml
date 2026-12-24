@@ -88,9 +88,11 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 160Mi
-            limits:
               memory: 256Mi
+            # Its data and its program, about 180 MiB. With less, the kernel drops the program
+            # and reads it from the disk again and again.
+            limits:
+              memory: 512Mi
           volumeMounts:
             - name: settings
               mountPath: /etc/grafana/grafana.ini
