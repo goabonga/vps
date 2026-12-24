@@ -18,6 +18,7 @@ export const t = {
   example: "Example",
   exampleNote:
     "An invented product, to try things out. Its components are real public packages, and the vulnerabilities shown are the ones OSV publishes.",
+  sourcesLink: "Sources and limits",
 
   homeTitle: "Not all of your customers run the latest version.",
   homeText:
@@ -270,6 +271,30 @@ export const t = {
     "This document describes what is known at its date, from public sources. It does not guarantee that there is no other vulnerability, does not tell whether a vulnerability is exploited, and is neither an audit nor a statement of compliance.",
   reportSources: "Sources of the texts and of the severities:",
   reportExample: "Example: the product is invented.",
+
+  sourcesTitle: "Sources and limits",
+  sources: [
+    [
+      "What Sillage does",
+      "It compares the packages of a list of components with the published vulnerabilities, and keeps the date of each change and the log of your decisions.",
+    ],
+    [
+      "What it does not do",
+      "It does not read your code, does not know whether a vulnerability is exploited, and does not check that your list is complete. It helps to keep the kind of follow-up that, for instance, the European Cyber Resilience Act asks for; it does not make you compliant and notifies no authority.",
+    ],
+    [
+      "What is covered",
+      "The packages of npm, PyPI, Maven, Go, crates.io, NuGet, RubyGems, Packagist, Hex, Pub, CRAN, Hackage and Swift. The packages of systems (Debian, Alpine…) and copied code are not, and are listed as not checked.",
+    ],
+    [
+      "Your data",
+      "The file you send is not kept, only the names and versions of the components. OSV receives the name and the version of the public packages, with nothing that points to you. No cookie, no analytics. A space unused for a year is deleted.",
+    ],
+  ],
+  creditsTitle: "Where the vulnerabilities come from",
+  creditsText:
+    "From OSV.dev, which gathers databases that each have their licence. The texts are shown as they are, or shortened. A vulnerability from another source is shown by its identifier only.",
+  creditsColumns: ["Database", "Licence"],
 
   errors: {
     unreachable: "The server does not answer. Check your connection.",

@@ -7,6 +7,7 @@
  */
 export type Route =
   | { screen: "home" }
+  | { screen: "sources" }
   | { screen: "space"; key: string }
   | { screen: "send"; key: string; product: string }
   | { screen: "product"; key: string; product: string }
@@ -22,6 +23,9 @@ export function isKey(text: string): boolean {
 
 export function parse(hash: string): Route {
   const [root, key = "", screen = "", id = ""] = hash.replace(/^#?\/?/, "").split("/");
+  if (root === "sources") {
+    return { screen: "sources" };
+  }
   if (root !== "e" || !isKey(key)) {
     return { screen: "home" };
   }

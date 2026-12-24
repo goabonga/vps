@@ -11,6 +11,7 @@ import { ProductPage } from "./ProductPage";
 import { ReportPage } from "./ReportPage";
 import { link, parse, type Route } from "./route";
 import { SendPage } from "./SendPage";
+import { SourcesPage } from "./SourcesPage";
 import { SpacePage } from "./SpacePage";
 import { t } from "./texts";
 import { VersionPage } from "./VersionPage";
@@ -79,6 +80,9 @@ export function App({ config }: { config: AppConfig }) {
     case "home":
       screen = <Home apiUrl={config.apiUrl} opened={setFresh} />;
       break;
+    case "sources":
+      screen = <SourcesPage />;
+      break;
     case "space":
       screen = (
         <SpacePage
@@ -133,6 +137,7 @@ export function App({ config }: { config: AppConfig }) {
         {screen}
       </main>
       <footer className="bottom screen-only">
+        <a href="#/sources">{t.sourcesLink}</a>
         <Running config={config} />
       </footer>
     </>

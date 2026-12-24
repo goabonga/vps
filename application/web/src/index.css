@@ -923,6 +923,10 @@ table {
   width: 100%;
 }
 
+.text table {
+  max-width: 42rem;
+}
+
 th,
 td {
   text-align: left;

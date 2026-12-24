@@ -47,6 +47,7 @@ describe("The page", () => {
 
   it.each([
     ["home", "#/"],
+    ["sources", "#/sources"],
     ["space", link(KEY)],
     ["send", link(KEY, "send")],
     ["product", link(KEY, "product", PRODUCT)],
