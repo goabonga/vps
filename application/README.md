@@ -13,6 +13,9 @@ workspace of its own, apart from the tools that deploy the server.
 The page itself is the web app of `web/` (React, TypeScript): it has no image of its own, the
 one of the ssr embeds its build.
 
+What the page and the api show today is a proposal, a shop of infrastructure solutions:
+[`docs/chevetre.md`](docs/chevetre.md). The free ones are in `solutions/`.
+
 Each service holds its sources (`src/`), its tests (`tests/`), its image (`Dockerfile`) and
 its Helm chart (`charts/`).
 
@@ -71,6 +74,7 @@ on this machine:
 
 ```sh
 make images stack   # the page is on http://127.0.0.1:8001
+make demo           # fills the catalogue, to try the page: docs/chevetre.md
 make test-stack     # the integration tests, tests/integration/: they need Chrome or Chromium
 make zap-page zap-api
 make scan-images    # needs trivy
@@ -78,7 +82,8 @@ make stop-stack
 ```
 
 - The integration tests open the page in a real browser, with and without the api, check which
-  origins the api accepts, and send a task to the worker through Redis.
+  origins the api accepts, and send a task to the worker through Redis. They also follow a
+  customer from the page to the zip, with a double of Stripe that takes no money.
 - [OWASP ZAP](https://www.zaproxy.org) looks at the page and its files (`zap-page`), then attacks
   every route that the OpenAPI schema of the api describes (`zap-api`). A warning is a failure,
   unless `tests/zap/` gives a reason to ignore its rule. A new route is attacked without any
@@ -94,6 +99,7 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `/api/chevetre/...` | the shop: [`docs/chevetre.md`](docs/chevetre.md) |
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
@@ -108,7 +114,8 @@ make test-images   # runs the functional tests against them
 
 Its chart, `api/charts/vps-api`, deploys the image of its `appVersion`. With
 `ciliumNetworkPolicy.enabled`, a pod only accepts calls on its port from the pods of its
-namespace, and only reaches the DNS of the cluster and PostgreSQL. `database.mtls.enabled`
+namespace, and only reaches the DNS of the cluster and PostgreSQL, then Stripe and the server of
+the emails when `chevetre` enables them. `database.mtls.enabled`
 connects to it with the certificate of the secret `database.mtls.secretName`. It can also have
 the mutual TLS described below.
 
