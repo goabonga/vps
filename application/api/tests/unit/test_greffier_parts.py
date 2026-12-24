@@ -15,6 +15,7 @@ from fastapi import HTTPException, Request
 from vps_api.greffier.badge import badge
 from vps_api.greffier.feed import atom
 from vps_api.greffier.limits import ADDRESSES, RateLimit
+from vps_api.greffier.log import tile_span
 from vps_api.greffier.schemas import Event, TagState
 
 AT = datetime(2026, 1, 2, 3, tzinfo=UTC)
@@ -48,6 +49,20 @@ def test_many_addresses_do_not_fill_the_memory() -> None:
     call(limit, "new")
 
     assert limit.counts == {"new": 1}
+
+
+@pytest.mark.parametrize(
+    ("path", "span"),
+    [
+        *(("000", (0, 256)), ("067", (17152, 256)), ("000.p/12", (0, 12))),
+        *(("x001/x234/067", (1234067 * 256, 256)), ("x001/000", (256000, 256))),
+        *(("67", None), ("x067", None), ("1000", None), ("x000/067", None)),
+        *(("000.p/0", None), ("000.p/256", None), ("000.p/012", None)),
+        *(("../000", None), ("", None), ("x001/x001/x001/x001/001", None)),
+    ],
+)
+def test_a_tile_has_one_path(path: str, span: tuple[int, int] | None) -> None:
+    assert tile_span(path) == span
 
 
 def event(**values: Any) -> Event:

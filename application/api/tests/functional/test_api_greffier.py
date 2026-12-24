@@ -69,6 +69,8 @@ def test_an_empty_register_says_so(client: TestClient) -> None:
     assert (summary["log"], summary["last_round"], summary["actions"]) == (None,) * 2 + (0,)  # fmt: skip
     assert get(client, "/actions") == get(client, "/movements") == []
     assert client.get("/feed.atom").status_code == 200
+    assert client.get("/log/checkpoint").status_code == 404
+    assert client.get("/log/entries/0").status_code == 404
 
 
 @pytest.mark.usefixtures("history")
@@ -211,6 +213,18 @@ def test_the_badge_of_a_tag(client: TestClient) -> None:
     assert "v1.0.0: moved 2026-01-01" in response.text
     unknown = client.get(f"{CHECKOUT}/badge.svg", params={"tag": "v9"})
     assert unknown.status_code == 404
+
+
+@pytest.mark.usefixtures("history")
+def test_the_tiles_that_are_not_there_are_not_found(client: TestClient) -> None:
+    size = get(client, "")["log"]["size"]
+
+    assert client.get(f"/log/tile/0/000.p/{size}").content[:32]
+    assert len(client.get(f"/log/tile/0/000.p/{size}").content) == size * 32
+    for path in ("0/000", f"0/000.p/{size + 1}", "1/000.p/1", "entries/000", "0/x"):
+        assert client.get(f"/log/tile/{path}").status_code == 404
+    assert client.get(f"/log/entries/{size}").status_code == 404
+    assert client.get("/log/tile/64/000").status_code == 422
 
 
 def test_a_visitor_cannot_call_without_end(client: TestClient) -> None:

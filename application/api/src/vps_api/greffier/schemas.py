@@ -123,3 +123,11 @@ class PastCommit(BaseModel):
     event: Event
     next_event: Event | None
     last_read_at: datetime | None
+
+
+class LogEntry(BaseModel):
+    """An entry as the tree holds it, and the head that proves it."""
+
+    position: int
+    body: str
+    proof: str

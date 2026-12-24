@@ -12,11 +12,13 @@ from vps_api.database import DatabaseSession
 from vps_api.greffier import queries
 from vps_api.greffier.badge import badge
 from vps_api.greffier.feed import atom
+from vps_api.greffier.log import entry_bundle, log_entry, tile
 from vps_api.greffier.schemas import (
     ActionDetail,
     ActionLine,
     Event,
     Kind,
+    LogEntry,
     Lookup,
     PastCommit,
     Round,
@@ -28,6 +30,7 @@ from vps_bdd.models.greffier import Action, Tag
 
 # A round comes every hour: a minute late changes nothing.
 FRESH = {"Cache-Control": "public, max-age=60"}
+FOREVER = {"Cache-Control": "public, max-age=31536000, immutable"}
 
 
 def allow_a_minute(response: Response) -> None:
@@ -178,3 +181,45 @@ def read_rounds(
 ) -> list[Round]:
     """The last rounds: when every action was read, and which ones could not be."""
     return queries.rounds(session, count)
+
+
+@router.get("/log/checkpoint", response_class=Response)
+def read_checkpoint(session: DatabaseSession) -> Response:
+    """The last signed head of the log."""
+    head = queries.last_head(session)
+    if head is None:
+        raise HTTPException(404, "the log is empty")
+    # A name out of latin-1 is only allowed in the body.
+    headers = {"Cache-Control": "no-store"}
+    return Response(head.note, media_type="text/plain; charset=utf-8", headers=headers)
+
+
+@router.get("/log/entries/{position}")
+def read_entry(
+    session: DatabaseSession, position: Annotated[int, Path(ge=0, lt=2**62)]
+) -> LogEntry:
+    """An entry and the proof that the signed log holds it."""
+    entry = log_entry(session, position)
+    if entry is None:
+        raise HTTPException(404, "the log has no such entry")
+    return entry
+
+
+def bytes_of(found: bytes | None) -> Response:
+    if found is None:
+        raise HTTPException(404, "the log has no such tile")
+    return Response(found, media_type="application/octet-stream", headers=FOREVER)
+
+
+@router.get("/log/tile/entries/{path:path}", response_class=Response)
+def read_entry_bundle(session: DatabaseSession, path: str) -> Response:
+    """256 entries, or less at the end of the log, with the suffix .p/<count>."""
+    return bytes_of(entry_bundle(session, path))
+
+
+@router.get("/log/tile/{level}/{path:path}", response_class=Response)
+def read_tile(
+    session: DatabaseSession, level: Annotated[int, Path(ge=0, le=63)], path: str
+) -> Response:
+    """256 hashes of a level of the tree, or less with the suffix .p/<count>."""
+    return bytes_of(tile(session, level, path))
