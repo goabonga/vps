@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from vps_api.carafe import demo
 from vps_api.carafe.names import english
 from vps_api.carafe.sheet import (
     WATCHED,
@@ -214,3 +215,28 @@ def test_what_people_ask_about_has_an_english_name() -> None:
 
 def test_no_result_is_no_sheet() -> None:
     assert make_sheet(Results(NETWORK), FIRST, FIRST) is None
+
+
+def test_the_example_shows_what_is_hard_to_read() -> None:
+    today = date(2026, 12, 24)
+    valley, heights = (demo.sheet(link.code, today) for link in demo.LINKS)
+    assert valley and heights
+
+    open_episodes = {
+        (substance.code, episode.point)
+        for substance in valley.substances
+        for episode in substance.episodes
+        if episode.threshold == "limit" and episode.back is None
+    }
+    assert open_episodes == {("CLDZ_D", "EXAMPLE92")}
+    assert any(
+        reading.limit == "undecided"
+        for substance in valley.substances
+        for reading in substance.readings
+    )
+    # The official flags of the example agree with its numbers.
+    assert valley.outside_limits == 5
+    assert heights.outside_limits == 0
+    older = {found.key for found in heights.watched if found.older}
+    assert "pfas" in older
+    assert valley.last < today - timedelta(days=30)
