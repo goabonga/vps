@@ -5,6 +5,9 @@
 !api/
 api/tests/
 api/Dockerfile
+!bdd/
+bdd/tests/
+bdd/Dockerfile
 !ssr/
 ssr/tests/
 ssr/Dockerfile
