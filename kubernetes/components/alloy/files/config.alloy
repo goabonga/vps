@@ -366,17 +366,25 @@ prometheus.relabel "services" {
 		action        = "drop"
 	}
 
-	// Loki and Prometheus have thousands of series about themselves: a few are enough.
+	// These have hundreds of series about themselves, or thousands: a few are enough.
 	rule {
 		source_labels = ["job"]
-		regex         = "loki|prometheus"
+		regex         = "alertmanager|loki|prometheus"
 		target_label  = "__useless"
 		replacement   = "yes"
 	}
 
 	rule {
 		source_labels = ["__name__"]
-		regex         = "up|process_.*|loki_(build_info|discarded_samples_total|distributor_(bytes|lines)_received_total|ingester_(memory_streams|wal_disk_full_failures_total)|panic_total|request_duration_seconds_count)|prometheus_(build_info|config_last_reload_successful|http_requests_total|rule_evaluation_failures_total|tsdb_(compactions_failed_total|head_(samples_appended_total|series)|storage_blocks_bytes|wal_corruptions_total|wal_storage_size_bytes))"
+		regex         = "up|process_.*|alertmanager_(alerts|build_info|config_last_reload_successful|integrations|silences)|loki_(build_info|discarded_samples_total|distributor_(bytes|lines)_received_total|ingester_(memory_streams|wal_disk_full_failures_total)|panic_total|request_duration_seconds_count)|prometheus_(build_info|config_last_reload_successful|http_requests_total|notifications_(dropped|errors)_total|rule_evaluation_failures_total|tsdb_(compactions_failed_total|head_(samples_appended_total|series)|storage_blocks_bytes|wal_corruptions_total|wal_storage_size_bytes))"
+		target_label  = "__useless"
+		replacement   = ""
+	}
+
+	// It has them for each way to send an alert: only one is used.
+	rule {
+		source_labels = ["__name__", "integration"]
+		regex         = "alertmanager_notification_requests_(failed_)?total;email"
 		target_label  = "__useless"
 		replacement   = ""
 	}
