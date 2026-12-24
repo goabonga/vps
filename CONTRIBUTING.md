@@ -33,8 +33,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   (`playbooks/`, `galaxy.yml`, `meta/`, `plugins/`).
 - `release`: versioning and releases (`multicz.toml`, the release
   workflow, the changelogs).
-- `signatures`: signed commits and their checks (the `signatures`,
-  `resign` and `resign-main` workflows).
+- `signatures`: signed commits and their checks (the `signatures` and
+  `resign` workflows, `scripts/main-state.sh`, `.github/actions/signing-key/`).
 - `ansible`: the plan and apply workflows of the Ansible deployment and what they need to run.
 - `terragrunt`: the plan and apply workflows of the Terragrunt deployment and
   what they need to run.
