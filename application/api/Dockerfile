@@ -35,6 +35,11 @@ ENV PYTHONPATH=/app/site-packages \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
+# The descriptions of accroc take tens of megabytes for a moment, and the container has little
+# memory: one pool for all the threads, and the large blocks are given back at once.
+ENV MALLOC_ARENA_MAX=1 \
+    MALLOC_MMAP_THRESHOLD_=1000000
+
 COPY --from=build /app/.venv/lib/python3.13/site-packages /app/site-packages
 
 WORKDIR /app
