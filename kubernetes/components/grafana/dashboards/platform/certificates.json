@@ -1,6 +1,10 @@
 {
   "uid": "certificates",
   "title": "Certificates",
+  "description": "Is every certificate valid, and renewed in time?",
+  "tags": [
+    "platform"
+  ],
   "schemaVersion": 42,
   "editable": false,
   "refresh": "1m",
@@ -8,6 +12,7 @@
     "from": "now-2d",
     "to": "now"
   },
+  "links": [],
   "templating": {
     "list": []
   },
@@ -15,6 +20,7 @@
     {
       "type": "stat",
       "title": "Not ready",
+      "description": "Certificates that cert-manager could not make or renew.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -26,10 +32,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(certmanager_certificate_ready_status{condition!=\"True\"}) or vector(0)",
-          "legendFormat": "certificates",
-          "instant": true,
-          "range": false
+          "expr": "count(certmanager_certificate_ready_status{condition=\"True\"} == 0) or vector(0)",
+          "instant": true
         }
       ],
       "fieldConfig": {
@@ -47,21 +51,37 @@
                 "value": 1
               }
             ]
+          },
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
       },
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 6,
-        "h": 6
+        "h": 4
       },
       "id": 1
     },
     {
       "type": "stat",
       "title": "First to end",
+      "description": "The time left to the certificate that ends first. The internal ones last a day, and are renewed 8 hours before their end.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -74,28 +94,60 @@
             "uid": "prometheus"
           },
           "expr": "min(certmanager_certificate_expiration_timestamp_seconds) - time()",
-          "legendFormat": "left",
-          "instant": true,
-          "range": false
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 7200
+              },
+              {
+                "color": "green",
+                "value": 21600
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1
         },
         "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
       },
       "gridPos": {
         "x": 6,
         "y": 0,
         "w": 6,
-        "h": 6
+        "h": 4
       },
       "id": 2
     },
     {
       "type": "stat",
       "title": "Late renewals",
+      "description": "Certificates that should have been renewed already.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -108,28 +160,55 @@
             "uid": "prometheus"
           },
           "expr": "count(certmanager_certificate_renewal_timestamp_seconds < time()) or vector(0)",
-          "legendFormat": "certificates",
-          "instant": true,
-          "range": false
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
         },
         "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
       },
       "gridPos": {
         "x": 12,
         "y": 0,
         "w": 6,
-        "h": 6
+        "h": 4
       },
       "id": 3
     },
     {
       "type": "stat",
-      "title": "Refused by the authorities",
+      "title": "Errors of cert-manager, 1 h",
+      "description": "How many times cert-manager had to start again. A few are normal after a restart; many mean that an authority refuses.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -142,28 +221,56 @@
             "uid": "prometheus"
           },
           "expr": "sum(increase(certmanager_controller_sync_error_count[1h])) or vector(0)",
-          "legendFormat": "errors in one hour",
-          "instant": true,
-          "range": false
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
         },
         "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
       },
       "gridPos": {
         "x": 18,
         "y": 0,
         "w": 6,
-        "h": 6
+        "h": 4
       },
       "id": 4
     },
     {
-      "type": "timeseries",
-      "title": "Time left",
+      "type": "table",
+      "title": "Every certificate",
+      "description": "How long each one is still valid, and when it is renewed. Red: more than two hours late.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -175,23 +282,168 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "certmanager_certificate_expiration_timestamp_seconds - time()",
-          "legendFormat": "{{exported_namespace}}/{{name}}"
+          "expr": "max by (exported_namespace, name, issuer_name) (certmanager_certificate_expiration_timestamp_seconds) - time()",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (exported_namespace, name, issuer_name) (certmanager_certificate_renewal_timestamp_seconds) - time()",
+          "instant": true,
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Renewed in"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": -7200
+                    },
+                    {
+                      "color": "green",
+                      "value": 0
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Renewed in",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "exported_namespace": 0,
+              "name": 1,
+              "issuer_name": 2,
+              "Value #A": 3,
+              "Value #B": 4
+            },
+            "renameByName": {
+              "exported_namespace": "Namespace",
+              "name": "Certificate",
+              "issuer_name": "Authority",
+              "Value #A": "Valid for",
+              "Value #B": "Renewed in"
+            }
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 12
+      },
+      "id": 5
+    },
+    {
+      "type": "timeseries",
+      "title": "Time left",
+      "description": "A line that goes down below 8 hours without going up again is a certificate that is not renewed. The public ones, which last for months, are left out.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "certmanager_certificate_expiration_timestamp_seconds{issuer_group=\"certmanager.step.sm\"} - time()",
+          "legendFormat": "{{exported_namespace}} / {{name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 180000
+          },
+          "min": 0
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 16,
         "w": 24,
-        "h": 10
+        "h": 9
       },
-      "id": 5
+      "id": 6
     }
   ]
 }
