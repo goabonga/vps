@@ -22,6 +22,7 @@ configMapGenerator:
       - dashboards/platform/node.json
   - name: grafana-dashboards-data
     files:
+      - dashboards/data/openbao.json
       - dashboards/data/postgresql.json
   - name: grafana-dashboards-observability
     files:
