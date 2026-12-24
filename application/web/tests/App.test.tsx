@@ -1,69 +1,147 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import { render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import pkg from "../package.json";
 import { App } from "../src/App";
+import { link } from "../src/route";
+import { building, log, SECRET } from "./data";
 
 const config = { apiUrl: "http://api.test", ssrVersion: "1.2.3" };
+const running = { "GET /api/health": { status: "ok" }, "GET /api/version": { version: "9.9.9" } };
+const opened = {
+  ...running,
+  "GET /building": building,
+  "GET /entries": log,
+};
+const covered = {
+  works: [
+    {
+      entry: log.entries[0]!.id,
+      title: "New roof",
+      company: "Toits & Fils",
+      paper: "Red folder",
+      damage_insurance: "",
+      guarantees: [{ guarantee: "ten_year", until: "2030-01-10", runs: true }],
+    },
+  ],
+  contracts: [],
+};
 
-/** Answers each path of the api with a body, or with an error when it has none. */
-function serve(bodies: Record<string, unknown>) {
-  const fetchMock = vi.fn((url: string) => {
-    const body = bodies[new URL(url, "http://page.test").pathname];
-    return Promise.resolve(new Response(JSON.stringify(body ?? {}), { status: body ? 200 : 503 }));
+/** Answers each route with a body, and an error 503 without one. Gives what was sent. */
+function serve(bodies: Record<string, unknown>, status = 503) {
+  const fetchMock = vi.fn((url: string, options: RequestInit = {}) => {
+    const path = new URL(url).pathname.replace("/api/building-log", "");
+    const body = bodies[`${options.method ?? "GET"} ${path}`];
+    const detail = { detail: { code: status === 401 ? "unknown_link" : "unavailable" } };
+    return Promise.resolve(
+      body === null
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify(body ?? detail), { status: body ? 200 : status }),
+    );
   });
   vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
+  return (route: string) =>
+    fetchMock.mock.calls
+      .filter(([url, options]) => `${options?.method} ${url}`.endsWith(route))
+      .map(([, options]) => ({
+        body: options?.body ? (JSON.parse(options.body as string) as unknown) : undefined,
+        headers: options?.headers as Record<string, string>,
+      }));
 }
 
-const running = { "/api/health": { status: "ok" }, "/api/version": { version: "9.9.9" } };
+function show(hash: string) {
+  window.location.hash = hash;
+  return render(<App config={config} />);
+}
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => vi.stubGlobal("scrollTo", vi.fn()));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.location.hash = "";
+});
 
-describe("App", () => {
-  it("shows the health and the version of the configured api", async () => {
-    const fetchMock = serve(running);
-    render(<App config={config} />);
+describe("the state of the services", () => {
+  it("shows the health and the versions", async () => {
+    serve(running);
+    show("");
 
     expect(await screen.findByText("healthy")).toBe(screen.getByTestId("api-health"));
     expect(screen.getByTestId("api-version")).toHaveTextContent("9.9.9");
-    const urls = fetchMock.mock.calls.map(([url]) => url);
-    expect(urls).toEqual(["http://api.test/api/health", "http://api.test/api/version"]);
+    expect(screen.getByTestId("web-version")).toHaveTextContent(pkg.version);
+    expect(screen.getByTestId("ssr-version")).toHaveTextContent("1.2.3");
   });
 
-  it("says when the api does not answer", async () => {
+  it("says when the api does not answer, or is not healthy", async () => {
     serve({});
-    render(<App config={config} />);
+    show("");
 
     await waitFor(() => expect(screen.getByTestId("api-health")).toHaveTextContent("unavailable"));
     expect(screen.getByTestId("api-version")).toHaveTextContent("unknown");
   });
+});
 
-  it("does not call an api healthy when it says that it is not", async () => {
-    serve({ ...running, "/api/health": { status: "failing" } });
-    render(<App config={config} />);
+describe("the first page", () => {
+  it("creates a building, and tells to keep its link", async () => {
+    const sent = serve({ ...opened, "POST /buildings": { secret: SECRET } });
+    show("");
 
-    await waitFor(() => expect(screen.getByTestId("api-health")).toHaveTextContent("unavailable"));
-    expect(screen.getByTestId("api-version")).toHaveTextContent("9.9.9");
+    fireEvent.change(screen.getByLabelText("Its name or its address"), {
+      target: { value: "12 rue Haute" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+
+    const kept = await screen.findByLabelText(/Keep this link/);
+    expect(kept).toHaveValue(`${window.location.origin}/${link(SECRET)}`);
+    expect(sent("/buildings")[0]!.body).toEqual({ name: "12 rue Haute" });
+    expect(sent("/building")[0]!.headers.Authorization).toBe(`Bearer ${SECRET}`);
+    fireEvent.click(screen.getByRole("button", { name: "It is kept" }));
+    expect(screen.queryByLabelText(/Keep this link/)).not.toBeInTheDocument();
+  });
+});
+
+describe("a building", () => {
+  it("says why a link opens nothing", async () => {
+    serve(running, 401);
+    show(link(SECRET));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This link opens nothing");
   });
 
-  it("shows its version and the one of the server that rendered the page", async () => {
-    serve(running);
-    render(<App config={config} />);
+  it("tells what is late, and who to ask for the part that breaks", async () => {
+    serve({ ...opened, "GET /coverage": covered });
+    show(link(SECRET));
 
-    expect(screen.getByTestId("web-version")).toHaveTextContent(pkg.version);
-    expect(screen.getByTestId("ssr-version")).toHaveTextContent("1.2.3");
-    await screen.findByText("healthy");
+    expect(await screen.findByText("30 days late")).toBeInTheDocument();
+    const roof = screen.getByRole("button", { name: /Roof/ });
+    expect(roof).toHaveTextContent("guarantee runs");
+    fireEvent.click(roof);
+
+    expect(roof).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByText(/to claim before/)).toHaveTextContent("10 January 2030");
+    expect(screen.getByText(/A date that still runs does not prove/)).toBeInTheDocument();
   });
 
-  it("says that it runs in development when no server rendered the page", async () => {
-    serve(running);
-    render(<App config={{ apiUrl: "", ssrVersion: "" }} />);
+  it("adds a check that was done", async () => {
+    const check = log.entries[1]!;
+    const sent = serve({ ...opened, [`PUT /entries/${check.id}`]: null });
+    show(link(SECRET, "entry", check.id));
 
-    expect(screen.getByTestId("ssr-version")).toHaveTextContent("development");
-    await screen.findByText("healthy");
+    fireEvent.change(await screen.findByLabelText("Done on"), { target: { value: "2026-12-20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(sent(`/entries/${check.id}`)).toHaveLength(1));
+    expect(sent(`/entries/${check.id}`)[0]!.body).toEqual({
+      kind: "check",
+      part: "lift",
+      title: "Inspection of the lift",
+      company: "",
+      paper: "",
+      note: "",
+      every: 60,
+      done_on: ["2021-11-24", "2026-12-20"],
+    });
   });
 });

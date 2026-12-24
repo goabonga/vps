@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Chris <goabonga@pm.me>
+
+import { useCallback } from "react";
+
+import type { Client } from "./client";
+import { EntryPage } from "./EntryPage";
+import { address, link, type Route, type Screen } from "./route";
+import { TimelinePage } from "./TimelinePage";
+import { TodayPage } from "./TodayPage";
+import { CopyLink, Loaded, Problem } from "./ui";
+import { useData } from "./useData";
+
+const TABS: [Screen, string, Screen[]][] = [
+  ["today", "Today", []],
+  ["timeline", "Timeline", ["entry"]],
+];
+
+export function BuildingPage({
+  client,
+  route,
+  fresh,
+  kept,
+}: {
+  client: Client;
+  route: Exclude<Route, { screen: "home" }>;
+  /** Whether the link was just made: it is time to say that it must be kept. */
+  fresh: boolean;
+  kept: () => void;
+}) {
+  const { screen, secret, id } = route;
+  const read = useCallback(async () => {
+    const [building, log] = await Promise.all([client.building(), client.log()]);
+    return { building, log };
+  }, [client]);
+  const data = useData(read);
+
+  return (
+    <Loaded data={data}>
+      {({ building, log }) => {
+        const { editor } = building;
+        const about = { client, secret, editor, changed: data.reload };
+        const entry = log.entries.find((one) => one.id === id);
+        return (
+          <>
+            <header className="building">
+              <p className="plate">{building.name}</p>
+              <nav aria-label="The building" className="screen-only">
+                {TABS.map(([tab, label, inside]) => (
+                  <a
+                    key={tab}
+                    href={link(secret, tab)}
+                    aria-current={
+                      tab === screen ? "page" : inside.includes(screen) ? "true" : undefined
+                    }
+                  >
+                    {label}
+                  </a>
+                ))}
+              </nav>
+              <h1 className="hidden">{building.name}</h1>
+            </header>
+            {fresh && (
+              <div className="keep screen-only" role="status">
+                <CopyLink
+                  label="Keep this link: it is the only key, and nobody can find it again."
+                  value={address(secret)}
+                />
+                <button type="button" onClick={kept}>
+                  It is kept
+                </button>
+              </div>
+            )}
+            {!editor && (
+              <p className="hint">You are reading this log. This link changes nothing.</p>
+            )}
+            {screen === "today" && <TodayPage {...about} log={log} />}
+            {screen === "timeline" && <TimelinePage {...about} log={log} />}
+            {screen === "entry" &&
+              (id && !entry ? (
+                <Problem code="not_found" />
+              ) : (
+                <EntryPage key={id} {...about} entry={entry} />
+              ))}
+          </>
+        );
+      }}
+    </Loaded>
+  );
+}
