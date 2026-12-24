@@ -54,6 +54,10 @@ nav = [
       "runbooks/alert-memory-almost-full.md",
       "runbooks/alert-certificate-not-renewed.md",
       "runbooks/alert-flux-not-ready.md",
+      "runbooks/alert-backup-too-old.md",
+      "runbooks/alert-backup-failed.md",
+      "runbooks/alert-backup-slow.md",
+      "runbooks/alert-backup-large.md",
     ] },
     { "Breakdowns" = [
       "runbooks/site-or-api-down.md",
