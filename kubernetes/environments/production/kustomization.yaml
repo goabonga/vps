@@ -23,6 +23,7 @@ resources:
   - alloy.yaml
   - grafana.yaml
   - vps.yaml
+  - vps-bdd.yaml
   - vps-api.yaml
   - vps-ssr.yaml
   - vps-run.yaml
