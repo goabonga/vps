@@ -13,7 +13,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 MAX_REQUEST = 64 * 1024
 MAX_WHOLE_PLAN = 400 * 1024
-WHOLE_PLANS = {"/api/pied-leve/events"}
+WHOLE_PLANS = {"/api/pied-leve/events", "/api/pied-leve/event/changes"}
 
 
 def problem(status: int, code: str, message: str, **more: object) -> HTTPException:

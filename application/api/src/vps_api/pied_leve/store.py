@@ -2,11 +2,12 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """Reads and writes the events in the database."""
 
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, delete, func, select
 from sqlalchemy.orm import Session
 
 from vps_api.pied_leve import access, sheet
@@ -224,3 +225,51 @@ def create(session: Session, settings: Settings, sheets: sheet.Sheets) -> str:
         for name in team
     )
     return secret
+
+
+def give(
+    session: Session,
+    changes: Mapping[UUID, tuple[Collection[UUID], Collection[UUID]]],
+) -> None:
+    """Gives and takes back shifts, and notes whom to tell."""
+    for volunteer, (added, removed) in changes.items():
+        session.execute(
+            delete(Assignment).where(
+                Assignment.volunteer_id == volunteer, Assignment.shift_id.in_(removed)
+            )
+        )
+        session.add_all(
+            Assignment(volunteer_id=volunteer, shift_id=shift) for shift in added
+        )
+        waiting = session.scalar(
+            select(Notice).where(
+                Notice.volunteer_id == volunteer,
+                Notice.told_at.is_(None),
+                Notice.seen_at.is_(None),
+            )
+        )
+        if waiting is None:
+            session.add(
+                Notice(
+                    volunteer_id=volunteer,
+                    added=sorted(added),
+                    removed=sorted(removed),
+                )
+            )
+            continue
+        # Nobody was told yet: only the difference counts.
+        before, after = set(waiting.added), set(waiting.removed)
+        waiting.added = _without(before, removed, added, after)
+        waiting.removed = _without(after, added, removed, before)
+        if not waiting.added and not waiting.removed:
+            session.delete(waiting)
+
+
+def _without(
+    old: Iterable[UUID],
+    cancelled: Collection[UUID],
+    new: Iterable[UUID],
+    known: Collection[UUID],
+) -> list[UUID]:
+    kept = {one for one in old if one not in cancelled}
+    return sorted(kept | {one for one in new if one not in known})

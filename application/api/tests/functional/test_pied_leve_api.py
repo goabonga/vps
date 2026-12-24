@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api.main import create_app
@@ -18,7 +18,12 @@ from vps_api.pied_leve import routes
 from vps_api.pied_leve.limits import MAX_REQUEST, MAX_WHOLE_PLAN
 from vps_bdd.engine import create_engine, create_sessions
 from vps_bdd.models.pied_leve import (
+    Assignment,
+    Away,
     Event,
+    Notice,
+    Post,
+    Shift,
     Volunteer,
 )
 
@@ -133,6 +138,22 @@ def test_an_event_opens_from_two_sheets(crew: Crew) -> None:
     assert event["deserted"] == event["broken"] == event["notices"] == []
 
 
+def test_an_absence_is_repaired_and_told(crew: Crew) -> None:
+    """Bob, who may serve, goes to the bar, and Cléo takes the car park."""
+    assert len(crew.is_absent("Ana")["deserted"]) == 1
+
+    answer = crew.repairs()
+    (proposal,) = answer["proposals"]
+    assert (proposal["missing"], proposal["proven"]) == (0, True)
+    after = crew.accept(answer)
+
+    assert crew.who()["Bar"] == ["Ana", "Bob"]
+    assert crew.who()["Parking"] == ["Cléo"]
+    assert after["deserted"] == []
+    names = {one["id"]: one["name"] for one in after["volunteers"]}
+    assert {names[one["volunteer_id"]] for one in after["notices"]} == {"Bob", "Cléo"}
+
+
 def test_a_proposal_gives_the_numbers_behind_it(crew: Crew) -> None:
     crew.is_absent("Ana")
 
@@ -181,6 +202,38 @@ def test_what_has_started_does_not_move(crew: Crew) -> None:
     assert over["targets"] == []
 
 
+def test_an_old_proposal_is_refused(crew: Crew) -> None:
+    crew.is_absent("Ana")
+    answer = crew.repairs()
+    crew.is_absent("Cléo")
+
+    refused = crew.accept(answer, status=409)
+
+    assert refused["detail"]["code"] == "changed"
+
+
+def test_a_change_that_breaks_a_rule_is_refused(crew: Crew) -> None:
+    event = crew.event()
+    bar, parking, dishes = (one["id"] for one in event["shifts"])
+    cleo, dan, bob = (crew.volunteer(one)["id"] for one in ("Cléo", "Dan", "Bob"))
+
+    def refused(volunteer: str, added: list[str], removed: list[str]) -> str:
+        change = {"volunteer_id": volunteer, "added": added, "removed": removed}
+        body = {"revision": event["revision"], "changes": [change]}
+        answer = crew.call("POST", "/event/changes", 422, json=body).json()
+        code: str = answer["detail"]["code"]
+        return code
+
+    assert refused(cleo, [bar], []) == "broken_rule"  # Without the skill.
+    assert refused(cleo, [dishes], []) == "broken_rule"  # Nobody is missing there.
+    assert refused(dan, [], [dishes]) == "broken_rule"  # Without Eve.
+    assert refused(bob, [], [parking]) == "broken_rule"  # The post would close.
+    assert refused(bob, [parking], []) == "bad_change"
+    assert refused(bob, [], [bar]) == "bad_change"
+    assert refused(bob, [], []) == "bad_change"
+    assert crew.event() == event
+
+
 def test_somebody_who_comes_back_takes_their_shift_again(crew: Crew) -> None:
     crew.is_absent("Ana")
     (away,) = crew.volunteer("Ana")["away"]
@@ -189,6 +242,63 @@ def test_somebody_who_comes_back_takes_their_shift_again(crew: Crew) -> None:
 
     assert after["deserted"] == []
     crew.call("DELETE", f"/event/absences/{away['id']}", 404)
+
+
+def test_changes_that_cancel_each_other_are_not_told(
+    crew: Crew, sessions: sessionmaker[Session]
+) -> None:
+    crew.is_absent("Ana")
+    crew.accept(crew.repairs())
+    crew.is_absent("Cléo")
+    crew.is_absent("Bob")
+    (cleo,) = crew.volunteer("Cléo")["away"]
+    parking = next(
+        one["id"]
+        for one in crew.event()["shifts"]
+        if one["id"] in crew.volunteer("Cléo")["shifts"]
+    )
+    crew.call("DELETE", f"/event/absences/{cleo['id']}")
+    crew.call("DELETE", f"/event/absences/{crew.volunteer('Bob')['away'][0]['id']}")
+    bar = next(one for one in crew.volunteer("Bob")["shifts"])
+    changes = [
+        {
+            "volunteer_id": crew.volunteer("Bob")["id"],
+            "added": [parking],
+            "removed": [bar],
+        },
+        {
+            "volunteer_id": crew.volunteer("Cléo")["id"],
+            "added": [],
+            "removed": [parking],
+        },
+    ]
+    crew.call("DELETE", f"/event/absences/{crew.volunteer('Ana')['away'][0]['id']}")
+    body = {"revision": crew.event()["revision"], "changes": changes}
+
+    after = crew.call("POST", "/event/changes", json=body).json()
+
+    assert after["notices"] == []
+
+
+def rows(sessions: sessionmaker[Session]) -> int:
+    tables = (Event, Post, Shift, Volunteer, Away, Assignment, Notice)
+    with sessions() as session:
+        return sum(
+            session.scalar(select(func.count()).select_from(table)) or 0
+            for table in tables
+        )
+
+
+def test_an_event_is_deleted_with_everything(
+    crew: Crew, sessions: sessionmaker[Session]
+) -> None:
+    crew.is_absent("Bob")
+    crew.accept(crew.repairs())
+
+    crew.call("DELETE", "/event", 204)
+
+    assert rows(sessions) == 0
+    crew.call("GET", "/event", 401)
 
 
 def test_no_secret_is_kept(crew: Crew, sessions: sessionmaker[Session]) -> None:

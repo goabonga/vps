@@ -67,6 +67,7 @@ Contact = Annotated[str, Field(max_length=sheet.CONTACT), Line]
 OnSite = Annotated[
     NaiveDatetime, Field(ge=datetime(2000, 1, 1), le=datetime(2101, 1, 1))
 ]
+Ids = Annotated[list[UUID], Field(max_length=sheet.MAX_SHIFTS)]
 
 
 class NewEvent(BaseModel):
@@ -98,6 +99,19 @@ class Question(BaseModel):
 
     now: OnSite | None = None
     excluded: Annotated[list[UUID], Field(max_length=sheet.MAX_PEOPLE)] = []
+
+
+class Change(BaseModel):
+    volunteer_id: UUID
+    added: Ids = []
+    removed: Ids = []
+
+
+class Changes(BaseModel):
+    """A proposal that was accepted. It is checked again: the plan may have changed."""
+
+    revision: int
+    changes: Annotated[list[Change], Field(min_length=1, max_length=sheet.MAX_PEOPLE)]
 
 
 def limiter_of(request: Request) -> Limiter:
@@ -446,3 +460,41 @@ def propose_repairs(
         "targets": [_why(board, one, excluded) for one in targets],
         "proposals": [_proposal(board, one) for one in found],
     }
+
+
+@router.post("/event/changes")
+def apply_changes(body: Changes, opened: Opened) -> dict[str, Any]:
+    """Writes a proposal, unless the plan changed meanwhile or it breaks a rule."""
+    if body.revision != opened.event.revision:
+        raise problem(409, "changed", "the plan changed since this proposal")
+    board = store.content_of(opened.session, opened.event).board()
+    plan = {one: set(shifts) for one, shifts in board.plan.items()}
+    changes: dict[UUID, tuple[set[UUID], set[UUID]]] = {}
+    for one in body.changes:
+        added, removed = set(one.added), set(one.removed)
+        own = plan.get(str(one.volunteer_id))
+        if (
+            own is None
+            or one.volunteer_id in changes
+            or not added | removed
+            or added & removed
+            or not {str(shift) for shift in added} <= board.shifts.keys()
+            or {str(shift) for shift in added} & own
+            or not {str(shift) for shift in removed} <= own
+        ):
+            raise problem(422, "bad_change", "a change does not match the plan")
+        own |= {str(shift) for shift in added}
+        own -= {str(shift) for shift in removed}
+        changes[one.volunteer_id] = added, removed
+    after = {one: frozenset(shifts) for one, shifts in plan.items()}
+    before_staff, after_staff = staff(board.plan), staff(after)
+    crowded = any(
+        not min(before_staff.get(one.id, 0), one.minimum)
+        <= after_staff.get(one.id, 0)
+        <= max(before_staff.get(one.id, 0), one.needed)
+        for one in board.shifts.values()
+    )
+    if crowded or violations(board, after) - violations(board, board.plan):
+        raise problem(422, "broken_rule", "this change breaks a rule of the event")
+    store.give(opened.session, changes)
+    return _saved(opened)
