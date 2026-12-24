@@ -217,6 +217,16 @@ def test_from_a_file_to_a_decision(vendor: Vendor, worker: Worker) -> None:
     assert history[0]["detail"] == "never called"
     assert decided["open"] == {"high": 1}
 
+    vex = vendor.call("GET", f"/versions/{version}/vex").json()
+    assert vex["metadata"]["component"]["version"] == "1.0"
+    first, second = vex["vulnerabilities"]
+    assert first["id"] == "CVE-2019-1"
+    assert first["analysis"]["state"] == "not_affected"
+    assert first["analysis"]["justification"] == "code_not_reachable"
+    assert first["affects"] == [{"ref": LODASH}]
+    # Nothing was decided: the document does not say anything.
+    assert "analysis" not in second
+
 
 def test_what_changed_is_not_what_was_there(vendor: Vendor, worker: Worker) -> None:
     product = vendor.product()
@@ -315,6 +325,7 @@ def test_a_space_is_closed_to_the_others(vendor: Vendor, client: TestClient) -> 
 
     for method, path in [
         ("GET", f"/versions/{version}"),
+        ("GET", f"/versions/{version}/vex"),
         ("DELETE", f"/versions/{version}"),
         ("DELETE", f"/products/{product}"),
         ("POST", f"/products/{product}/check"),

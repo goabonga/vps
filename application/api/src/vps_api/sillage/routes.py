@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Path, Query, Request
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -23,6 +23,7 @@ from vps_api.sillage.findings import Choice, Finding
 from vps_api.sillage.limits import Limiter, Rate, problem
 from vps_api.sillage.sbom import MAX_BYTES, SbomError, read_sbom
 from vps_api.sillage.store import Shipment, VersionView
+from vps_api.sillage.vex import vex_of
 from vps_bdd.models.sillage import Product, Space, Token, Version
 
 router = APIRouter(prefix="/api/sillage", tags=["sillage"])
@@ -610,6 +611,18 @@ def delete_version(
 ) -> None:
     session.delete(store.version_in(session, space.id, version_id))
     session.commit()
+
+
+@router.get("/versions/{version_id}/vex")
+def export_vex(
+    version_id: UUID, space: CurrentSpace, session: DatabaseSession, response: Response
+) -> dict[str, Any]:
+    """The answers of the vendor about a version, as a CycloneDX VEX document."""
+    view = _load_version(session, space.id, version_id)
+    # The name of the product may hold any character: it is not in the header.
+    file = f"vex-{view.version.name}.cdx.json"
+    response.headers["Content-Disposition"] = f'attachment; filename="{file}"'
+    return vex_of(view, store.utc_now())
 
 
 # What changed, and what is decided.
