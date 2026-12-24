@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""The emails that are sent, each with what its templates need."""
+
+from vps_auth.emails import Email, render
+from vps_auth.settings import Settings
+
+
+def sign_up(settings: Settings, link: str) -> Email:
+    return render("sign_up", product=settings.product_name, link=link)
+
+
+def known_address(settings: Settings) -> Email:
+    link = f"{settings.issuer}/sign-in"
+    return render("known_address", product=settings.product_name, link=link)
+
+
+def recovery(settings: Settings, link: str, days: int) -> Email:
+    return render("recovery", product=settings.product_name, link=link, days=days)
+
+
+def new_address(settings: Settings, link: str) -> Email:
+    return render("new_address", product=settings.product_name, link=link)
+
+
+def taken_address(settings: Settings) -> Email:
+    return render("taken_address", product=settings.product_name)
+
+
+def notice(settings: Settings, what: str, moment: str, days: int) -> Email:
+    return render(
+        "notice",
+        product=settings.product_name,
+        link=f"{settings.issuer}/recover",
+        what=what,
+        moment=moment,
+        days=days,
+    )
+
+
+def deleted(settings: Settings) -> Email:
+    return render("deleted", product=settings.product_name)

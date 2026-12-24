@@ -1,0 +1,14 @@
+{% set subject %}Confirm your new address at {{ product }}{% endset %}
+{% set preview %}The link works once, for 30 minutes.{% endset %}
+{% set action %}Confirm this address{% endset %}
+{% set reason %}
+You receive this email because somebody asked to use this address for their account.
+If it was not you, ignore it: nothing changes without the link.
+{%- endset %}
+To use this address for your account at {{ product }}, open this link in the browser where
+you asked for it.
+
+{{ link }}
+
+The link works once, for 30 minutes.
+{% include "layout/footer.txt" %}

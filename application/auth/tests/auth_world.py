@@ -34,9 +34,11 @@ VERIFIER = "v" * 43
 @dataclass(frozen=True)
 class Mailbox(MailServer):
     messages: list[tuple[str, str, str]] = field(default_factory=list)
+    pages: list[str] = field(default_factory=list)
 
-    def send(self, to: str, subject: str, text: str) -> None:
+    def send(self, to: str, subject: str, text: str, html: str) -> None:
         self.messages.append((to, subject, text))
+        self.pages.append(html)
 
 
 @dataclass

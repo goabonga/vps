@@ -7,12 +7,14 @@ import re
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from vps_auth import texts
+from vps_auth.emails import Email
 from vps_auth.groups import groups_of
 from vps_auth.models import (
     Account,
@@ -291,8 +293,7 @@ def take_link(service: Service, db: Session, token: str) -> Link | None:
 @dataclass(frozen=True)
 class Message:
     to: str
-    subject: str
-    text: str
+    email: Email
 
 
 def send(service: Service, message: Message | None) -> None:
@@ -300,7 +301,7 @@ def send(service: Service, message: Message | None) -> None:
     if message is None or service.settings.mail is None:
         return
     try:
-        service.settings.mail.send(message.to, message.subject, message.text)
+        service.settings.mail.send(message.to, *message.email)
     except Exception as error:
         # Neither the address nor the link is in the log.
         EVENTS.labels("mail-failed").inc()
@@ -309,30 +310,15 @@ def send(service: Service, message: Message | None) -> None:
 
 def sign_up_message(service: Service, email: str) -> Message:
     """The page says the same for an address that has an account: only its email tells."""
-    name = service.settings.product_name
     with service.sessions.begin() as db:
         if db.scalar(select(Account.id).where(Account.email == email)):
-            return Message(
-                email,
-                f"You already have an account at {name}",
-                f"Somebody, probably you, asked to open an account at {name} with this\n"
-                "address, which already has one. To sign in, or to choose a new password:\n\n"
-                f"{service.settings.issuer}/sign-in\n\n"
-                "If it was not you, there is nothing to do.\n",
-            )
+            return Message(email, texts.known_address(service.settings))
         link = new_link(service, db, SIGN_UP, email)
-    return Message(
-        email,
-        f"Open your account at {name}",
-        f"To open your account at {name}, choose a password on this page:\n\n{link}\n\n"
-        "The link works once, for 30 minutes. If you did not ask for it, ignore it: no\n"
-        "account is opened without it.\n",
-    )
+    return Message(email, texts.sign_up(service.settings, link))
 
 
 def recovery_message(service: Service, email: str) -> Message | None:
     """Nothing for an unknown address: the page does not say so."""
-    name = service.settings.product_name
     with service.sessions.begin() as db:
         account = db.scalar(select(Account).where(Account.email == email))
         if account is None:
@@ -341,14 +327,7 @@ def recovery_message(service: Service, email: str) -> Message | None:
             return None
         link = new_link(service, db, RECOVERY, email, account.id)
         service.record(db, "recovery-asked", account.id)
-    return Message(
-        email,
-        f"Choose a new password at {name}",
-        f"To choose a new password at {name}:\n\n{link}\n\n"
-        "The link works once, for 30 minutes. It ends every session, and takes back the\n"
-        f"second factors that were added in the last {REGRET.days} days. An older one is asked at the\n"
-        "next sign-in. If you did not ask for it, ignore it: nothing changed.\n",
-    )
+    return Message(email, texts.recovery(service.settings, link, REGRET.days))
 
 
 def formerly(service: Service, db: Session, email: str) -> Account | None:
@@ -403,27 +382,12 @@ def recover(
     return True
 
 
-def at(moment: datetime) -> str:
-    return moment.strftime("%Y-%m-%d %H:%M UTC")
-
-
 def new_email_message(service: Service, account: uuid.UUID, email: str) -> Message:
-    name = service.settings.product_name
     with service.sessions.begin() as db:
         if db.scalar(select(Account.id).where(Account.email == email)):
-            return Message(
-                email,
-                f"This address already has an account at {name}",
-                f"Somebody asked to use this address for another account at {name}. An\n"
-                "address has one account: nothing changed.\n",
-            )
+            return Message(email, texts.taken_address(service.settings))
         link = new_link(service, db, NEW_EMAIL, email, account)
-    return Message(
-        email,
-        f"Confirm your new address at {name}",
-        f"To use this address for your account at {name}:\n\n{link}\n\n"
-        "The link works once, for 30 minutes. If you did not ask for it, ignore it.\n",
-    )
+    return Message(email, texts.new_address(service.settings, link))
 
 
 def notice(service: Service, email: str, what: str) -> Message:
@@ -431,17 +395,8 @@ def notice(service: Service, email: str, what: str) -> Message:
 
     No link in it opens or changes anything: whoever finds this email later gets nothing.
     """
-    name = service.settings.product_name
-    return Message(
-        email,
-        f"About your account at {name}",
-        f"{what}\n\n"
-        f"It was on {at(service.now())}. If it was you, there is nothing to do. If it was not,\n"
-        f"choose a new password within {REGRET.days} days, with this address:\n\n"
-        f"{service.settings.issuer}/recover\n\n"
-        "It ends every session, and takes back the second factors and the change of address\n"
-        f"of the last {REGRET.days} days.\n",
-    )
+    moment = service.now().strftime("%d %B %Y at %H:%M UTC").lstrip("0")
+    return Message(email, texts.notice(service.settings, what, moment, REGRET.days))
 
 
 def set_password(service: Service, db: Session, account: Account, known: str) -> None:

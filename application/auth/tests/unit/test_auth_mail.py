@@ -47,7 +47,7 @@ class SmtpSession(socketserver.StreamRequestHandler):
     server: SmtpServer
 
     def handle(self) -> None:
-        heard, stream, in_data = self.server.clear, self.rfile, False
+        heard, stream = self.server.clear, self.rfile
         connection: Any = self.connection
 
         def say(text: str) -> None:
@@ -57,14 +57,7 @@ class SmtpSession(socketserver.StreamRequestHandler):
         while line := stream.readline().decode().strip("\r\n"):
             heard.append(line)
             word = line.upper().split(" ")[0]
-            if in_data:
-                in_data = line != "."
-                if not in_data:
-                    say("250 kept")
-                while in_data and (more := stream.readline().decode()) == "\r\n":
-                    heard.append("")
-                    del more
-            elif word == "EHLO":
+            if word == "EHLO":
                 offers = heard is self.server.clear and self.server.context
                 say("250-hello")
                 say("250 STARTTLS" if offers else "250 AUTH PLAIN")
@@ -81,7 +74,9 @@ class SmtpSession(socketserver.StreamRequestHandler):
                 say("235 welcome")
             elif word == "DATA":
                 say("354 go on")
-                in_data = True
+                while (part := stream.readline().decode().strip("\r\n")) != ".":
+                    heard.append(part)
+                say("250 kept")
             elif word == "QUIT":
                 say("221 bye")
                 return
@@ -121,25 +116,26 @@ def test_an_email_only_goes_in_tls(start_smtp: Any, tmp_path: Path) -> None:
         return MailServer("127.0.0.1", port, "a@auth.test", "me", "secret", trusted)
 
     good = start_smtp(server_context(authority, "127.0.0.1"))
-    mail(good).send("b@mail.test", "Hello", "The link")
+    mail(good).send("b@mail.test", "Hello", "The link", "<p>The link</p>")
     assert any("Hello" in line for line in good.encrypted)
     assert not any("AUTH" in line for line in good.clear)
 
     wrong_name = start_smtp(server_context(authority, "other.test"))
     with pytest.raises(ssl.SSLCertVerificationError):
-        mail(wrong_name).send("b@mail.test", "Hello", "The link")
+        mail(wrong_name).send("b@mail.test", "Hello", "The link", "<p>The link</p>")
     with pytest.raises(ssl.SSLCertVerificationError):
-        mail(good, None).send("b@mail.test", "Hello", "The link")
+        mail(good, None).send("b@mail.test", "Hello", "The link", "<p>The link</p>")
     without = start_smtp(None)
     with pytest.raises(Exception, match="STARTTLS"):
-        mail(without).send("b@mail.test", "Hello", "The link")
+        mail(without).send("b@mail.test", "Hello", "The link", "<p>The link</p>")
     for server in (wrong_name, without):
         assert not any(line.startswith(("AUTH", "MAIL")) for line in server.clear)
 
 
 def test_an_email_has_a_date_and_a_name() -> None:
     first, second = (
-        compose("Us <a@auth.test>", "b@mail.test", "Hello", "Text") for _ in "ab"
+        compose("Us <a@auth.test>", "b@mail.test", "Hello", "Text", "<p>Text</p>")
+        for _ in "ab"
     )
     assert first["Date"]
     assert first["Message-ID"].endswith("@auth.test>")
@@ -152,4 +148,15 @@ def test_a_header_has_one_line(place: int) -> None:
     values[place] += "\r\nBcc: other@mail.test"
     sender, to, subject = values
     with pytest.raises(ValueError, match="linefeed"):
-        compose(sender, to, subject, "Text")
+        compose(sender, to, subject, "Text", "<p>Text</p>")
+
+
+def test_the_text_comes_before_the_html() -> None:
+    """RFC 2046, 5.1.4: a reader shows the last version that it knows."""
+    message = compose("a@auth.test", "b@mail.test", "Hello", "Text é", "<p>Page é</p>")
+    assert message.get_content_type() == "multipart/alternative"
+    kinds = [part.get_content_type() for part in message.iter_parts()]
+    assert kinds == ["text/plain", "text/html"]
+    text, html = (message.get_body((kind,)) for kind in ("plain", "html"))
+    assert text and text.get_content() == "Text é\n"
+    assert html and "Page é" in html.get_content()

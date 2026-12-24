@@ -22,6 +22,7 @@ from vps_auth import (
     passkeys,
     passwords,
     personal_tokens,
+    texts,
     totp,
 )
 from vps_auth.groups import groups_of, roles_of
@@ -978,12 +979,7 @@ def delete_account(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
             accounts.remove(service, db, account)
     if not confirmed:
         return show_account(ctx, error="Type the email address of this account.")
-    name = service.settings.product_name
-    message = accounts.Message(
-        email,
-        f"Your account at {name} was deleted",
-        f"Your account at {name} was deleted, with what it held.\n",
-    )
+    message = accounts.Message(email, texts.deleted(service.settings))
     later.add_task(accounts.send, service, message)
     response = page(ctx, "done.html", purpose="deleted")
     drop_cookie(response, SESSION)

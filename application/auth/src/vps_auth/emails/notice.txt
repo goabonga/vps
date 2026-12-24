@@ -1,0 +1,17 @@
+{% set subject %}About your account at {{ product }}{% endset %}
+{% set preview %}{{ what }}{% endset %}
+{% set action %}Choose a new password{% endset %}
+{% set reason %}
+You receive this email because of what happened on your account. If it was you, there is
+nothing to do.
+{%- endset %}
+{{ what }}
+
+It was on {{ moment }}.
+
+If it was not you, choose a new password within {{ days }} days, with this address. It ends
+every session, removes the personal tokens, and takes back the second factors and the
+change of address of the last {{ days }} days.
+
+{{ link }}
+{% include "layout/footer.txt" %}

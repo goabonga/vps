@@ -15,7 +15,7 @@ NAMES = ("host", "port", "from", "username", "password")
 TIMEOUT = 15
 
 
-def compose(sender: str, to: str, subject: str, text: str) -> EmailMessage:
+def compose(sender: str, to: str, subject: str, text: str, html: str) -> EmailMessage:
     """A header with a line break is refused by EmailMessage."""
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = sender, to, subject
@@ -24,7 +24,9 @@ def compose(sender: str, to: str, subject: str, text: str) -> EmailMessage:
     domain = parseaddr(sender)[1].rpartition("@")[2]
     message["Message-ID"] = make_msgid(domain=domain or "localhost")
     message["Auto-Submitted"] = "auto-generated"
+    # A reader shows the last version that it knows: the text comes first.
     message.set_content(text)
+    message.add_alternative(html, subtype="html")
     return message
 
 
@@ -57,9 +59,9 @@ class MailServer:
             password=values["password"],
         )
 
-    def send(self, to: str, subject: str, text: str) -> None:
+    def send(self, to: str, subject: str, text: str, html: str) -> None:
         """The certificate and its name are checked before anything is said."""
-        message = compose(self.sender, to, subject, text)
+        message = compose(self.sender, to, subject, text, html)
         context = ssl.create_default_context(cafile=self.authority)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         with self.connect(context) as server:

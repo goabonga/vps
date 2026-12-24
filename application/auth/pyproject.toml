@@ -33,3 +33,5 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/vps_auth"]
+# The service only reads what they are compiled into.
+exclude = ["*.mjml"]
