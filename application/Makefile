@@ -93,10 +93,14 @@ lint: ## Analyse the sources.
 
 .PHONY: typecheck
 typecheck: ## Check the types of the sources and of the tests.
-	@for folder in conftest.py $(PYTHON_FOLDERS); do \
+	@for folder in conftest.py emails.py $(PYTHON_FOLDERS); do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
 	$(call npm-run,typecheck)
+
+.PHONY: emails
+emails: ## Compile the HTML of the emails from their MJML sources.
+	$(UV) run --all-packages python emails.py
 
 HELM ?= helm
 # A service that the gateway calls. Without one of these values, a chart must refuse to render.
