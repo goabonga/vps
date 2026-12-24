@@ -9,6 +9,7 @@ requires-python = ">=3.13"
 license = "MIT"
 authors = [{ name = "Chris", email = "goabonga@pm.me" }]
 dependencies = [
+    "alembic>=1.20.1",
     "psycopg[binary]>=3.3.11",
     "sqlalchemy>=2.1.10",
 ]
