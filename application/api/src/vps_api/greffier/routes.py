@@ -5,11 +5,12 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import AwareDatetime
 
 from vps_api.database import DatabaseSession
 from vps_api.greffier import queries
+from vps_api.greffier.feed import atom
 from vps_api.greffier.schemas import (
     ActionDetail,
     ActionLine,
@@ -135,6 +136,22 @@ def read_movements(
     """The last movements. `before` is the position of the last one already read."""
     followed = find_action(session, action) if action else None
     return queries.movements(session, kind, followed, before, count)
+
+
+@router.get("/feed.atom", response_class=Response)
+def read_feed(
+    request: Request,
+    session: DatabaseSession,
+    kind: Kind | None = None,
+    action: Annotated[str | None, Query(max_length=140, pattern=NO_NUL)] = None,
+) -> Response:
+    """The last movements, as an Atom feed."""
+    followed = find_action(session, action) if action else None
+    events = queries.movements(session, kind, followed)
+    title = f"Greffier: {followed.name if followed else 'tags of GitHub Actions'}"
+    page = request.app.state.page or str(request.base_url)
+    feed = atom(events, title, str(request.url), f"{page.rstrip('/')}/")
+    return Response(feed, media_type="application/atom+xml", headers=FRESH)
 
 
 @router.get("/rounds")

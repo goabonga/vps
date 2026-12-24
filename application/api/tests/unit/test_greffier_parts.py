@@ -1,13 +1,23 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
+# The tests read what the api itself wrote.
+# ruff: noqa: S314
 """Unit tests of the register: what needs no database."""
 
 import asyncio
+from datetime import UTC, datetime
+from typing import Any
+from xml.etree import ElementTree
 
 import pytest
 from fastapi import HTTPException, Request
 
+from vps_api.greffier.feed import atom
 from vps_api.greffier.limits import ADDRESSES, RateLimit
+from vps_api.greffier.schemas import Event
+
+AT = datetime(2026, 1, 2, 3, tzinfo=UTC)
+ATOM = "{http://www.w3.org/2005/Atom}"
 
 
 def call(limit: RateLimit, address: str) -> None:
@@ -37,3 +47,41 @@ def test_many_addresses_do_not_fill_the_memory() -> None:
     call(limit, "new")
 
     assert limit.counts == {"new": 1}
+
+
+def event(**values: Any) -> Event:
+    defaults: dict[str, Any] = {
+        **{"position": 7, "event": "moved", "action": "o/a", "tag": "v1", "at": AT},
+        **{"kind": "floating", "before": "a" * 40, "after": "b" * 40},
+        "previous_read_at": AT.replace(hour=2),
+    }
+    return Event(**{**defaults, **values})
+
+
+def test_the_feed_says_what_moved_and_between_which_readings() -> None:
+    events = [event(), event(event="deleted", after=None), event(event="returned")]
+
+    feed = ElementTree.fromstring(
+        atom(events, "Tags", "http://api.test/api/greffier/feed.atom?kind=exact", "/")
+    )
+
+    entries = feed.findall(f"{ATOM}entry")
+    titles = [entry.findtext(f"{ATOM}title") for entry in entries]
+    assert titles == ["o/a: v1 moved", "o/a: v1 was deleted", "o/a: v1 came back"]
+    assert entries[0].findtext(f"{ATOM}id") == (
+        "http://api.test/api/greffier/log/entries/7"
+    )
+    assert entries[0].findtext(f"{ATOM}summary") == (
+        f"v1 moved from {'a' * 40} to {'b' * 40}. "
+        "It happened between 2026-01-02T02:00:00Z and 2026-01-02T03:00:00Z."
+    )
+    assert feed.findtext(f"{ATOM}updated") == "2026-01-02T03:00:00Z"
+
+
+def test_a_tag_cannot_write_in_the_feed() -> None:
+    name = '"><script>alert(1)</script>&'
+
+    feed = atom([event(tag=name)], "Tags", "http://api.test/feed", "/")
+
+    assert b"<script" not in feed
+    ElementTree.fromstring(feed)

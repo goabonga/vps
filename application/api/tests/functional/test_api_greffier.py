@@ -68,6 +68,7 @@ def test_an_empty_register_says_so(client: TestClient) -> None:
 
     assert (summary["log"], summary["last_round"], summary["actions"]) == (None,) * 2 + (0,)  # fmt: skip
     assert get(client, "/actions") == get(client, "/movements") == []
+    assert client.get("/feed.atom").status_code == 200
 
 
 @pytest.mark.usefixtures("history")
@@ -196,6 +197,10 @@ def test_the_movements_are_read_page_after_page(client: TestClient) -> None:
     assert get(client, "/movements", action="actions/checkout", count=1) == every[:1]
     assert get(client, "/movements", action="owner/other") == []
     assert client.get("/movements", params={"action": "a/b"}).status_code == 404
+    feed = client.get("/feed.atom", params={"kind": "exact"})
+    assert feed.headers["content-type"] == "application/atom+xml"
+    assert feed.text.count("<entry>") == 2
+    assert "https://page.test/#/actions/actions/checkout" in feed.text
 
 
 def test_a_visitor_cannot_call_without_end(client: TestClient) -> None:
