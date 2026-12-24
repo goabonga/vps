@@ -235,7 +235,10 @@ export function SitePage(shared: Shared) {
           {open.length > 0 ? (
             <Rows faults={open} {...list} />
           ) : (
-            <p>Nothing that the tools can see. This does not mean that the site is accessible.</p>
+            <p>
+              Nothing that the tools can see. This does not mean that the site is accessible:{" "}
+              <Link to={{ name: "summary", secret }}>see what no tool looked at</Link>.
+            </p>
           )}
         </section>
       )}

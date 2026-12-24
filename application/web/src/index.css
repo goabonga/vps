@@ -491,12 +491,14 @@ summary {
 }
 
 .looks,
-.notes {
+.notes,
+.lines {
   padding-left: 1.25rem;
 }
 
 .looks li,
-.notes li {
+.notes li,
+.lines li {
   margin-bottom: 0.75rem;
 }
 
@@ -628,5 +630,30 @@ button:disabled {
   svg .away,
   svg .doubt {
     fill: CanvasText;
+  }
+}
+
+@media print {
+  :root {
+    --cloth: #ffffff;
+    --ink: #000000;
+    --soft: #333333;
+    font-size: 11pt;
+  }
+
+  .top,
+  .tabs,
+  .bottom,
+  .unprinted,
+  details:not([open]) {
+    display: none;
+  }
+
+  .page {
+    padding: 0;
+  }
+
+  li {
+    break-inside: avoid;
   }
 }

@@ -12,6 +12,7 @@ import { Home } from "./Home";
 import { readView, type View } from "./route";
 import { SendPage } from "./SendPage";
 import { SitePage } from "./SitePage";
+import { SummaryPage } from "./SummaryPage";
 import { useData } from "./hooks";
 import { Link, Waiting } from "./ui";
 
@@ -45,6 +46,7 @@ function Opened({ view, config }: { view: Inside; config: AppConfig }) {
           menu.push([{ name: "send", secret }, "Send a report"]);
           menu.push([{ name: "finding", secret }, "Add a finding"]);
         }
+        menu.push([{ name: "summary", secret }, "State of the work"]);
         return (
           <>
             <nav className="tabs" aria-label={site.name}>
@@ -64,6 +66,7 @@ function Opened({ view, config }: { view: Inside; config: AppConfig }) {
             )}
             {view.name === "send" && <SendPage {...shared} />}
             {view.name === "finding" && <FindingPage {...shared} />}
+            {view.name === "summary" && <SummaryPage site={site} />}
           </>
         );
       }}
