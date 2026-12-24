@@ -94,6 +94,9 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `GET /api/decalage/reference` | the regulated prices and the colours of the Tempo days |
+| `POST /api/decalage/summaries` | keeps a summary for a year, and gives its secret |
+| `GET` or `DELETE /api/decalage/summary` | reads or deletes the summary whose secret is the bearer token |
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
@@ -152,7 +155,10 @@ adds what they can ignore. What they use is removed by a later release, once not
 | `/assets/` | the files of the web app |
 | `/health` | `{"status": "ok"}`, for the probes of Kubernetes |
 
-The page shows the health and the version of the api, which the browser calls itself.
+The page is [Décalage](docs/decalage.md): it replays a year of electricity with each regulated
+tariff, and shows what a habit moved to other hours would change. The browser reads the files and
+counts, and the api never receives the curve. At the bottom, the page shows the health and the version
+of the api, which the browser calls itself.
 `API_URL` is where it finds the api, such as `https://api.example.com`: empty, it is the origin
 of the page. The ssr writes it in the page when it answers, so the same image runs everywhere.
 On another origin, `CORS_ORIGINS` of the api must name the one of the page. The
@@ -180,8 +186,12 @@ The probes of the kubelet, which has no certificate, use another port, in clear.
 
 ## The worker
 
-It has one task, `vps-run.version`, which gives the name and the version of the worker:
-enough to know that the queue works. No service sends it yet.
+| Task | Role |
+| --- | --- |
+| `vps-run.version` | gives the name and the version of the worker: enough to know that the queue works. No service sends it yet |
+| `vps-run.decalage.refresh` | reads the colours of the Tempo days, and deletes the summaries that have expired |
+
+With `TEMPO_ENABLED`, the worker sends itself the second one when it starts, then every 6 hours.
 
 | Variable | Value |
 | --- | --- |
@@ -189,6 +199,7 @@ enough to know that the queue works. No service sends it yet.
 | `REDIS_TLS_CA_FILE` | the authority that signed the certificate of Redis |
 | `REDIS_TLS_CERT_FILE`, `REDIS_TLS_KEY_FILE` | the certificate of the worker and its key |
 | `WORKER_CONCURRENCY` | how many tasks at the same time, 1 by default |
+| `TEMPO_ENABLED` | `true` to read the colours of the Tempo days on `jourtempo.fr`, which needs the database |
 
 With an address in `rediss://`, the worker checks the certificate and the name of Redis. It
 reads the files again at each new connection, so a renewed certificate needs no restart. TLS
@@ -207,7 +218,8 @@ Its functional tests use the `redis-server` of the machine, or Docker when there
 Its chart, `run/charts/vps-run`, deploys the image of its `appVersion`. `mtls.enabled` mounts
 the secret `mtls.secretName` (`tls.crt`, `tls.key`, `ca.crt`) and connects to Redis with it.
 With `ciliumNetworkPolicy.enabled`, nothing reaches a pod, and it only reaches the DNS of the
-cluster and Redis, and PostgreSQL with `database.enabled`.
+cluster and Redis, and PostgreSQL with `database.enabled`. `tempo.enabled`, which is off by
+default, sets `TEMPO_ENABLED` and opens the way to `jourtempo.fr`.
 
 ## Versions
 
