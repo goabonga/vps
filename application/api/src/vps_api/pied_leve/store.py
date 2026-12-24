@@ -301,3 +301,11 @@ def _without(
 ) -> list[UUID]:
     kept = {one for one in old if one not in cancelled}
     return sorted(kept | {one for one in new if one not in known})
+
+
+def delete_expired(session: Session) -> int:
+    """Deletes the events whose time is over, with everything that they hold."""
+    gone = session.scalars(
+        delete(Event).where(Event.expires_at <= func.now()).returning(Event.id)
+    )
+    return len(gone.all())

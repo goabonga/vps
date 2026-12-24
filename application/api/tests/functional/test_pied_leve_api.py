@@ -4,18 +4,19 @@
 
 import json
 import re
+import time
 from collections.abc import Iterator
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from vps_api.main import create_app
-from vps_api.pied_leve import routes
+from vps_api.main import clean, create_app
+from vps_api.pied_leve import access, routes
 from vps_api.pied_leve.limits import MAX_REQUEST, MAX_WHOLE_PLAN, Rate
 from vps_bdd.engine import create_engine, create_sessions
 from vps_bdd.models.pied_leve import (
@@ -433,6 +434,42 @@ def test_an_event_is_deleted_with_everything(
     crew.call("GET", "/event", 401)
 
 
+def test_an_event_goes_away_after_its_end(
+    client: TestClient, crew: Crew, sessions: sessionmaker[Session]
+) -> None:
+    expires_at = datetime.fromisoformat(crew.event()["expires_at"]).astimezone(UTC)
+    assert expires_at.replace(tzinfo=None) == DAY + timedelta(days=14, hours=23)
+    ana = crew.as_volunteer("Ana")
+    kept = Crew(client, new_event(client).json()["secret"])
+    with sessions.begin() as session:
+        old = Event.secret_hash == access.hash_of(crew.secret)
+        session.execute(update(Event).where(old).values(expires_at=func.now()))
+
+    # At once for the links, then in the database.
+    crew.call("GET", "/event", 401)
+    ana.call("GET", "/mine", 401)
+    clean(sessions)
+
+    with sessions() as session:
+        assert session.scalar(select(func.count()).select_from(Event)) == 1
+    kept.event()
+
+
+def test_the_api_cleans_while_it_runs(sessions: sessionmaker[Session]) -> None:
+    app = create_app([], sessions)
+    crew = Crew(TestClient(app), new_event(TestClient(app)).json()["secret"])
+    with sessions.begin() as session:
+        session.execute(update(Event).values(expires_at=func.now()))
+
+    deadline = time.monotonic() + 20
+    with TestClient(app):
+        while rows(sessions) and time.monotonic() < deadline:
+            time.sleep(0.05)
+
+    crew.call("GET", "/event", 401)
+    assert rows(sessions) == 0
+
+
 def test_no_secret_is_kept(crew: Crew, sessions: sessionmaker[Session]) -> None:
     secrets = [crew.secret, *(one["secret"] for one in crew.event()["volunteers"])]
     assert len(set(secrets)) == 6
@@ -573,3 +610,16 @@ def test_an_absence_far_away_is_bounded(crew: Crew) -> None:
 
 def test_the_answers_are_not_kept_by_a_cache(crew: Crew) -> None:
     assert crew.call("GET", "/event").headers["cache-control"] == "no-store"
+
+
+def test_a_database_that_is_away_is_said() -> None:
+    nowhere = {"DATABASE_URL": "postgresql://vps@127.0.0.1:1/vps"}
+    sessions = create_sessions(create_engine(nowhere))
+    clean(sessions)
+
+    answer = TestClient(create_app([], sessions)).post(
+        f"{PREFIX}/events", json={"name": "Fair", "people": PEOPLE, "shifts": SHIFTS}
+    )
+
+    assert answer.status_code == 503
+    assert answer.json()["detail"]["code"] == "unavailable"

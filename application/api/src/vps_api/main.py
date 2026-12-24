@@ -2,9 +2,11 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """HTTP API of the application. Every route lives under /api."""
 
+import asyncio
+import contextlib
 import logging
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -14,15 +16,18 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.concurrency import run_in_threadpool
 
 from vps_api import __version__
 from vps_api.database import DatabaseSession
 from vps_api.pied_leve.limits import BodyLimit, Limiter, OneAtATime
 from vps_api.pied_leve.routes import router as pied_leve
+from vps_api.pied_leve.store import delete_expired
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/api")
+CLEANING_SECONDS = 3600
 
 
 @router.get("/health")
@@ -75,6 +80,32 @@ async def invalid(request: Request, error: Exception) -> Response:
     return JSONResponse({"detail": problems}, status_code=422)
 
 
+def clean(sessions: sessionmaker[Session]) -> None:
+    """Deletes what is over. A database that is away is asked again later."""
+    try:
+        with sessions.begin() as session:
+            if count := delete_expired(session):
+                logger.info("%d events are over and were deleted", count)
+    except SQLAlchemyError as error:
+        logger.warning("nothing was deleted: %s", type(error).__name__)
+
+
+@contextlib.asynccontextmanager
+async def cleaning(app: FastAPI) -> AsyncIterator[None]:
+    """Every hour while the api runs. Two replicas may do it at the same time."""
+
+    async def forever() -> None:
+        while True:
+            await run_in_threadpool(clean, app.state.sessions)
+            await asyncio.sleep(CLEANING_SECONDS)
+
+    task = asyncio.create_task(forever())
+    yield
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
+
 def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> FastAPI:
     """Builds the API; cors_origins are the origins of the pages calling it."""
     app = FastAPI(
@@ -84,6 +115,7 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",
+        lifespan=cleaning,
     )
     app.state.sessions = sessions
     app.state.limiter = Limiter()
