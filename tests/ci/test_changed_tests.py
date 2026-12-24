@@ -111,6 +111,9 @@ def expected(*hosts, services=False, charts=False, infra=False):
         ("README.md", expected()),
         ("roles/k3s/README.md", expected()),
         ("application/README.md", expected()),
+        ("docs/index.md", expected()),
+        ("docs/images/network.svg", expected()),
+        ("zensical.toml", expected()),
         ("application/api/multicz.component.toml", expected()),
         ("inventories/production/group_vars/all/main.yml", expected()),
         (".github/workflows/release.yml", expected()),
@@ -126,7 +129,7 @@ def test_runs_only_what_uses_the_file(decide, path, decision):
     assert {**found, "hosts": found["hosts"] - COMPONENTS} == decision
 
 
-@pytest.mark.parametrize("path", [".github/workflows/ci.yml", SCRIPT, "something/new"])
+@pytest.mark.parametrize("path", [".github/workflows/ci.yml", SCRIPT, "something/new", "plugins/new.py"])
 def test_runs_everything_for_what_is_shared_or_unknown(decide, path):
     assert decide("roles/ssh/tasks/main.yml", path) == ALL
 

@@ -38,13 +38,13 @@ from multicz.config import ComponentMatcher, load_config
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# What changes no test: documentation, versions.
-DOCUMENTATION = re.compile(r".*\.md|LICENSE|(.*/)?multicz(\.component)?\.toml|\.multicz/.*")
+# What changes no test: documentation and its site, versions.
+DOCUMENTATION = re.compile(r".*\.md|docs/.*|zensical\.toml|LICENSE|(.*/)?multicz(\.component)?\.toml|\.multicz/.*")
 
 # What neither application/ nor infra/ uses.
 ELSEWHERE = re.compile(
     r"""
-    (?:roles|playbooks|plugins|meta|kubernetes|inventories|tests)/.*
+    (?:roles|playbooks|meta|kubernetes|inventories|tests)/.*
     | scripts/(?!changed-tests\.py).*
     | \.github/(?!workflows/ci\.yml|actions/).*
     | \.gitleaks\.toml | \.trivyignore\.yaml
