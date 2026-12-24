@@ -27,6 +27,13 @@ from vps_auth.keyring import Keyring
 from vps_auth.passwords import Busy
 from vps_auth.service import Service, TooMany, logger
 from vps_auth.web import pages, protocol
+from vps_auth.web.connections import (
+    MOST_FOR_ONE,
+    MOST_INTERNAL,
+    MOST_PUBLIC,
+    Gate,
+    Limits,
+)
 from vps_auth.web.context import context, page, policy, redirect
 
 # What programs call, and not people: their errors are in JSON.
@@ -65,6 +72,10 @@ def create(service: Service, keyring: Keyring, internal: bool = False) -> FastAP
     )
     app.state.service, app.state.keyring = service, keyring
     app.state.internal = internal
+    behind_proxy = bool(service.settings.address_header) and not internal
+    app.add_middleware(
+        Gate, address=(lambda call: context(call).address) if behind_proxy else None
+    )
 
     @app.middleware("http")
     async def protect(
@@ -133,9 +144,13 @@ def add_probes(app: FastAPI, service: Service) -> None:
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
-def make_server(app: FastAPI, host: str, port: int) -> uvicorn.Server:
-    config = uvicorn.Config(
+def make_server(
+    app: FastAPI, host: str, port: int, most: int, one: int | None = None
+) -> uvicorn.Server:
+    config = Limits(
         app,
+        most,
+        one,
         host=host,
         port=port,
         server_header=False,
@@ -183,13 +198,22 @@ def main() -> None:
     keyring, asked = Keyring(service), service.for_applications(os.environ)
     host = os.environ.get("AUTH_HOST", "127.0.0.1")
     port = int(os.environ.get("AUTH_PORT", "8000"))
+    internal_host = os.environ.get("AUTH_INTERNAL_HOST", "127.0.0.1")
     internal_port = int(os.environ.get("AUTH_INTERNAL_PORT", "8001"))
+    # Behind a proxy or a sidecar, every connection has the same address.
+    alone = bool(service.settings.address_header) or host == "127.0.0.1"
+    one = None if alone else MOST_FOR_ONE
     worker = Worker(service, keyring)
     worker.start()
     try:
         serve(
-            make_server(create(service, keyring), host, port),
-            make_server(create(asked, Keyring(asked), True), host, internal_port),
+            make_server(create(service, keyring), host, port, MOST_PUBLIC, one),
+            make_server(
+                create(asked, Keyring(asked), True),
+                internal_host,
+                internal_port,
+                MOST_INTERNAL,
+            ),
         )
     finally:
         worker.stop()
