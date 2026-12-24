@@ -60,6 +60,10 @@ def test_the_browser_must_not_guess_a_type(path: str) -> None:
     assert client.get(path).headers["x-content-type-options"] == "nosniff"
 
 
+def test_no_cache_keeps_an_answer() -> None:
+    assert client.get("/api/version").headers["cache-control"] == "no-store"
+
+
 def test_no_origin_is_allowed_by_default() -> None:
     response = client.get("/api/version", headers={"Origin": "http://page.test"})
 

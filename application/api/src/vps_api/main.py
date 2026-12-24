@@ -66,6 +66,8 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         """The browser must not guess the type of an answer."""
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
+        # The answers belong to who asked: no cache keeps them.
+        response.headers["Cache-Control"] = "no-store"
         return response
 
     app.include_router(router)
