@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+id = "paperless-ngx"
+name = "Paperless-ngx"
+role = "application"
+homepage = "https://docs.paperless-ngx.com/"
+line_size = 2
+images = [
+    { name = "ghcr.io/paperless-ngx/paperless-ngx" },
+    { name = "docker.io/paperlessngx/paperless-ngx" },
+]
+hosts = ["github.com"]
+documented_from = "2.0"
+reviewed_to = "3.6"
+
+[feed]
+kind = "github-releases"
+project = "paperless-ngx/paperless-ngx"
+prefix = "v"
+
+[releases]
+source = "https://github.com/paperless-ngx/paperless-ngx/releases"
+checked_on = 2026-12-24
+latest = [
+    "2.0.1", "2.1.3", "2.2.1", "2.3.3", "2.4.3", "2.5.4", "2.6.3", "2.7.2", "2.8.6", "2.9.0",
+    "2.10.2", "2.11.6", "2.12.1", "2.13.5", "2.14.7", "2.15.3", "2.16.3", "2.17.1", "2.18.4",
+    "2.19.6", "2.20.15",
+    "3.0.5", "3.1.3", "3.2.1", "3.3.4", "3.4.2", "3.5.1", "3.6.3",
+]
+
+[backup]
+source = "https://github.com/paperless-ngx/paperless-ngx/blob/dev/docs/administration.md"
+quote = "You cannot import the export generated with one version of paperless in a different version of paperless."
+verified_on = 2026-12-24
+command = "docker compose exec -T webserver document_exporter ../export"
+text = "Export the documents, and write the version down: the export only loads into the same one. Copy the media and data volumes too, and the one of the database."
+
+[[constraints]]
+id = "from-2-20-15"
+kind = "minimum"
+to = "3.0"
+start = "2.20.15"
+source = "https://github.com/paperless-ngx/paperless-ngx/blob/dev/docs/migration-v3.md"
+quote = "Upgrading to Paperless-ngx v3 can only be performed from version 2.20.15."
+verified_on = 2026-12-24
+text = "Paperless-ngx 3 only follows 2.20.15."
+
+[[avoid]]
+id = "broken-3-0-1"
+versions = ["3.0.0", "3.0.1"]
+source = "https://github.com/paperless-ngx/paperless-ngx/releases/tag/v3.0.2"
+quote = "Fix: fix broken migration in 3.0.1"
+verified_on = 2026-12-24
+text = "A migration of 3.0.1 was broken."
+
+[[actions]]
+id = "gotenberg-8"
+phase = "before"
+at = "2.11.0"
+source = "https://github.com/paperless-ngx/paperless-ngx/releases/tag/v2.11.0"
+quote = "This release marks the transition from Gotenberg v7 to v8, which is now required."
+verified_on = 2026-12-24
+title = "Move Gotenberg to version 8"
+text = "Change the tag of its image in the Compose file."
+condition = "Only if you use Gotenberg (Office documents)."
+
+[[actions]]
+id = "workflow-offsets"
+phase = "after"
+at = "2.17.0"
+source = "https://github.com/paperless-ngx/paperless-ngx/releases/tag/v2.17.0"
+quote = "you must now adjust the offset sign to match this corrected logic"
+verified_on = 2026-12-24
+title = "Check the sign of the offsets of scheduled workflows"
+text = "A positive offset means after the date, a negative one before. It was the other way round from 2.16.0 to 2.16.3."
+condition = "Only if you set them with a 2.16 version."
+
+[[actions]]
+id = "secret-key"
+phase = "before"
+at = "3.0.0"
+source = "https://github.com/paperless-ngx/paperless-ngx/blob/dev/docs/migration-v3.md"
+quote = "If you are upgrading an existing installation, you must now set PAPERLESS_SECRET_KEY explicitly."
+verified_on = 2026-12-24
+title = "Set PAPERLESS_SECRET_KEY"
+text = "A new value signs everyone out and voids the signed tokens, that is all."
+command = "python3 -c \"import secrets; print(secrets.token_urlsafe(64))\""
+variables = [{ new = "PAPERLESS_SECRET_KEY" }]
+
+[[actions]]
+id = "database-engine"
+phase = "before"
+at = "3.0.0"
+source = "https://github.com/paperless-ngx/paperless-ngx/blob/dev/docs/migration-v3.md"
+quote = "PAPERLESS_DBENGINE is now required to use PostgreSQL or MariaDB."
+verified_on = 2026-12-24
+title = "Declare the engine of the database"
+text = "PAPERLESS_DBENGINE is postgresql or mariadb. It is no longer guessed from PAPERLESS_DBHOST."
+condition = "Only if you use PostgreSQL or MariaDB."
+variables = [{ new = "PAPERLESS_DBENGINE" }]
+
+[[actions]]
+id = "decrypt-documents"
+phase = "before"
+at = "3.0.0"
+source = "https://github.com/paperless-ngx/paperless-ngx/blob/dev/docs/migration-v3.md"
+quote = "Users must decrypt their document using the decrypt_documents command before upgrading."
+verified_on = 2026-12-24
+title = "Decrypt the documents"
+text = "Paperless-ngx 3 can no longer read them. Do it with the old version."
+command = "docker compose exec webserver decrypt_documents"
+condition = "Only if you had turned encryption on (PAPERLESS_PASSPHRASE)."
+
+[[actions]]
+id = "consumer-variables"
+phase = "before"
+at = "3.0.0"
+source = "https://github.com/paperless-ngx/paperless-ngx/blob/dev/docs/migration-v3.md"
+quote = "this removes several configuration options related to delays and retries"
+verified_on = 2026-12-24
+title = "Rename the settings of the watched folder"
+text = "PAPERLESS_CONSUMER_IGNORE_PATTERNS keeps its name but now takes regular expressions."
+condition = "Only if you use one of these variables."
+variables = [
+    { old = "PAPERLESS_CONSUMER_POLLING", new = "PAPERLESS_CONSUMER_POLLING_INTERVAL" },
+    { old = "PAPERLESS_CONSUMER_INOTIFY_DELAY", new = "PAPERLESS_CONSUMER_STABILITY_DELAY" },
+    { old = "PAPERLESS_CONSUMER_POLLING_DELAY" },
+    { old = "PAPERLESS_CONSUMER_POLLING_RETRY_COUNT" },
+    { old = "PAPERLESS_CONSUMER_BARCODE_SCANNER" },
+]
+
+[[actions]]
+id = "ocr-variables"
+phase = "before"
+at = "3.0.0"
+source = "https://github.com/paperless-ngx/paperless-ngx/blob/dev/docs/migration-v3.md"
+quote = "The settings that control OCR behaviour and archive file generation have been redesigned."
+verified_on = 2026-12-24
+title = "Translate the OCR settings"
+text = "PAPERLESS_OCR_MODE=skip becomes auto; skip_noarchive becomes auto with PAPERLESS_ARCHIVE_FILE_GENERATION=never. The old values are not honoured silently."
+condition = "Only if you use one of these variables."
+variables = [
+    { old = "PAPERLESS_OCR_SKIP_ARCHIVE_FILE", new = "PAPERLESS_ARCHIVE_FILE_GENERATION" },
+]
+
+[[actions]]
+id = "database-options"
+phase = "after"
+at = "3.0.0"
+source = "https://github.com/paperless-ngx/paperless-ngx/blob/dev/docs/migration-v3.md"
+quote = "Users with any of the deprecated variables set should migrate to PAPERLESS_DB_OPTIONS."
+verified_on = 2026-12-24
+title = "Gather the options of the database"
+text = "The old variables still work, with a warning at startup. Example: sslmode=require,pool.max_size=10."
+condition = "Only if you use one of these variables."
+variables = [
+    { old = "PAPERLESS_DBSSLMODE", new = "PAPERLESS_DB_OPTIONS" },
+    { old = "PAPERLESS_DB_POOLSIZE", new = "PAPERLESS_DB_OPTIONS" },
+    { old = "PAPERLESS_DB_TIMEOUT", new = "PAPERLESS_DB_OPTIONS" },
+]
+
+[[actions]]
+id = "duplicates"
+phase = "after"
+at = "3.0.0"
+source = "https://github.com/paperless-ngx/paperless-ngx/blob/dev/docs/migration-v3.md"
+quote = "Paperless-ngx v3 no longer rejects duplicate documents by default."
+verified_on = 2026-12-24
+title = "Choose what to do with duplicates"
+text = "PAPERLESS_CONSUMER_DELETE_DUPLICATES=true rejects them again."
+variables = [{ new = "PAPERLESS_CONSUMER_DELETE_DUPLICATES" }]
+
+[[requires]]
+id = "postgresql-2-18"
+service = "postgresql"
+at = "2.18"
+minimum = "14"
+source = "https://github.com/paperless-ngx/paperless-ngx/releases/tag/v2.18.0"
+quote = "As was announced in previous versions (and noted in the startup logs), Postgres ≥ v14 is now required."
+verified_on = 2026-12-24

@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+id = "authentik"
+name = "authentik"
+role = "application"
+homepage = "https://goauthentik.io/"
+line_size = 2
+images = [
+    { name = "ghcr.io/goauthentik/server" },
+    { name = "docker.io/authentik/server" },
+]
+hosts = ["docs.goauthentik.io"]
+documented_from = "2024.10"
+reviewed_to = "2026.11"
+
+[feed]
+kind = "github-releases"
+project = "goauthentik/authentik"
+prefix = "version/"
+
+[releases]
+source = "https://github.com/goauthentik/authentik/releases"
+checked_on = 2026-12-24
+latest = [
+    "2024.10.5", "2024.12.5",
+    "2025.2.4", "2025.4.4", "2025.6.4", "2025.8.6", "2025.10.4", "2025.12.6",
+    "2026.2.7", "2026.5.10", "2026.8.7", "2026.11.1",
+]
+
+[backup]
+source = "https://docs.goauthentik.io/install-config/upgrade/"
+quote = "authentik does not support downgrading. Make sure to back up your database in case you need to revert an upgrade."
+verified_on = 2026-12-24
+command = "docker compose exec -T postgresql pg_dump -U authentik -Fc authentik > authentik.dump"
+text = "Back up the database and the .env file. If authentik protects your other services, keep an emergency access."
+
+[[constraints]]
+id = "each-release"
+kind = "sequence"
+unit = "line"
+finish = true
+source = "https://docs.goauthentik.io/install-config/upgrade/"
+quote = "Upgrades must follow the sequence of major releases; do not skip directly from an older major version to the most recent version."
+verified_on = 2026-12-24
+text = "authentik goes through every release, skipping none, from the latest patch of the current one."
+
+[[actions]]
+id = "outposts"
+phase = "after"
+every = "step"
+source = "https://docs.goauthentik.io/install-config/upgrade/"
+quote = "The version of the authentik server and all authentik outposts must match."
+verified_on = 2026-12-24
+title = "Move the outposts to the same version"
+text = "At the same time as the server and the worker."
+condition = "Only if you have separate outposts (proxy, LDAP, RADIUS, RAC)."
+
+[[actions]]
+id = "worker-variables"
+phase = "before"
+at = "2025.8"
+source = "https://docs.goauthentik.io/releases/2025.8/"
+quote = "The AUTHENTIK_WORKER__CONCURRENCY setting has been renamed AUTHENTIK_WORKER__THREADS."
+verified_on = 2026-12-24
+title = "Rename the settings of the worker"
+text = "Upgrade at a quiet hour: waiting tasks may be lost."
+variables = [
+    { old = "AUTHENTIK_WORKER__CONCURRENCY", new = "AUTHENTIK_WORKER__THREADS" },
+    { old = "AUTHENTIK_BROKER__URL" },
+    { old = "AUTHENTIK_BROKER__TRANSPORT_OPTIONS" },
+]
+
+[[actions]]
+id = "redis-removal"
+phase = "after"
+at = "2025.10"
+source = "https://docs.goauthentik.io/releases/2025.10/"
+quote = "it is expected that authentik will use roughly 50% more database connections to Postgres"
+verified_on = 2026-12-24
+title = "Remove Redis, and check the connections to PostgreSQL"
+text = "authentik no longer uses Redis: delete the service and its variables. Check that max_connections is enough."
+command = "docker compose up -d --remove-orphans"
+
+[[actions]]
+id = "email-verified"
+phase = "before"
+at = "2025.10"
+source = "https://docs.goauthentik.io/releases/2025.10/"
+quote = "this claim has been corrected to false"
+verified_on = 2026-12-24
+title = "Check the applications that need email_verified"
+text = "authentik now says email_verified = false. An application that needs it will refuse the sign-in, unless you add a scope mapping of your own."
+
+[[actions]]
+id = "unique-group-names"
+phase = "before"
+at = "2025.12"
+source = "https://docs.goauthentik.io/releases/2025.12/"
+quote = "Make sure your group names are unique before starting the upgrade."
+verified_on = 2026-12-24
+title = "Rename the duplicate groups"
+text = "The migration stops if two groups have the same name."
+
+[[actions]]
+id = "data-mount"
+phase = "before"
+at = "2025.12"
+source = "https://docs.goauthentik.io/releases/2025.12/"
+quote = "If local storage is used, authentik now expects a mount at /data for file storage."
+verified_on = 2026-12-24
+title = "Move media to data/media"
+text = "Stop authentik, move the folder, then mount ./data on /data. A proxy that served /media must serve /files."
+command = "mkdir -p ./data && mv ./media ./data/media"
+
+[[actions]]
+id = "listen-address"
+phase = "before"
+at = "2026.5"
+source = "https://docs.goauthentik.io/releases/2026.5/"
+quote = "Some IPv4-only environments might need to adapt those settings."
+verified_on = 2026-12-24
+title = "Set the listening address"
+text = "authentik now listens on [::]."
+condition = "Only if your server has no IPv6."
+
+[[actions]]
+id = "trusted-proxies"
+phase = "before"
+at = "2026.8"
+source = "https://docs.goauthentik.io/releases/2026.8/"
+quote = "An incorrect configuration can cause authentik to interpret HTTPS requests as HTTP"
+verified_on = 2026-12-24
+title = "Declare your proxy"
+text = "Add its address or network to AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS. Else the sign-in page may load forever."
+variables = [{ new = "AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS" }]
+
+[[actions]]
+id = "base-url"
+phase = "before"
+at = "2026.11"
+source = "https://docs.goauthentik.io/releases/2026.11/"
+quote = "After the initial setup, authentik does not start until a base URL is configured."
+verified_on = 2026-12-24
+title = "Fill the Base URL"
+text = "In System > Settings, before the upgrade."
+variables = [{ new = "AUTHENTIK_WEB__BASE_URL" }]
+
+[[actions]]
+id = "property-mappings"
+phase = "before"
+at = "2026.11"
+source = "https://docs.goauthentik.io/releases/2026.11/"
+quote = "Before upgrading, check that your custom property mappings return None when they have nothing to add."
+verified_on = 2026-12-24
+title = "Read your property mappings again"
+text = "Another value (False, an empty text, a list) now makes the sign-in fail."
+condition = "Only if you wrote some."

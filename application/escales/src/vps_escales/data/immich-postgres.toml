@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+id = "immich-postgres"
+name = "PostgreSQL (Immich)"
+role = "database"
+homepage = "https://github.com/immich-app/base-images"
+provides = "immich-postgresql"
+line_size = 1
+hosts = ["immich.app", "docs.immich.app"]
+documented_from = "14"
+reviewed_to = "19"
+
+[[images]]
+name = "ghcr.io/immich-app/postgres"
+# What follows the major version names the extensions: it changes with it.
+pattern = '(?P<version>\d+)-vectorchord.*'
+
+[releases]
+source = "https://immich.app/blog/v4-migration"
+checked_on = 2026-12-24
+latest = ["14", "15", "16", "17", "18", "19"]
+
+[backup]
+source = "https://docs.immich.app/administration/backup-and-restore"
+quote = "It does not scan the library folder, so database backups are essential."
+verified_on = 2026-12-24
+command = "docker exec -t immich_postgres pg_dump --clean --if-exists --dbname=<database> --username=<user> | gzip > dump.sql.gz"
+text = "Stop Immich, then back up the database and copy the DB_DATA_LOCATION folder."
+
+[[constraints]]
+id = "tested-versions"
+kind = "only-from"
+to = "19"
+lines = ["14", "15", "16", "17", "18"]
+source = "https://immich.app/blog/v4-migration"
+quote = "The upgrade has been tested with version 14, 15, 16, 17, and 18 of Postgres."
+verified_on = 2026-12-24
+text = "Immich tried this move from versions 14 to 18."
+
+[[actions]]
+id = "upgrade-image"
+phase = "upgrade"
+every = "line"
+source = "https://immich.app/blog/v4-migration"
+quote = "Then, replace the database container image with its -upgrade equivalent for the new version you want to upgrade to (we recommend version 19):"
+verified_on = 2026-12-24
+title = "Go through the “-upgrade” image"
+text = "Stop Immich and the database, set ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade, then start again. The log ends with “Major upgrade … complete”. The old database stays in a 14.bak folder. Then set the same image without -upgrade."
+command = "docker compose down && docker compose up -d && docker compose logs -f database"
+
+[[actions]]
+id = "check-search"
+phase = "after"
+every = "line"
+source = "https://immich.app/blog/v4-migration"
+quote = "Once Immich is up, check that your photos load and that smart search returns results."
+verified_on = 2026-12-24
+title = "Check the photos and the search"
+text = "Immich rebuilds the search indexes when it first connects."

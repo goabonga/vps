@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Known because other applications need it. Nobody read its upgrade notes yet: there is no
+# rule, and no route.
+id = "mariadb"
+name = "MariaDB"
+role = "database"
+homepage = "https://mariadb.org/"
+provides = "mariadb"
+line_size = 2
+images = [{ name = "docker.io/library/mariadb" }]

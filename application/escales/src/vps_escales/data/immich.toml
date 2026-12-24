@@ -1,0 +1,232 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+id = "immich"
+name = "Immich"
+role = "application"
+homepage = "https://immich.app/"
+line_size = 2
+images = [{ name = "ghcr.io/immich-app/immich-server" }]
+hosts = ["github.com", "immich.app", "docs.immich.app"]
+documented_from = "1.107.2"
+reviewed_to = "4.0"
+
+[feed]
+kind = "github-releases"
+project = "immich-app/immich"
+prefix = "v"
+
+[releases]
+source = "https://github.com/immich-app/immich/releases"
+checked_on = 2026-12-24
+latest = [
+    "1.107.2", "1.108.0", "1.109.2", "1.110.0", "1.111.0", "1.112.1", "1.113.1", "1.114.0",
+    "1.115.0", "1.116.2", "1.117.0", "1.118.2", "1.119.1", "1.120.2", "1.121.0", "1.122.3",
+    "1.123.0", "1.124.2", "1.125.7", "1.126.1", "1.127.0", "1.128.0", "1.129.0", "1.130.3",
+    "1.131.3", "1.132.3", "1.133.1", "1.134.0", "1.135.3", "1.136.0", "1.137.3", "1.138.1",
+    "1.139.4", "1.140.1", "1.141.1", "1.142.1", "1.143.1", "1.144.1",
+    "2.0.1", "2.1.0", "2.2.3", "2.3.1", "2.4.1", "2.5.6", "2.6.3", "2.7.5",
+    "3.0.3", "3.1.0", "3.2.4", "3.3.6", "3.4.3",
+    "4.0.1",
+]
+
+[backup]
+source = "https://docs.immich.app/administration/backup-and-restore"
+quote = "Database backups do not contain photos or videos — only metadata."
+verified_on = 2026-12-24
+command = "docker exec -t immich_postgres pg_dump --clean --if-exists --dbname=<database> --username=<user> | gzip > dump.sql.gz"
+text = "Back up the database AND the UPLOAD_LOCATION folder: one is useless without the other. Going back to an earlier version is not supported."
+
+[[constraints]]
+id = "typeorm-removal"
+kind = "minimum"
+to = "1.137"
+start = "1.132.0"
+source = "https://github.com/immich-app/immich/releases/tag/v1.137.0"
+quote = "This update requires applications to have started up at least once on 1.132.0+."
+verified_on = 2026-12-24
+text = "Immich must have started at least once on 1.132.0 or later before 1.137, which can no longer apply the older migrations."
+
+[[constraints]]
+id = "one-major-at-a-time"
+kind = "sequence"
+unit = "major"
+source = "https://immich.app/blog/v4-migration"
+quote = "How to migrate from Immich v3 to Immich v4, and what breaking changes were introduced as part of Immich v4."
+verified_on = 2026-12-24
+confidence = "interpreted"
+why = "The migration guides go from one major to the next, and nothing says that one can be skipped. To stop at each of them is the careful choice, not an instruction of Immich."
+text = "One major at a time, as the migration guides."
+
+[[actions]]
+id = "oauth-redirect"
+phase = "before"
+at = "1.113.0"
+source = "https://github.com/immich-app/immich/releases/tag/v1.113.0"
+quote = "please replace app.immich:/ with app.immich:///oauth-callback for the Redirect URI in your OAuth provider settings"
+verified_on = 2026-12-24
+title = "Change the OAuth redirect address"
+text = "At your identity provider, replace app.immich:/ with app.immich:///oauth-callback."
+condition = "Only if you sign in through OAuth."
+
+[[actions]]
+id = "image-settings"
+phase = "before"
+at = "1.117.0"
+source = "https://github.com/immich-app/immich/releases/tag/v1.117.0"
+quote = "The image section of the config file structure for thumbnails and previews has changed."
+verified_on = 2026-12-24
+title = "Rewrite the image section of the configuration file"
+text = "Settings left in the old format are ignored without an error."
+condition = "Only if you use a configuration file."
+
+[[actions]]
+id = "port-2283"
+phase = "before"
+at = "1.118.0"
+source = "https://github.com/immich-app/immich/releases/tag/v1.118.0"
+quote = "Reverse proxies using port 3001 also need to be updated to use port 2283."
+verified_on = 2026-12-24
+title = "Change the internal port: 3001 becomes 2283"
+text = "In immich-server, replace 2283:3001 with 2283:2283, and fix your proxy if it called port 3001."
+
+[[actions]]
+id = "metrics-variables"
+phase = "before"
+at = "1.119.0"
+source = "https://github.com/immich-app/immich/releases/tag/v1.119.0"
+quote = "The following env variables have been removed:"
+verified_on = 2026-12-24
+title = "Rename HOST and the variables of the metrics"
+text = "IMMICH_TELEMETRY_INCLUDE=all replaces IMMICH_METRICS=true."
+condition = "Only if you use one of these variables."
+variables = [
+    { old = "HOST", new = "IMMICH_HOST" },
+    { old = "IMMICH_METRICS", new = "IMMICH_TELEMETRY_INCLUDE" },
+    { old = "IMMICH_API_METRICS" },
+    { old = "IMMICH_HOST_METRICS" },
+    { old = "IMMICH_IO_METRICS" },
+    { old = "IMMICH_JOB_METRICS" },
+]
+
+[[actions]]
+id = "vectorchord"
+phase = "before"
+at = "1.133.0"
+source = "https://github.com/immich-app/immich/releases/tag/v1.133.0"
+quote = "We are migrating off the deprecated pgvecto.rs database extension to its successor VectorChord"
+verified_on = 2026-12-24
+title = "Replace the image of the database with the VectorChord one"
+text = "Replace tensorchord/pgvecto-rs:pg14-v0.2.0 with ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0, and remove command and healthcheck, which the image holds. Keep the same major version of PostgreSQL. After that, never go back below 1.133.0. The first start rebuilds indexes: it may be long."
+condition = "Only if your database still uses the pgvecto-rs image."
+
+[[actions]]
+id = "media-location"
+phase = "before"
+at = "1.136.0"
+source = "https://github.com/immich-app/immich/releases/tag/v1.136.0"
+quote = "If you have a custom IMMICH_MEDIA_LOCATION environment variable set to a relative path, you will have to do the following process:"
+verified_on = 2026-12-24
+title = "Make IMMICH_MEDIA_LOCATION absolute"
+text = "Set an absolute path, start the new version, then run immich-admin change-media-location in the container."
+condition = "Only if this variable holds a relative path (./…)."
+
+[[actions]]
+id = "pgvectors-removed"
+phase = "before"
+at = "3.0.0"
+source = "https://immich.app/blog/v3-migration"
+quote = "Support for pgvecto.rs has been removed in v3."
+verified_on = 2026-12-24
+title = "Check that the database no longer uses pgvecto.rs"
+text = "Immich 3 refuses to start with DB_VECTOR_EXTENSION=pgvecto.rs. Migrate to VectorChord first."
+
+[[actions]]
+id = "machine-learning-variables-3"
+phase = "before"
+at = "3.0.0"
+source = "https://immich.app/blog/v3-migration"
+quote = "For users, there have only been a few environment variables removed."
+verified_on = 2026-12-24
+title = "Replace the removed variables"
+text = "Each preload now has two variables. The ping timeout is set in the administration (machineLearning.availabilityChecks.timeout)."
+condition = "Only if you use one of these variables."
+variables = [
+    { old = "IMMICH_MACHINE_LEARNING_PING_TIMEOUT" },
+    { old = "MACHINE_LEARNING_PRELOAD__CLIP", new = "MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL" },
+    { new = "MACHINE_LEARNING_PRELOAD__CLIP__VISUAL" },
+    { old = "MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION", new = "MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION__DETECTION" },
+    { new = "MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION__RECOGNITION" },
+]
+
+[[actions]]
+id = "cpu-level-3"
+phase = "before"
+at = "3.0.0"
+source = "https://immich.app/blog/v3-migration"
+quote = "x86 CPUs must now be in the x86-64-v2 microarchitecture level or higher due to a bump in numpy."
+verified_on = 2026-12-24
+title = "Check the age of the processor"
+text = "Almost all those from after 2010 fit. If the command prints nothing, the image recognition will not work."
+command = "grep -o -m1 sse4_2 /proc/cpuinfo"
+
+[[actions]]
+id = "version-variable"
+phase = "before"
+at = "4.0.0"
+source = "https://immich.app/blog/v4-migration"
+quote = "To upgrade, change IMMICH_VERSION in your .env file from v3 to v4:"
+verified_on = 2026-12-24
+title = "Change IMMICH_VERSION in .env"
+text = "The image of the server and the one of the machine learning must have the same version."
+
+[[actions]]
+id = "vectorchord-0-4"
+phase = "before"
+at = "4.0.0"
+source = "https://immich.app/blog/v4-migration"
+quote = "The minimum version of VectorChord Immich requires has been bumped to v0.4."
+verified_on = 2026-12-24
+title = "Have VectorChord 0.4 at least"
+text = "Look at the tag of the database image: vectorchord0.3.0 is too old, 14-vectorchord0.4.3 fits."
+
+[[actions]]
+id = "mobile-app-4"
+phase = "before"
+at = "4.0.0"
+source = "https://immich.app/blog/v4-migration"
+quote = "Immich mobile apps on v2 are not supported by a v4 server anymore."
+verified_on = 2026-12-24
+title = "Update the mobile apps"
+text = "Move every phone to v3 or v4 before the server."
+
+[[actions]]
+id = "machine-learning-models-4"
+phase = "after"
+at = "4.0.0"
+source = "https://immich.app/blog/v4-migration"
+quote = "The environment variable MACHINE_LEARNING_MODEL_REVISION now defaults to v2."
+verified_on = 2026-12-24
+title = "Let the new models download"
+text = "The machine learning container needs the internet once. Else, MACHINE_LEARNING_MODEL_REVISION=main keeps the old models."
+
+[[actions]]
+id = "helmet-4"
+phase = "after"
+at = "4.0.0"
+source = "https://immich.app/blog/v4-migration"
+quote = "As a security hardening measure, IMMICH_HELMET_FILE now defaults to true"
+verified_on = 2026-12-24
+title = "Try the map and the embedded pages"
+text = "New security headers block custom map styles, and Immich in a frame of another site."
+
+[[actions]]
+id = "config-layers-4"
+phase = "after"
+at = "4.0.0"
+source = "https://immich.app/blog/v4-migration"
+quote = "If you were relying on the defaults before, you might have old settings in the database that could now become active again."
+verified_on = 2026-12-24
+title = "Read the settings of the administration again"
+text = "Old settings kept in the database may become active again."
+condition = "Only if you use a JSON configuration file."

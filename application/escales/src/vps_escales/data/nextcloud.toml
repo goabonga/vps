@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+id = "nextcloud"
+name = "Nextcloud"
+role = "application"
+homepage = "https://nextcloud.com/"
+line_size = 1
+images = [{ name = "docker.io/library/nextcloud" }]
+hosts = ["docs.nextcloud.com", "github.com"]
+documented_from = "26"
+reviewed_to = "35"
+
+[feed]
+kind = "github-releases"
+project = "nextcloud/server"
+prefix = "v"
+
+[releases]
+source = "https://github.com/nextcloud/server/releases"
+checked_on = 2026-12-24
+latest = [
+    "26.0.13", "27.1.11", "28.0.14", "29.0.16", "30.0.17", "31.0.14", "32.0.15", "33.0.12",
+    "34.0.7", "35.0.4",
+]
+
+[backup]
+source = "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html"
+quote = "You should always maintain regular backups and make a fresh backup before every upgrade."
+verified_on = 2026-12-24
+text = "Turn the maintenance mode on, then copy the database, config/, data/, custom_apps/ and themes/. Downgrading is not supported: only the backup brings you back."
+
+[[constraints]]
+id = "one-major-at-a-time"
+kind = "sequence"
+unit = "major"
+finish = true
+source = "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html"
+quote = "Before you can upgrade to the next major release, you need to upgrade to the latest point release of your current major version."
+verified_on = 2026-12-24
+text = "Nextcloud skips no major version, and always leaves from the latest point release of the current one."
+
+[[actions]]
+id = "third-party-apps"
+phase = "before"
+every = "line"
+source = "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html"
+quote = "Then review third-party apps, if you have any, for compatibility with the new Nextcloud release."
+verified_on = 2026-12-24
+title = "Check your third-party apps"
+text = "An app without a compatible version gets disabled: decide first whether you can live without it."
+
+[[actions]]
+id = "background-jobs"
+phase = "after"
+every = "line"
+source = "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html"
+quote = "To do so you should run the cron.php file 2-3 times"
+verified_on = 2026-12-24
+title = "Let the background migrations finish"
+text = "Run cron.php two or three times before the next major version."
+command = "docker compose exec -u www-data <service> php -f /var/www/html/cron.php"
+
+[[actions]]
+id = "missing-indices"
+phase = "after"
+every = "line"
+source = "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html"
+quote = "The instance will also work without those changes applied, but performance is improved significantly by them."
+verified_on = 2026-12-24
+title = "Add the missing indices"
+text = "Optional but advised. Do the same with db:add-missing-columns and db:add-missing-primary-keys."
+command = "docker compose exec -u www-data <service> php occ db:add-missing-indices"
+
+[[actions]]
+id = "server-id"
+phase = "after"
+at = "33"
+source = "https://docs.nextcloud.com/server/35/admin_manual/release_notes/upgrade_to_33.html"
+quote = "The server ID should now be configured in your config.php file or using environment variables."
+verified_on = 2026-12-24
+title = "Give the instance a serverid"
+text = "Add serverid to config.php: the new identifiers contain it."
+
+[[actions]]
+id = "s3-checksums"
+phase = "after"
+at = "32"
+source = "https://docs.nextcloud.com/server/35/admin_manual/release_notes/upgrade_to_32.html"
+quote = "S3 data integrity protections are disabled by default and are now opt-in."
+verified_on = 2026-12-24
+title = "Try to upload files to S3"
+text = "A “Checksum Type mismatch” error comes from these checks, which Nextcloud 32.0.0 to 32.0.2 turned on."
+condition = "Only if your files are on S3 storage."
+
+[[requires]]
+id = "postgresql-33"
+service = "postgresql"
+choice = "database"
+at = "33"
+until = "35"
+minimum = "14"
+maximum = "18"
+source = "https://docs.nextcloud.com/server/33/admin_manual/installation/system_requirements.html"
+quote = "PostgreSQL 14 / 15 / 16 / 17 / 18 (recommended)"
+verified_on = 2026-12-24
+
+[[requires]]
+id = "postgresql-35"
+service = "postgresql"
+choice = "database"
+at = "35"
+minimum = "14"
+maximum = "18"
+source = "https://docs.nextcloud.com/server/35/admin_manual/installation/system_requirements.html"
+quote = "PostgreSQL 14 / 15 / 16 / 17 / 18 (recommended)"
+verified_on = 2026-12-24
+
+[[requires]]
+id = "mariadb-33"
+service = "mariadb"
+choice = "database"
+at = "33"
+until = "35"
+minimum = "10.6"
+maximum = "11.8"
+source = "https://docs.nextcloud.com/server/33/admin_manual/installation/system_requirements.html"
+quote = "MariaDB 10.6 / 10.11 / 11.4 / 11.8 (recommended)"
+verified_on = 2026-12-24
+
+[[requires]]
+id = "mariadb-35"
+service = "mariadb"
+choice = "database"
+at = "35"
+minimum = "10.11"
+maximum = "12.3"
+source = "https://docs.nextcloud.com/server/35/admin_manual/release_notes/upgrade_to_35.html"
+quote = "The minimum supported version of MariaDB is now 10.11 LTS."
+verified_on = 2026-12-24
+
+[[requires]]
+id = "mysql-35"
+service = "mysql"
+choice = "database"
+at = "35"
+minimum = "8.4"
+maximum = "9.7"
+source = "https://docs.nextcloud.com/server/35/admin_manual/release_notes/upgrade_to_35.html"
+quote = "The minimum supported version of MySQL is now 8.4 LTS."
+verified_on = 2026-12-24

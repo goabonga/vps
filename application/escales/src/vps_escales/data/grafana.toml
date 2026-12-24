@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+id = "grafana"
+name = "Grafana"
+role = "application"
+homepage = "https://grafana.com/oss/grafana/"
+line_size = 2
+images = [
+    { name = "docker.io/grafana/grafana" },
+    { name = "docker.io/grafana/grafana-oss" },
+    { name = "docker.io/grafana/grafana-enterprise" },
+]
+hosts = ["grafana.com"]
+documented_from = "11.0"
+reviewed_to = "13.4"
+
+[feed]
+kind = "github-releases"
+project = "grafana/grafana"
+prefix = "v"
+
+[releases]
+source = "https://github.com/grafana/grafana/releases"
+checked_on = 2026-12-24
+latest = [
+    "11.0.10", "11.1.13", "11.2.10", "11.3.9", "11.4.8", "11.5.10", "11.6.16",
+    "12.0.10", "12.1.10", "12.2.10", "12.3.11", "12.4.18",
+    "13.0.16", "13.1.13", "13.2.9", "13.3.4", "13.4.1",
+]
+
+[backup]
+source = "https://grafana.com/docs/grafana/latest/administration/back-up-grafana/"
+quote = "We recommend that you back up your Grafana database so that you can roll back to a previous version, if required."
+verified_on = 2026-12-24
+command = "docker compose stop <service> && docker compose cp <service>:/var/lib/grafana ./grafana-backup"
+text = "The default database (grafana.db) and the plugins are in /var/lib/grafana. With PostgreSQL or MySQL, back up this database too."
+
+[[constraints]]
+id = "latest-patch-before-13"
+kind = "finish"
+to = "13.0"
+source = "https://grafana.com/docs/grafana/latest/upgrade-guide/upgrade-v13/upgrade-v13.0/"
+quote = "Upgrade your Grafana to latest patch version for the version you are running"
+verified_on = 2026-12-24
+text = "Before 13, Grafana asks for the latest patch of the current version."
+
+[[constraints]]
+id = "one-major-at-a-time"
+kind = "sequence"
+unit = "major"
+source = "https://grafana.com/docs/grafana/latest/upgrade-guide/"
+quote = "You can upgrade to any of the supported releases from any supported release."
+verified_on = 2026-12-24
+confidence = "interpreted"
+why = "Grafana only promises a direct jump between maintained releases, and 11.x no longer is one. To stop at each major version is the careful choice, not an instruction of Grafana."
+text = "One major version at a time."
+
+[[avoid]]
+id = "git-sync-13-0-0"
+versions = ["13.0.0"]
+source = "https://grafana.com/docs/grafana/latest/upgrade-guide/upgrade-v13/upgrade-v13.0/"
+quote = "Grafana v13.0.0 has been removed from distribution and the fix has shipped in Grafana v13.0.1."
+verified_on = 2026-12-24
+text = "13.0.0 could lose dashboards with Git Sync."
+
+[[actions]]
+id = "plugins"
+phase = "before"
+every = "line"
+source = "https://grafana.com/docs/grafana/latest/upgrade-guide/when-to-upgrade/"
+quote = "Always update plugins before updating Grafana."
+verified_on = 2026-12-24
+title = "Update the plugins"
+text = "An old plugin may stop to work with the new version. Do it again after the upgrade."
+command = "docker compose exec <service> grafana cli plugins update-all"
+
+[[actions]]
+id = "data-source-uids"
+phase = "before"
+at = "12.0"
+source = "https://grafana.com/docs/grafana/latest/upgrade-guide/upgrade-v12/upgrade-v12.0/"
+quote = "In Grafana v12.0, we're turning the feature flag failWrongDSUID on by default."
+verified_on = 2026-12-24
+title = "Check the UIDs of the data sources"
+text = "Letters, digits, dash and underscore, 40 characters at most: others are refused by the API and the provisioning files."
+
+[[actions]]
+id = "annotation-table-12"
+phase = "before"
+at = "12.0"
+source = "https://grafana.com/docs/grafana/latest/upgrade-guide/upgrade-v12/upgrade-v12.3/"
+quote = "Upgrading from Grafana v11.x to Grafana v12.x triggers a full-table rewrite of the annotation table."
+verified_on = 2026-12-24
+title = "Plan some room on the disk"
+text = "A large table of annotations is fully rewritten at startup."
+
+[[actions]]
+id = "image-renderer"
+phase = "before"
+at = "13.0"
+source = "https://grafana.com/docs/grafana/latest/upgrade-guide/upgrade-v13/upgrade-v13.0/"
+quote = "In Grafana 13, support for the Image Renderer plugin is removed."
+verified_on = 2026-12-24
+title = "Move the Image Renderer to its own container"
+text = "It no longer works as a plugin, only as a separate service."
+condition = "Only if you use this plugin."
+
+[[actions]]
+id = "numeric-ids"
+phase = "before"
+at = "13.0"
+source = "https://grafana.com/docs/grafana/latest/upgrade-guide/upgrade-v13/upgrade-v13.0/"
+quote = "Update your API calls to reference data sources by uid instead of numeric id."
+verified_on = 2026-12-24
+title = "Fix the scripts that call the API"
+text = "Data sources are no longer called by their number."
+condition = "Only if you have such scripts."
+
+[[actions]]
+id = "old-commands"
+phase = "before"
+at = "13.0"
+source = "https://grafana.com/docs/grafana/latest/upgrade-guide/upgrade-v13/upgrade-v13.0/"
+quote = "The grafana-cli and grafana-server commands, deprecated since Grafana v10.0, are removed in Grafana v13.0."
+verified_on = 2026-12-24
+title = "Replace grafana-cli and grafana-server"
+text = "Use “grafana cli” and “grafana server” in your scripts and entrypoints."
+condition = "Only if your scripts use these commands."
+
+[[actions]]
+id = "annotation-table-13-4"
+phase = "before"
+at = "13.4"
+source = "https://grafana.com/docs/grafana/latest/upgrade-guide/upgrade-v13/upgrade-v13.4/"
+quote = "Grafana builds the index during the database migrations it runs at startup, so on a large annotation table, Grafana takes longer to start."
+verified_on = 2026-12-24
+title = "Expect a long start"
+text = "Do not stop Grafana while it builds the index, and give your health check more time."

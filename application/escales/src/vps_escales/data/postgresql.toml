@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+id = "postgresql"
+name = "PostgreSQL"
+role = "database"
+homepage = "https://www.postgresql.org/"
+provides = "postgresql"
+line_size = 1
+images = [{ name = "docker.io/library/postgres" }]
+hosts = ["www.postgresql.org", "github.com"]
+documented_from = "10"
+reviewed_to = "19"
+
+[feed]
+kind = "postgresql"
+
+[releases]
+source = "https://www.postgresql.org/versions.json"
+checked_on = 2026-12-24
+latest = [
+    "10.23", "11.22", "12.22", "13.23", "14.25", "15.20", "16.16", "17.12", "18.7", "19.0",
+]
+
+[ends]
+10 = 2022-11-10
+11 = 2023-11-09
+12 = 2024-11-21
+13 = 2025-11-13
+14 = 2026-11-12
+15 = 2027-11-11
+16 = 2028-11-09
+17 = 2029-11-08
+18 = 2030-11-14
+19 = 2031-11-19
+
+[backup]
+source = "https://www.postgresql.org/docs/current/upgrading.html"
+quote = "To make the backup, you can use the pg_dumpall command from the version you are currently running"
+verified_on = 2026-12-24
+command = "docker compose exec -T <service> pg_dumpall -U <user> > dump.sql"
+text = "Stop the applications that write to the database, then dump everything with pg_dumpall. Open the file: it must end with “database cluster dump complete”."
+
+[[actions]]
+id = "dump-and-restore"
+phase = "upgrade"
+every = "line"
+source = "https://www.postgresql.org/docs/current/upgrading.html"
+quote = "For major releases of PostgreSQL, the internal data storage format is subject to change, thus complicating upgrades."
+verified_on = 2026-12-24
+title = "Do not only change the tag: restore into a new volume"
+text = "The new version refuses to start on the old data directory. Create an empty volume, start the new version on it, then load the dump. Keep the old volume until everything is checked. pg_upgrade is the other way, faster for a large database."
+command = "docker compose exec -T <service> psql -U <user> -d postgres < dump.sql"
+
+[[actions]]
+id = "read-major-notes"
+phase = "before"
+every = "line"
+source = "https://www.postgresql.org/docs/current/upgrading.html"
+quote = "Though you can upgrade from one major version to another without upgrading to intervening versions, you should read the major release notes of all intervening versions."
+verified_on = 2026-12-24
+title = "Read the “Migration” part of every major version you jump over"
+text = "Major versions may be skipped, but not their notes."
+
+[[actions]]
+id = "volume-path-18"
+phase = "before"
+at = "18"
+source = "https://github.com/docker-library/docs/blob/master/postgres/README.md"
+quote = "the PGDATA environment variable of the image was changed to be version specific in PostgreSQL 18 and above"
+verified_on = 2026-12-24
+title = "Mount the volume on /var/lib/postgresql"
+text = "Up to PostgreSQL 17, the volume is mounted on /var/lib/postgresql/data. From 18 on, on /var/lib/postgresql."
