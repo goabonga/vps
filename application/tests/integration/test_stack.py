@@ -68,6 +68,21 @@ def test_the_api_has_its_database(stack: Any) -> None:
     assert response.status_code == 200, response.text
 
 
+def test_the_example_of_veillee_is_sorted(stack: Any) -> None:
+    answer = httpx.get(f"{stack.api_url}/api/veillee/example").json()["answer"]
+
+    assert [item["group"] for item in answer["evening"]] == ["evening"] * 3
+
+
+def test_the_notices_wait_for_a_worker_that_may_read_them(stack: Any) -> None:
+    """The worker of the stack has no BOAMP_ENABLED: nothing was read, and the api says it."""
+    profile = {"trades": ["plumbing"], "postcode": "35000"}
+    found = httpx.post(f"{stack.api_url}/api/veillee/sort", json=profile)
+
+    assert found.status_code == 200, found.text
+    assert found.json()["reading"]["done_at"] is None
+
+
 def test_the_migrations_are_done(stack: Any) -> None:
     head = ScriptDirectory.from_config(Config(ALEMBIC)).get_current_head()
     sessions = create_sessions(create_engine({"DATABASE_URL": stack.database_url}))
