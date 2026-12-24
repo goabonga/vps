@@ -9,6 +9,7 @@ build of the web app runs in every environment.
 
 import json
 import os
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
@@ -55,6 +56,15 @@ def create_app(settings: Settings) -> FastAPI:
     assets = StaticFiles(directory=settings.web_dist / "assets", check_dir=False)
     app.mount("/assets", assets, name="assets")
 
+    @app.middleware("http")
+    async def no_sniffing(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """The browser must not guess the type of an answer, the assets included."""
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     @app.get("/health")
     def health() -> dict[str, str]:
         """Liveness and readiness probe."""
@@ -75,10 +85,7 @@ def create_app(settings: Settings) -> FastAPI:
             "default-src 'self'; base-uri 'none'; form-action 'none'; "
             f"frame-ancestors 'none'; connect-src 'self' {settings.api_url}"
         )
-        headers = {
-            "Content-Security-Policy": policy.strip(),
-            "X-Content-Type-Options": "nosniff",
-        }
+        headers = {"Content-Security-Policy": policy.strip()}
         return templates.TemplateResponse(
             request, "index.html", context, headers=headers
         )
