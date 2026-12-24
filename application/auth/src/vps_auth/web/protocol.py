@@ -10,7 +10,7 @@ from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, factors, personal_tokens
+from vps_auth import accounts, devices, factors, personal_tokens
 from vps_auth.grants import (
     Refused,
     give_code,
@@ -29,8 +29,9 @@ from vps_auth.protocol.authorization import (
     check,
     needs_consent,
     needs_sign_in,
+    read_scopes,
 )
-from vps_auth.protocol.clients import Client, authenticate
+from vps_auth.protocol.clients import DEVICE_GRANT, Client, authenticate
 from vps_auth.protocol.discovery import document
 from vps_auth.protocol.errors import ProtocolError, Untrusted
 from vps_auth.protocol.parameters import decode
@@ -59,7 +60,9 @@ SECRET = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 @router.get("/.well-known/openid-configuration")
 def discovery(ctx: Ctx) -> JSONResponse:
     """OpenID Connect Discovery, 4. Any page may read it."""
-    return public(document(ctx.service.settings.issuer))
+    settings = ctx.service.settings
+    some = any(client.device for client in settings.clients.values())
+    return public(document(settings.issuer, some))
 
 
 @router.get("/jwks.json")
@@ -226,9 +229,17 @@ def token(ctx: Ctx, content: Body) -> JSONResponse:
         kind = parameters.get("grant_type")
         if kind is None:
             raise ProtocolError("invalid_request", "grant_type is required")
-        use = {"authorization_code": use_code, "refresh_token": use_refresh_token}
+        use = {
+            "authorization_code": use_code,
+            "refresh_token": use_refresh_token,
+            DEVICE_GRANT: devices.use_device_code,
+        }
         if kind not in use:
             raise ProtocolError("unsupported_grant_type", "grant_type is not supported")
+        # A client without a secret only has the grant that a person accepts by a code, and
+        # the others do not have that one.
+        if kind == ("authorization_code" if client.device else DEVICE_GRANT):
+            raise ProtocolError("unauthorized_client", "not for this client")
         issuer = ctx.keyring.get()
         with ctx.service.sessions.begin() as db:
             try:
@@ -240,6 +251,26 @@ def token(ctx: Ctx, content: Body) -> JSONResponse:
         raise error
     except ProtocolError as error:
         return oauth_error(error)
+
+
+@router.post("/device_authorization")
+def start_device(ctx: Ctx, content: Body) -> JSONResponse:
+    """RFC 8628, 3.1. For the clients that are declared for it."""
+    try:
+        client, parameters = read_client_call(ctx, content)
+        if not client.device:
+            raise ProtocolError("unauthorized_client", "not for this client")
+        scopes = read_scopes(parameters.get("scope", ""), client)
+        if not scopes:
+            raise ProtocolError("invalid_scope", "scope has nothing for this client")
+        ctx.service.throttle(devices.START_ADDRESS, ctx.address)
+        with ctx.service.sessions.begin() as db:
+            answer = devices.start(ctx.service, db, client, scopes, ctx.address)
+    except TooMany:
+        return oauth_error(ProtocolError("slow_down", "too many requests", 429))
+    except ProtocolError as error:
+        return oauth_error(error)
+    return JSONResponse(answer, headers=SECRET)
 
 
 @router.post("/revoke")
@@ -263,6 +294,9 @@ def introspection(ctx: Ctx, content: Body) -> JSONResponse:
     """RFC 7662, for our own services: it does not answer on the public port."""
     try:
         client, parameters = read_client_call(ctx, content)
+        if client.device:
+            # It proves nothing: anybody could ask in its name.
+            raise ProtocolError("invalid_client", "the client is not known", 401)
         if not (given := parameters.get("token")):
             raise ProtocolError("invalid_request", "token is required")
     except ProtocolError as error:

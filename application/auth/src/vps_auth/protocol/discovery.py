@@ -2,14 +2,21 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """What the provider says of itself (OpenID Connect Discovery, 3 and RFC 8414, 2)."""
 
-from vps_auth.protocol.clients import SCOPES
+from vps_auth.protocol.clients import DEVICE_GRANT, SCOPES
 from vps_auth.protocol.tokens import ALGORITHM, CLASSES
 
 
-def document(issuer: str) -> dict[str, object]:
+def document(issuer: str, devices: bool = False) -> dict[str, object]:
     """Only what is really there. Introspection is not on the Internet: it is not named."""
     methods = ["client_secret_basic", "client_secret_post"]
+    grants = ["authorization_code", "refresh_token"]
+    more: dict[str, object] = {}
+    if devices:
+        # RFC 8628, 4. Its clients have no secret.
+        methods, grants = [*methods, "none"], [*grants, DEVICE_GRANT]
+        more["device_authorization_endpoint"] = f"{issuer}/device_authorization"
     return {
+        **more,
         "issuer": issuer,
         "authorization_endpoint": f"{issuer}/authorize",
         "token_endpoint": f"{issuer}/token",
@@ -20,7 +27,7 @@ def document(issuer: str) -> dict[str, object]:
         "scopes_supported": list(SCOPES),
         "response_types_supported": ["code"],
         "response_modes_supported": ["query"],
-        "grant_types_supported": ["authorization_code", "refresh_token"],
+        "grant_types_supported": grants,
         "subject_types_supported": ["public"],
         "id_token_signing_alg_values_supported": [ALGORITHM],
         "token_endpoint_auth_methods_supported": methods,

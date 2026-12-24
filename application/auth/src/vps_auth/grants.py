@@ -154,7 +154,7 @@ def tokens(
     client: Client,
     issuer: Issuer,
     grant: Grant,
-    proof: Code | RefreshToken,
+    proof: Code | RefreshToken | SignIn,
     nonce: str | None = None,
     scopes: Collection[str] | None = None,
 ) -> dict[str, Any]:

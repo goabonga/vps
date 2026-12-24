@@ -14,6 +14,7 @@ from vps_auth.keyring import Keyring
 from vps_auth.models import (
     Attempt,
     Code,
+    DeviceRequest,
     Event,
     Grant,
     Link,
@@ -42,6 +43,18 @@ def clean(service: Service, keyring: Keyring) -> None:
         db.execute(delete(PersonalToken).where(PersonalToken.expires_at <= now))
         db.execute(delete(Throttle).where(Throttle.ends_at <= now))
         db.execute(delete(Event).where(Event.at <= now - EVENTS_LAST))
+        # A device that was accepted, and never came for its tokens: its session goes too.
+        # The session is locked before the request, as when the tokens are given.
+        late = select(DeviceRequest.grant_id).where(DeviceRequest.expires_at <= now)
+        given = select(Grant.sign_in_id).where(Grant.id.in_(late))
+        waiting = select(SignIn).where(SignIn.id.in_(given))
+        for sign_in in list(db.scalars(waiting.with_for_update(skip_locked=True))):
+            end(service, db, sign_in)
+        db.execute(
+            delete(DeviceRequest).where(
+                DeviceRequest.expires_at <= now, DeviceRequest.grant_id.is_(None)
+            )
+        )
         # A code that nobody used leaves nothing behind.
         unused = select(Code.grant_id).where(
             Code.used_at.is_(None), Code.expires_at <= now

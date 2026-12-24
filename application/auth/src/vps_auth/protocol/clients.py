@@ -19,6 +19,10 @@ SHORTEST_SECRET = 32
 SCOPES = ("openid", "email", "roles")
 
 
+# RFC 8628, 3.4.
+DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+
+
 def digest(secret: str) -> str:
     """What is kept of a random secret: with 256 random bits, a slow function adds nothing."""
     return hashlib.sha256(secret.encode("utf-8", "surrogatepass")).hexdigest()
@@ -26,7 +30,11 @@ def digest(secret: str) -> str:
 
 @dataclass(frozen=True)
 class Client:
-    """An application that runs on a server, and keeps its secret there."""
+    """An application that runs on a server, and keeps its secret there.
+
+    Or a program on the computer of somebody (device): it cannot keep a secret, so it has none,
+    and only gets tokens when a person accepts it by a code (RFC 8628).
+    """
 
     id: str
     name: str
@@ -47,10 +55,17 @@ class Client:
     # It accepts the tokens that people make for their programs, with these rights.
     personal_tokens: bool = False
     token_scopes: frozenset[str] = frozenset()
+    device: bool = False
 
     def __post_init__(self) -> None:
         if not IDENTIFIER.fullmatch(self.id):
             raise ValueError(f"{self.id!r}: lowercase letters, digits and dashes")
+        if self.device and (
+            self.secret_digest or self.redirect_uris or self.backchannel_logout_uri
+        ):
+            raise ValueError(f"{self.id}: a device has neither a secret nor an address")
+        if self.device and self.first_party:
+            raise ValueError(f"{self.id}: a device is always accepted by somebody")
         for uri in (*self.redirect_uris, *self.post_logout_redirect_uris):
             check_registered(uri)
         if self.backchannel_logout_uri:
@@ -91,6 +106,12 @@ def authenticate(
     client exists.
     """
     refused = ProtocolError("invalid_client", "the client is not known", 401)
+    public = clients.get(parameters.get("client_id", ""))
+    if public and public.device and header is None:
+        # RFC 6749, 2.1: it says its name, that proves nothing. See /token for what it can do.
+        if "client_secret" in parameters:
+            raise refused
+        return public
     if header is not None:
         pair = read_basic(header)
         if pair is None:
@@ -109,6 +130,6 @@ def authenticate(
     expected = client.secret_digest if client else digest("")
     # Always compared, an unknown client taking as long as a known one.
     same = hmac.compare_digest(digest(secret), expected)
-    if client is None or not secret or not same:
+    if client is None or client.device or not secret or not same:
         raise refused
     return client

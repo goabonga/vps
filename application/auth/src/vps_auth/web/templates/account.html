@@ -21,7 +21,7 @@
 {% for item in sessions %}
 <li>
 <div><strong>{{ item.browser }}</strong>
-<span class="help">{{ item.address }}, last seen {{ item.seen_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></div>
+<span class="help">{% if item.device %}Device, {% endif %}{{ item.address }}, last seen {{ item.seen_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></div>
 {% if item.id == current %}<span class="tag">This one</span>
 {% else %}<form method="post" action="/account/sessions">{{ form.hidden(csrf) }}<button class="small" name="session" value="{{ item.id }}" aria-label="End the session of {{ item.browser }}">End</button></form>
 {% endif %}

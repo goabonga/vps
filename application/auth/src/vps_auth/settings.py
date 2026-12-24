@@ -17,7 +17,7 @@ DEFAULT_ISSUER = "http://localhost:8000"
 CLIENT_SETTINGS = {
     *("id", "name", "redirect_uris", "post_logout_redirect_uris"),
     *("backchannel_logout_uri", "audiences", "scopes", "roles", "first_party"),
-    *("second_factor", "personal_tokens", "token_scopes"),
+    *("second_factor", "personal_tokens", "token_scopes", "device"),
 }
 
 
@@ -64,9 +64,14 @@ def read_client(content: object, secrets: Path | None) -> Client:
         second_factor=read_choice(name, values, "second_factor"),
         personal_tokens=read_choice(name, values, "personal_tokens"),
         token_scopes=frozenset(lists["token_scopes"]),
+        device=read_choice(name, values, "device"),
         **({"scopes": frozenset(lists["scopes"])} if lists["scopes"] else {}),
     )
     secret = read_file(secrets / name) if secrets else ""
+    if client.device:
+        if secret:
+            raise ValueError(f"{name}: a device cannot keep a secret")
+        return client
     if len(secret) < SHORTEST_SECRET:
         raise ValueError(f"{name}: no secret of {SHORTEST_SECRET} characters or more")
     return replace(client, secret_digest=digest(secret))

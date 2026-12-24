@@ -15,7 +15,15 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, factors, passkeys, passwords, personal_tokens, totp
+from vps_auth import (
+    accounts,
+    devices,
+    factors,
+    passkeys,
+    passwords,
+    personal_tokens,
+    totp,
+)
 from vps_auth.groups import groups_of, roles_of
 from vps_auth.models import (
     Account,
@@ -50,6 +58,7 @@ router = APIRouter()
 WRONG = "The email address or the password is not right."
 WRONG_CODE = "This code is not right, or it was already used."
 WRONG_PASSKEY = "This passkey was not accepted. Start again."
+WRONG_DEVICE = "This code is not known, or it is over. Look at your device again."
 WRONG_EMAIL = "This is not an email address that can be used."
 NO_EMAIL = "This service sends no email. Ask its administrator."
 OVER = "This link is not valid any more. Ask for another one."
@@ -462,6 +471,78 @@ def keep_consent(
         )
     )
     ctx.service.record(db, "consent-given", account.id, asked.client.id)
+
+
+# The programs without a browser (RFC 8628).
+
+
+@router.get("/device")
+def device_page(ctx: Ctx) -> Response:
+    """The code of the address is only written in the form: opening a link accepts nothing."""
+    typed = ctx.request.query_params.get("user_code", "")[:20]
+    request = urlencode({"user_code": typed or "-"})
+    with ctx.service.sessions.begin() as db:
+        recent(ctx, db, request)
+    return page(ctx, "device.html", code=typed.strip("-"), error="")
+
+
+@router.post("/device")
+def read_device(ctx: Ctx, content: Body) -> Response:
+    """Shows who asks. Nothing is decided yet."""
+    form = ctx.form(content)
+    return decide(ctx, form.get("user_code", ""), None, None)
+
+
+@router.post("/device/answer")
+def answer_device(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    answer = form.get("answer")
+    if answer not in {"accept", "refuse"}:
+        raise HTTPException(400, UNREADABLE)
+    return decide(ctx, form.get("user_code", ""), answer, later)
+
+
+def decide(
+    ctx: Context, typed: str, answer: str | None, later: BackgroundTasks | None
+) -> Response:
+    """The page that asks, then the answer. A code is a guess each time: it is counted."""
+    service, code = ctx.service, devices.read_code(typed)
+    request = urlencode({"user_code": typed[:20] or "-"})
+    with service.sessions.begin() as db:
+        identifier = recent(ctx, db, request)[1].id
+    service.throttle(devices.TYPE_ADDRESS, ctx.address)
+    service.throttle(devices.TYPE_ACCOUNT, str(identifier))
+    with service.sessions.begin() as db:
+        sign_in, account = recent(ctx, db, request)
+        asked = devices.find(service, db, code) if code else None
+        if asked is None or code is None:
+            return page(ctx, "device.html", 400, code=typed[:20], error=WRONG_DEVICE)
+        if answer == "refuse":
+            devices.refuse(service, db, asked, account)
+            return page(ctx, "done.html", purpose="refused")
+        methods = sign_in.methods
+        if not factors.enough(service, db, account, asked.client, methods):
+            has_one = accounts.has_second_factor(db, account)
+            return redirect(carry("/sign-in" if has_one else "/factor", request))
+        waiting = asked.request
+        if answer is None:
+            return page(
+                ctx,
+                "device-confirm.html",
+                name=asked.client.name,
+                code=devices.shown(code),
+                address=waiting.address,
+                same=waiting.address == ctx.address,
+                since=waiting.created_at,
+                scopes=waiting.scopes,
+                email=account.email,
+            )
+        devices.accept(service, db, asked, account, sign_in)
+        text = f"{asked.client.name} was accepted on a device, from {waiting.address}."
+        if later:
+            warn(ctx, later, account.email, text)
+    service.forget(devices.TYPE_ACCOUNT, str(identifier))
+    return page(ctx, "done.html", purpose="device")
 
 
 # The account of who is signed in.

@@ -208,6 +208,9 @@ def read_request(ctx: Context, text: str) -> tuple[str, AuthorizationRequest | N
         return "", None
     try:
         values = decode(text)
+        if set(values) == {"user_code"}:
+            # Somebody who must sign in before they accept a device.
+            return urlencode(values), None
         return urlencode(values), check(values, ctx.service.settings.clients)
     except (ProtocolError, Untrusted):
         return "", None
@@ -215,6 +218,8 @@ def read_request(ctx: Context, text: str) -> tuple[str, AuthorizationRequest | N
 
 def after(text: str) -> str:
     """Where a sign-in leads: to the application that asked, or to the account."""
+    if text.startswith("user_code="):
+        return f"/device?{text}"
     return f"/authorize?{text}" if text else "/account"
 
 

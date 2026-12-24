@@ -1,8 +1,12 @@
 {% extends "base.html" %}
-{% block title %}{% if purpose == "deleted" %}Your account was deleted{% elif purpose == "email" %}Your address was changed{% elif purpose == "recovery" %}Your password was changed{% else %}Your account is open{% endif %}{% endblock %}
+{% block title %}{% if purpose == "deleted" %}Your account was deleted{% elif purpose == "device" %}Your device is connected{% elif purpose == "refused" %}Nothing was connected{% elif purpose == "email" %}Your address was changed{% elif purpose == "recovery" %}Your password was changed{% else %}Your account is open{% endif %}{% endblock %}
 {% block content %}
 {% if purpose == "deleted" %}
 <p>What it held was removed. Close this page.</p>
+{% elif purpose == "device" %}
+<p>Go back to it. Its session is in the list of <a href="/account">your account</a>, where you can end it.</p>
+{% elif purpose == "refused" %}
+<p>The program was told. If somebody else gave you this code, they tried to enter your account: do not answer them.</p>
 {% elif purpose == "recovery" %}
 <p>Every session was ended, and what was added to the account in the last 3 days was taken back: second factors, and a change of address. Sign in with your new password, then look at what your account has.</p>
 {% elif purpose == "email" %}
@@ -10,6 +14,6 @@
 {% else %}
 <p>You can sign in now.</p>
 {% endif %}
-{% if purpose != "deleted" %}<p><a class="button" href="/sign-in">Sign in</a></p>
+{% if purpose not in ["deleted", "device", "refused"] %}<p><a class="button" href="/sign-in">Sign in</a></p>
 {% endif %}
 {% endblock %}

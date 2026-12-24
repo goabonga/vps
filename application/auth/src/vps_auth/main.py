@@ -30,7 +30,10 @@ from vps_auth.web import pages, protocol
 from vps_auth.web.context import context, page, policy, redirect
 
 # What programs call, and not people: their errors are in JSON.
-FOR_PROGRAMS = {"/token", "/revoke", "/userinfo", "/passkey/options"}
+FOR_PROGRAMS = {
+    *("/token", "/revoke", "/userinfo"),
+    *("/device_authorization", "/passkey/options"),
+}
 HEADERS = {
     "Content-Security-Policy": policy(),
     "Cross-Origin-Opener-Policy": "same-origin",

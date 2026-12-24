@@ -110,6 +110,8 @@ class SignIn(Base):
     seen_at: Mapped[datetime]
     address: Mapped[str] = mapped_column(String(45))
     browser: Mapped[str] = mapped_column(String(60))
+    # A program without a browser, that somebody accepted by its code.
+    device: Mapped[bool] = mapped_column(server_default="false")
 
 
 class Attempt(Base):
@@ -221,6 +223,29 @@ class RefreshToken(Base):
     methods: Mapped[list[str]]
     created_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
+
+
+class DeviceRequest(Base):
+    """A program that waits for somebody to accept it (RFC 8628)."""
+
+    __tablename__ = "device_request"
+
+    # Of the code that the program keeps.
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Of the code that the person types.
+    code: Mapped[str] = mapped_column(String(64), unique=True)
+    client_id: Mapped[str] = mapped_column(String(63))
+    scopes: Mapped[list[str]]
+    state: Mapped[str] = mapped_column(String(10))
+    # Once it is accepted. When the session ends first, there is nothing to give any more.
+    grant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("grant.id", ondelete="SET NULL"), index=True
+    )
+    address: Mapped[str] = mapped_column(String(45))
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+    polled_at: Mapped[datetime | None]
+    interval: Mapped[int]
 
 
 class PersonalToken(Base):

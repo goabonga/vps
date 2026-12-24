@@ -25,6 +25,7 @@ from vps_auth.service import Service
 DIRECTORY = Path(__file__).resolve().parents[1]
 ISSUER = "https://auth.test"
 APP, OURS, API = "https://app.test", "https://ours.test", "api"
+TOOL = "tool"
 SECRETS = {name: f"{name}-" + "s" * 40 for name in ("app", "ours", API)}
 ME, PASSWORD = "me@mail.test", "correct horse battery"
 VERIFIER = "v" * 43
@@ -70,6 +71,8 @@ def clients() -> dict[str, Client]:
             first_party=True,
             roles=frozenset({"owner"}),
         ),
+        # A command line, on the computer of somebody.
+        TOOL: Client(TOOL, "The tool", "", frozenset(), audiences=(API,), device=True),
         # It only asks about the tokens that it receives.
         API: Client(
             API,
@@ -162,6 +165,8 @@ class World:
         """What the server of an application calls."""
         app = self.internal if path == "/introspect" else self.public
         with TestClient(app, base_url=ISSUER) as caller:
+            if client == TOOL:
+                return caller.post(path, data={"client_id": TOOL, **values})
             return caller.post(path, data=values, auth=(client, SECRETS[client]))
 
     def give_code(self, browser: Browser, client: str = "ours", **more: str) -> str:
