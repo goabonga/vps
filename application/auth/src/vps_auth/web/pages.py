@@ -243,7 +243,7 @@ def passkey_sign_in(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
         if attempt:
             account = passkeys.use(service, db, attempt, read_credential(form))
             if account:
-                return enter(ctx, db, account, ["hwk", "mfa", "user"], request, later)
+                return enter(ctx, db, account, ["mfa", "pop", "user"], request, later)
         service.record(db, "passkey-refused", address=ctx.address)
     return page(
         ctx, "sign-in.html", 400, request=request, email="", error=WRONG_PASSKEY
