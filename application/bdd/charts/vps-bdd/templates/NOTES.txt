@@ -1,0 +1,5 @@
+{{ .Chart.Name }} {{ .Chart.AppVersion }} migrated the database.
+
+What it did:
+
+  kubectl --namespace {{ .Release.Namespace }} logs job/{{ include "vps-bdd.fullname" . }}
