@@ -2,6 +2,13 @@
 
 All notable changes to this component are documented here.
 
+## [0.6.2] - 2026-12-24
+
+### Fixed
+
+- **kubernetes**: deploy the api whose answers keep their type (`5ea21ab`)
+- **kubernetes**: deploy the page whose files keep their type (`d9363c1`)
+
 ## [0.6.1] - 2026-12-24
 
 ### Fixed
