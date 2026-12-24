@@ -6,10 +6,12 @@ Without any of them, the api starts and shows its catalogue: nobody signs in, pa
 publishes. No secret is ever part of a message.
 """
 
+import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 from vps_api.chevetre.signature import public_key
@@ -30,8 +32,9 @@ class Stripe:
     secret_key: str = field(repr=False)
     # Two of them while the secret of the webhook is changed.
     webhook_secrets: tuple[str, ...] = field(repr=False)
-    price_month: str
-    price_year: str
+    # Empty when there are plans, which name their prices.
+    price_month: str = ""
+    price_year: str = ""
     # Stripe computes the VAT.
     tax: bool = False
     # Only for tests: the address of a double.
@@ -59,7 +62,25 @@ class Wording:
 
 
 @dataclass(frozen=True)
+class Plan:
+    """One of several subscriptions. The customer has one at a time."""
+
+    name: str
+    title: str
+    # In hundredths.
+    price_month: int
+    price_year: int
+    # What it holds each month, and how many requests in a minute.
+    credits: int
+    per_minute: int
+    # Its prices at Stripe.
+    stripe_month: str = ""
+    stripe_year: str = ""
+
+
+@dataclass(frozen=True)
 class Settings:
+    wording: Wording = Wording()
     # The address of the page, for the links of the emails and the return from Stripe.
     page_url: str = "http://localhost:5173"
     # The other origins whose pages may call the api.
@@ -69,7 +90,6 @@ class Settings:
     # The public keys whose packages are accepted, as ssh-keygen writes them.
     signers: tuple[str, ...] = ()
     mail_from: str = "Chevetre <no-reply@localhost>"
-    wording: Wording = Wording()
     # Who answers the customers, and does what the software leaves to a person.
     mail_owner: str = ""
     # Development only: the messages are written there, and sent to nobody.
@@ -80,6 +100,8 @@ class Settings:
     price_month: int = 1_900
     price_year: int = 19_000
     currency: str = "eur"
+    # Several subscriptions, instead of the prices above.
+    plans: tuple[Plan, ...] = ()
     price_note: str = "Example prices: the owner of the site has not set them yet."
     # Names the terms that the customers agree to. Empty, nobody pays.
     terms_version: str = ""
@@ -103,6 +125,33 @@ class Settings:
         """Payment needs Stripe, terms to agree to, and emails to confirm the contract."""
         return bool(self.stripe and self.terms_version and self.sends_mail)
 
+    def offer(self, plan: str, period: str) -> tuple[int, str] | None:
+        """The amount and the price of Stripe of a plan. None when it is not sold."""
+        month, year = self.price_month, self.price_year
+        ids = (
+            (self.stripe.price_month, self.stripe.price_year)
+            if self.stripe
+            else ("", "")
+        )
+        if self.plans or plan:
+            chosen = next((one for one in self.plans if one.name == plan), None)
+            if not chosen:
+                return None
+            month, year = chosen.price_month, chosen.price_year
+            ids = chosen.stripe_month, chosen.stripe_year
+        return (month, ids[0]) if period == "month" else (year, ids[1])
+
+    def plan_of(self, price: str) -> Plan | None:
+        """The plan that a price of Stripe pays for."""
+        return next(
+            (
+                one
+                for one in self.plans
+                if price and price in (one.stripe_month, one.stripe_year)
+            ),
+            None,
+        )
+
     @classmethod
     def from_environment(
         cls, environment: Mapping[str, str], origins: list[str]
@@ -122,6 +171,7 @@ class Settings:
         currency = get("PRICE_CURRENCY", cls.currency).lower()
         if not re.fullmatch("[a-z]{3}", currency):
             raise ValueError("PRICE_CURRENCY must have three letters")
+        plans = plans_of(get("PLANS", ""))
         signers = [line for line in get("CATALOGUE_SIGNERS", "").splitlines() if line]
         settings = cls(
             page_url=page_url.rstrip("/"),
@@ -132,7 +182,8 @@ class Settings:
             mail_owner=get("MAIL_OWNER", ""),
             mail_directory=Path(directory) if directory else None,
             smtp=smtp,
-            stripe=stripe_of(given),
+            stripe=stripe_of(given, plans),
+            plans=plans,
             price_month=number(given, "PRICE_MONTH", cls.price_month),
             price_year=number(given, "PRICE_YEAR", cls.price_year),
             currency=currency,
@@ -184,13 +235,42 @@ def smtp_of(environment: Mapping[str, str]) -> Smtp | None:
     return Smtp(host, port, security, user, environment.get("SMTP_PASSWORD", ""))
 
 
-def stripe_of(environment: Mapping[str, str]) -> Stripe | None:
-    names = (
-        "STRIPE_SECRET_KEY",
-        "STRIPE_WEBHOOK_SECRET",
-        "STRIPE_PRICE_MONTH",
-        "STRIPE_PRICE_YEAR",
-    )
+def plans_of(text: str) -> tuple[Plan, ...]:
+    """PLANS: a list in JSON, whose objects have the fields of Plan."""
+    if not text:
+        return ()
+    try:
+        plans = tuple(plan_from(one) for one in json.loads(text))
+    except (ValueError, TypeError) as error:
+        raise ValueError(f"PLANS is wrong: {error}") from error
+    if len({plan.name for plan in plans}) != len(plans):
+        raise ValueError("PLANS: two plans have the same name")
+    prices = [
+        price for plan in plans for price in (plan.stripe_month, plan.stripe_year)
+    ]
+    if len(set(filter(None, prices))) != len(list(filter(None, prices))):
+        raise ValueError("PLANS: two plans have the same price of Stripe")
+    return plans
+
+
+def plan_from(values: dict[str, Any]) -> Plan:
+    plan = Plan(**values)
+    if not re.fullmatch("[a-z0-9-]{1,40}", plan.name):
+        raise ValueError("the name of a plan has small letters, digits and dashes")
+    numbers = (plan.price_month, plan.price_year, plan.credits, plan.per_minute)
+    if not all(type(number) is int and number > 0 for number in numbers):
+        raise ValueError(f"the numbers of {plan.name} must be whole and above zero")
+    if plan.price_year >= 12 * plan.price_month:
+        raise ValueError(f"a year of {plan.name} must cost less than twelve months")
+    return plan
+
+
+def stripe_of(
+    environment: Mapping[str, str], plans: tuple[Plan, ...] = ()
+) -> Stripe | None:
+    names = ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"]
+    if not plans:
+        names += ["STRIPE_PRICE_MONTH", "STRIPE_PRICE_YEAR"]
     values = [environment.get(name, "") for name in names]
     if not any(values):
         return None
@@ -199,13 +279,15 @@ def stripe_of(environment: Mapping[str, str]) -> Stripe | None:
         raise ValueError(
             f"{', '.join(missing)} missing: {', '.join(names)} go together"
         )
-    key, secrets, month, year = values
+    if not all(plan.stripe_month and plan.stripe_year for plan in plans):
+        raise ValueError("PLANS: each plan needs stripe_month and stripe_year")
+    key, secrets, month, year = [*values, "", ""][:4]
     if not re.match("(sk|rk)_(test|live)_", key):
         raise ValueError("STRIPE_SECRET_KEY must start with sk_test_ or rk_test_")
     webhooks = tuple(one.strip() for one in secrets.split(",") if one.strip())
     if not all(one.startswith("whsec_") for one in webhooks):
         raise ValueError("STRIPE_WEBHOOK_SECRET must start with whsec_")
-    if month == year:
+    if not plans and month == year:
         raise ValueError("STRIPE_PRICE_MONTH and STRIPE_PRICE_YEAR must differ")
     stripe = Stripe(
         secret_key=key,

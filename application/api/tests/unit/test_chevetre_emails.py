@@ -32,7 +32,7 @@ ORDER = Order(
     terms_version="2026-12",
     created_at=MOMENT,
 )
-SUBSCRIPTION = Subscription(id="sub_12")
+SUBSCRIPTION = Subscription(id="sub_12", price_id="")
 ACCOUNT = f"{SITE}/#/account"
 
 EMAILS: dict[str, Callable[[Settings], Email]] = {
@@ -40,7 +40,7 @@ EMAILS: dict[str, Callable[[Settings], Email]] = {
     "welcome": lambda settings: texts.welcome(settings, ORDER, ACCOUNT),
     "delivered": lambda settings: texts.delivered(settings, ORDER, MOMENT, ACCOUNT),
     "unpaid": lambda settings: texts.unpaid(settings, MOMENT, ACCOUNT),
-    "renewal": lambda settings: texts.renewal(settings, MOMENT),
+    "renewal": lambda settings: texts.renewal(settings, SUBSCRIPTION, MOMENT),
     "cancelled": lambda settings: texts.cancelled(settings, MOMENT, MOMENT, ACCOUNT),
     "withdrawn": lambda settings: texts.withdrawn(settings, ORDER, MOMENT, ACCOUNT),
     "to_refund": lambda settings: texts.to_refund(

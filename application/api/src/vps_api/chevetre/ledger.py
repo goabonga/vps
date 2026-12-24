@@ -110,6 +110,7 @@ def sync(session: Session, gateway: Gateway, account_id: UUID) -> None:
             subscription = Subscription(id=state.id, account_id=account.id)
             session.add(subscription)
         subscription.status = state.status
+        subscription.price_id = state.price
         subscription.period = state.period
         subscription.started_at = state.started_at
         subscription.period_start = state.period_start
@@ -191,5 +192,5 @@ def news(
         and subscription.period == "year"
     ):
         end = subscription.period_end
-        messages.append((email, *texts.renewal(settings, end)))
+        messages.append((email, *texts.renewal(settings, subscription, end)))
     return messages

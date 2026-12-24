@@ -89,13 +89,15 @@ def unpaid(settings: Settings, until: datetime, account: str) -> Email:
     )
 
 
-def renewal(settings: Settings, end: datetime) -> Email:
+def renewal(settings: Settings, subscription: Subscription, end: datetime) -> Email:
     """What the law asks to say before a contract of a year renews by itself."""
+    plan = settings.plan_of(subscription.price_id)
+    yearly = plan.price_year if plan else settings.price_year
     return render(
         "renewal",
         product=settings.wording.brand,
         end=day(end),
-        price=price(settings.price_year, settings.currency, "year"),
+        price=price(yearly, settings.currency, "year"),
         site=settings.page_url,
         link=f"{settings.page_url}/#/cancel",
     )

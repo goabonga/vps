@@ -38,6 +38,7 @@ class State:
     id: str
     order: str
     status: str
+    price: str
     period: str
     started_at: datetime
     period_start: datetime
@@ -91,11 +92,10 @@ class Gateway:
             max_network_retries=1,
         )
 
-    def check_price(self, period: str, amount: int, currency: str) -> str:
-        """The price of Stripe for a period, which must be the one that the page shows."""
-        name = {"month": self.settings.price_month, "year": self.settings.price_year}
+    def check_price(self, name: str, period: str, amount: int, currency: str) -> str:
+        """A price of Stripe, which must be the one that the page shows."""
         with answers():
-            price = self.client.v1.prices.retrieve(name[period])
+            price = self.client.v1.prices.retrieve(name)
         every = price.recurring
         same = (
             price.active
@@ -105,7 +105,7 @@ class Gateway:
             and (every.interval, every.interval_count) == (period, 1)
         )
         if not same:
-            logger.error("the price %s of Stripe is not the one of the page", period)
+            logger.error("the price %s of Stripe is not the one of the page", name)
             raise problem(409, "closed", "the prices are being changed")
         return price.id
 
@@ -214,6 +214,7 @@ class Gateway:
             id=subscription.id,
             order=subscription.metadata.to_dict().get("order", ""),
             status=subscription.status,
+            price=item.price.id,
             period=item.price.recurring.interval,
             started_at=moment(subscription.start_date),
             period_start=start,

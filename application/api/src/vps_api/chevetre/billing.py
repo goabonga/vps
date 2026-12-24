@@ -28,6 +28,8 @@ CHANGES = Rate(30, 3600)
 class Wanted(BaseModel):
     """What the page showed, and what the customer ticked."""
 
+    # One of the plans, when there are several.
+    plan: str = Field(default="", max_length=40)
     period: Literal["month", "year"]
     amount: int = Field(gt=0, le=10_000_000)
     terms_version: str = Field(min_length=1, max_length=40)
@@ -58,11 +60,14 @@ def checkout(
         raise problem(409, "closed", "nothing can be bought yet")
     gateway = gateway_of(shared)
     shared.limiter.hit("checkout", request, PAYMENTS)
-    amount = settings.price_month if wanted.period == "month" else settings.price_year
+    offer = settings.offer(wanted.plan, wanted.period)
+    if not offer:
+        raise problem(409, "changed", "this plan is not sold, read the prices again")
+    amount, name = offer
     if (wanted.amount, wanted.terms_version) != (amount, settings.terms_version):
         # The customer agreed to something else.
         raise problem(409, "changed", "the price or the terms changed, read them again")
-    price = gateway.check_price(wanted.period, amount, settings.currency)
+    price = gateway.check_price(name, wanted.period, amount, settings.currency)
     # Two requests at the same time wait here: else, there would be two pages to pay on.
     session.get(Account, account.id, with_for_update=True, populate_existing=True)
     if account.stripe_customer_id:
@@ -77,6 +82,7 @@ def checkout(
     close_former_pages(session, gateway, account)
     order = Order(
         account_id=account.id,
+        plan=wanted.plan,
         period=wanted.period,
         amount=amount,
         currency=settings.currency,
@@ -244,10 +250,12 @@ def webhook(
 def summary(shared: Context, access: Access) -> dict[str, Any]:
     """The subscription, for its customer."""
     subscription, order = access.subscription, access.order
+    plan = shared.settings.plan_of(subscription.price_id) if subscription else None
     return {
         "state": access.state,
         "opens": access.opens,
         "until": access.until.isoformat() if access.until else None,
+        "plan": plan.name if plan else None,
         "period": subscription.period if subscription else None,
         "started_at": subscription.started_at.isoformat() if subscription else None,
         "order": str(order.id) if order else None,
