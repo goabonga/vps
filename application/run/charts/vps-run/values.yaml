@@ -41,6 +41,20 @@ database:
             - port: "5432"
               protocol: TCP
 
+# Sillage asks OSV (https://osv.dev) which packages are vulnerable: it is the only service of
+# the internet that the worker calls. Without it, the versions that are sent wait for their
+# first check. It needs the database.
+osv:
+  enabled: false
+  # What ciliumNetworkPolicy lets through for it, once enabled.
+  egress:
+    - toFQDNs:
+        - matchName: api.osv.dev
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+
 # Mutual TLS with Redis and PostgreSQL. The secret holds tls.crt, tls.key and ca.crt, the
 # authority of both. The worker is only a client: it accepts no connection, so it has no list of
 # allowed names. A renewed secret is used at the next connection, without a restart: the

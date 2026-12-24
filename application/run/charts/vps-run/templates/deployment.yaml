@@ -47,6 +47,13 @@ spec:
             - name: REDIS_TLS_KEY_FILE
               value: /tls/tls.key
             {{- end }}
+            {{- if .Values.osv.enabled }}
+            {{- if not .Values.database.enabled }}
+            {{- fail "osv.enabled needs database.enabled" }}
+            {{- end }}
+            - name: OSV_ENABLED
+              value: "true"
+            {{- end }}
             {{- if .Values.database.enabled }}
             - name: DATABASE_URL
               value: {{ printf "postgresql://%s@%s:%v/%s" .Values.database.user .Values.database.host .Values.database.port .Values.database.name | quote }}
