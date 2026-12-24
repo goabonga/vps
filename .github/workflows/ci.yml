@@ -5,6 +5,10 @@ on:
     branches: [main]
   # On a push to main, by main.yml, once its commits are signed.
   workflow_call: {}
+  # Everything, every week: a vulnerability is published, or a download disappears, without any
+  # change here.
+  schedule:
+    - cron: "41 4 * * 1"
 
 # No concurrency group: nothing is cancelled and nothing waits. Each push gets the result of its
 # own commit, and a new one starts at once, whatever the previous one is still testing.
@@ -128,7 +132,7 @@ jobs:
         id: decide
         shell: bash
         env:
-          # Empty on main, where every test runs before a release.
+          # Empty on main and every week, where every test runs.
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
