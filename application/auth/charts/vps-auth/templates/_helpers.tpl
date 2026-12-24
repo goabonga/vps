@@ -29,7 +29,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 
 {{- /* The settings of the service, without the secrets. */}}
 {{- define "vps-auth.settings" -}}
-{{- dict "product_name" .Values.productName "sign_up" .Values.signUp "clients" .Values.clients | toPrettyJson -}}
+{{- dict "product_name" .Values.productName "sign_up" .Values.signUp "second_factor" .Values.secondFactor "personal_token_days" .Values.personalTokenDays "clients" .Values.clients | toPrettyJson -}}
 {{- end -}}
 
 {{- define "vps-auth.databaseEnv" -}}

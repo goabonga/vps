@@ -19,8 +19,17 @@ productName: Accounts
 # Whether anybody can open an account. It also needs smtp.secretName.
 signUp: false
 
+# Whether everybody needs a second factor. The administrators do in any case. One application
+# can also ask for it, with second_factor.
+secondFactor: false
+
+# The longest life of a token that somebody makes for a program of theirs.
+personalTokenDays: 90
+
 # The applications, each one with its id, its name, its redirect_uris, and if needed its
-# post_logout_redirect_uris, backchannel_logout_uri, audiences, scopes and first_party.
+# post_logout_redirect_uris, backchannel_logout_uri, audiences, scopes, first_party, roles,
+# second_factor, personal_tokens and token_scopes. A program without a browser has device, and
+# neither redirect_uris nor a secret.
 clients: []
 
 # Secrets that the service reads when it starts.
@@ -28,7 +37,8 @@ secrets:
   # Its item "keys" encrypts the private keys and the authenticators: 32 bytes in base64 on each
   # line, the newest first. Without it, what is encrypted is lost.
   encryptionKeys: vps-auth-keys
-  # One item for each of the clients, with its id as name: 32 characters or more.
+  # One item for each of the clients that is not a device, with its id as name: 32 characters
+  # or more.
   clients: vps-auth-clients
   # The items host, port, from, username and password. Without it, no email is sent: the sign-up
   # and the recovery stay closed.
