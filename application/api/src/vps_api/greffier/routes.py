@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""The routes of the register, under /api/greffier. None of them writes anything."""
+
+from datetime import UTC, datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from pydantic import AwareDatetime
+
+from vps_api.database import DatabaseSession
+from vps_api.greffier import queries
+from vps_api.greffier.schemas import (
+    ActionDetail,
+    ActionLine,
+    Event,
+    Kind,
+    Lookup,
+    PastCommit,
+    Round,
+    Summary,
+    TagPage,
+)
+from vps_bdd.models.greffier import Action
+
+# A round comes every hour: a minute late changes nothing.
+FRESH = {"Cache-Control": "public, max-age=60"}
+
+
+def allow_a_minute(response: Response) -> None:
+    response.headers.update(FRESH)
+
+
+router = APIRouter(
+    prefix="/api/greffier",
+    tags=["greffier"],
+    dependencies=[Depends(allow_a_minute)],
+)
+
+# PostgreSQL refuses this character in a text.
+NO_NUL = r"^[^\x00]*$"
+Text = Query(min_length=1, max_length=250, pattern=NO_NUL)
+Owner = Annotated[str, Path(max_length=39, pattern=NO_NUL)]
+Repository = Annotated[str, Path(max_length=100, pattern=NO_NUL)]
+Position = Annotated[int, Query(ge=0, lt=2**62)]
+
+
+def find_action(session: DatabaseSession, name: str) -> Action:
+    action = queries.find_action(session, name)
+    if action is None:
+        raise HTTPException(404, "this action is not followed")
+    return action
+
+
+def action_of_path(owner: Owner, repository: Repository, session: DatabaseSession) -> Action:  # fmt: skip
+    return find_action(session, f"{owner}/{repository}")
+
+
+FollowedAction = Annotated[Action, Depends(action_of_path)]
+
+
+@router.get("")
+def read_summary(session: DatabaseSession) -> Summary:
+    """The state of the register."""
+    return queries.summary(session)
+
+
+@router.get("/actions")
+def read_actions(session: DatabaseSession) -> list[ActionLine]:
+    """Every action, in alphabetical order."""
+    return queries.actions(session)
+
+
+@router.get("/actions/{owner}/{repository}")
+def read_action(action: FollowedAction, session: DatabaseSession) -> ActionDetail:
+    return queries.action_detail(session, action)
+
+
+@router.get("/actions/{owner}/{repository}/tags")
+def read_tags(
+    action: FollowedAction,
+    session: DatabaseSession,
+    q: Annotated[str, Query(max_length=250, pattern=NO_NUL)] = "",
+    kind: Kind | None = None,
+    start: Annotated[int, Query(ge=0, le=100_000)] = 0,
+    count: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> TagPage:
+    """The tags whose name holds `q`, the newest versions first."""
+    return queries.tags(session, action, q, kind, start, count)
+
+
+@router.get("/actions/{owner}/{repository}/history")
+def read_history(
+    action: FollowedAction, session: DatabaseSession, tag: Annotated[str, Text]
+) -> list[Event]:
+    """What happened to a tag, the last event first."""
+    events = queries.history(session, action, tag)
+    if not events:
+        raise HTTPException(404, "this tag was never read")
+    return events
+
+
+@router.get("/actions/{owner}/{repository}/lookup")
+def read_reference(
+    action: FollowedAction, session: DatabaseSession, reference: Annotated[str, Text]
+) -> Lookup:
+    """What is known of what a workflow writes after the @: a tag, or a commit."""
+    return queries.look_up(session, action, reference)
+
+
+@router.get("/actions/{owner}/{repository}/at")
+def read_past(
+    action: FollowedAction,
+    session: DatabaseSession,
+    tag: Annotated[str, Text],
+    date: Annotated[AwareDatetime, Query()],
+) -> PastCommit:
+    """What a tag pointed to at a date."""
+    if date > datetime.now(UTC):
+        raise HTTPException(422, "this date has not come yet")
+    past = queries.past_commit(session, action, tag, date)
+    if past is None:
+        raise HTTPException(404, "this tag was not read yet at this date")
+    return past
+
+
+@router.get("/movements")
+def read_movements(
+    session: DatabaseSession,
+    kind: Kind | None = None,
+    action: Annotated[str | None, Query(max_length=140, pattern=NO_NUL)] = None,
+    before: Position | None = None,
+    count: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[Event]:
+    """The last movements. `before` is the position of the last one already read."""
+    followed = find_action(session, action) if action else None
+    return queries.movements(session, kind, followed, before, count)
+
+
+@router.get("/rounds")
+def read_rounds(
+    session: DatabaseSession, count: Annotated[int, Query(ge=1, le=100)] = 24
+) -> list[Round]:
+    """The last rounds: when every action was read, and which ones could not be."""
+    return queries.rounds(session, count)
