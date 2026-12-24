@@ -2,6 +2,29 @@
 
 All notable changes to this component are documented here.
 
+## [0.6.0] - 2026-12-24
+
+### Added
+
+- **production**: run cert-manager (`d082615`)
+- **production**: run gateway (`3a151e8`)
+- **production**: run letsencrypt (`b915129`)
+- **production**: run step-ca (`a6d74e9`)
+- **production**: run step-issuer (`768c524`)
+- **production**: run redis (`2195451`)
+- **production**: run postgresql (`28ea87f`)
+- **production**: run openbao (`377b85d`)
+- **production**: run external-secrets (`3845217`)
+- **production**: run the namespace of the monitoring (`6ce9f94`)
+- **production**: run prometheus (`ee0d3aa`)
+- **production**: run loki (`fd642d1`)
+- **production**: run alloy (`910f113`)
+- **production**: run grafana (`0276588`)
+- **production**: run the namespace of the application (`b1e2de1`)
+- **production**: run the api (`d45cdd2`)
+- **production**: run the page (`2e91a06`)
+- **production**: run the worker (`533d875`)
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
