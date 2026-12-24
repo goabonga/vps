@@ -10,8 +10,8 @@ spec:
   interval: 24h
   url: oci://ghcr.io/goabonga/charts/vps-api
   ref:
-    tag: 0.2.1
-    digest: sha256:50b81dbff0365659e39a153f6076e626a25590e1fd5d77ed21e5a828b1fe1b85
+    tag: 0.3.0
+    digest: sha256:ae93ac1c0da52c9f6f106ab2437a4c2c08bf9aa8cc18b6658cda63912c08e495
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
