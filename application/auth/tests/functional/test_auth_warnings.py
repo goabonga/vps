@@ -280,3 +280,31 @@ def test_a_new_password_makes_every_other_browser_new(world: World, how: str) ->
         browser.submit("/sign-in", email=ME, password=NEW)
         assert len(world.mailbox.messages) == before + told_of
         before = len(world.mailbox.messages)
+
+
+def test_a_recovery_opens_the_codes_again_once_a_day(world: World) -> None:
+    secret = world.add_totp(world.signed_in())
+    world.clock.advance(days=4)
+
+    def use_up(password: str) -> None:
+        thief = world.browser("203.0.113.9")
+        for _ in range(5):
+            thief.submit("/sign-in", email=ME, password=password)
+            for _ in range(10):
+                thief.submit("/second-factor", code="000000")
+            world.clock.advance(minutes=16)
+
+    def try_code(password: str) -> int:
+        browser = world.browser()
+        browser.submit("/sign-in", email=ME, password=password)
+        answer = browser.submit("/second-factor", code=world.code(secret))
+        return int(answer.status_code)
+
+    use_up(PASSWORD)
+    assert try_code(PASSWORD) == 429
+    assert recover(world) == 200
+    assert try_code(NEW) == 303
+    # Who only reads the emails does not get 50 tries with each of them.
+    use_up(NEW)
+    assert recover(world) == 200
+    assert try_code(NEW) == 429

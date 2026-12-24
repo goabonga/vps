@@ -378,6 +378,8 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     # Who reads the emails of an address is its owner: guesses from elsewhere do not count.
     if owner:
         ctx.remember_browser(response, owner)
+        if purpose == accounts.RECOVERY:
+            accounts.allow_codes_again(service, owner.id)
     return response
 
 

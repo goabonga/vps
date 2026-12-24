@@ -34,12 +34,14 @@ from vps_auth.protocol.clients import digest
 from vps_auth.service import (
     EVENTS,
     SECOND_FACTOR,
+    SECOND_FACTOR_AGAIN,
     SECOND_FACTOR_DAY,
     SIGN_IN_ACCOUNT,
     SIGN_IN_ADDRESS,
     SIGN_IN_BROWSER,
     SIGN_IN_PAIR,
     Service,
+    TooMany,
     logger,
     new_secret,
 )
@@ -246,6 +248,16 @@ def check_second_factor(
     if accepted:
         service.forget(SECOND_FACTOR, *counted)
     return accepted
+
+
+def allow_codes_again(service: Service, account: uuid.UUID) -> None:
+    """After a recovery."""
+    try:
+        service.throttle(SECOND_FACTOR_AGAIN, str(account))
+    except TooMany:
+        return
+    for limit in (SECOND_FACTOR, SECOND_FACTOR_DAY):
+        service.forget(limit, str(account), "")
 
 
 def new_recovery_codes(service: Service, db: Session, account: Account) -> list[str]:
