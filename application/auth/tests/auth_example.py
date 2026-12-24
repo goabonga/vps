@@ -134,7 +134,12 @@ class Page:
             if claims.get("nonce") != started["nonce"]:
                 raise HTTPException(400, "this token is for another sign-in")
             identifier = secrets.token_urlsafe(32)
-            self.sessions[identifier] = {**token, **claims}
+            # The ID token says who it is. What is known about them is asked, and is of now.
+            header = {"Authorization": f"Bearer {token['access_token']}"}
+            known = httpx.get(f"{self.issuer}/userinfo", headers=header).json()
+            if known.get("sub") != claims["sub"]:
+                raise HTTPException(400, "this answer is about somebody else")
+            self.sessions[identifier] = {**token, **claims, **known}
             response = RedirectResponse("/", 303)
             response.set_cookie("session", identifier, httponly=True, samesite="lax")
             return response

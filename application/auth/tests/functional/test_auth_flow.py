@@ -58,6 +58,8 @@ def test_a_sign_in_goes_from_the_application_and_back(world: World) -> None:
     identity = claims_of(world, tokens["id_token"], "ours")
     assert (identity["nonce"], identity["amr"]) == ("the-nonce", ["pwd"])
     assert identity["sub"] == str(world.account().id)
+    # They are on /userinfo, where they are the ones of now (OpenID Connect Core, 5.4).
+    assert not {"email", "roles"} & set(identity)
     assert claims_of(world, tokens["access_token"], API)["client_id"] == "ours"
     header = {"Authorization": f"Bearer {tokens['access_token']}"}
     assert browser.get("/userinfo", headers=header).json() == {

@@ -175,11 +175,12 @@ class Issuer:
         methods: Collection[str],
         now: int,
         nonce: str | None = None,
-        claims: Mapping[str, Any] | None = None,
     ) -> str:
-        """OpenID Connect Core, 2. auth_time is always there, so max_age can be checked."""
+        """OpenID Connect Core, 2. auth_time is always there, so max_age can be checked.
+
+        The email and the roles are on /userinfo, where they are the ones of now (5.4).
+        """
         content: dict[str, Any] = {
-            **(claims or {}),
             "sub": subject,
             "aud": client_id,
             "sid": session,

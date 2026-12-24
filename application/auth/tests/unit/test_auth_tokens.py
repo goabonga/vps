@@ -95,11 +95,6 @@ def test_an_id_token_says_what_openid_connect_asks() -> None:
     assert "nonce" not in ISSUER.read(identity(), IDENTITY, NOW)
 
 
-def test_the_claims_of_the_server_win() -> None:
-    claims = ISSUER.read(identity(claims={"sub": "x", "iss": "x"}), IDENTITY, NOW)
-    assert (claims["sub"], claims["iss"]) == ("me", URL)
-
-
 def test_a_logout_token_has_its_event_and_no_nonce() -> None:
     token = ISSUER.logout_token(
         subject="me", client_id="app", session="s", identifier="one", now=NOW

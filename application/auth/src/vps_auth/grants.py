@@ -22,7 +22,6 @@ from vps_auth.protocol.tokens import (
     ACCESS_LASTS,
     InvalidToken,
     Issuer,
-    claims_of,
 )
 from vps_auth.service import Service, new_secret
 from vps_auth.sign_ins import alive, lock_grant, prepare_notice
@@ -205,7 +204,6 @@ def tokens(
             methods=proof.methods,
             now=moment,
             nonce=nonce,
-            claims=claims_of(scopes, account.email, roles_of(account)),
         )
     return answer
 
