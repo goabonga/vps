@@ -95,7 +95,7 @@ jobs:
           set -euo pipefail
           BASE="kubernetes/${ENV_NAME}"
           if ! git rev-parse --verify -q "origin/${BASE}" > /dev/null; then
-            echo "::error::branch ${BASE} does not exist on origin - create it once from a release (see README.md)"
+            echo "::error::branch ${BASE} does not exist on origin - create it once from a release (see docs/reference/github.md)"
             exit 1
           fi
           TAG=$(git tag --list 'kubernetes-v*' --merged HEAD --sort=-version:refname | head -n1)

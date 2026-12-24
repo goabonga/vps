@@ -42,7 +42,7 @@ open() {
   if [ "$reviewer" = "@me" ]; then reviewer=$(gh api user --jq .login); fi
 
   if ! git ls-remote --exit-code origin "refs/heads/${base}" > /dev/null; then
-    echo "::error::branch ${base} does not exist on origin - create it once (see README.md)"
+    echo "::error::branch ${base} does not exist on origin - create it once (see docs/reference/github.md)"
     exit 1
   fi
   "$(dirname "$0")/plan-branch.sh" "$base" "$head" "$commit" "$title"
