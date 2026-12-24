@@ -832,7 +832,7 @@ wheels = [
 
 [[package]]
 name = "multicz"
-version = "1.10.1"
+version = "1.11.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
@@ -842,9 +842,9 @@ dependencies = [
     { name = "tomlkit" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ae/f9/b90bb1f2a5946d18b44c51590a50531a68c1e85d309d4d4acabfd409296f/multicz-1.10.1.tar.gz", hash = "sha256:adc8858031b614d5d42f71bf51436468a605f6b7fa9a70c532553136ed5d89db", size = 106791, upload-time = "2026-11-02T05:55:15.085Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b7/7c/749f8f1763abf30b975373dcdc3c0bcf347d2bfd4ce4a9b3e7cf8e782fdb/multicz-1.11.1.tar.gz", hash = "sha256:745ad1d8fd363eefe5c5d495fdc4858049337026301e3102b2f738a111027636", size = 109062, upload-time = "2026-12-21T05:40:27.498Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d6/95/a5a1d49b17502a41c2363d4b1f6b6e5ede593cca5c34d4826d27fef76079/multicz-1.10.1-py3-none-any.whl", hash = "sha256:0a3ff46ba953806c102ea64a54108f1168391632ee5cecdec07046787a30123c", size = 149638, upload-time = "2026-11-02T05:55:13.57Z" },
+    { url = "https://files.pythonhosted.org/packages/8c/01/082ff3786e4c81bf51f524fc9afffa513f9848bd59deb85c0c8333c07e89/multicz-1.11.1-py3-none-any.whl", hash = "sha256:44ffc0b169d0dd859fe982373081472ec8b0d18dc17d935d4a86c916c4a25681", size = 151997, upload-time = "2026-12-21T05:40:26.288Z" },
 ]
 
 [[package]]
@@ -1586,7 +1586,7 @@ dev = [
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-testinfra", specifier = ">=10" },
 ]
-release = [{ name = "multicz", specifier = "==1.10.1" }]
+release = [{ name = "multicz", specifier = "==1.11.1" }]
 
 [[package]]
 name = "wcmatch"
