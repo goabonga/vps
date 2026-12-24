@@ -311,6 +311,8 @@ def logout(ctx: Ctx) -> Response:
         return unreadable(ctx)
     target = values.get("post_logout_redirect_uri", "")
     allowed = client.post_logout_redirect_uris if client else frozenset()
+    if client is None and values.get("id_token_hint"):
+        target = ""
     if target and not is_registered(target, allowed):
         text = "The application gave an address that it did not declare."
         return page(ctx, "error.html", 400, message=text)
@@ -336,8 +338,10 @@ def read_logout(
     if hint := values.get("id_token_hint"):
         try:
             claims = ctx.keyring.get().read(hint, IDENTITY, 0, expired=True)
-        except InvalidToken as error:
-            raise Untrusted("id_token_hint") from error
+        except InvalidToken:
+            # Signed by a key that is gone, or by nobody: it proves nothing. The user is
+            # asked, and stays here.
+            return None, None
     name = values.get("client_id") or (claims["aud"] if claims else "")
     if claims and claims["aud"] != name:
         raise Untrusted("client_id is not the one of id_token_hint")

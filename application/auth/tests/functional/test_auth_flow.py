@@ -497,3 +497,23 @@ def test_the_carried_request_leads_nowhere_else(world: World) -> None:
         "/sign-in", "/sign-in", request=changed, email=ME, password=PASSWORD
     )
     assert answer.headers["location"] == "/account"
+
+
+@pytest.mark.parametrize("hint", ["old", "forged"])
+def test_a_hint_that_cannot_be_read_proves_nothing(world: World, hint: str) -> None:
+    """The user can still sign out, by their own answer, and is sent nowhere."""
+    browser = world.signed_in()
+    token = world.tokens(browser)["id_token"]
+    if hint == "old":
+        world.admin("replace-keys")
+        world.clock.advance(minutes=2)
+    else:
+        token = token[:-6] + "AAAAAA"
+    path = f"/logout?id_token_hint={token}&post_logout_redirect_uri={APP}/bye"
+    answer = browser.get(path)
+    assert "Sign out?" in answer.text
+    assert browser.get("/account").status_code == 200
+    browser.submit("/account/sign-out", path)
+    assert browser.get("/account").status_code == 303
+    # Nobody is signed in: still no way to somewhere else.
+    assert browser.get(path).status_code == 200
