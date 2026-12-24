@@ -4,6 +4,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { type Call, caller, Refusal, type Shed } from "./client";
+import { LabelsPage } from "./LabelsPage";
 import { LendPage } from "./LendPage";
 import { LoanPage } from "./LoanPage";
 import { link, type Route } from "./route";
@@ -94,6 +95,8 @@ export function ShedPage({ apiUrl, route }: { apiUrl: string; route: ShedRoute }
     case "stock":
       screen = <StockPage {...props} />;
       break;
+    case "labels":
+      return <LabelsPage {...props} />;
     case "loan":
       screen = <LoanPage key={route.loan} {...props} id={route.loan} />;
       break;

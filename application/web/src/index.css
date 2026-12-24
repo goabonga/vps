@@ -830,3 +830,102 @@ footer {
 .service dd {
   margin: 0;
 }
+
+/* The phone of the borrower. */
+.crate {
+  max-width: 32rem;
+  padding-top: 1.5rem;
+}
+
+.crate h1 small {
+  display: block;
+  font-size: 1.0625rem;
+  letter-spacing: 0;
+}
+
+.choice {
+  display: grid;
+}
+
+.choice {
+  display: grid;
+}
+
+.sign {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.done {
+  border: 3px solid var(--free);
+  border-radius: 0.75rem;
+  padding: 1.2rem;
+  background: var(--paper);
+}
+
+/* The labels: always black on white, as the paper. */
+.labels {
+  max-width: 60rem;
+}
+
+.unprinted {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.labels ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 1rem;
+}
+
+.labels li {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  border: 2px solid #000;
+  padding: 0.5rem;
+  background: #fff;
+  color: #000;
+  break-inside: avoid;
+}
+
+.labels li div {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.labels li strong {
+  overflow-wrap: anywhere;
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.labels li small {
+  color: #333;
+}
+
+.qr {
+  flex: none;
+  width: min(10.5rem, 50%);
+}
+
+@media print {
+  .unprinted {
+    display: none;
+  }
+
+  main.labels {
+    max-width: none;
+    padding: 0;
+  }
+
+  .labels ul {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .qr {
+    width: 4.2cm;
+  }
+}

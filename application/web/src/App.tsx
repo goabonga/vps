@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { AppConfig } from "./config";
+import { CratePage } from "./CratePage";
 import { HomePage } from "./HomePage";
 import { parse } from "./route";
 import { ServiceState } from "./ServiceState";
@@ -24,7 +25,9 @@ export function App({ config }: { config: AppConfig }) {
     <>
       {route.screen === "home" ? (
         <HomePage apiUrl={config.apiUrl} />
-      ) : route.screen === "crate" ? null : (
+      ) : route.screen === "crate" ? (
+        <CratePage key={route.tag} apiUrl={config.apiUrl} tag={route.tag} />
+      ) : (
         <ShedPage key={route.key} apiUrl={config.apiUrl} route={route} />
       )}
       {route.screen === "home" && (

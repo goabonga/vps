@@ -12,10 +12,18 @@ import { useAction } from "./useAction";
 import { REASONS } from "./words";
 
 export function StockPage(props: ScreenProps) {
-  const { shed } = props;
+  const { shed, shedKey } = props;
+  const crates = shed.items.some((item) => item.crates.length > 0);
   return (
     <>
       <Title>Equipment</Title>
+      {crates && (
+        <p>
+          <a className="second" href={link(shedKey, "labels")}>
+            Print the labels
+          </a>
+        </p>
+      )}
       <ul className="items stock">
         {shed.items.map((item) => (
           <ItemCard key={item.id} {...props} item={item} />
