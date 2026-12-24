@@ -8,7 +8,10 @@ description = "Accounts of the applications: an OpenID provider."
 requires-python = ">=3.13"
 license = "MIT"
 authors = [{ name = "Chris", email = "goabonga@pm.me" }]
-dependencies = []
+dependencies = [
+    "cryptography>=51.0.1",
+    "pyjwt>=2.15.1",
+]
 
 [build-system]
 requires = ["hatchling"]
