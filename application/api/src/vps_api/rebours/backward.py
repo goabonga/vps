@@ -166,7 +166,7 @@ def grams_of_a_quarter(method: Method, farm: Farm) -> int:
     return max(1, grams // (QUARTERS * 100 * 10_000))
 
 
-def _quarters(needs: list[int], grams: int, method: Method) -> int:
+def quarters_for(needs: list[int], grams: int, method: Method) -> int:
     if method.continuous:
         # Each week gives its part, and only its part: the largest basket decides.
         return -(-max(needs) * method.hold // grams)
@@ -221,7 +221,7 @@ def plantings_of(line: Line, farm: Farm) -> tuple[list[Planting], list[Gap]]:
                 free=min(ready + method.hold - 1, covers[-1]),
                 until=covered,
                 latest=window.last,
-                quarters=_quarters([needs[one] for one in covers], grams, method),
+                quarters=quarters_for([needs[one] for one in covers], grams, method),
                 grams=grams,
                 hold=method.hold,
                 continuous=method.continuous,
@@ -229,3 +229,34 @@ def plantings_of(line: Line, farm: Farm) -> tuple[list[Planting], list[Gap]]:
             )
         )
     return plantings, gaps
+
+
+def next_window(method: Method, line: Line, farm: Farm, week: int) -> Window | None:
+    """The one that is open, or that opens within a year."""
+    return next(
+        (one for one in windows(method, line, farm, week) if one.last >= week), None
+    )
+
+
+def added_planting(
+    line: Line, farm: Farm, plant: int, quarters: int, rank: int
+) -> Planting:
+    """A planting that the promise did not ask for."""
+    method = method_of(line, farm)
+    ready = plant + method.growth
+    window = next_window(method, line, farm, plant)
+    last_need = max(needs_of(line, farm), default=ready)
+    return Planting(
+        line=line.id,
+        rank=f"s{rank}",
+        plant=plant,
+        nursery=method.nursery,
+        growth=method.growth,
+        free=max(ready, min(ready + method.hold - 1, last_need)),
+        until=ready + method.reach,
+        latest=window.last if window else plant,
+        quarters=quarters,
+        grams=grams_of_a_quarter(method, farm),
+        hold=method.hold,
+        continuous=method.continuous,
+    )

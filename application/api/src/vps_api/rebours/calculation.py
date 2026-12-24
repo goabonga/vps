@@ -9,13 +9,23 @@ from vps_api.rebours.backward import (
     Gap,
     Method,
     Planting,
+    added_planting,
     method_of,
     needs_of,
     plantings_of,
     week_of,
 )
-from vps_api.rebours.plan import Late, Line, Lost, Plan
-from vps_api.rebours.season import Booking, Loss, Room, book, harvest, place
+from vps_api.rebours.plan import Late, Line, Lost, Plan, Resow
+from vps_api.rebours.season import (
+    Booking,
+    Loss,
+    Room,
+    Seat,
+    book,
+    harvest,
+    place,
+    stays_of,
+)
 
 # A vegetable is in the basket when it has nearly the promised weight.
 HELD = 0.9
@@ -60,8 +70,28 @@ def follow(plan: Plan) -> Season:
     season.planned = book(season.plantings, places, {}, {})
     season.promised = harvest(season.needs, season.planned, {})
     season.actual = book(season.plantings, places, season.late, season.lost)
+    _add_resown(season, rooms, places)
     season.expected = harvest(season.needs, season.actual, season.lost)
     return season
+
+
+def _add_resown(
+    season: Season, rooms: dict[str, Room], places: dict[str, list[Seat]]
+) -> None:
+    """What was sown since goes where the season leaves room, not where the plan did."""
+    lines = {line.id: line for line in season.plan.lines}
+    added = [
+        added_planting(
+            lines[one.line], season.plan.farm, week_of(one.planned), one.quarters, rank
+        )
+        for rank, one in enumerate(
+            (one for one in season.plan.changes if isinstance(one, Resow)), start=1
+        )
+    ]
+    if added:
+        season.plantings += added
+        places |= place(added, rooms, {}, stays_of(season.actual))
+        season.actual = book(season.plantings, places, season.late, season.lost)
 
 
 def _read_changes(season: Season, rooms: dict[str, Room]) -> dict[str, int]:
@@ -69,6 +99,8 @@ def _read_changes(season: Season, rooms: dict[str, Room]) -> dict[str, int]:
     pins: dict[str, int] = {}
     known = {(one.line, one.rank): one for one in season.plantings}
     for change in season.plan.changes:
+        if isinstance(change, Resow):
+            continue
         planting = known.get((change.line, change.rank))
         if planting is None or planting.plant != week_of(change.planned):
             season.orphans.append(change.id)

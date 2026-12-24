@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Any
 
+from vps_api.rebours.advice import advice
 from vps_api.rebours.backward import QUARTERS, monday, week_of
 from vps_api.rebours.calculation import HELD, Season, follow
 from vps_api.rebours.plan import Plan
@@ -117,6 +118,9 @@ def _load(season: Season) -> list[dict[str, Any]]:
     tunnel = {line.id for line in season.plan.lines if line.tunnel}
     load: dict[int, dict[str, int]] = defaultdict(lambda: {"open": 0, "tunnel": 0})
     for planting in season.plantings:
+        if not planting.covers:
+            # Sown since: the promise did not ask for it.
+            continue
         place = "tunnel" if planting.line in tunnel else "open"
         for week in range(planting.plant, planting.free + 1):
             load[week][place] += planting.quarters
@@ -168,4 +172,5 @@ def report(plan: Plan, today: date) -> dict[str, Any]:
         "actual": _bookings(season, season.actual),
         "load": _load(season),
         "orphans": season.orphans,
+        "advice": advice(season, now),
     }

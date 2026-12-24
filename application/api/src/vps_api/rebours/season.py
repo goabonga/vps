@@ -226,6 +226,15 @@ def book(
     ]
 
 
+def stays_of(bookings: Iterable[Booking]) -> dict[int, list[Stay]]:
+    """When each quarter is taken."""
+    stays: dict[int, list[Stay]] = defaultdict(list)
+    for one in bookings:
+        if one.holds_the_bed:
+            stays[one.quarter].append((one.start, one.free))
+    return stays
+
+
 def harvest(
     needs: Mapping[str, Mapping[int, int]],
     bookings: Iterable[Booking],

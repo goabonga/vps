@@ -21,7 +21,9 @@ def change(kind: str, name: str, planned: str, rank: int = 1, **more: Any) -> An
     return {**identity, "planned": f"2027-{planned}", **more}
 
 
-def follow(lines: list[Any], changes: Any = (), **farm: Any) -> dict[str, Any]:
+def follow(
+    lines: list[Any], changes: Any = (), now: str | None = None, **farm: Any
+) -> dict[str, Any]:
     """Beds of 20 m2, 40 baskets, and yields that are taken as they are."""
     values = {
         "first": "2027-05-03",
@@ -33,7 +35,7 @@ def follow(lines: list[Any], changes: Any = (), **farm: Any) -> dict[str, Any]:
         "variety": 1,
         **farm,
     }
-    plan = {"farm": values, "lines": lines, "changes": list(changes)}
+    plan = {"farm": values, "lines": lines, "changes": list(changes), "now": now}
     return report(Plan.model_validate(plan), TODAY)
 
 
@@ -202,3 +204,74 @@ def test_a_basket_is_thin_under_the_variety_that_the_grower_wants() -> None:
 
 def test_the_week_of_the_grower_is_the_one_of_today() -> None:
     assert follow([])["now"] == "2027-01-04"
+
+
+def resow(name: str, planned: str, quarters: int) -> dict[str, Any]:
+    values = {"kind": "resow", "id": "again", "line": name, "quarters": quarters}
+    return {**values, "planned": f"2027-{planned}"}
+
+
+def test_what_is_lost_may_be_sown_again_in_time() -> None:
+    """The radishes of August are lost on 19 July: 27 days are enough to save the last ones."""
+    radish = line("r", "radish", "08-09", "08-30")
+    lost = [
+        change("lost", "r", "07-12", week="2027-07-19", percent=100),
+        change("lost", "r", "07-26", rank=2, week="2027-07-19", percent=100),
+    ]
+    answer = follow([radish], lost, now="2027-07-19")
+    [again] = answer["advice"]["again"]
+
+    assert again["missing"] == ["2027-08-09", "2027-08-16", "2027-08-23", "2027-08-30"]
+    assert (again["sowing"]["sow"], again["sowing"]["ready"]) == (
+        "2027-07-19",
+        "2027-08-16",
+    )
+    assert again["sowing"]["weeks"] == ["2027-08-16", "2027-08-23"]
+    # 24 kg, by 6.6 kg for each quarter.
+    assert (again["sowing"]["quarters"], again["sowing"]["empty"]) == (4, 16)
+
+    saved = follow([radish], [*lost, resow("r", "07-19", 4)], now="2027-07-19")
+    assert weeks(saved) == {
+        **{"08-09": "thin", "08-16": "full"},
+        **{"08-23": "full", "08-30": "thin"},
+    }
+    # The plan does not move: only the season does.
+    assert saved["planned"] == answer["planned"]
+    assert saved["load"] == answer["load"]
+
+
+def test_a_vegetable_that_comes_too_late_is_said_so() -> None:
+    lost = change("lost", "p", "04-05", week="2027-06-28", percent=100)
+    [again] = follow([POTATO], [lost], now="2027-06-28")["advice"]["again"]
+
+    assert again["sowing"] is None
+
+
+def test_others_may_fill_the_hole() -> None:
+    lost = change("lost", "a", "05-17", rank=2, week="2027-06-21", percent=100)
+    long = line("a", "lettuce", "07-05", "09-06")
+    answer = follow([long], [lost], now="2027-06-21")
+    others = answer["advice"]["others"]
+
+    assert "radish" in [one["crop"] for one in others]
+    assert "lettuce" not in [one["crop"] for one in others]
+    assert len(others) <= 3
+
+
+def test_nothing_is_advised_when_nothing_is_missing() -> None:
+    assert follow([LETTUCE])["advice"] == {"again": [], "others": []}
+
+
+def test_the_past_is_not_advised() -> None:
+    lost = change("lost", "a", "05-03", week="2027-07-05", percent=100)
+    answer = follow([LETTUCE], [lost], now="2027-07-19")
+
+    assert answer["advice"]["again"] == []
+
+
+def test_a_sowing_added_in_a_full_farm_waits_as_the_others() -> None:
+    lines = [{**POTATO, "portion": 2000}, line("r", "radish", "06-21", "08-30")]
+    answer = follow(lines, [resow("r", "05-31", 2)], beds=1)
+    [added] = [one for one in answer["actual"] if one["planting"] == "r-s1"]
+
+    assert added["by"] == "p-1"
