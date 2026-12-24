@@ -28,7 +28,7 @@ from vps_api.chevetre.context import context_of
 from vps_api.chevetre.limits import BodyLimit
 from vps_api.chevetre.settings import Settings
 from vps_api.database import DatabaseSession
-from vps_api.inference import v1
+from vps_api.inference import media, v1
 from vps_api.inference.engine import Engine
 from vps_api.inference.errors import PREFIX, ApiError
 from vps_api.inference.keeper import Keepers
@@ -165,6 +165,7 @@ def create_app(
     for module in (shop, sign_in, billing, profile):
         app.include_router(module.router, prefix="/api/chevetre", tags=["chevetre"])
     app.include_router(v1.router, prefix="/api/v1", tags=["inference"])
+    app.include_router(media.router, prefix="/api/v1", tags=["inference"])
     return app
 
 
