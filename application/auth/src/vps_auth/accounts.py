@@ -57,9 +57,36 @@ def read_email(text: str) -> str | None:
     return address if EMAIL.fullmatch(address) else None
 
 
+@dataclass(frozen=True)
+class Checked:
+    """The password was right when it was checked: it may have changed since."""
+
+    account: uuid.UUID
+    password: str
+
+
+def lock_account(db: Session, account: uuid.UUID) -> Account | None:
+    """The account as it is now. Until the end of the transaction, nobody else changes it."""
+    # A session that opens meanwhile only needs the account to stay: it does not wait.
+    query = select(Account).where(Account.id == account)
+    query = query.with_for_update(key_share=True)
+    return db.scalar(query.execution_options(populate_existing=True))
+
+
+def still_right(db: Session, checked: Checked) -> Account | None:
+    """The account, unless its password changed while it was being checked.
+
+    Else who knows the old one could open a session just after the change ended them all.
+    """
+    account = lock_account(db, checked.account)
+    if account is None or account.disabled_at is not None:
+        return None
+    return account if account.password == checked.password else None
+
+
 def check_password(
     service: Service, email: str, password: str, address: str
-) -> uuid.UUID | None:
+) -> Checked | None:
     """The account of this address and password.
 
     An unknown address, a wrong password and a disabled account give the same answer, in the
@@ -78,16 +105,14 @@ def check_password(
                 db, "sign-in-refused", account.id if account else None, address=address
             )
         return None
-    if service.passwords.outdated(account.password):
+    known = account.password
+    if service.passwords.outdated(known):
         renewed = service.passwords.hash(password)
         with service.sessions.begin() as db:
-            db.execute(
-                update(Account)
-                .where(Account.id == account.id, Account.password == account.password)
-                .values(password=renewed)
-            )
+            if still_right(db, Checked(account.id, known)):
+                db.get_one(Account, account.id).password = known = renewed
     service.forget(SIGN_IN_PAIR, address, email)
-    return account.id
+    return Checked(account.id, known)
 
 
 def has_second_factor(db: Session, account: Account) -> bool:
@@ -323,8 +348,10 @@ def notice(service: Service, email: str, what: str) -> Message:
 
 
 def set_password(service: Service, db: Session, account: Account, known: str) -> None:
-    """known is the hash. Every link that was sent before stops working."""
+    """known is the hash. What was begun with the previous password stops there."""
+    lock_account(db, account.id)
     account.password = known
+    db.execute(delete(Attempt).where(Attempt.account_id == account.id))
     db.execute(delete(Link).where(Link.account_id == account.id))
     service.record(db, "password-changed", account.id)
 

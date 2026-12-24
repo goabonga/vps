@@ -4,6 +4,7 @@
 
 import json
 import re
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -270,6 +271,56 @@ def test_the_password_changes(world: World) -> None:
     assert try_password(world.browser(), PASSWORD).status_code == 400
     assert try_password(world.browser(), NEW).status_code == 303
     assert "changed" in world.mailbox.messages[-1][1]
+
+
+def test_the_previous_password_opens_nothing_after_the_change(world: World) -> None:
+    """Checked before the change, used after it: the session would outlive the change."""
+    owner, thief = world.signed_in(), world.browser("203.0.113.9")
+    passwords = world.service.passwords
+    check = passwords.matches
+    checked, changed = threading.Event(), threading.Event()
+
+    def slowly(password: str, known: str | None) -> bool:
+        right = check(password, known)
+        if not checked.is_set():
+            checked.set()
+            assert changed.wait(20)
+        return right
+
+    passwords.matches = slowly  # type: ignore[method-assign]
+    page = thief.get("/sign-in").text
+    csrf = page.partition('name="csrf" value="')[2][:64]
+    answers = []
+
+    def steal() -> None:
+        values = {"csrf": csrf, "email": ME, "password": PASSWORD}
+        answers.append(thief.send_form("/sign-in", **values))
+
+    thread = threading.Thread(target=steal)
+    thread.start()
+    assert checked.wait(20)
+    owner.submit("/account/password", "/account", current=PASSWORD, password=NEW)
+    changed.set()
+    thread.join()
+
+    assert answers[0].status_code == 400
+    assert thief.get("/account").status_code == 303
+    assert owner.get("/account").status_code == 200
+
+
+def test_a_change_of_password_ends_the_sign_ins_that_wait_for_a_code(
+    world: World,
+) -> None:
+    owner, thief = world.signed_in(), world.browser("203.0.113.9")
+    world.add_totp(owner)
+    asked = try_password(thief, PASSWORD)
+    assert asked.headers["location"] == "/second-factor"
+    owner.submit("/account/password", "/account", current=PASSWORD, password=NEW)
+
+    csrf = thief.get("/sign-in").text.partition('name="csrf" value="')[2][:64]
+    answer = thief.send_form("/second-factor", csrf=csrf, code=world.codes[0])
+    assert answer.headers["location"] == "/sign-in"
+    assert thief.get("/account").status_code == 303
 
 
 def test_a_forgotten_password_is_replaced(world: World) -> None:

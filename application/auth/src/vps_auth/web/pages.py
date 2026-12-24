@@ -26,6 +26,7 @@ from vps_auth.models import (
     SignIn,
 )
 from vps_auth.protocol.authorization import AuthorizationRequest
+from vps_auth.protocol.clients import digest
 from vps_auth.service import LINK_ADDRESS, MAIL_ADDRESS, MAIL_TO, PASSKEY_ADDRESS
 from vps_auth.sign_ins import end, end_all, start
 from vps_auth.web.context import (
@@ -89,12 +90,13 @@ def sign_in(ctx: Ctx, content: Body) -> Response:
     if email:
         password = form.get("password", "")
         found = accounts.check_password(ctx.service, email, password, ctx.address)
-    if found is None:
-        return page(
-            ctx, "sign-in.html", 400, request=request, email=typed[:254], error=WRONG
-        )
     with ctx.service.sessions.begin() as db:
-        account = db.get_one(Account, found)
+        account = accounts.still_right(db, found) if found else None
+        if account is None:
+            typed = typed[:254]
+            return page(
+                ctx, "sign-in.html", 400, request=request, email=typed, error=WRONG
+            )
         if not accounts.has_second_factor(db, account):
             return enter(ctx, db, account, ["pwd"], request)
         token = accounts.begin_attempt(ctx.service, db, accounts.SECOND, account.id)
@@ -434,7 +436,16 @@ def mine(ctx: Context, db: Session) -> tuple[SignIn, Account]:
 
 
 def recent(ctx: Context, db: Session) -> tuple[SignIn, Account]:
-    """For what is sensitive: a browser that was left open is not enough."""
+    """For what is sensitive: a browser that was left open is not enough.
+
+    The account is locked first, then the session is read: a change that ends the sessions is
+    either finished, and this one is over, or it waits for us.
+    """
+    owner = select(SignIn.account_id).where(
+        SignIn.digest == digest(ctx.cookie(SESSION) or "")
+    )
+    if (account := db.scalar(owner)) is not None:
+        accounts.lock_account(db, account)
     found = mine(ctx, db)
     if not ctx.is_recent(found[0]):
         raise SignInFirst
@@ -524,10 +535,13 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
     if error := passwords.refusal(chosen, email):
         return show_account(ctx, error=error)
     current = form.get("current", "")
-    if accounts.check_password(service, email, current, ctx.address) is None:
+    checked = accounts.check_password(service, email, current, ctx.address)
+    if checked is None:
         return show_account(ctx, error="The current password is not right.")
     known = service.passwords.hash(chosen)
     with service.sessions.begin() as db:
+        if accounts.still_right(db, checked) is None:
+            raise SignInFirst
         sign_in, account = mine(ctx, db)
         accounts.set_password(service, db, account, known)
         end_all(service, db, account.id, but=sign_in.id)
