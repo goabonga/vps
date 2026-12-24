@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris
 
-# The whole application, for the tests of tests/integration/: the images that `make images`
-# builds, with the rights that their charts give them. As in the cluster, the page
+# The whole application, for the tests of tests/integration/ and for ZAP: the images that
+# `make images` builds, with the rights that their charts give them. As in the cluster, the page
 # and the api have an address each, and the browser calls the api itself.
 #
 # The mutual TLS of the cluster is not here: run/tests/functional/ tests the one of Redis, and
@@ -14,6 +14,8 @@ x-service: &service
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   tmpfs: [/tmp]
+  # Reached from this machine only, and by ZAP.
+  networks: [default, scan]
 
 services:
   api:
@@ -35,9 +37,23 @@ services:
     image: vps-run:test
     environment:
       REDIS_URL: redis://redis:6379/0
+    networks: [default]
     depends_on: [redis]
 
   redis:
     extends:
       file: ../compose.yaml
       service: redis
+
+  # Only started by name: `make zap-page zap-api`.
+  zap:
+    profiles: [zap]
+    image: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    # The copy of tests/zap/ that make gives it, where it writes its reports.
+    volumes: ["../.zap:/zap/wrk"]
+    networks: [scan]
+
+networks:
+  # No way out: ZAP attacks what it is given, and can only be given the containers above.
+  scan:
+    internal: true
