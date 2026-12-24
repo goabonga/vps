@@ -123,6 +123,16 @@ def main(arguments: list[str]) -> int:
         delete_patterns=["*"],
         commit_message=f"Publish {model.name}",
     )
+    if model.engine in ("photo", "torch"):
+        # What their images build first: see pillow/pyproject.toml.
+        api.upload_folder(
+            repo_id=asked.space,
+            repo_type="space",
+            folder_path=HERE / "pillow",
+            path_in_repo="pillow",
+            ignore_patterns=["**/__pycache__/**", "__pycache__/**"],
+            commit_message="Bring the correction of Pillow",
+        )
     api.upload_file(
         repo_id=asked.space,
         repo_type="space",

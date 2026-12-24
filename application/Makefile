@@ -14,7 +14,7 @@ endef
 # The sources and the tests of each Python service.
 PYTHON := $(dir $(wildcard */pyproject.toml spaces/*/pyproject.toml))
 PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration \
-	spaces/tests $(wildcard spaces/*.py)
+	spaces/tests $(wildcard spaces/*.py spaces/pillow/*.py)
 
 DOCKER ?= docker
 # The services that have an image, or only some: make images SERVICES=api.
@@ -168,7 +168,7 @@ images: ## Build the image of each service, vps-<service>:test.
 # exposes a port is called on <SERVICE>_BASE_URL. The tests of the others, and the ones that
 # need a database, run the image themselves, <SERVICE>_IMAGE.
 .PHONY: test-images
-test-images: ## Run the functional tests of each service against its image.
+test-images: test-space ## Run the functional tests of each service against its image.
 	@for service in $(SERVICES); do \
 		if ! grep -q '^EXPOSE' $$service/Dockerfile; then \
 			env "$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
@@ -189,13 +189,22 @@ test-images: ## Run the functional tests of each service against its image.
 
 TRIVY ?= trivy
 
+# The packages of the image of a Space, without its models: the example of the advisory runs in it.
+.PHONY: test-space
+test-space: ## Check the Pillow of the image of the Space for photographs.
+	tar --create --directory spaces/photo . --directory .. pillow | \
+		$(DOCKER) build --target packages --tag inference-photo:test -
+	$(DOCKER) run --rm --interactive inference-photo:test python - < spaces/pillow/example.py
+
 # Only what has a fix: a new image is the answer. The others wait for one.
+# pip-audit skips our Pillow: audit.py looks for its other faults.
 .PHONY: scan-images
 scan-images: ## Look for known vulnerabilities and secrets in the image of each service.
 	@for service in $(SERVICES); do \
 		$(TRIVY) image --quiet --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed \
 			--exit-code 1 vps-$$service:test || exit 1; \
 	done
+	$(UV) run --no-project python spaces/pillow/audit.py
 
 # The whole application, on this machine only: the page is on http://127.0.0.1:8001.
 STACK := $(DOCKER) compose --file tests/compose.yaml

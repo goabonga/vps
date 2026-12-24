@@ -16,6 +16,10 @@ package = false
 [tool.uv.workspace]
 members = ["api", "bdd", "run", "spaces/photo", "spaces/torch", "ssr"]
 
+[tool.uv.sources]
+# Holds the correction of CVE-2026-137940: spaces/pillow/pyproject.toml tells until when.
+pillow = { path = "spaces/pillow" }
+
 [dependency-groups]
 dev = [
     "celery-types>=0.26.0",
