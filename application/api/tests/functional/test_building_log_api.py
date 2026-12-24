@@ -3,7 +3,7 @@
 """Functional tests of the log of a building: the routes on a real PostgreSQL."""
 
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -171,12 +171,13 @@ def test_a_building_is_renamed_then_deleted_with_all_it_holds(
 
 
 @pytest.mark.parametrize(
-    ("days", "filled", "kept"),
+    ("days", "filled", "example", "kept"),
     [
-        (3 * 365 - 2, True, True),
-        (3 * 365 + 2, True, False),
-        (8, False, False),
-        (6, False, True),
+        (3 * 365 - 2, True, False, True),
+        (3 * 365 + 2, True, False, False),
+        (8, False, False, False),
+        (6, False, False, True),
+        (8, True, True, False),
     ],
 )
 def test_what_nobody_uses_is_deleted(
@@ -184,10 +185,11 @@ def test_what_nobody_uses_is_deleted(
     sessions: sessionmaker[Session],
     days: int,
     filled: bool,
+    example: bool,
     kept: bool,
 ) -> None:
-    old = opened(client)
-    if filled:
+    old = opened(client, "/example" if example else "/buildings")
+    if filled and not example:
         old.call("POST", "/entries", 201, works())
     then = datetime.now(UTC) - timedelta(days=days)
     with sessions.begin() as session:
@@ -460,3 +462,16 @@ def test_the_database_that_does_not_answer_is_said() -> None:
     link = Link(TestClient(create_app([], create_sessions(nobody))), "mc_edit_x")
 
     assert link.refused("GET", "/building", 503) == "unavailable"
+
+
+def test_the_example_tells_a_whole_story(client: TestClient) -> None:
+    example = opened(client, "/example")
+
+    assert example.call("GET", "/building")["example"] is True
+    due = {item["what"] for item in example.call("GET", "/entries")["due"]}
+    assert {"check", "contract_end", "leave_by", "ten_year"} <= due
+    (last, *_) = example.call("GET", "/expenses")
+    assert last["part"] == "roof"
+    path = f"/coverage?part=roof&on={last['spent_on']}"
+    assert example.call("GET", path)["works"][0]["damage_insurance"]
+    assert date.fromisoformat(last["spent_on"]) == TODAY
