@@ -587,3 +587,29 @@ def test_a_hint_that_cannot_be_read_proves_nothing(world: World, hint: str) -> N
     assert browser.get("/account").status_code == 303
     # Nobody is signed in: still no way to somewhere else.
     assert browser.get(path).status_code == 200
+
+
+def test_only_the_header_brings_a_token(world: World) -> None:
+    """RFC 6750, 2.1 is required, 2.2 is not. Both methods answer (Core, 5.3.1)."""
+    browser = world.signed_in()
+    token = world.tokens(browser)["access_token"]
+    header = {"Authorization": f"Bearer {token}"}
+    for method in ("GET", "POST"):
+        answer = browser.request(method, "/userinfo", headers=header)
+        assert answer.status_code == 200
+        # Core, 5.3.2: a claim that is not there is left out, and is not an error.
+        assert "name" not in answer.json()
+    refused = browser.post("/userinfo", data={"access_token": token})
+    assert refused.status_code == 401
+    assert "error" not in refused.headers["www-authenticate"]
+
+
+def test_the_provider_does_not_promise_a_name(world: World) -> None:
+    found = world.browser().get("/.well-known/openid-configuration").json()
+    assert "name" not in found["claims_supported"]
+    assert "profile" not in found["scopes_supported"]
+    assert found["claims_parameter_supported"] is False
+    # Core, 3.1.2.1: a scope that is not known is ignored.
+    asked = authorize(scope="openid profile")
+    code = returned(world.signed_in().get(asked))["code"]
+    assert world.exchange(code).json()["scope"] == "openid"

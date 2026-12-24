@@ -338,7 +338,10 @@ def introspection(ctx: Ctx, content: Body) -> JSONResponse:
 
 @router.api_route("/userinfo", methods=["GET", "POST"])
 def userinfo(ctx: Ctx) -> JSONResponse:
-    """OpenID Connect Core, 5.3. The token goes in its header only (RFC 6750, 2)."""
+    """OpenID Connect Core, 5.3. The token goes in its header, that is required.
+
+    In a body or an address it is only allowed (RFC 6750, 2.2 and 2.3), and not recommended.
+    """
     header = ctx.request.headers.get("authorization", "")
     found = re.fullmatch(r"(?i:bearer) +([A-Za-z0-9._~+/-]+=*)", header)
     if not found:
