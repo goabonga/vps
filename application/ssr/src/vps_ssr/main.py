@@ -75,7 +75,7 @@ def create_app(settings: Settings) -> FastAPI:
         """The page of the web app, with its configuration."""
         entry = entry_of(settings.web_dist)
         context = {
-            "title": "vps",
+            "title": "Escales",
             "script": entry["file"],
             "styles": entry.get("css", []),
             "config": {"apiUrl": settings.api_url, "ssrVersion": __version__},
