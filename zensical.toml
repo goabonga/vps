@@ -108,6 +108,7 @@ nav = [
     "decisions/tests-on-real-hosts.md",
     "decisions/public-certificates.md",
   ] },
+  { "History" = "history.md" },
   { "Known limits" = "limits.md" },
 ]
 
