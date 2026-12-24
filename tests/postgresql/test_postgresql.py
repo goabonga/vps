@@ -205,6 +205,16 @@ def test_the_password_of_the_owner_opens_nothing(database, psql):
     assert "client certificate" in run.stderr
 
 
+def test_only_the_node_and_alloy_read_its_measures(database):
+    """They are in clear: a policy keeps the application out. The node always gets in."""
+    address = database.get("-n postgresql pods -l cnpg.io/podRole=instance")[0]["status"]["podIP"]
+    measures = database.host.check_output(f"curl -sS --fail --max-time 20 http://{address}:9187/metrics")
+    assert "cnpg_collector_up{" in measures and "cnpg_pg_database_size_bytes{" in measures
+    connect = "/usr/local/bin/k3s kubectl -n vps exec api -- timeout 5 bash -c ': < /dev/tcp"
+    assert database.host.run(f"{connect}/{SERVER}/5432'").rc == 0
+    assert database.host.run(f"{connect}/{address}/9187'").rc != 0
+
+
 def test_a_renewed_certificate_is_served_without_a_restart(database, psql, written):
     pod, certificate = instance(database), served(database)
     renew(database)
