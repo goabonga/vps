@@ -13,7 +13,8 @@ endef
 
 # The sources and the tests of each Python service.
 PYTHON := $(dir $(wildcard */pyproject.toml spaces/*/pyproject.toml))
-PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration
+PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration \
+	spaces/tests $(wildcard spaces/*.py)
 
 DOCKER ?= docker
 # The services that have an image, or only some: make images SERVICES=api.
