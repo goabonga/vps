@@ -13,6 +13,8 @@ workspace of its own, apart from the tools that deploy the server.
 The page itself is the web app of `web/` (React, TypeScript): it has no image of its own, the
 one of the ssr embeds its build.
 
+What it is for: [Greffier](greffier/PRODUCT.md), a register of the tags of GitHub Actions.
+
 Each service holds its sources (`src/`), its tests (`tests/`), its image (`Dockerfile`) and
 its Helm chart (`charts/`).
 
