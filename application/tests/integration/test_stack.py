@@ -68,6 +68,16 @@ def test_the_api_has_its_database(stack: Any) -> None:
     assert response.status_code == 200, response.text
 
 
+def test_the_page_opens_a_report_with_its_link(stack: Any, tmp_path: Path) -> None:
+    made = httpx.post(f"{stack.api_url}/api/accroc/demo")
+    assert made.status_code == 201, made.text
+    link, api = made.json()["key"], made.json()["api"]
+
+    page = stack.shown(tmp_path, f"/#link={link}&api={api}")
+
+    assert "3 changes break your code" in page
+
+
 def test_the_migrations_are_done(stack: Any) -> None:
     head = ScriptDirectory.from_config(Config(ALEMBIC)).get_current_head()
     sessions = create_sessions(create_engine({"DATABASE_URL": stack.database_url}))
