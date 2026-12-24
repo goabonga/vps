@@ -22,6 +22,9 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
+    {{- if .Values.database.enabled }}
+    {{- toYaml .Values.database.egress | nindent 4 }}
+    {{- end }}
     {{- with .Values.ciliumNetworkPolicy.egress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
