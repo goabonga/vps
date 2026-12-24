@@ -28,7 +28,7 @@ flowchart LR
 | building your own | [First deployment](start/first-deployment.md) |
 | looking for one variable, version or script | [Reference](reference/index.md) |
 
-Read also what is [missing today](limits.md): there is no backup, and nothing sends the alerts.
+Read also what is [missing today](limits.md): the backup is not turned on, and nothing sends the alerts.
 
 ## What is where
 

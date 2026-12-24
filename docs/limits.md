@@ -5,10 +5,12 @@ request.
 
 ## Data
 
-- **PostgreSQL has no backup.** If the server or its disk is lost, the database is lost. There is no table for
-  the application yet, but a backup is needed before the first real data. The operator can send them to a
-  bucket: nothing is configured.
-- **Nothing else has one either**: OpenBao, the VPN and the rest only exist on the server.
+- **The backup is off in production.** PostgreSQL and OpenBao can be copied every 5 minutes, but the buckets do
+  not exist yet: see [what is left to do](operations/backup.md#turn-it-on). Until then, a lost disk loses both.
+- **Nothing against OVHcloud was tried**: the ci restores from a storage of its own, with the same rights. The
+  script checks the real ones before it gives them to the server.
+- **Nothing else has a backup**: the VPN and the rest only exist on the server.
+- Both the buckets and the server are at OVHcloud, under one account.
 - **No tested recovery.** [Rebuilding the server](operations/backup.md#rebuild-the-server) is a list of steps
   that nobody ran from end to end.
 - **One server.** Everything runs once, on one disk. A restart is a short outage.
@@ -36,7 +38,7 @@ request.
 
 - The api has no function but its health and its version. The worker has one task, and nothing sends it.
 - The api connects to PostgreSQL, but there is no table yet. The worker does not use it.
-- OpenBao runs, but no service uses it.
+- OpenBao runs, but no service of the application uses it.
 - A new release of a service is not deployed by itself: its version is
   [changed by hand](operations/deploy.md#deploy-a-new-version-of-the-application) in `kubernetes/`.
 

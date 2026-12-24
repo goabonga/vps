@@ -145,4 +145,4 @@ bring it: [Go back to an earlier version](../runbooks/go-back.md) has the steps.
 [Change the database](migrations.md#only-go-forward).
 
 A change of the format of some data, such as a new major version of PostgreSQL, is not undone by a
-revert. [There is no backup](backup.md) to come back to.
+revert. There is no copy to come back to: [the backup](backup.md) is not turned on.

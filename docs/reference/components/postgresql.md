@@ -31,7 +31,9 @@ The database of the application, one instance.
   may, but does not use it yet.
 - It serves its measures in clear on the port 9187 of its pod: they only hold counts, and the network only
   lets [alloy](alloy.md) in.
-- **There is no backup**, and deleting the object `Cluster` by hand deletes the data.
+- `backup.postgresql.svc` gets the role `backup`, which reads everything and writes nothing: see
+  [postgresql-backup](postgresql-backup.md).
+- **Deleting the object `Cluster` by hand deletes the data.**
 
 Not in mutual TLS: the API server calls the webhook of the operator, which has a certificate but
 asks for none, and the kubelet probes the pods.
