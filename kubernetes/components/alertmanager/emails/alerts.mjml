@@ -1,0 +1,65 @@
+<mjml lang="en">
+  <mj-head>
+    <!-- Between backquotes: the compiler copies the title into an attribute, where it escapes the others. -->
+    <mj-title>{{ template `vps.subject` . }}</mj-title>
+    <mj-preview>{{ if .Alerts.Firing }}{{ (index .Alerts.Firing 0).Annotations.summary }}{{ else }}Over: {{ (index .Alerts.Resolved 0).Annotations.summary }}{{ end }}</mj-preview>
+    <mj-attributes>
+      <mj-all font-family="Helvetica, Arial, sans-serif" />
+      <mj-section background-color="#f3f5f3" padding="0 8px" />
+      <mj-text font-size="16px" line-height="24px" color="#17201f" padding="4px 16px" />
+    </mj-attributes>
+    <mj-raw>
+      <meta name="color-scheme" content="light dark" />
+      <meta name="supported-color-schemes" content="light dark" />
+    </mj-raw>
+    <mj-style>
+      :root { color-scheme: light dark; supported-color-schemes: light dark; }
+      h1 { margin: 0; font-size: 24px; line-height: 32px; word-break: break-word; }
+      h2 { margin: 16px 0 0; font-size: 18px; line-height: 24px; }
+      p { margin: 0; word-break: break-word; }
+      .alert { margin: 12px 0; padding-left: 12px; border-left: 4px solid #f2c230; }
+      a { color: #1f5570; word-break: break-all; }
+      @media (prefers-color-scheme: dark) {
+        body, body > div, .page, .page > table { background: #14191b !important; background-color: #14191b !important; }
+        .sheet, .sheet > table { background: #1c2325 !important; }
+        .ink div { color: #e2e8e5 !important; }
+        .soft div { color: #a3b0ad !important; }
+        .ink a { color: #93c9df !important; }
+      }
+    </mj-style>
+  </mj-head>
+  <mj-body width="600px" background-color="#e4e8e5">
+    <mj-section css-class="sheet" border-top="8px solid #f2c230" padding="16px 8px 0">
+      <mj-column>
+        <mj-text css-class="soft" color="#4a5654" font-weight="bold">vps</mj-text>
+        <mj-text css-class="ink"><h1>{{ template "vps.title" . }}</h1></mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section css-class="sheet" padding="0 8px 16px">
+      <mj-column>
+        <mj-text css-class="ink">
+          {{ if .Alerts.Firing }}<h2>Happening now:</h2>{{ end }}
+          {{ range .Alerts.Firing }}
+          <div class="alert">
+            <p><strong>{{ .Annotations.summary }}</strong></p>
+            <p>{{ template "vps.about" . }}</p>
+            {{ with .Annotations.runbook_url }}<p>What to do: <a href="{{ . }}">{{ . }}</a></p>{{ end }}
+          </div>
+          {{ end }}
+          {{ if .Alerts.Resolved }}<h2>Over, or not measured anymore. The last thing known was:</h2>{{ end }}
+          {{ range .Alerts.Resolved }}
+          <div class="alert">
+            <p><strong>{{ .Annotations.summary }}</strong></p>
+            <p>{{ template "vps.about" . }}, {{ template "vps.end" . }}</p>
+          </div>
+          {{ end }}
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section css-class="page" background-color="#e4e8e5" padding="16px 8px">
+      <mj-column>
+        <mj-text css-class="soft" color="#4a5654" font-size="14px" line-height="20px">{{ template "vps.reason" . }}</mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

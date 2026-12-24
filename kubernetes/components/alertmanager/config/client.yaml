@@ -1,0 +1,6 @@
+# How amtool calls Alertmanager from its own pod.
+tls_config:
+  ca_file: /tls/ca.crt
+  cert_file: /tls/tls.crt
+  key_file: /tls/tls.key
+  server_name: alertmanager.monitoring.svc
