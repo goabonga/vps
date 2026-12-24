@@ -17,7 +17,7 @@ DEFAULT_ISSUER = "http://localhost:8000"
 CLIENT_SETTINGS = {
     *("id", "name", "redirect_uris", "post_logout_redirect_uris"),
     *("backchannel_logout_uri", "audiences", "scopes", "roles", "first_party"),
-    "second_factor",
+    *("second_factor", "personal_tokens", "token_scopes"),
 }
 
 
@@ -44,7 +44,7 @@ def read_client(content: object, secrets: Path | None) -> Client:
     lists: dict[str, list[str]] = {}
     for key in (
         *("redirect_uris", "post_logout_redirect_uris"),
-        *("audiences", "scopes", "roles"),
+        *("audiences", "scopes", "roles", "token_scopes"),
     ):
         items = values.get(key, [])
         if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
@@ -62,6 +62,8 @@ def read_client(content: object, secrets: Path | None) -> Client:
         roles=frozenset(lists["roles"]),
         first_party=read_choice(name, values, "first_party"),
         second_factor=read_choice(name, values, "second_factor"),
+        personal_tokens=read_choice(name, values, "personal_tokens"),
+        token_scopes=frozenset(lists["token_scopes"]),
         **({"scopes": frozenset(lists["scopes"])} if lists["scopes"] else {}),
     )
     secret = read_file(secrets / name) if secrets else ""
@@ -85,6 +87,8 @@ class Settings:
     sign_up: bool = False
     # For everybody. The administrators need one in any case.
     second_factor: bool = False
+    # The longest life of a personal token.
+    personal_token_days: int = 90
     clients: Mapping[str, Client] = field(default_factory=dict)
     mail: MailServer | None = None
     # The header where the proxy in front adds the address of who calls, at its end.
@@ -109,8 +113,14 @@ class Settings:
         values = read_object(
             "settings",
             content,
-            {"product_name", "sign_up", "second_factor", "clients"},
+            {
+                *("product_name", "sign_up", "second_factor"),
+                *("personal_token_days", "clients"),
+            },
         )
+        days = values.get("personal_token_days", cls.personal_token_days)
+        if type(days) is not int or not 0 < days <= 366:
+            raise ValueError("settings: personal_token_days is from 1 to 366")
         listed = values.get("clients", [])
         if not isinstance(listed, list):
             raise ValueError("settings: clients is a list")
@@ -129,6 +139,7 @@ class Settings:
             product_name=str(values.get("product_name") or cls.product_name),
             sign_up=read_choice("settings", values, "sign_up"),
             second_factor=read_choice("settings", values, "second_factor"),
+            personal_token_days=days,
             clients={client.id: client for client in clients},
             mail=MailServer.read(mail) if mail else None,
             address_header=environment.get("AUTH_ADDRESS_HEADER", ""),

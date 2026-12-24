@@ -15,8 +15,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, factors, passkeys, passwords, totp
-from vps_auth.groups import groups_of
+from vps_auth import accounts, factors, passkeys, passwords, personal_tokens, totp
+from vps_auth.groups import groups_of, roles_of
 from vps_auth.models import (
     Account,
     Consent,
@@ -534,6 +534,8 @@ def show_account(ctx: Context, error: str = "", message: str = "") -> Response:
                 if item.client_id in clients
             ],
             shortest=passwords.SHORTEST,
+            tokens=personal_tokens.list_of(db, account.id, ctx.service.now()),
+            tokens_wanted=bool(personal_tokens.accepting(ctx.service)),
         )
 
 
@@ -788,6 +790,68 @@ def remove_passkey(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
                 return refusal
             ctx.service.record(db, "passkey-removed", account.id, address=ctx.address)
             factor_removed(ctx, db, account, "A passkey was removed.", later)
+    return redirect("/account")
+
+
+@router.get("/account/tokens")
+def tokens_page(ctx: Ctx) -> Response:
+    with ctx.service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        return show_new_token(ctx, db, account)
+
+
+def show_new_token(
+    ctx: Context, db: Session, account: Account, error: str = ""
+) -> Response:
+    """One form for each service: its rights are not the ones of another."""
+    service = ctx.service
+    choices = [
+        (item, sorted(item.token_scopes), roles_of(service, db, account.id, item.id))
+        for item in personal_tokens.accepting(service)
+    ]
+    return page(
+        ctx,
+        "tokens.html",
+        400 if error else 200,
+        choices=choices,
+        longest=service.settings.personal_token_days,
+        error=error,
+    )
+
+
+@router.post("/account/tokens")
+def make_token(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    service = ctx.service
+    days = form.get("days", "")
+    wanted = personal_tokens.Wanted(
+        name=form.get("name", "").strip(),
+        audience=form.get("audience", ""),
+        # A box of the form each: a parameter is never repeated.
+        scopes=frozenset(k[6:] for k in form if k.startswith("scope.")),
+        roles=frozenset(k[5:] for k in form if k.startswith("role.")),
+        days=int(days) if days.isascii() and days.isdigit() and len(days) < 4 else 0,
+    )
+    with service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        if error := personal_tokens.refusal(service, db, account, wanted):
+            return show_new_token(ctx, db, account, error)
+        token = personal_tokens.create(service, db, account, wanted)
+        name = service.settings.clients[wanted.audience].name
+        text = f"A personal token was made for {name}, for {wanted.days} days."
+        warn(ctx, later, account.email, text)
+    return page(ctx, "token.html", token=token, name=name, days=wanted.days)
+
+
+@router.post("/account/tokens/remove")
+def remove_token(ctx: Ctx, content: Body) -> Response:
+    """Without a recent sign-in: to take a right back must be easy."""
+    form = ctx.form(content)
+    with ctx.service.sessions.begin() as db:
+        _, account = mine(ctx, db)
+        chosen = form.get("token")
+        one = None if chosen == "all" else read_id(chosen)
+        personal_tokens.remove(ctx.service, db, account.id, one)
     return redirect("/account")
 
 

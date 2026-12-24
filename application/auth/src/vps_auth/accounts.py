@@ -21,6 +21,7 @@ from vps_auth.models import (
     Event,
     Link,
     Passkey,
+    PersonalToken,
     RecoveryCode,
     SignIn,
 )
@@ -444,10 +445,14 @@ def notice(service: Service, email: str, what: str) -> Message:
 
 
 def set_password(service: Service, db: Session, account: Account, known: str) -> None:
-    """known is the hash. What was begun with the previous password stops there."""
+    """known is the hash. What was begun with the previous password stops there.
+
+    The personal tokens go too: whoever had the previous password may have made some.
+    """
     lock_account(db, account.id)
     account.password = known
     db.execute(delete(Attempt).where(Attempt.account_id == account.id))
+    db.execute(delete(PersonalToken).where(PersonalToken.account_id == account.id))
     db.execute(delete(Link).where(Link.account_id == account.id))
     service.record(db, "password-changed", account.id)
 
@@ -491,6 +496,11 @@ def export(db: Session, account: Account) -> dict[str, Any]:
         "authenticator": account.totp is not None,
         "passkeys": rows(Passkey, "name", "created_at", "used_at"),
         "sessions": rows(SignIn, "created_at", "seen_at", "address", "browser"),
+        "personal_tokens": rows(
+            PersonalToken,
+            *("name", "audience", "scopes", "roles"),
+            *("created_at", "expires_at", "used_at"),
+        ),
         "consents": rows(Consent, "client_id", "scopes", "given_at"),
         "events": rows(Event, "at", "kind", "client_id", "address", "detail"),
     }

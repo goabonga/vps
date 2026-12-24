@@ -223,6 +223,24 @@ class RefreshToken(Base):
     used_at: Mapped[datetime | None]
 
 
+class PersonalToken(Base):
+    """What a person gave to a program of theirs. It belongs to no session."""
+
+    __tablename__ = "personal_token"
+
+    id: Mapped[uuid.UUID] = identifier()
+    account_id: Mapped[uuid.UUID] = belongs_to("account.id")
+    digest: Mapped[str] = mapped_column(String(64), unique=True)
+    name: Mapped[str] = mapped_column(String(60))
+    # The service that accepts it, and no other one.
+    audience: Mapped[str] = mapped_column(String(63))
+    scopes: Mapped[list[str]]
+    roles: Mapped[list[str]]
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+    used_at: Mapped[datetime | None]
+
+
 class LogoutNotice(Base):
     """An application that must be told that a session ended."""
 

@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, groups
+from vps_auth import accounts, groups, personal_tokens
 from vps_auth.keyring import Keyring
 from vps_auth.models import Account
 from vps_auth.service import Service
@@ -25,7 +25,7 @@ COMMANDS = {
     "show": "tells about an account",
     "disable": "ends its sessions and refuses it",
     "enable": "accepts it again",
-    "sign-out": "ends its sessions",
+    "sign-out": "ends its sessions and removes its personal tokens",
     "reset-factors": "removes its authenticator, its passkeys and its codes",
     "export": "prints everything that is kept about it",
     "delete": "removes it",
@@ -122,6 +122,8 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
         service.record(db, "account-disabled", account.id)
     elif command == "reset-factors":
         accounts.remove_second_factors(service, db, account)
+    elif command == "sign-out":
+        personal_tokens.remove(service, db, account.id)
     end_all(service, db, account.id)
     service.record(db, "sessions-ended", account.id)
     return "done"

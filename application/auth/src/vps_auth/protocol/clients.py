@@ -43,6 +43,9 @@ class Client:
     first_party: bool = False
     # Nobody uses it without a second factor.
     second_factor: bool = False
+    # It accepts the tokens that people make for their programs, with these rights.
+    personal_tokens: bool = False
+    token_scopes: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         if not IDENTIFIER.fullmatch(self.id):
@@ -53,9 +56,11 @@ class Client:
             check_registered(uri)
         if self.backchannel_logout_uri:
             check_registered(self.backchannel_logout_uri)
-        for role in self.roles:
-            if not IDENTIFIER.fullmatch(role):
-                raise ValueError(f"{self.id}: {role!r} is not the name of a role")
+        for name in self.roles | self.token_scopes:
+            if not IDENTIFIER.fullmatch(name):
+                raise ValueError(f"{self.id}: {name!r} is not the name of a right")
+        if self.token_scopes and not self.personal_tokens:
+            raise ValueError(f"{self.id}: token_scopes needs personal_tokens")
         if unknown := self.scopes - set(SCOPES):
             raise ValueError(f"{self.id}: unknown scopes {sorted(unknown)}")
 

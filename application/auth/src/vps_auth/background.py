@@ -18,6 +18,7 @@ from vps_auth.models import (
     Grant,
     Link,
     LogoutNotice,
+    PersonalToken,
     RefreshToken,
     SignIn,
     Throttle,
@@ -38,6 +39,7 @@ def clean(service: Service, keyring: Keyring) -> None:
     with service.sessions.begin() as db:
         db.execute(delete(Attempt).where(Attempt.expires_at <= now))
         db.execute(delete(Link).where(Link.expires_at <= now))
+        db.execute(delete(PersonalToken).where(PersonalToken.expires_at <= now))
         db.execute(delete(Throttle).where(Throttle.ends_at <= now))
         db.execute(delete(Event).where(Event.at <= now - EVENTS_LAST))
         # A code that nobody used leaves nothing behind.

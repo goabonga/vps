@@ -39,7 +39,7 @@
 {{ form.hidden(csrf) }}
 <input type="text" name="username" value="{{ account.email }}" autocomplete="username" hidden>
 {{ form.field("current", "Current password", "password", "", "current-password") }}
-{{ form.field("password", "New password", "password", "", "new-password", "At least " ~ shortest ~ " characters. The other sessions end.") }}
+{{ form.field("password", "New password", "password", "", "new-password", "At least " ~ shortest ~ " characters. The other sessions end, and the personal tokens are removed.") }}
 <button class="second">Change the password</button>
 </form>
 </section>
@@ -78,6 +78,26 @@
 </form>
 {% endif %}
 </section>
+
+{% if tokens_wanted %}
+<section aria-labelledby="tokens">
+<h2 id="tokens">Personal tokens</h2>
+<p>For your programs. Changing your password removes them. Ending your sessions does not.</p>
+{% if tokens %}
+<ul class="rows">
+{% for item in tokens %}
+<li><div><strong>{{ item.name }}</strong>
+<span class="help">For {{ item.audience }}: {{ (item.scopes + item.roles) | join(", ") }}. Ends {{ item.expires_at.strftime("%Y-%m-%d") }}, {% if item.used_at %}last used {{ item.used_at.strftime("%Y-%m-%d") }}{% else %}never used{% endif %}</span></div>
+<form method="post" action="/account/tokens/remove">{{ form.hidden(csrf) }}<button class="small" name="token" value="{{ item.id }}" aria-label="Remove the token {{ item.name }}">Remove</button></form></li>
+{% endfor %}
+</ul>
+{% if tokens | length > 1 %}<form method="post" action="/account/tokens/remove">{{ form.hidden(csrf) }}<button class="second" name="token" value="all">Remove every token</button></form>
+{% endif %}
+{% endif %}
+{% if recent %}<p><a class="button second" href="/account/tokens">Make a token</a></p>
+{% endif %}
+</section>
+{% endif %}
 
 {% if consents %}
 <section aria-labelledby="applications">

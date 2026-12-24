@@ -202,6 +202,39 @@ def upgrade() -> None:
         op.f("ix_passkey_account_id"), "passkey", ["account_id"], unique=False
     )
     op.create_table(
+        "personal_token",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("account_id", sa.Uuid(), nullable=False),
+        sa.Column("digest", sa.String(length=64), nullable=False),
+        sa.Column("name", sa.String(length=60), nullable=False),
+        sa.Column("audience", sa.String(length=63), nullable=False),
+        sa.Column("scopes", sa.ARRAY(sa.String()), nullable=False),
+        sa.Column("roles", sa.ARRAY(sa.String()), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("used_at", sa.DateTime(timezone=True), nullable=True),
+        sa.ForeignKeyConstraint(
+            ["account_id"],
+            ["account.id"],
+            name=op.f("fk_personal_token_account_id_account"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_personal_token")),
+        sa.UniqueConstraint("digest", name=op.f("uq_personal_token_digest")),
+    )
+    op.create_index(
+        op.f("ix_personal_token_account_id"),
+        "personal_token",
+        ["account_id"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_personal_token_expires_at"),
+        "personal_token",
+        ["expires_at"],
+        unique=False,
+    )
+    op.create_table(
         "recovery_code",
         sa.Column("account_id", sa.Uuid(), nullable=False),
         sa.Column("mac", sa.String(length=64), nullable=False),
@@ -305,6 +338,9 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_sign_in_account_id"), table_name="sign_in")
     op.drop_table("sign_in")
     op.drop_table("recovery_code")
+    op.drop_index(op.f("ix_personal_token_expires_at"), table_name="personal_token")
+    op.drop_index(op.f("ix_personal_token_account_id"), table_name="personal_token")
+    op.drop_table("personal_token")
     op.drop_index(op.f("ix_passkey_account_id"), table_name="passkey")
     op.drop_table("passkey")
     op.drop_index(op.f("ix_membership_group_id"), table_name="membership")

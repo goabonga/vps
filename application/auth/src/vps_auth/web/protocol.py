@@ -10,7 +10,7 @@ from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, factors
+from vps_auth import accounts, factors, personal_tokens
 from vps_auth.grants import (
     Refused,
     give_code,
@@ -267,6 +267,10 @@ def introspection(ctx: Ctx, content: Body) -> JSONResponse:
             raise ProtocolError("invalid_request", "token is required")
     except ProtocolError as error:
         return oauth_error(error)
+    if given.startswith(personal_tokens.PREFIX):
+        with ctx.service.sessions.begin() as db:
+            found = personal_tokens.introspect(ctx.service, db, given, client)
+            return JSONResponse(found, headers=SECRET)
     issuer = ctx.keyring.get()
     with ctx.service.sessions.begin() as db:
         access = read_access(ctx.service, db, issuer, given)
