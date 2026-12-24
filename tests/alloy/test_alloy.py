@@ -165,6 +165,7 @@ def test_the_measures_arrive(monitoring):
         ("cert-manager-controller", "certmanager_certificate_renewal_timestamp_seconds"),
         ("cert-manager-approver-policy", "certmanager_approverpolicy_certificaterequests_approval"),
         ("cilium-envoy", "envoy_http_downstream_rq_xx"),
+        ("coredns", "coredns_dns_responses_total"),
         # These ask for the certificate of Alloy.
         ("prometheus", "prometheus_tsdb_head_series"),
         ("kube-state-metrics", "gotk_resource_info"),
