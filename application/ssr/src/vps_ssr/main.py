@@ -85,7 +85,10 @@ def create_app(settings: Settings) -> FastAPI:
             "default-src 'self'; base-uri 'none'; form-action 'none'; "
             f"frame-ancestors 'none'; connect-src 'self' {settings.api_url}"
         )
-        headers = {"Content-Security-Policy": policy.strip()}
+        headers = {
+            "Content-Security-Policy": policy.strip(),
+            "Referrer-Policy": "no-referrer",
+        }
         return templates.TemplateResponse(
             request, "index.html", context, headers=headers
         )
