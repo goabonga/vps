@@ -97,6 +97,10 @@ export function App({ config }: { config: AppConfig }) {
             route={route}
             fresh={fresh === secret}
             kept={() => setFresh("")}
+            renewed={(renewed) => {
+              setFresh(renewed);
+              window.location.replace(link(renewed));
+            }}
           />
         )}
       </main>

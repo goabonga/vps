@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pkg from "../package.json";
 import { App } from "../src/App";
 import { link } from "../src/route";
-import { building, explained, log, SECRET, shares } from "./data";
+import { building, explained, handover, log, SECRET, shares } from "./data";
 
 const config = { apiUrl: "http://api.test", ssrVersion: "1.2.3" };
 const running = { "GET /api/health": { status: "ok" }, "GET /api/version": { version: "9.9.9" } };
@@ -101,6 +101,21 @@ describe("the first page", () => {
     expect(sent("/building")[0]!.headers.Authorization).toBe(`Bearer ${SECRET}`);
     fireEvent.click(screen.getByRole("button", { name: "It is kept" }));
     expect(screen.queryByLabelText(/Keep this link/)).not.toBeInTheDocument();
+  });
+
+  it("takes a handover file, and refuses another one", async () => {
+    const sent = serve({ ...opened, "POST /buildings/handover": { secret: SECRET } });
+    show("");
+    const input = screen.getByLabelText("The handover file");
+
+    fireEvent.change(input, { target: { files: [new File(["<p>Photo</p>"], "a.html")] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("is not a handover");
+    expect(sent("/buildings/handover")).toHaveLength(0);
+
+    const file = new File([JSON.stringify(handover)], "a.json");
+    fireEvent.change(input, { target: { files: [file] } });
+    await screen.findByLabelText(/Keep this link/);
+    expect(sent("/buildings/handover")[0]!.body).toEqual(handover);
   });
 });
 
@@ -207,5 +222,17 @@ describe("a building", () => {
 
     expect(await screen.findByText(/This link changes nothing/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Share an expense" })).not.toBeInTheDocument();
+  });
+
+  it("asks once more before it deletes everything", async () => {
+    const sent = serve({ ...opened, "DELETE /building": null });
+    show(link(SECRET, "handover"));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Delete the building" }));
+    expect(sent("DELETE http://api.test/api/building-log/building")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete the building" }));
+
+    expect(await screen.findByText(/Before you pay for the repair/)).toBeInTheDocument();
+    expect(sent("DELETE http://api.test/api/building-log/building")).toHaveLength(1);
   });
 });

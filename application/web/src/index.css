@@ -887,6 +887,14 @@ tfoot > :first-child > * {
   font-variant-numeric: tabular-nums;
 }
 
+.steps {
+  padding-left: 1.4rem;
+}
+
+.steps li::marker {
+  font-weight: 700;
+}
+
 @media (max-width: 45rem) {
   .axis {
     display: block;

@@ -7,6 +7,7 @@ import type { Client } from "./client";
 import { EntryPage } from "./EntryPage";
 import { ExpensePage, YearPage } from "./ExpensePage";
 import { ExpensesPage } from "./ExpensesPage";
+import { HandoverPage } from "./HandoverPage";
 import { address, link, type Route, type Screen } from "./route";
 import { SharesPage } from "./SharesPage";
 import { TimelinePage } from "./TimelinePage";
@@ -19,6 +20,7 @@ const TABS: [Screen, string, Screen[]][] = [
   ["timeline", "Timeline", ["entry"]],
   ["expenses", "Expenses", ["expense", "year"]],
   ["shares", "Lots", []],
+  ["handover", "Handover", []],
 ];
 
 export function BuildingPage({
@@ -26,12 +28,14 @@ export function BuildingPage({
   route,
   fresh,
   kept,
+  renewed,
 }: {
   client: Client;
   route: Exclude<Route, { screen: "home" }>;
   /** Whether the link was just made: it is time to say that it must be kept. */
   fresh: boolean;
   kept: () => void;
+  renewed: (secret: string) => void;
 }) {
   const { screen, secret, id } = route;
   const read = useCallback(async () => {
@@ -98,6 +102,9 @@ export function BuildingPage({
             {screen === "expense" && <ExpensePage key={id} {...about} id={id} />}
             {screen === "year" && <YearPage key={id} {...about} year={Number(id)} />}
             {screen === "shares" && <SharesPage {...about} shares={shares} />}
+            {screen === "handover" && (
+              <HandoverPage {...about} building={building} renewed={renewed} />
+            )}
           </>
         );
       }}

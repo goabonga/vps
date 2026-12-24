@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import { type FormEvent, useState } from "react";
+import { type ChangeEvent, type FormEvent, useState } from "react";
 
-import { type Client, type Part, PARTS } from "./client";
+import { ApiError, type Client, type Part, PARTS } from "./client";
+import { readFile } from "./handoverFile";
 import { link, secretIn } from "./route";
 import { Field, Problem } from "./ui";
 import { useAction } from "./useData";
@@ -32,6 +33,19 @@ export function Home({ client, opened }: { client: Client; opened: (secret: stri
   const create = (event: FormEvent) => {
     event.preventDefault();
     run(() => open(client.create(name), true));
+  };
+  const takeOver = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) {
+      run(async () => {
+        const json = readFile(await file.text());
+        if (!json) {
+          throw new ApiError("not_a_file", 0);
+        }
+        await open(client.takeOver(json), true);
+      });
+    }
   };
 
   return (
@@ -88,6 +102,20 @@ export function Home({ client, opened }: { client: Client; opened: (secret: stri
             Create
           </button>
         </form>
+        <div>
+          <h2>Take over from a predecessor</h2>
+          <Field label="The handover file" hint="Everything in it is checked first.">
+            {(props) => (
+              <input
+                {...props}
+                type="file"
+                accept=".html,.json,text/html,application/json"
+                disabled={busy}
+                onChange={takeOver}
+              />
+            )}
+          </Field>
+        </div>
         <form
           onSubmit={(event) => {
             event.preventDefault();
