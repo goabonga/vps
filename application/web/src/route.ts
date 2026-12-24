@@ -17,3 +17,20 @@ export function useRoute(): string[] {
   }, []);
   return parts;
 }
+
+export function go(path: string): void {
+  window.location.hash = path;
+}
+
+const AFTER = "chevetre:after";
+
+/** Where to go once signed in: the link of the email opens another tab. */
+export function remember(path: string): void {
+  localStorage.setItem(AFTER, path);
+}
+
+export function afterSignIn(): string {
+  const path = localStorage.getItem(AFTER);
+  localStorage.removeItem(AFTER);
+  return path?.startsWith("/") ? path : "/account";
+}

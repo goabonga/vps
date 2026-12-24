@@ -92,7 +92,11 @@ function Privacy() {
         keeps you signed in, lasts 30 days.
       </p>
       <h2>How long</h2>
-      <p>An account that never ordered anything is deleted after two years without a visit.</p>
+      <p>
+        You can download this data and delete your account yourself, from{" "}
+        <a href="#/account">your account</a>. An account that never ordered anything is deleted
+        after two years without a visit.
+      </p>
       <h2>Who else</h2>
       <p>
         Stripe receives your email address and handles the payment. The other processors:{" "}

@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
-import { Api, type ApiState, type Catalogue, explain, fetchApiState } from "./api";
+import { type Account, Api, type ApiState, type Catalogue, explain, fetchApiState } from "./api";
 import type { AppConfig } from "./config";
-import { size } from "./format";
+import { AccountPage, Paid } from "./pages/AccountPage";
+import { DocRefused, Download } from "./pages/Delivery";
 import { Home } from "./pages/Home";
 import { Legal } from "./pages/Legal";
+import { OpenLink, SignIn } from "./pages/SignIn";
 import { DocPage, SolutionPage } from "./pages/SolutionPage";
+import { Subscribe } from "./pages/Subscribe";
 import { useRoute } from "./route";
+import { useAccount } from "./session";
 import { Notice } from "./ui";
 
 function Versions({ config }: { config: AppConfig }) {
@@ -58,7 +62,18 @@ function NotFound() {
 }
 
 function Pages({ api, catalogue, route }: { api: Api; catalogue: Catalogue; route: string[] }) {
+  const { account, error, refresh, signedIn, signedOut } = useAccount(api);
   const [page = "", first, second, third] = route;
+  const shared = { api, catalogue, refresh };
+
+  /** The pages that need to know who is there. */
+  function withAccount(show: (account: Account | null) => ReactNode) {
+    if (account === undefined) {
+      return error ? <Notice kind="error">{error}</Notice> : <p role="status">Loading…</p>;
+    }
+    return show(account);
+  }
+
   switch (page) {
     case "":
       return <Home catalogue={catalogue} api={api} />;
@@ -74,22 +89,43 @@ function Pages({ api, catalogue, route }: { api: Api; catalogue: Catalogue; rout
           solution={solution}
           version={version}
           page={third}
-          refused={() => null}
+          account={account}
+          refused={(code) =>
+            ["signed-out", "no-access", "delivery"].includes(code) ? (
+              <DocRefused {...shared} code={code} />
+            ) : null
+          }
         />
       ) : (
         <SolutionPage
           solution={solution}
           catalogue={catalogue}
-          download={(version = solution.versions[0]) =>
-            solution.free && (
-              <a className="button" href={api.sampleUrl(solution.slug, version.number)}>
-                Download {version.number} ({size(version.size)})
-              </a>
-            )
-          }
+          download={(former) => (
+            <Download {...shared} solution={solution} account={account} former={former} />
+          )}
         />
       );
     }
+    case "sign-in":
+      return first ? (
+        <OpenLink key={first} api={api} secret={first} onSignedIn={signedIn} />
+      ) : (
+        <SignIn api={api} catalogue={catalogue} />
+      );
+    case "subscribe":
+      return withAccount((someone) => (
+        <Subscribe key={first} api={api} catalogue={catalogue} account={someone} wanted={first} />
+      ));
+    case "account":
+      return withAccount((someone) =>
+        !someone ? (
+          <SignIn api={api} catalogue={catalogue} />
+        ) : first === "payment" ? (
+          <Paid account={someone} refresh={refresh} />
+        ) : (
+          <AccountPage {...shared} account={someone} onSignedOut={signedOut} />
+        ),
+      );
     case "terms":
     case "legal":
     case "privacy":
@@ -147,6 +183,10 @@ export function App({ config }: { config: AppConfig }) {
         <a href="#/" className="name">
           Chevêtre
         </a>
+        <nav aria-label="Main">
+          <a href="#/subscribe">Subscription</a>
+          <a href="#/account">My account</a>
+        </nav>
       </header>
       <main id="main" ref={main} tabIndex={-1}>
         {catalogue ? (

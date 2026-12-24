@@ -3,7 +3,7 @@
 
 import type { Api, Catalogue, Solution } from "../api";
 import { Drawing } from "../Drawing";
-import { day, money, saving, size } from "../format";
+import { day, money, perPeriod, saving, size } from "../format";
 
 function Line({ solution, api }: { solution: Solution; api: Api }) {
   const last = solution.versions[0];
@@ -60,6 +60,7 @@ export function Prices({ catalogue }: { catalogue: Catalogue }) {
           <h3>By the month</h3>
           <p className="price">{money(offer.month, offer.currency)}</p>
           <p>every month, with no commitment beyond the month you paid</p>
+          {open.payment && <a href="#/subscribe/month">Choose the month</a>}
         </li>
         <li className="best">
           <h3>By the year</h3>
@@ -68,6 +69,11 @@ export function Prices({ catalogue }: { catalogue: Catalogue }) {
             that is {money(Math.round(offer.year / 12), offer.currency)} per month:{" "}
             <strong>{money(saving(offer), offer.currency)} less</strong> than twelve months
           </p>
+          {open.payment && (
+            <a className="button" href="#/subscribe/year">
+              Choose the year
+            </a>
+          )}
         </li>
       </ul>
     </section>
@@ -75,7 +81,7 @@ export function Prices({ catalogue }: { catalogue: Catalogue }) {
 }
 
 export function Home({ catalogue, api }: { catalogue: Catalogue; api: Api }) {
-  const { solutions } = catalogue;
+  const { solutions, offer } = catalogue;
   const sample = solutions.find((solution) => solution.free);
   return (
     <>
@@ -92,6 +98,7 @@ export function Home({ catalogue, api }: { catalogue: Catalogue; api: Api }) {
                 Open the free solution
               </a>
             )}
+            <a href="#/subscribe">The whole catalogue for {perPeriod(offer, "month")}</a>
           </p>
         </div>
         <Drawing solutions={solutions} />
