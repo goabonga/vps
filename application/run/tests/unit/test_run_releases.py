@@ -3,8 +3,10 @@
 """Unit tests of what the worker reads from the projects. Nothing leaves this machine."""
 
 import json
+import re
 from email.message import Message
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -36,6 +38,12 @@ def test_every_address_is_on_the_list(app: Any) -> None:
 
     assert parts.scheme == "https"
     assert parts.netloc in releases.HOSTS
+
+
+def test_the_network_policy_of_the_chart_has_the_same_hosts() -> None:
+    chart = Path(__file__).parents[2] / "charts/vps-run/values.yaml"
+
+    assert set(re.findall(r"matchName: (\S+)", chart.read_text())) == releases.HOSTS
 
 
 def test_each_source_has_its_own_words() -> None:
