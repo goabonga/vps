@@ -60,6 +60,12 @@ def test_the_page_may_only_call_its_origin_and_the_api(web_dist: Path) -> None:
     assert policy.endswith("connect-src 'self' http://api.test")
 
 
+def test_the_page_never_tells_its_address(web_dist: Path) -> None:
+    client = TestClient(create_app(Settings(web_dist)))
+
+    assert client.get("/").headers["referrer-policy"] == "no-referrer"
+
+
 def test_the_configuration_cannot_close_its_script(web_dist: Path) -> None:
     client = TestClient(create_app(Settings(web_dist, api_url="</script><b>")))
 
