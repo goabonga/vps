@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import type { Client } from "./client";
 import { EntryPage } from "./EntryPage";
 import { address, link, type Route, type Screen } from "./route";
+import { SharesPage } from "./SharesPage";
 import { TimelinePage } from "./TimelinePage";
 import { TodayPage } from "./TodayPage";
 import { CopyLink, Loaded, Problem } from "./ui";
@@ -14,6 +15,7 @@ import { useData } from "./useData";
 const TABS: [Screen, string, Screen[]][] = [
   ["today", "Today", []],
   ["timeline", "Timeline", ["entry"]],
+  ["shares", "Lots", []],
 ];
 
 export function BuildingPage({
@@ -30,14 +32,18 @@ export function BuildingPage({
 }) {
   const { screen, secret, id } = route;
   const read = useCallback(async () => {
-    const [building, log] = await Promise.all([client.building(), client.log()]);
-    return { building, log };
+    const [building, shares, log] = await Promise.all([
+      client.building(),
+      client.shares(),
+      client.log(),
+    ]);
+    return { building, shares, log };
   }, [client]);
   const data = useData(read);
 
   return (
     <Loaded data={data}>
-      {({ building, log }) => {
+      {({ building, shares, log }) => {
         const { editor } = building;
         const about = { client, secret, editor, changed: data.reload };
         const entry = log.entries.find((one) => one.id === id);
@@ -82,6 +88,7 @@ export function BuildingPage({
               ) : (
                 <EntryPage key={id} {...about} entry={entry} />
               ))}
+            {screen === "shares" && <SharesPage {...about} shares={shares} />}
           </>
         );
       }}

@@ -749,6 +749,78 @@ summary {
   background: var(--bad);
 }
 
+/* The sums. */
+
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: 0.5rem;
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+
+th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+
+thead th {
+  vertical-align: bottom;
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+tfoot > :first-child > * {
+  border-top: 3px double var(--ink);
+  font-weight: 700;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.shares th input {
+  min-width: 13rem;
+}
+
+.shares td input {
+  width: 8rem;
+  text-align: right;
+}
+
+.shares thead th,
+.shares tbody th {
+  white-space: nowrap;
+}
+
+.shares th input {
+  width: calc(100% - 2.4rem);
+}
+
+.shares .remove {
+  margin-left: 0.4rem;
+}
+
+.gap {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.right {
+  color: var(--good);
+  font-weight: 700;
+}
+
 @media (max-width: 45rem) {
   .axis {
     display: block;
@@ -795,5 +867,9 @@ summary {
 
   .screen-only {
     display: none !important;
+  }
+
+  .scroll {
+    overflow: visible;
   }
 }

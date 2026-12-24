@@ -7,13 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pkg from "../package.json";
 import { App } from "../src/App";
 import { link } from "../src/route";
-import { building, log, SECRET } from "./data";
+import { building, log, SECRET, shares } from "./data";
 
 const config = { apiUrl: "http://api.test", ssrVersion: "1.2.3" };
 const running = { "GET /api/health": { status: "ok" }, "GET /api/version": { version: "9.9.9" } };
 const opened = {
   ...running,
   "GET /building": building,
+  "GET /shares": shares,
   "GET /entries": log,
 };
 const covered = {
@@ -122,6 +123,26 @@ describe("a building", () => {
     expect(roof).toHaveAttribute("aria-pressed", "true");
     expect(await screen.findByText(/to claim before/)).toHaveTextContent("10 January 2030");
     expect(screen.getByText(/A date that still runs does not prove/)).toBeInTheDocument();
+  });
+
+  it("tells how many shares are missing", async () => {
+    const sent = serve({ ...opened, "PUT /shares": null });
+    show(link(SECRET, "shares"));
+
+    expect(await screen.findByText("2 missing")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Wrong, share of Upper"), { target: { value: "667" } });
+    expect(screen.queryByText(/missing/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save the lots" }));
+    await waitFor(() =>
+      expect(sent("PUT http://api.test/api/building-log/shares")).toHaveLength(1),
+    );
+    expect(sent("PUT http://api.test/api/building-log/shares")[0]!.body).toEqual({
+      lots: shares.lots,
+      keys: [
+        { id: 3, name: "General", total: 1000, shares: [333, 667] },
+        { id: 4, name: "Wrong", total: 1000, shares: [333, 667] },
+      ],
+    });
   });
 
   it("adds a check that was done", async () => {
