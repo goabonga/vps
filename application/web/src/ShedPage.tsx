@@ -5,6 +5,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react
 
 import { type Call, caller, Refusal, type Shed } from "./client";
 import { LendPage } from "./LendPage";
+import { LoanPage } from "./LoanPage";
 import { link, type Route } from "./route";
 import { TodayPage } from "./TodayPage";
 import { Problem } from "./ui";
@@ -87,6 +88,9 @@ export function ShedPage({ apiUrl, route }: { apiUrl: string; route: ShedRoute }
   switch (route.screen) {
     case "lend":
       screen = <LendPage {...props} />;
+      break;
+    case "loan":
+      screen = <LoanPage key={route.loan} {...props} id={route.loan} />;
       break;
     default:
       screen = <TodayPage {...props} />;
