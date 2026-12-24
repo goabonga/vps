@@ -10,6 +10,17 @@ function Todo({ children }: { children: ReactNode }) {
   return <mark>[TO COMPLETE: {children}]</mark>;
 }
 
+export function Contact() {
+  return (
+    <section className="narrow">
+      <h2>No access to your email address?</h2>
+      <p>
+        Write to us: <Todo>postal address and email address of the seller</Todo>
+      </p>
+    </section>
+  );
+}
+
 function Terms({ catalogue }: { catalogue: Catalogue }) {
   const { offer } = catalogue;
   return (

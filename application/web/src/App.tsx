@@ -8,6 +8,7 @@ import type { AppConfig } from "./config";
 import { AccountPage, Paid } from "./pages/AccountPage";
 import { DocRefused, Download } from "./pages/Delivery";
 import { Home } from "./pages/Home";
+import { Cancel, Withdraw } from "./pages/Leave";
 import { Legal } from "./pages/Legal";
 import { OpenLink, SignIn } from "./pages/SignIn";
 import { DocPage, SolutionPage } from "./pages/SolutionPage";
@@ -126,6 +127,10 @@ function Pages({ api, catalogue, route }: { api: Api; catalogue: Catalogue; rout
           <AccountPage {...shared} account={someone} onSignedOut={signedOut} />
         ),
       );
+    case "cancel":
+      return withAccount((someone) => <Cancel {...shared} account={someone} />);
+    case "withdraw":
+      return withAccount((someone) => <Withdraw {...shared} account={someone} />);
     case "terms":
     case "legal":
     case "privacy":
@@ -199,6 +204,8 @@ export function App({ config }: { config: AppConfig }) {
       </main>
       <footer>
         <nav aria-label="Information">
+          <a href="#/cancel">Cancel your contract</a>
+          <a href="#/withdraw">Withdraw from contract here</a>
           <a href="#/terms">Terms of sale</a>
           <a href="#/privacy">Your data</a>
           <a href="#/legal">Legal notice</a>

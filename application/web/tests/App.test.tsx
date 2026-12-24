@@ -288,6 +288,46 @@ describe("the account", () => {
   });
 });
 
+describe("leaving", () => {
+  it("cancels with one button, and says until when it is open", async () => {
+    const { sent } = serve({
+      "GET /account": account(),
+      "POST /cancellation": { ends_at: "2027-01-24T10:00:00+00:00" },
+    });
+    open("#/cancel", true);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Notify the cancellation" }));
+
+    expect(await screen.findByText(/It ends on 24 January 2027/)).toBeVisible();
+    expect(sent("POST", "/cancellation")).toHaveLength(1);
+  });
+
+  it("can be reached by who is not signed in", async () => {
+    serve({ "POST /links": { minutes: 15 } });
+    open("#/cancel");
+
+    fireEvent.change(await screen.findByLabelText("Email address"), {
+      target: { value: "you@customer.example" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send me a link" }));
+
+    await screen.findByRole("heading", { name: "Check your email" });
+    expect(localStorage.getItem("chevetre:after")).toBe("/cancel");
+  });
+
+  it("withdraws while it is possible, and says why it is not", async () => {
+    serve({ "GET /account": account({ may_withdraw: true }), "POST /withdrawal": { ok: true } });
+    const first = open("#/withdraw", true);
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm withdrawal" }));
+    expect(await screen.findByText("Your withdrawal is recorded")).toBeVisible();
+    first.unmount();
+
+    serve({ "GET /account": account() });
+    open("#/withdraw", true);
+    expect(await screen.findByText(/It is too late to withdraw/)).toBeVisible();
+  });
+});
+
 describe("the documentation", () => {
   it("is read on the page, with its other pages", async () => {
     const doc = { title: "Installation", text: "# Installation\n\nRead [this](settings.md)." };

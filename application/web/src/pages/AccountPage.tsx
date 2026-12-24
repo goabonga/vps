@@ -84,6 +84,10 @@ function SubscriptionPart({
             Card, invoices, month or year
           </button>
         )}
+        {["active", "unpaid"].includes(subscription.state) && (
+          <a href="#/cancel">Cancel your contract</a>
+        )}
+        {subscription.may_withdraw && <a href="#/withdraw">Withdraw from contract here</a>}
       </p>
       {failure}
     </section>
