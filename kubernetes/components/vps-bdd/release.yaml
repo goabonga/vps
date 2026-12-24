@@ -1,0 +1,31 @@
+---
+# Runs the migrations once for each release: a job of the chart, whose failure is the one of the
+# release. What depends on it, such as the api, is then left as it is.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vps-bdd
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: vps-bdd
+  releaseName: vps-bdd
+  targetNamespace: vps
+  storageNamespace: vps
+  upgrade:
+    # A failed upgrade is not tried again until these files change. Going back to the previous
+    # release runs nothing: the migrations that failed left the database as it was.
+    remediation:
+      retries: 0
+      remediateLastFailure: true
+      strategy: rollback
+  values:
+    mtls:
+      enabled: true
+      secretName: bdd-tls
+    # Nothing calls the migrations. They only reach the DNS and PostgreSQL.
+    ciliumNetworkPolicy:
+      enabled: true

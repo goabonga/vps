@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# One component for the container image, one for the Helm chart. Only what is shipped counts:
+# not the tests, nor uv.lock, which the services share.
+
+# --- bdd: the database of the application, a container image -------------
+# The image runs the migrations. The api and the worker embed the package too: a release of
+# the bdd releases them.
+[components.bdd]
+paths = [
+    "src/**",
+    "/alembic.ini",
+    "/pyproject.toml",
+    "/Dockerfile",
+]
+bump_files = [
+    { file = "pyproject.toml", key = "project.version" },
+    { file = "src/vps_bdd/__init__.py", key = 'regex:__version__\s*=\s*"([^"]+)"' },
+]
+changelog = "CHANGELOG.md"
+# uv.lock records the version of every package of the workspace.
+post_bump = ["uv lock --project application"]
+
+# A release of the bdd changes the image that its chart deploys, which releases the chart.
+[[components.bdd.mirrors]]
+file = "charts/vps-bdd/Chart.yaml"
+key = "appVersion"
+changelog_format = "Deploy the bdd image `{upstream_version}`"
+
+[[components.bdd.artifacts]]
+type = "docker"
+ref = "ghcr.io/goabonga/vps-bdd:{version}"
+
+# --- chart-bdd: the Helm chart that runs the migrations, an OCI artifact -
+[components.chart-bdd]
+paths = ["charts/vps-bdd/**"]
+bump_files = [
+    { file = "charts/vps-bdd/Chart.yaml", key = "version" },
+]
+changelog = "charts/vps-bdd/CHANGELOG.md"
+
+[[components.chart-bdd.artifacts]]
+type = "helm"
+ref = "oci://ghcr.io/goabonga/charts/vps-bdd:{version}"

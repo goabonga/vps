@@ -63,6 +63,9 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   documentation.
 - `api`: the HTTP API (`application/api/`, without its chart).
 - `chart-api`: the Helm chart of the api (`application/api/charts/`).
+- `bdd`: the database of the application, its models and its migrations (`application/bdd/`,
+  without its chart).
+- `chart-bdd`: the Helm chart that runs the migrations (`application/bdd/charts/`).
 - `web`: the web app (`application/web/`), which the image of the ssr embeds.
 - `ssr`: the server that renders the page of the web app (`application/ssr/`, without its
   chart).

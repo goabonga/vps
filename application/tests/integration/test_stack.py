@@ -8,9 +8,15 @@ from typing import Any
 
 import httpx
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import text
 
+from vps_bdd.engine import create_engine, create_sessions
 from vps_run.app import create_app
 from vps_run.tasks import VERSION
+
+ALEMBIC = Path(__file__).resolve().parents[2] / "bdd" / "alembic.ini"
 
 
 def shown(page: str, name: str) -> str | None:
@@ -54,6 +60,22 @@ def test_the_api_only_accepts_the_page(stack: Any, origin: str, allowed: bool) -
 
     given = response.headers.get("access-control-allow-origin")
     assert given == (origin if allowed else None)
+
+
+def test_the_api_has_its_database(stack: Any) -> None:
+    response = httpx.get(f"{stack.api_url}/api/ready")
+
+    assert response.status_code == 200, response.text
+
+
+def test_the_migrations_are_done(stack: Any) -> None:
+    head = ScriptDirectory.from_config(Config(ALEMBIC)).get_current_head()
+    sessions = create_sessions(create_engine({"DATABASE_URL": stack.database_url}))
+
+    with sessions() as session:
+        done = session.scalars(text("SELECT version_num FROM alembic_version")).all()
+
+    assert done == [head]
 
 
 def test_a_task_of_the_queue_is_done(stack: Any, versions: dict[str, str]) -> None:

@@ -5,6 +5,7 @@
 
 import base64
 import json
+import time
 
 import pytest
 from served import eventually
@@ -86,6 +87,14 @@ class Api:
         pods = self.cluster.get("-n vps pods -l app.kubernetes.io/name=vps-api")
         return next(pod for pod in pods if "deletionTimestamp" not in pod["metadata"])
 
+    def life(self):
+        """Changes when the pod is replaced, or a container restarted."""
+        pod = self.pod()
+        return pod["metadata"]["uid"], [status["restartCount"] for status in pod["status"]["containerStatuses"]]
+
+    def ready(self):
+        return all(status["ready"] for status in self.pod()["status"]["containerStatuses"])
+
     def serial(self):
         """The serial number of the certificate that the pod serves, once checked."""
         command = (
@@ -104,7 +113,7 @@ class Api:
 
 @pytest.fixture(scope="module")
 def api(cluster, run_components, internal_authority):
-    with run_components("vps-api", seconds=600):
+    with run_components("vps-api", seconds=900):
         root = (internal_authority.directory / "root" / "root.crt").read_text()
         cluster.host.check_output(f"cat > {FILES} <<'PEM'\n{root}\nPEM")
         api = Api(cluster)
@@ -197,3 +206,28 @@ def test_a_renewed_certificate_is_served(api):
     assert not lost
     assert api.call().endswith("200")
     assert api.pod()["metadata"]["uid"] == pod, "the pod was replaced"
+
+
+def test_it_waits_for_its_database_without_a_restart(api):
+    """It is not ready, but the gateway still calls it: Cilium keeps the last pod of a service."""
+    before = api.life()
+    assert json.loads(api.call("/api/ready").rsplit("\n", 1)[0]) == {"status": "ok"}
+    # Flux would start it again.
+    suspend = "-n flux-system patch kustomization {} --type=merge -p '{{\"spec\": {{\"suspend\": {}}}}}'"
+    hibernate = "-n postgresql annotate --overwrite cluster postgresql cnpg.io/hibernation={}"
+    for name in ("cluster", "postgresql"):
+        api.cluster.kubectl(suspend.format(name, "true"))
+    api.cluster.kubectl(hibernate.format("on"))
+    try:
+        assert eventually(lambda: not api.ready(), 180)
+        assert api.call("/api/ready").endswith("503")
+        assert api.call().endswith("200")
+        # Longer than what the liveness probe takes to restart a container: 3 times 30 s.
+        time.sleep(120)
+        assert api.life() == before
+    finally:
+        api.cluster.kubectl(hibernate.format("off"))
+        for name in ("cluster", "postgresql"):
+            api.cluster.kubectl(suspend.format(name, "false"))
+    assert eventually(lambda: api.call("/api/ready").endswith("200"), 240), api.call("/api/ready")
+    assert api.life() == before

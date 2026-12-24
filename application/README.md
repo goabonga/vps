@@ -8,6 +8,7 @@ workspace of its own, apart from the tools that deploy the server.
 | `api` | `api/` | the HTTP API (FastAPI), under `/api` |
 | `ssr` | `ssr/` | the server of the page (FastAPI and Jinja) |
 | `run` | `run/` | the background worker (Celery), which takes its tasks from Redis |
+| `bdd` | `bdd/` | the models (SQLAlchemy), the sessions and the migrations (Alembic) of the database |
 
 The page itself is the web app of `web/` (React, TypeScript): it has no image of its own, the
 one of the ssr embeds its build.
@@ -23,11 +24,13 @@ It needs uv, which installs Python when it is missing, node 22 or 24 (the versio
 ```sh
 cd application
 make install
-make run-api    # http://127.0.0.1:8000, its documentation is on /api/docs
-make run-web    # http://127.0.0.1:5173, the web app alone, which calls run-api
+make run-postgresql          # needs Docker
+make migrate                 # in another terminal
+make run-api                 # http://127.0.0.1:8000, its documentation is on /api/docs
+make run-web                 # http://127.0.0.1:5173, the web app alone, which calls run-api
 ```
 
-The worker needs a Redis, which `compose.yaml` runs with Docker:
+The worker needs a Redis, which `compose.yaml` runs too:
 
 ```sh
 make run-redis
@@ -56,10 +59,15 @@ API_BASE_URL=http://127.0.0.1:8000 uv run --all-packages pytest api/tests/functi
 SSR_BASE_URL=http://127.0.0.1:8001 uv run --all-packages pytest ssr/tests/functional
 ```
 
+A test that asks for the fixture `database_url` gets a PostgreSQL database of its own, after
+every migration. The server is the one of the machine (`initdb` and `postgres` in the `PATH`),
+or Docker when there is none.
+
 ## Testing the services together
 
-`tests/compose.yaml` runs the images of the api, of the page and of the worker with a Redis, with
-the rights that they have in the cluster. They only listen on this machine:
+`tests/compose.yaml` runs the images of the api, of the page and of the worker with a Redis and a
+PostgreSQL, after the migrations, with the rights that they have in the cluster. They only listen
+on this machine:
 
 ```sh
 make images stack   # the page is on http://127.0.0.1:8001
@@ -82,24 +90,59 @@ make stop-stack
 
 | Path | Answer |
 | --- | --- |
-| `/api/health` | `{"status": "ok"}`, for the probes of Kubernetes |
+| `/api/health` | `{"status": "ok"}`: the api is alive |
+| `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
-none by default.
+none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
+while it does not answer, the api is not ready, but Kubernetes does not restart it.
 
 Its image has no shell and no package manager, and does not run as root:
 
 ```sh
-make images        # builds vps-api:test, vps-ssr:test and vps-run:test
+make images        # builds vps-<service>:test for each of them
 make test-images   # runs the functional tests against them
 ```
 
 Its chart, `api/charts/vps-api`, deploys the image of its `appVersion`. With
 `ciliumNetworkPolicy.enabled`, a pod only accepts calls on its port from the pods of its
-namespace, and only reaches the DNS of the cluster. It can also have the mutual TLS described
-below.
+namespace, and only reaches the DNS of the cluster and PostgreSQL. `database.mtls.enabled`
+connects to it with the certificate of the secret `database.mtls.secretName`. It can also have
+the mutual TLS described below.
+
+## The database
+
+`vps_bdd` is a package that the api and the worker share.
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | the PostgreSQL, `postgresql://vps@127.0.0.1:5432/vps` by default |
+| `DATABASE_TLS_CA_FILE` | the authority that signed the certificate of PostgreSQL |
+| `DATABASE_TLS_CERT_FILE`, `DATABASE_TLS_KEY_FILE` | the certificate of the client and its key |
+
+With the three files, the client and the server check each other, without a password. The files
+are read at each new connection, so a renewed certificate needs no restart. A process opens at
+most 5 connections: the server of the cluster takes 30 in all.
+
+To add a table, write its model in a new module of `bdd/src/vps_bdd/models/`, then its
+migration, and read what Alembic wrote before keeping it:
+
+```sh
+make migration m="add the links"
+make migrate
+```
+
+A route of the api takes a `DatabaseSession` (`vps_api.database`) and commits itself. A task of
+the worker opens one with `sessions.begin()` (`vps_run.database`), which commits at the end, and
+needs `database.enabled` in the chart.
+
+The image `vps-bdd` runs the migrations, and its chart, `bdd/charts/vps-bdd`, makes a job of
+it for each release. They run in one transaction: when one fails, the database stays as it was,
+and so does the release. The previous api and worker still run meanwhile, so a migration only
+adds what they can ignore. What they use is removed by a later release, once nothing uses it.
+`downgrade` is for development: a cluster only goes forward.
 
 ## The page
 
@@ -164,13 +207,14 @@ Its functional tests use the `redis-server` of the machine, or Docker when there
 Its chart, `run/charts/vps-run`, deploys the image of its `appVersion`. `mtls.enabled` mounts
 the secret `mtls.secretName` (`tls.crt`, `tls.key`, `ca.crt`) and connects to Redis with it.
 With `ciliumNetworkPolicy.enabled`, nothing reaches a pod, and it only reaches the DNS of the
-cluster and Redis.
+cluster and Redis, and PostgreSQL with `database.enabled`.
 
 ## Versions
 
 multicz gives each service and each chart its own version, tag and changelog: `api-v*`,
-`chart-api-v*`, `ssr-v*`, `chart-ssr-v*`, `run-v*`, `chart-run-v*` and `web-v*`. A release of a service also releases
-its chart, which deploys it. A release of the web app releases the ssr, which embeds it.
+`chart-api-v*`, `ssr-v*`, `chart-ssr-v*`, `run-v*`, `chart-run-v*`, `bdd-v*`, `chart-bdd-v*` and
+`web-v*`. A release of a service also releases its chart, which deploys it. A release of the web
+app releases the ssr, which embeds it, and one of the bdd releases the api and the worker.
 
 The `release` workflow then publishes what their `multicz.component.toml` declares: the images on
 `ghcr.io/goabonga/vps-<service>`, and the charts on

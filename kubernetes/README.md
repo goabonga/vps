@@ -1,5 +1,5 @@
 # kubernetes
-| version 0.6.2
+| version 0.7.0
 
 What runs in the k3s cluster of each environment. Flux reads this directory from Git,
 applies it, and undoes what somebody changes by hand in the cluster.
@@ -38,6 +38,7 @@ CHANGELOG.md                            # written by multicz
 | `alloy` | what collects the logs and the measures of the server and of every service |
 | `grafana` | the pages that show the measures and the logs |
 | `vps` | the namespace of the application, closed by default, whose routes may use the public gateway |
+| `vps-bdd` | the migrations of the database, that run before the api |
 | `vps-api` | the api of the application, behind the public gateway |
 | `vps-ssr` | the page of the application, behind the public gateway, and the server that renders it |
 | `vps-run` | the worker of the application, which takes its tasks from the queue |
@@ -244,8 +245,8 @@ of the worker in.
 `postgresql.postgresql.svc:5432` has one database, `vps`, whose owner is the role `vps`.
 
 - **Only TLS, only certificates.** A client gives a certificate of the internal authority.
-  PostgreSQL reads its common name, that `pg_ident` maps to the role: `api.vps.svc` and
-  `run.vps.svc`. A new client is added to `pg_ident` in `components/postgresql/cluster.yaml`, and
+  PostgreSQL reads its common name, that `pg_ident` maps to the role: `api.vps.svc`,
+  `bdd.vps.svc` and `run.vps.svc`. A new client is added to `pg_ident` in `components/postgresql/cluster.yaml`, and
   to the network policy in `policies.yaml`.
 - **No password opens it.** The operator still makes one for the owner, in the secret
   `postgresql-app`: PostgreSQL refuses it. The superuser only works from inside of the pod:
@@ -263,6 +264,27 @@ of the worker in.
 
 The components `cloudnative-pg` and `postgresql` stay when their files go away. Deleting the
 `Cluster` object by hand deletes the data.
+
+### Migrations
+
+`vps-bdd` creates and changes the tables, with a job for each release of its chart. The api
+waits for it (`dependsOn`).
+
+- When a migration fails, the database stays as it was, the release fails and the api is not
+  touched: the previous one still runs. The job stays, with its logs:
+
+  ```sh
+  kubectl -n vps logs job/vps-bdd
+  ```
+
+- It is not tried again until a commit changes `components/vps-bdd/`. Repair the migration, then
+  deploy the release that holds it. A failure of something else, such as PostgreSQL, needs no
+  new release, but a commit that changes a value, such as `backoffLimit`, in
+  `components/vps-bdd/release.yaml`.
+- To deploy a release, change the tag and the digest of its chart together in
+  `components/vps-bdd/source.yaml`, with the ones of the api that needs its tables.
+- A previous release cannot be deployed again once a newer one changed the tables: its image
+  does not know them. Only go forward.
 
 ## External Secrets
 
@@ -458,6 +480,9 @@ that reaches it, in TLS: neither the other pods of its namespace nor the ones of
   from a browser.
 - A ghostunnel sidecar holds its certificate, and serves a renewed one within a few minutes,
   without a restart. The api itself only listens inside its pod.
+- It reaches PostgreSQL with the same certificate. While the database is away, the api is not
+  ready (`/api/ready`), but it is not restarted. The gateway still calls the only pod there is:
+  what needs no database answers, the rest is an error.
 - Not in mutual TLS: the call of the gateway, as above, and the probes of the kubelet, which
   read the state of the sidecar on a port that no service nor network policy opens.
 - To deploy a release, change the tag and the digest of its chart together in

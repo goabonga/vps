@@ -12,6 +12,8 @@ spec:
     - name: vps
     - name: gateway
     - name: step-issuer
+    # The tables come first.
+    - name: vps-bdd
   sourceRef:
     kind: GitRepository
     name: cluster

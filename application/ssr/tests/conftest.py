@@ -4,11 +4,10 @@
 
 import json
 import os
-import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import httpx
@@ -51,7 +50,9 @@ def wait_until_ready(url: str, process: subprocess.Popen[bytes]) -> None:
 
 
 @pytest.fixture(scope="session")
-def ssr_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+def ssr_url(
+    tmp_path_factory: pytest.TempPathFactory, free_port: Callable[[], int]
+) -> Iterator[str]:
     """URL of the ssr under test.
 
     SSR_BASE_URL when it is set (a container, a deployment); otherwise a
@@ -61,9 +62,7 @@ def ssr_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     if url:
         yield url.rstrip("/")
         return
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
+    port = free_port()
     command = [sys.executable, "-m", "uvicorn", "vps_ssr.main:app"]
     options = ["--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"]
     web_dist = write_web_dist(tmp_path_factory.mktemp("web") / "dist")

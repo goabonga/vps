@@ -75,12 +75,17 @@ def expected(*hosts, services=False, charts=False, infra=False):
         # A service: its image, and its chart, which deploys it.
         ("application/api/src/vps_api/main.py", expected(services=True, charts=True)),
         ("application/run/Dockerfile", expected(services=True, charts=True)),
+        # The database: its image, and the ones of the services that embed it.
+        ("application/bdd/src/vps_bdd/engine.py", expected(services=True, charts=True)),
+        ("application/bdd/alembic.ini", expected(services=True, charts=True)),
+        ("application/bdd/charts/vps-bdd/values.yaml", expected(charts=True)),
         # The web app has no image: multicz knows that the one of the ssr embeds it.
         ("application/web/src/App.tsx", expected(services=True, charts=True)),
         # A chart alone.
         ("application/api/charts/vps-api/values.yaml", expected(charts=True)),
         # What the services share, and what is not shipped.
         ("application/uv.lock", expected(services=True, charts=True)),
+        ("application/conftest.py", expected(services=True, charts=True)),
         ("application/Makefile", expected(services=True, charts=True)),
         ("application/ssr/tests/unit/test_ssr.py", expected(services=True, charts=True)),
         ("application/something-new", expected(services=True, charts=True)),

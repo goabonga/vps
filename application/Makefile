@@ -52,6 +52,21 @@ build-web: ## Build the web app in web/dist.
 run-redis: ## Run the Redis of compose.yaml on 127.0.0.1:6379.
 	$(DOCKER) compose up redis
 
+.PHONY: run-postgresql
+run-postgresql: ## Run the PostgreSQL of compose.yaml on 127.0.0.1:5432.
+	$(DOCKER) compose up postgresql
+
+ALEMBIC := $(UV) run --all-packages alembic --config bdd/alembic.ini
+
+.PHONY: migrate
+migrate: ## Run the migrations on the PostgreSQL of 127.0.0.1:5432.
+	$(ALEMBIC) upgrade head
+
+.PHONY: migration
+migration: ## Write the migration for what changed in the models: m="add the links".
+	@test -n "$(m)" || { echo 'usage: make migration m="add the links"'; exit 1; }
+	$(ALEMBIC) revision --autogenerate --message "$(m)"
+
 .PHONY: run-run
 run-run: ## Run the worker, on the Redis of 127.0.0.1:6379.
 	$(UV) run --all-packages celery --app vps_run.app worker --loglevel INFO
@@ -78,7 +93,7 @@ lint: ## Analyse the sources.
 
 .PHONY: typecheck
 typecheck: ## Check the types of the sources and of the tests.
-	@for folder in $(PYTHON_FOLDERS); do \
+	@for folder in conftest.py $(PYTHON_FOLDERS); do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
 	$(call npm-run,typecheck)
@@ -96,7 +111,8 @@ chart-lint: ## Check the charts and what they render.
 		$(HELM) template test $$chart --set ciliumNetworkPolicy.enabled=true > /dev/null || exit 1; \
 		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true \
 			--set mtls.enabled=true --set mtls.secretName=test \
-			--set "mtls.allowedDnsNames={client.test.svc}" || exit 1; \
+			--set "mtls.allowedDnsNames={client.test.svc}" \
+			--set database.enabled=true --set database.mtls.enabled=true --set database.mtls.secretName=test || exit 1; \
 		if grep -q '^  forGateway:' $$chart/values.yaml; then \
 			$(HELM) lint --strict --quiet $$chart $(GATEWAY) || exit 1; \
 			for refused in "mtls.forGateway=false" "ciliumNetworkPolicy.enabled=false" \
@@ -115,7 +131,8 @@ images: ## Build the image of each service, vps-<service>:test.
 	done
 
 # Run as in the cluster: without any right, and unable to write in the image. A service that
-# exposes no port cannot be called: its tests run the image themselves, <SERVICE>_IMAGE.
+# exposes a port is called on <SERVICE>_BASE_URL. The tests of the others, and the ones that
+# need a database, run the image themselves, <SERVICE>_IMAGE.
 .PHONY: test-images
 test-images: ## Run the functional tests of each service against its image.
 	@for service in $(SERVICES); do \
@@ -128,6 +145,7 @@ test-images: ## Run the functional tests of each service against its image.
 		url=http://$$($(DOCKER) port $$id 8000/tcp); \
 		curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors $$url && \
 			env "$$(echo $$service | tr a-z A-Z)_BASE_URL=$$url" \
+			"$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
 			$(UV) run --all-packages pytest $$service/tests/functional; \
 		status=$$?; \
 		if [ $$status -ne 0 ]; then $(DOCKER) logs $$id; fi; \

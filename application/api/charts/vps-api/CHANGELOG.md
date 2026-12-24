@@ -2,6 +2,16 @@
 
 All notable changes to this component are documented here.
 
+## [0.3.0] - 2026-12-24
+
+### Added
+
+- **chart-api**: connect the api to PostgreSQL (`4abb888`)
+
+### Dependencies
+
+- Deploy the api image `0.2.0`
+
 ## [0.2.1] - 2026-12-24
 
 ### Dependencies
