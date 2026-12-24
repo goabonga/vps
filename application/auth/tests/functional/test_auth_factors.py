@@ -156,14 +156,14 @@ def test_a_factor_that_goes_away_ends_what_needed_it(world: World) -> None:
 def test_an_application_can_ask_for_a_factor(world: World) -> None:
     """OpenID Connect Core, 3.1.2.1: the first class that is known is the preferred one."""
     browser = world.signed_in()
-    plain = world.tokens(browser, acr_values="unknown pwd mfa")
+    plain = world.tokens(browser, acr_values="mfa pwd")
     assert claims_in(plain["id_token"])["acr"] == "pwd"
-    led = browser.get(authorize(acr_values="mfa pwd"))
+    led = browser.get(authorize(acr_values="unknown mfa"))
     assert urlsplit(led.headers["location"]).path == "/factor"
     # What was asked stays in the request that comes back.
-    assert parse_qs(request_in(led))["acr_values"] == ["mfa pwd"]
+    assert parse_qs(request_in(led))["acr_values"] == ["unknown mfa"]
     world.add_totp(browser)
-    tokens = world.tokens(browser, acr_values="mfa pwd")
+    tokens = world.tokens(browser, acr_values="unknown mfa")
     assert claims_in(tokens["id_token"])["acr"] == "mfa"
     found = world.call("/introspect", API, token=tokens["access_token"]).json()
     assert found["acr"] == "mfa"

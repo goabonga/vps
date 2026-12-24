@@ -34,9 +34,10 @@ class AuthorizationRequest:
 
     @property
     def wants_factor(self) -> bool:
-        """The first class that is known is the one that the application prefers (3.1.2.1)."""
-        asked = [name for name in (self.acr_values or "").split() if name in CLASSES]
-        return asked[:1] == [MULTIPLE]
+        """Each class of the list is enough, in the order that the application prefers
+        (3.1.2.1). Who has a second factor is asked for it in any case."""
+        asked = {name for name in (self.acr_values or "").split() if name in CLASSES}
+        return asked == {MULTIPLE}
 
 
 class Returned(ProtocolError):
