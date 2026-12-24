@@ -14,6 +14,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
 from vps_api.database import DatabaseSession
+from vps_api.recto.limits import BodyLimit, Limiter
+from vps_api.recto.routes import Reading
+from vps_api.recto.routes import router as recto
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("uvicorn.error")
@@ -54,21 +57,29 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         openapi_url="/api/openapi.json",
     )
     app.state.sessions = sessions
+    app.state.limiter = Limiter()
+    app.state.reading = Reading()
+    app.add_middleware(BodyLimit)
     if cors_origins:
         app.add_middleware(
-            CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"]
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_methods=["*"],
+            allow_headers=["Content-Type"],
         )
 
     @app.middleware("http")
     async def no_sniffing(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """The browser must not guess the type of an answer."""
+        """The browser must not guess the type of an answer, and no cache keeps it."""
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cache-Control"] = "no-store"
         return response
 
     app.include_router(router)
+    app.include_router(recto)
     return app
 
 
