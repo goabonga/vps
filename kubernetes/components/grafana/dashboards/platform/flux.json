@@ -1,6 +1,10 @@
 {
   "uid": "flux",
   "title": "Flux",
+  "description": "Is the cluster what Git says?",
+  "tags": [
+    "platform"
+  ],
   "schemaVersion": 42,
   "editable": false,
   "refresh": "1m",
@@ -8,6 +12,7 @@
     "from": "now-6h",
     "to": "now"
   },
+  "links": [],
   "templating": {
     "list": []
   },
@@ -15,6 +20,7 @@
     {
       "type": "table",
       "title": "Not ready",
+      "description": "What Flux could not apply. Its logs, in the page Logs, say why.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -28,16 +34,49 @@
           },
           "expr": "gotk_resource_info{ready!=\"True\", suspended!=\"true\"} == 1",
           "instant": true,
-          "range": false,
           "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "noValue": "Everything is applied"
         },
         "overrides": []
       },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "instance": true,
+              "job": true,
+              "namespace": true,
+              "customresource_group": true,
+              "customresource_version": true
+            },
+            "indexByName": {
+              "customresource_kind": 0,
+              "exported_namespace": 1,
+              "name": 2,
+              "ready": 3
+            },
+            "renameByName": {
+              "customresource_kind": "Kind",
+              "exported_namespace": "Namespace",
+              "name": "Name",
+              "ready": "Ready",
+              "suspended": "Suspended"
+            }
+          }
+        }
+      ],
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -49,6 +88,7 @@
     {
       "type": "stat",
       "title": "Ready",
+      "description": "Objects that are applied, for each kind.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -62,27 +102,51 @@
           },
           "expr": "count by (customresource_kind) (gotk_resource_info{ready=\"True\"} == 1)",
           "legendFormat": "{{customresource_kind}}",
-          "instant": true,
-          "range": false
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
         },
         "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
       },
       "gridPos": {
         "x": 0,
         "y": 6,
-        "w": 24,
+        "w": 18,
         "h": 4
       },
       "id": 2
     },
     {
-      "type": "timeseries",
-      "title": "Failed reconciliations",
+      "type": "stat",
+      "title": "Suspended",
+      "description": "Objects that somebody told Flux to leave alone. Forgotten, they no longer follow Git.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -94,27 +158,56 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (controller) (increase(controller_runtime_reconcile_total{namespace=\"flux-system\", result=\"error\"}[$__rate_interval]))",
-          "legendFormat": "{{controller}}"
+          "expr": "count(gotk_resource_info{suspended=\"true\"} == 1) or vector(0)",
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
         },
         "overrides": []
       },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
       "gridPos": {
-        "x": 0,
-        "y": 10,
-        "w": 12,
-        "h": 8
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 4
       },
       "id": 3
     },
     {
       "type": "timeseries",
-      "title": "Reconciliations",
+      "title": "Failed reconciliations",
+      "description": "How many times a controller could not do its work.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -126,18 +219,40 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (controller, result) (rate(controller_runtime_reconcile_total{namespace=\"flux-system\"}[$__rate_interval]))",
-          "legendFormat": "{{controller}} {{result}}"
+          "expr": "sum by (controller) (increase(controller_runtime_reconcile_errors_total{namespace=\"flux-system\"}[$__rate_interval]))",
+          "legendFormat": "{{controller}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ops"
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 180000,
+            "axisSoftMax": 4
+          },
+          "min": 0
         },
         "overrides": []
       },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "gridPos": {
-        "x": 12,
+        "x": 0,
         "y": 10,
         "w": 12,
         "h": 8
@@ -146,7 +261,62 @@
     },
     {
       "type": "timeseries",
+      "title": "Reconciliations",
+      "description": "How often the controllers compare the cluster with Git.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (controller) (rate(controller_runtime_reconcile_total{namespace=\"flux-system\"}[$__rate_interval]))",
+          "legendFormat": "{{controller}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 180000
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 8
+      },
+      "id": 5
+    },
+    {
+      "type": "timeseries",
       "title": "Time to apply, 95 %",
+      "description": "19 times out of 20, an object takes less than this.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -164,9 +334,31 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "noValue": "Nothing was applied in the last minutes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 180000
+          },
+          "min": 0
         },
         "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       },
       "gridPos": {
         "x": 0,
@@ -174,11 +366,12 @@
         "w": 12,
         "h": 8
       },
-      "id": 5
+      "id": 6
     },
     {
       "type": "timeseries",
       "title": "Waiting objects",
+      "description": "Work that a controller has not started. It should come back to zero.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -196,9 +389,32 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 180000,
+            "axisSoftMax": 4
+          },
+          "min": 0,
+          "decimals": 0
         },
         "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       },
       "gridPos": {
         "x": 12,
@@ -206,7 +422,7 @@
         "w": 12,
         "h": 8
       },
-      "id": 6
+      "id": 7
     }
   ]
 }
