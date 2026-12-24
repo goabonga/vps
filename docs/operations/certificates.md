@@ -76,9 +76,7 @@ scripts/openbao.py put <namespace>/<service> <name>
 
 | Secret | How |
 | --- | --- |
-| `GH_PAT` | create a new token, `gh secret set GH_PAT`, then `gh workflow run token` checks it |
-| `VPS_SSH_KEY` | add the new public key on the server, change the secret in the three environments, then remove the old one |
-| `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | the new key must sign the commits **and** be trusted by Flux first: add its public half to `inventories/signing-key.asc` and deploy Ansible before you change the secrets |
-| `AWS_*`, `OVH_*` | see [OVHcloud](ovhcloud.md#renew-the-credentials) |
-
-The repository has no tested procedure for the second and the third.
+| `GH_PAT` | [Rotate the GitHub token](../runbooks/rotate-github-token.md) |
+| `VPS_SSH_KEY` | [Rotate the SSH key](../runbooks/rotate-ssh-key.md) |
+| `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | [Rotate the GPG key](../runbooks/rotate-gpg-key.md) |
+| `AWS_*`, `OVH_*` | [Rotate the OVHcloud credentials](../runbooks/rotate-ovhcloud-credentials.md) |
