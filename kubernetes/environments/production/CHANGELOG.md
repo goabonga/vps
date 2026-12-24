@@ -2,6 +2,16 @@
 
 All notable changes to this component are documented here.
 
+## [0.4.0] - 2026-12-24
+
+### Upstream: kubernetes (v0.6.2 → v0.7.0)
+
+- feat(kubernetes): add the migrations of the database (3e9eb63)
+- feat(development): run the migrations before the api (915b80a)
+- feat(production): run the migrations before the api (405a79e)
+- feat(kubernetes): connect the api to the database (33d1d64)
+- docs(kubernetes): document the migrations (65c45f5)
+
 ## [0.3.2] - 2026-12-24
 
 ### Upstream: kubernetes (v0.6.1 → v0.6.2)
