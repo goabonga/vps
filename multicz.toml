@@ -12,7 +12,8 @@
 # - inventories/: what is applied on an environment (`ansible-<env>`);
 # - infra/: Terragrunt, the Terraform modules (`module-<name>`) and `terragrunt-<env>`;
 # - kubernetes/: what Flux applies in the clusters, and `kubernetes-<env>`;
-# - application/<service>/: each service, and its Helm chart (`chart-<service>`).
+# - application/<service>/: each service, and its Helm chart (`chart-<service>`);
+# - isms/: the documents of the information security management system.
 #
 # There are two kinds of components:
 #
@@ -81,6 +82,9 @@ path = "inventories"
 
 [[component.path]]
 path = "kubernetes"
+
+[[component.path]]
+path = "isms"
 
 # --- collection: roles, playbooks - the reusable content ----------------
 [components.collection]

@@ -53,6 +53,10 @@ def repository(clone):
         ("infra/configs/production/config.yaml", ["terragrunt-plan"]),
         # The images are deployed by the digest that kubernetes/ names.
         ("application/api/src/vps_api/main.py", []),
+        # Documents: nothing runs them.
+        ("isms/documents/ISMS-CTX.typ", []),
+        ("isms/data/risks.yaml", []),
+        ("isms/register.yaml", []),
         # Run by hand.
         ("infra/modules/bootstrap/main.tf", []),
         ("inventories/development/group_vars/all/main.yml", []),
