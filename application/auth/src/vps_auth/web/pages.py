@@ -19,7 +19,6 @@ from vps_auth import accounts, passkeys, passwords, totp
 from vps_auth.models import (
     Account,
     Consent,
-    Grant,
     Link,
     Passkey,
     RecoveryCode,
@@ -28,7 +27,7 @@ from vps_auth.models import (
 from vps_auth.protocol.authorization import AuthorizationRequest
 from vps_auth.protocol.clients import digest
 from vps_auth.service import LINK_ADDRESS, MAIL_ADDRESS, MAIL_TO, PASSKEY_ADDRESS
-from vps_auth.sign_ins import end, end_all, start
+from vps_auth.sign_ins import end, end_all, start, take_back
 from vps_auth.web.context import (
     ATTEMPT,
     SESSION,
@@ -704,10 +703,7 @@ def remove_consent(ctx: Ctx, content: Body) -> Response:
                 Consent.account_id == account.id, Consent.client_id == name
             )
         )
-        sessions = select(SignIn.id).where(SignIn.account_id == account.id)
-        db.execute(
-            delete(Grant).where(Grant.client_id == name, Grant.sign_in_id.in_(sessions))
-        )
+        take_back(ctx.service, db, account.id, name)
         ctx.service.record(db, "consent-removed", account.id, address=ctx.address)
     return redirect("/account")
 

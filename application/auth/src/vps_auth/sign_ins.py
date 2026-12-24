@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Collection
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from vps_auth.models import Account, Grant, LogoutNotice, SignIn
@@ -105,18 +105,34 @@ def end(service: Service, db: Session, sign_in: SignIn) -> None:
         db.scalars(select(Grant.client_id).where(Grant.sign_in_id == sign_in.id))
     )
     for name in sorted(clients):
-        client = service.settings.clients.get(name)
-        if client and client.backchannel_logout_uri:
-            db.add(
-                LogoutNotice(
-                    client_id=name,
-                    subject=sign_in.account_id,
-                    session=sign_in.id,
-                    next_at=service.now(),
-                )
-            )
+        prepare_notice(service, db, sign_in, name)
     db.delete(sign_in)
     db.flush()
+
+
+def prepare_notice(service: Service, db: Session, sign_in: SignIn, name: str) -> None:
+    """The application will be told that this session is over for it."""
+    client = service.settings.clients.get(name)
+    if client and client.backchannel_logout_uri:
+        db.add(
+            LogoutNotice(
+                client_id=name,
+                subject=sign_in.account_id,
+                session=sign_in.id,
+                next_at=service.now(),
+            )
+        )
+
+
+def take_back(service: Service, db: Session, account: uuid.UUID, name: str) -> None:
+    """Everything that one application has from the sessions of an account."""
+    query = select(SignIn).where(SignIn.account_id == account)
+    for sign_in in db.scalars(query.order_by(SignIn.id).with_for_update()).all():
+        given = delete(Grant).where(
+            Grant.sign_in_id == sign_in.id, Grant.client_id == name
+        )
+        if db.scalars(given.returning(Grant.id)).all():
+            prepare_notice(service, db, sign_in, name)
 
 
 def end_all(

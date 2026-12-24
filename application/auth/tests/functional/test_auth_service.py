@@ -357,3 +357,19 @@ def test_a_session_that_ends_during_a_check_gives_no_error(world: World) -> None
         asked.result()
     db.close()
     assert not world.is_active(token)
+
+
+@pytest.mark.parametrize("why", ["taken back", "reused"])
+def test_an_application_is_told_when_it_loses_its_tokens(
+    world: World, why: str
+) -> None:
+    """Else its own session goes on, and a later sign-out would not know it any more."""
+    browser, tokens = app_session(world)
+    if why == "taken back":
+        browser.submit("/account/applications/remove", "/account", client="app")
+    else:
+        world.refresh(tokens["refresh_token"], "app")
+        world.refresh(tokens["refresh_token"], "app")
+    with world.service.sessions() as db:
+        assert db.scalars(select(LogoutNotice.client_id)).all() == ["app"]
+    assert not world.is_active(tokens["access_token"])
