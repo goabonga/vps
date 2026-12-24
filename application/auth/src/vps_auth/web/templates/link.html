@@ -7,7 +7,7 @@
 {{ form.hidden(csrf) }}
 <input type="hidden" name="token" value="{{ token }}">
 {% if purpose == "email" %}
-<p>Your account will use <strong>{{ email }}</strong>.</p>
+<p>Your account will use <strong>{{ email }}</strong>. Do it in the browser where you asked for it.</p>
 <button>Use this address</button>
 {% else %}
 {{ form.field("username", "Email address", "email", email, "username") | replace(" required", " readonly") }}

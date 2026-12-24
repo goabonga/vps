@@ -4,6 +4,7 @@
 
 import re
 
+import pytest
 from auth_world import ISSUER, ME, PASSWORD, Browser, World
 from sqlalchemy import select
 
@@ -150,3 +151,20 @@ def test_the_address_before_the_change_ends(world: World) -> None:
     move(world, world.signed_in(), "new@mail.test")
     world.clock.advance(days=3)
     assert recover(world) == 0
+
+
+@pytest.mark.parametrize("who", ["nobody", "somebody else"])
+def test_an_address_is_only_given_to_the_account_that_asked(
+    world: World, who: str
+) -> None:
+    """The person who receives the link opens it: the account of a thief gets nothing."""
+    world.open_account(THIEF)
+    thief = world.signed_in(THIEF)
+    thief.submit("/account/email", "/account", email="victim@mail.test")
+    path = link_in(world.mailbox.messages[-1][2])
+    victim = world.browser() if who == "nobody" else world.signed_in()
+    csrf = victim.get("/sign-in").text.partition('name="csrf" value="')[2][:64]
+    answer = victim.send_form("/link", csrf=csrf, token=path.partition("=")[2])
+    assert answer.status_code == 403
+    assert world.account(THIEF).email == THIEF
+    assert thief.submit("/link", path).status_code == 200

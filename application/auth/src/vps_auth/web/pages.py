@@ -52,6 +52,7 @@ WRONG_PASSKEY = "This passkey was not accepted. Start again."
 WRONG_EMAIL = "This is not an email address that can be used."
 NO_EMAIL = "This service sends no email. Ask its administrator."
 OVER = "This link is not valid any more. Ask for another one."
+ELSEWHERE = "Sign in to the account that asked for it in this browser, then open the link again."
 UNREADABLE = "The request cannot be read."
 
 
@@ -336,6 +337,8 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         if link is None:
             return show_link(ctx, None, token)
         purpose, email = link.purpose, link.email
+        if purpose == accounts.NEW_EMAIL and not is_mine(ctx, link):
+            return page(ctx, "error.html", 403, message=ELSEWHERE)
         if purpose != accounts.NEW_EMAIL and (
             error := passwords.refusal(password, link.email)
         ):
@@ -356,6 +359,17 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     # Who reads the emails of an address is its owner: guesses from elsewhere do not count.
     ctx.remember_browser(response, email)
     return response
+
+
+def is_mine(ctx: Context, link: Link) -> bool:
+    """The browser is signed in to the account of the link.
+
+    Somebody who receives a link that they did not ask for would else give their address to
+    the account of another.
+    """
+    with ctx.service.sessions.begin() as db:
+        found = ctx.signed_in(db)
+        return found is not None and found[1].id == link.account_id
 
 
 def apply_link(
