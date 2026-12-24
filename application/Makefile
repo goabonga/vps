@@ -52,6 +52,21 @@ build-web: ## Build the web app in web/dist.
 run-redis: ## Run the Redis of compose.yaml on 127.0.0.1:6379.
 	$(DOCKER) compose up redis
 
+.PHONY: run-postgresql
+run-postgresql: ## Run the PostgreSQL of compose.yaml on 127.0.0.1:5432.
+	$(DOCKER) compose up postgresql
+
+ALEMBIC := $(UV) run --all-packages alembic --config bdd/alembic.ini
+
+.PHONY: migrate
+migrate: ## Run the migrations on the PostgreSQL of 127.0.0.1:5432.
+	$(ALEMBIC) upgrade head
+
+.PHONY: migration
+migration: ## Write the migration for what changed in the models: m="add the links".
+	@test -n "$(m)" || { echo 'usage: make migration m="add the links"'; exit 1; }
+	$(ALEMBIC) revision --autogenerate --message "$(m)"
+
 .PHONY: run-run
 run-run: ## Run the worker, on the Redis of 127.0.0.1:6379.
 	$(UV) run --all-packages celery --app vps_run.app worker --loglevel INFO
