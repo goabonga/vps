@@ -39,8 +39,8 @@ comes from the internal authority.
 > too: `ssh -L 3000:localhost:3000 ubuntu@<server> sudo k3s kubectl -n monitoring port-forward
 > service/grafana 3000`. This variant is not verified.
 
-A dashboard changed in the pages is lost. Export it, then add its file to
-`kubernetes/components/grafana/dashboards/` and to the `kustomization.yaml` of the component.
+It opens on the page Overview, which leads to [the others](../reference/components/grafana.md#dashboards).
+A dashboard changed in the pages is lost: [keep it in the repository](extend.md#add-a-dashboard).
 
 ## Look at the alerts
 

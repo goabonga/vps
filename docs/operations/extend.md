@@ -160,6 +160,28 @@ Alloy reads the measures of a service every 60 seconds, once it has these three 
    `prometheus.io/port` and `prometheus.io/path` are only needed when they are not the port of the Service
    and `/metrics`.
 
+A program that cannot ask for a certificate is read in clear, by the port of its pod: add it to `clear` in
+`kubernetes/components/alloy/files/config.alloy`, and let only Alloy in. PostgreSQL is an example.
+
+## Add a dashboard
+
+1. Write its file in the directory of its folder, `kubernetes/components/grafana/dashboards/<folder>/<uid>.json`:
+   draw it in Grafana, then copy its JSON from the share menu. The uid is its address, so it never changes.
+2. List it in `kubernetes/components/grafana/kustomization.yaml`, under the ConfigMap of the folder.
+3. Give each panel a title, a unit, and a description that says what to conclude. Name the sources by their
+   uid, `prometheus` or `loki`. Write a variable `$name`: the form with braces is for Flux, and a test refuses it.
+4. Set `noValue` on a panel that is empty when all is well, such as a list of errors: it says what empty
+   means. The tests refuse any other panel that shows nothing.
+5. Set its tag to the name of the folder: the page Overview lists it by its tag.
+6. Check the files, without a cluster: `uv run pytest tests/grafana/test_dashboards.py`.
+
+A measure that Alloy does not keep yet must be added to its list, in
+`kubernetes/components/alloy/files/config.alloy`: each series costs memory. The ci runs the whole stack, then
+fails when a panel asks for a measure that nothing collects.
+
+A new folder needs three more things: its ConfigMap in `kustomization.yaml`, its volume in
+`deployment.yaml`, and its provider in `dashboards.yaml`.
+
 ## Add a service to the application
 
 A service of `application/` has the same files as the others: `src/`, `tests/`, `Dockerfile`, `charts/`. With
