@@ -30,5 +30,10 @@ spec:
       enabled: true
       secretName: api-tls
       forGateway: true
+    # PostgreSQL knows the api by the common name of the same certificate.
+    database:
+      mtls:
+        enabled: true
+        secretName: api-tls
     ciliumNetworkPolicy:
       enabled: true
