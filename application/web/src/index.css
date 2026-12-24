@@ -1,20 +1,676 @@
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  --cloth: light-dark(#eef1f0, #12191b);
+  --sheet: light-dark(#ffffff, #1a2426);
+  --ink: light-dark(#15262b, #e6eeec);
+  --soft: light-dark(#4d6167, #a3b5b6);
+  --line: light-dark(#c3cecd, #36484b);
+  --thread: light-dark(#8fa09f, #60777a);
+  --indigo: light-dark(#1f4e79, #8fc1ee);
+  --on-indigo: light-dark(#ffffff, #0d1a26);
+  --red: light-dark(#b8152f, #ff8b94);
+  --red-wash: light-dark(#fbe9eb, #3a1c21);
+  --ochre: light-dark(#7a5200, #edbd5c);
+  --ochre-wash: light-dark(#f8efd9, #33291261);
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace;
+  background: var(--cloth);
+  color: var(--ink);
+  font:
+    1.0625rem/1.55 "Avenir Next",
+    "Segoe UI",
+    "Noto Sans",
+    system-ui,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+header,
+main,
+footer {
+  max-width: 56rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+header {
+  padding-block: 1.25rem;
 }
 
 main {
-  max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
+  min-height: 60vh;
 }
 
-dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.5rem 1.5rem;
+.brand {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: inherit;
+  font-weight: 700;
+  font-size: 1.15rem;
+  text-decoration: none;
 }
 
-dd {
+.brand svg {
+  width: 1.75rem;
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  max-width: 22ch;
+  margin-block: 1rem;
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  letter-spacing: -0.02em;
+}
+
+nav + h1 {
+  max-width: none;
+  margin-block: 0.25rem 1.5rem;
+  font-size: clamp(1.4rem, 4vw, 1.9rem);
+  letter-spacing: 0;
+}
+
+h2 {
+  margin-block: 0 0.75rem;
+  font-size: 1.45rem;
+}
+
+h3 {
+  margin-block: 1.5rem 0.4rem;
+  font-size: 1.1rem;
+}
+
+h4 {
+  margin-block: 0.75rem 0.25rem;
+  font-size: 0.95rem;
+}
+
+p {
+  max-width: 65ch;
+  margin-block: 0 1rem;
+}
+
+section {
+  margin-block: 3rem;
+}
+
+a {
+  color: var(--indigo);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--indigo);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  overflow-x: auto;
+  padding: 1rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  line-height: 1.6;
+}
+
+.lead {
+  font-size: 1.2rem;
+}
+
+.hint {
+  color: var(--soft);
+  font-size: 0.94rem;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Forms. */
+
+button,
+.button {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid var(--indigo);
+  border-radius: 4px;
+  background: var(--indigo);
+  color: var(--on-indigo);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled),
+.button:hover {
+  text-decoration: underline;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button.quiet {
+  background: transparent;
+  color: var(--indigo);
+  border-color: var(--line);
+  font-weight: 500;
+}
+
+button.danger {
+  background: var(--red);
+  border-color: var(--red);
+  color: light-dark(#ffffff, #2b0b0f);
+}
+
+button.quiet.danger {
+  background: transparent;
+  color: var(--red);
+}
+
+button[aria-pressed="true"] {
+  border-color: var(--indigo);
+  font-weight: 700;
+}
+
+button.main {
+  padding: 0.8rem 1.6rem;
+  font-size: 1.15rem;
+}
+
+label {
+  font-weight: 600;
+}
+
+input:not([type="checkbox"], [type="file"]) {
+  min-height: 2.75rem;
+  width: 100%;
+  max-width: 26rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--thread);
+  border-radius: 4px;
+  background: var(--sheet);
+  color: inherit;
+  font: inherit;
+}
+
+input[type="checkbox"] {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--indigo);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.row input {
+  flex: 1 1 14rem;
+}
+
+form .hint,
+.drop .hint {
+  margin-block: 0.15rem 0.5rem;
+}
+
+.drop {
+  margin-block: 1rem;
+  padding: 1.1rem 1.25rem;
+  border: 1.5px dashed var(--thread);
+  border-radius: 6px;
+  background: var(--sheet);
+}
+
+.drop.over {
+  border-color: var(--indigo);
+  border-style: solid;
+}
+
+.drop input {
+  max-width: 100%;
+  font: inherit;
+}
+
+.drop p[role="status"] {
+  margin: 0.4rem 0 0;
+}
+
+.problem {
+  padding: 0.7rem 1rem;
+  background: var(--red-wash);
+  color: var(--red);
+  font-weight: 600;
+  margin-block: 1rem;
+}
+
+.told,
+.keep {
+  max-width: none;
+  padding: 0.7rem 1rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.asked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.asked p {
+  flex-basis: 100%;
   margin: 0;
+}
+
+/* The loom: the threads of the API, between its two versions. */
+
+.loom {
+  margin: 2rem 0 2.5rem;
+}
+
+.loom .edge {
+  display: block;
+  padding-block: 0.15rem;
+  border-block: 2px solid var(--ink);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.loom svg {
+  display: block;
+  width: 100%;
+  height: 8.5rem;
+}
+
+.loom figcaption {
+  max-width: 65ch;
+  margin-top: 0.75rem;
+  color: var(--soft);
+  font-size: 0.94rem;
+}
+
+.strand {
+  fill: none;
+  stroke: var(--thread);
+  stroke-linecap: round;
+}
+
+.strand path {
+  vector-effect: non-scaling-stroke;
+}
+
+.strand.dense {
+  opacity: 0.45;
+}
+
+.strand.mine,
+.strand.breaks,
+.strand.check {
+  stroke-width: 4.5;
+}
+
+.strand.mine {
+  stroke: var(--indigo);
+}
+
+.strand.breaks {
+  stroke: var(--red);
+}
+
+.strand.check {
+  stroke: var(--ochre);
+  fill: var(--ochre);
+}
+
+.strand .halo {
+  stroke: var(--cloth);
+  stroke-width: 11;
+  stroke-linecap: butt;
+}
+
+.picture figcaption {
+  display: none;
+}
+
+.how ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem 2rem;
+  padding: 0;
+  list-style-position: inside;
+}
+
+.how li::marker {
+  color: var(--soft);
+  font-weight: 700;
+}
+
+.how h3 {
+  margin-top: 0.25rem;
+}
+
+/* The report. */
+
+.report > h2 {
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+  letter-spacing: -0.015em;
+}
+
+.count {
+  display: inline-block;
+  min-width: 1.9em;
+  padding-inline: 0.5em;
+  border-radius: 1em;
+  background: var(--line);
+  color: var(--ink);
+  font-size: 0.85em;
+  text-align: center;
+}
+
+.items h3 {
+  font-size: 1.35rem;
+}
+
+.items.breaks h3 {
+  color: var(--red);
+}
+
+.items.check h3 {
+  color: var(--ochre);
+}
+
+.items ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.items ol > li {
+  padding-block: 1.1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.items p {
+  margin-block: 0 0.35rem;
+}
+
+.sentence {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.change {
+  font-family: var(--mono);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.change .was,
+.change .now {
+  padding: 0.1em 0.45em;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+}
+
+.items.breaks .now {
+  background: var(--red-wash);
+  border-color: transparent;
+}
+
+.items.check .now {
+  background: var(--ochre-wash);
+  border-color: transparent;
+}
+
+.where {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--soft);
+  font-size: 0.94rem;
+}
+
+details {
+  margin-block: 1rem;
+  padding-block: 0.5rem;
+  border-block: 1px solid var(--line);
+}
+
+details + details {
+  margin-top: -1rem;
+}
+
+summary {
+  padding-block: 0.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ignored ul {
+  padding-left: 1.1rem;
+}
+
+.ignored li {
+  margin-block: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+/* Lists. */
+
+.apis,
+.mine,
+.past,
+.operations,
+.branches {
+  padding: 0;
+  list-style: none;
+}
+
+.apis li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  padding-block: 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.apis a {
+  font-size: 1.15rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.result {
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.result.breaks {
+  color: var(--red);
+}
+
+.result.check {
+  color: var(--ochre);
+}
+
+.mine li,
+.past li {
+  padding-block: 0.3rem;
+}
+
+.uses > label {
+  display: block;
+  margin-block: 1.75rem 0.4rem;
+}
+
+.operations > li {
+  border-bottom: 1px solid var(--line);
+}
+
+.operation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.25rem;
+}
+
+.operation label,
+.branches label {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 0;
+  gap: 0.1rem 0.6rem;
+  align-items: center;
+  min-width: 12rem;
+  min-height: 2.25rem;
+  font-weight: 400;
+}
+
+@media (max-width: 40rem) {
+  .operation label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    padding-block: 0.4rem;
+  }
+
+  .operation label .hint {
+    grid-column: 2;
+  }
+}
+
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  padding-block: 0.5rem 1.5rem;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 1rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--sheet);
+}
+
+legend {
+  padding-inline: 0.4rem;
+  font-weight: 700;
+}
+
+.picker h3 {
+  margin-block: 0.75rem 0.25rem;
+  font-size: 0.95rem;
+}
+
+.branches li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.branches .branches,
+.values {
+  flex-basis: 100%;
+  margin-left: 0.5rem;
+  padding-left: 1.2rem;
+  border-left: 1px solid var(--line);
+}
+
+.branches button {
+  min-height: 2rem;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.9rem;
+}
+
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: center;
+}
+
+.values label {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.save {
+  position: sticky;
+  bottom: 0;
+  padding-block: 0.9rem;
+  background: var(--cloth);
+  border-top: 1px solid var(--line);
+}
+
+.settings button {
+  margin: 0 0.5rem 0.5rem 0;
+}
+
+footer {
+  margin-top: 5rem;
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+
+footer dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.5rem;
+  margin: 0;
+}
+
+footer dd {
+  margin: 0 1rem 0 0;
 }
