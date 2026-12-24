@@ -257,7 +257,9 @@ def new_link(
     lasts: timedelta = LINK_LASTS,
 ) -> str:
     """The address of a new link. The previous ones for the same thing stop working."""
-    db.execute(delete(Link).where(Link.purpose == purpose, Link.email == email))
+    # An invitation replaces one that would have opened an account of an administrator.
+    same = (INVITATION, FIRST) if purpose in (INVITATION, FIRST) else (purpose,)
+    db.execute(delete(Link).where(Link.purpose.in_(same), Link.email == email))
     token = new_secret()
     db.add(
         Link(

@@ -622,3 +622,12 @@ def test_asking_for_one_email_does_not_stop_another(world: World) -> None:
         assert stranger.submit("/sign-up", email=ME).status_code == 200
     assert world.browser().submit("/recover", email=ME).status_code == 200
     assert "new password" in world.mailbox.messages[-1][1]
+
+
+def test_a_new_invitation_replaces_the_previous_one(world: World) -> None:
+    """Also when the first one was, by mistake, the one of an administrator."""
+    first = world.admin("invite", "new@mail.test", "--administrator")
+    second = world.admin("invite", "new@mail.test")
+    browser = world.browser()
+    assert browser.get(first.removeprefix(ISSUER)).status_code == 400
+    assert browser.get(second.removeprefix(ISSUER)).status_code == 200
