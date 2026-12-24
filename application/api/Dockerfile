@@ -19,8 +19,10 @@ WORKDIR /app
 # the workspace changes.
 COPY pyproject.toml uv.lock ./
 COPY api/pyproject.toml api/
+COPY bdd/pyproject.toml bdd/
 RUN uv sync --frozen --no-dev --no-install-workspace --package vps-api
 
+COPY bdd/src/ bdd/src/
 COPY api/src/ api/src/
 RUN uv sync --frozen --no-dev --no-editable --package vps-api
 
