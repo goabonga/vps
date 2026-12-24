@@ -82,14 +82,13 @@ path = "inventories"
 [[component.path]]
 path = "kubernetes"
 
-# --- collection: roles, playbooks, plugins - the reusable content -------
+# --- collection: roles, playbooks - the reusable content ----------------
 [components.collection]
 paths = [
     "galaxy.yml",
     "meta/**",
     "roles/**",
     "playbooks/**",
-    "plugins/**",
 ]
 bump_files = [
     { file = "galaxy.yml", key = "version" },
