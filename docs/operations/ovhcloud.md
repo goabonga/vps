@@ -152,6 +152,55 @@ scripts/push-secrets.sh --check     # lists the secrets to write
 scripts/push-secrets.sh             # writes them, without showing them
 ```
 
+## Create the storage of the backups
+
+`bootstrap.backup`, in `configs/<env>/config.yaml`, describes it. Like the storage of the states, only you
+create it: no pipeline has a right on it. **It costs money**, see [below](#what-the-backups-cost). With an
+administrator token:
+
+```sh
+scripts/bootstrap.sh --remote
+```
+
+It shows what it would create and asks before doing it: for each name of `retention_days` a private,
+encrypted and versioned bucket, and the credentials.
+
+| Credential | What it may do |
+| --- | --- |
+| one for each of `writers` | add copies under its own name. Not list, read, nor delete |
+| `restore` | list and read every copy |
+
+The buckets belong to a user without any credential, since OVHcloud gives every right to the owner of a
+bucket. Object lock keeps each version of a copy for `retention_days`: sending another file under the same
+name hides the first one, which can still be read. The mode is *governance*: an administrator of the
+OVHcloud account can still remove a copy before its time.
+
+**Not verified:** nobody ran this against OVHcloud yet. The rights come from
+[its documentation](https://docs.ovhcloud.com/en/guides/storage-and-backup/object-storage/s3-identity-and-access-management).
+
+The credentials are in the output `backup` of the state, which the credentials of `infra/.env` can read.
+From `infra/bootstrap/`, this only shows the names of the buckets:
+
+```sh
+source ../scripts/env.sh
+BOOTSTRAP_BACKEND=s3 terragrunt output -json backup | jq .buckets
+```
+
+### What the backups cost
+
+On 24 December 2026, the [public price](https://www.ovhcloud.com/en-ie/public-cloud/prices/) of the class
+*Standard* in one zone is €0.0070956 per GiB and per month without tax, counted by GiB and by hour. The traffic
+and the requests are free. An expired copy stays up to two more days: one day hidden, and the time that the
+rules take to run.
+
+| Size of a copy | Copies kept | Storage | Each month, without tax |
+| --- | --- | --- | --- |
+| less than 0.5 MiB, for each writer | 1 440 recent and 111 daily | about 1.5 GiB | about €0.02 |
+| 1 GiB for one writer | the same | about 1 550 GiB | about €11 |
+
+A lost credential of a writer cannot destroy anything, but it can send files that you pay for until they
+expire. Watch the bill, and [renew it](#renew-the-credentials).
+
 ## Import an existing server
 
 1. Fill in `configs/<env>/config.yaml`: the bucket, its region and its address, `vps.display_name`,
@@ -208,6 +257,9 @@ BOOTSTRAP_BACKEND=s3 terragrunt apply \
 cd ..
 scripts/push-secrets.sh
 ```
+
+**The ones of the backups**, in the same way, with
+`-replace='ovh_cloud_project_user_s3_credential.backup["<writer>"]'`.
 
 **The ones of `.env`.** The bootstrap writes its state with the S3 credential that it would replace, so it
 needs another one meanwhile:

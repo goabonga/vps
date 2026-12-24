@@ -25,7 +25,9 @@ are. A variable that the file does not have is left alone.
 
 What the other unit needs to store its state: a user of the Public Cloud project with its S3
 credentials, the versioned bucket, a service account for the daily runs, and one access per
-pipeline (`ci_access`), limited to what its workflow needs.
+pipeline (`ci_access`), limited to what its workflow needs. It also creates the
+[storage of the backups](../operations/ovhcloud.md#create-the-storage-of-the-backups), when `backup`
+describes it.
 
 It cannot use the bucket before it creates it. So it is applied once with a local state, which the
 script then moves into the bucket. The pipelines never run it, and none of their credentials can
