@@ -4,6 +4,7 @@
 | --- | --- |
 | look at the server, the cluster, the logs | [Daily commands](daily.md) |
 | repair something, or do a regular task, step by step | [Runbooks](../runbooks/index.md) |
+| run a runbook from GitHub, or let somebody do it | [Run a runbook from GitHub](run-a-runbook.md) |
 | start again after a loss, or go on during a problem | [PRA](../continuity/disaster-recovery.md) and [PCA](../continuity/business-continuity.md) |
 | get the alerts by email | [Alerts by email](alerts.md) |
 | bring a change to production, approve it, go back | [Deploy](deploy.md) |

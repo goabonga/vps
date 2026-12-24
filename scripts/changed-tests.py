@@ -125,7 +125,8 @@ def used(root, path, known):
         # Every test uses the scripts that the fixtures run.
         if Path(path).name in (root / "tests" / "conftest.py").read_text():
             return "*"
-        return path
+        # What it runs is in files of their own.
+        return "scripts/runbook.py" if parts[1] == "runbooks" else path
     return "*"
 
 

@@ -8,6 +8,7 @@ its copies are [off until somebody turns them on](../operations/backup.md#turn-i
 | Identifier | `RB-postgresql-down` |
 | Use it when | `postgresql-1` is not ready, or `https://api.goabonga.com/api/ready` answers 503 |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | by hand: a wrong step loses the data |
 | Impact | the whole api answers 503. The page still opens |
 | Duration | 5 to 15 minutes when a restart is enough, estimated |
 | Last verified | that the data stays when the pod goes: `tests/postgresql`. The rest is deduced |

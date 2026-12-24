@@ -11,6 +11,7 @@ kubectl -n vps logs job/vps-bdd
 | Identifier | `RB-failed-migration` |
 | Use it when | the job `vps-bdd` failed, or `vps-api` waits for `vps-bdd` |
 | Who, access | the owner, with SSH on the server to read, and a commit to repair |
+| Pipeline | by hand: the repair is a commit |
 | Impact | none for the visitors. No new version of the api can be deployed |
 | Duration | [about 30 minutes](go-back.md) for the deployment of the repair |
 | Last verified | a failure, then its repair by a commit: `tests/vps-bdd`. Never in production |

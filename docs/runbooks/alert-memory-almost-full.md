@@ -8,6 +8,7 @@ come back.**
 | Identifier | `RB-alert-memory-almost-full` |
 | Use it when | the alert `MemoryAlmostFull` is on: less than 10% of the 8 GB is left for 10 minutes |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | [`restart`](../operations/run-a-runbook.md) of the component that takes it, with an approval |
 | Impact | none at first. Then the kernel kills programs, and services restart |
 | Duration | 10 to 30 minutes, estimated |
 | Last verified | deduced from the code |

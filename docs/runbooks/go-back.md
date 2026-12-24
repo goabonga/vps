@@ -7,6 +7,7 @@
 | Identifier | `RB-go-back` |
 | Use it when | the application or the cluster works worse since a deployment |
 | Who, access | the owner, with the repository, a key that signs commits, and the right to approve |
+| Pipeline | [`go-back`](../operations/run-a-runbook.md) opens the pull request, with an approval. The rest is the usual path |
 | Impact | the fault lasts until the end. The service that goes back restarts |
 | Duration | **about 30 minutes**: 7 for the checks of the pull request, then 23 from its merge to the end |
 | Last verified | the duration was measured on a correction, [#98](https://github.com/goabonga/vps/pull/98) then [#101](https://github.com/goabonga/vps/pull/101), on 24 December 2026. A return was never done in production |
@@ -23,6 +24,18 @@ says so. No faster way exists today.
 - A new major version of PostgreSQL, or another change in the format of data, cannot go back this way.
 
 ## Steps
+
+For the api, the page, the worker, Alloy and Grafana, a pipeline does the steps 1 to 3 up to the pull request. It puts the
+files of the component back as an earlier release had them, with `scripts/go-back.sh`. Look at the dry run first:
+
+```sh
+gh workflow run runbook -f runbook=go-back -f environment=production \
+  -f component=vps-api -f release=<kubernetes-v...>
+gh workflow run runbook -f runbook=go-back -f environment=production \
+  -f component=vps-api -f release=<kubernetes-v...> -f dry_run=false
+```
+
+Then go on from the checks of step 3. By hand, or for anything else:
 
 1. Find the commit to undo. For the api, and it is the same for `vps-ssr`, `vps-run` or another component:
 

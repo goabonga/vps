@@ -8,6 +8,7 @@ them to run.**
 | Identifier | `RB-rotate-ovhcloud-credentials` |
 | Use it when | a credential leaked, a computer is lost, or once a year: they have no end |
 | Who, access | the owner, with the administrator login of OVHcloud and its second factor |
+| Pipeline | by hand: it needs the administrator token |
 | Impact | none for the visitors. Without them, no plan nor apply of Ansible and Terragrunt |
 | Duration | one hour, estimated |
 | Last verified | never: the procedure says so |

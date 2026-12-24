@@ -123,8 +123,8 @@ is repaired**, and everything goes on until it breaks or until an invoice is not
 - **A sealed envelope** lets somebody close or keep the service even without technical knowledge. Its content is in the
   [private sheet](private-sheet.md#the-envelope). Who receives it is a decision of the owner.
 
-The owner wants to name later some persons who may run procedures through a pipeline. It does not exist yet, and would not
-replace the envelope: a pipeline needs GitHub, and a server that answers.
+The owner can name persons who may start [some runbooks from GitHub](../operations/run-a-runbook.md). Nobody is named
+today, and it does not replace the envelope: a pipeline needs GitHub, a server that answers, and an approval.
 
 ## What would improve it
 

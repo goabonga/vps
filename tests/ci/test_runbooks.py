@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNBOOKS = ROOT / "docs" / "runbooks"
 PAGES = sorted(path for path in RUNBOOKS.glob("*.md") if path.name != "index.md")
 WRITTEN = [*PAGES, RUNBOOKS / "index.md", *sorted((ROOT / "docs" / "continuity").glob("*.md"))]
-FACTS = ["Identifier", "Use it when", "Who, access", "Impact", "Duration", "Last verified"]
+FACTS = ["Identifier", "Use it when", "Who, access", "Pipeline", "Impact", "Duration", "Last verified"]
 SECTIONS = ["Check first", "Steps", "It worked when", "Go back", "If it fails"]
 
 # A branch, and a file that git ignores.

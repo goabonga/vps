@@ -11,6 +11,7 @@ ssh -i ~/.ssh/ovh_vps ubuntu@<server> k3s --version
 | Identifier | `RB-update-k3s` |
 | Use it when | [a pipeline proposes a release](../operations/updates.md#the-programs-of-the-roles), and has done the steps 1 and 3 with its tests. Or by hand, when a [release of k3s](https://github.com/k3s-io/k3s/releases) corrects a vulnerability, or yours is not maintained anymore |
 | Who, access | the owner, with the repository and the right to approve |
+| Pipeline | by hand: a commit, then the usual path. The copy before it holds every secret of the cluster |
 | Impact | the API of the cluster stops for less than a minute, estimated. The containers go on |
 | Duration | about an hour with the tests, estimated. The apply of Ansible took 9 minutes on 24 December 2026 |
 | Last verified | that the role installs a version, and changes nothing the second time: `tests/k3s`. `tests/k3s/test_upgrade.py` updates a small cluster that holds data. Never done on the server |

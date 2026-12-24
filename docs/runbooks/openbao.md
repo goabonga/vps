@@ -8,6 +8,7 @@
 | Identifier | `RB-openbao` |
 | Use it when | `openbao-0` is not ready, `bao status` says `Sealed true`, or `external-secrets` cannot read a secret |
 | Who, access | the owner, with SSH on the server, **and** the directory `~/.local/share/goabonga-vps/openbao/production/` |
+| Pipeline | [`restart`](../operations/run-a-runbook.md) of `openbao` for step 3. The rest by hand: `seal.key` never goes to GitHub |
 | Impact | none today. Later: a secret that already is in the cluster stays, a new value does not arrive |
 | Duration | 10 minutes, estimated |
 | Last verified | that it unlocks by itself after a restart and keeps its data: `tests/openbao`. That a copy brings back a lost volume: `tests/openbao-backup`. The rest is deduced |

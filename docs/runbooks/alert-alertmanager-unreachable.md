@@ -7,6 +7,7 @@
 | Identifier | `RB-alert-alertmanager-unreachable` |
 | Use it when | the alert `AlertmanagerUnreachable` is on: Prometheus cannot give its alerts to Alertmanager, or Alertmanager is not measured, for 10 minutes |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | [`restart`](../operations/run-a-runbook.md) of `prometheus` for step 3, with an approval. The rest by hand |
 | Impact | none for the visitors. The alerts are only seen in Prometheus and in Grafana |
 | Duration | 10 to 20 minutes, estimated |
 | Last verified | that the alert starts: `tests/prometheus`. The rest is deduced from the code |

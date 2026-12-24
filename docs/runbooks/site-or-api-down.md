@@ -13,6 +13,7 @@ done
 | Identifier | `RB-site-or-api-down` |
 | Use it when | a visitor or you cannot open the site, or the api fails |
 | Who, access | the owner, with SSH on the server, or the control panel of OVHcloud when SSH does not answer |
+| Pipeline | [`diagnose`](../operations/run-a-runbook.md) for step 2, with an approval |
 | Impact | the visitors see an error |
 | Duration | 5 minutes to know the cause, estimated |
 | Last verified | deduced from the code |

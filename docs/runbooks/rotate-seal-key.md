@@ -9,6 +9,7 @@ not, stop: a rotation is not possible today.**
 | Identifier | `RB-rotate-seal-key` |
 | Use it when | `seal.key` leaked, or a computer that holds it is lost |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | by hand: `seal.key` never goes to GitHub, and the data are deleted |
 | Impact | none while no application uses OpenBao. **It deletes what OpenBao holds** |
 | Duration | 15 minutes, estimated |
 | Last verified | never. That the script makes the keys once: `tests/openbao` |
