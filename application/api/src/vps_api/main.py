@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
 from vps_api.database import DatabaseSession
+from vps_api.limits import BodyLimit
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("uvicorn.error")
@@ -54,6 +55,7 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         openapi_url="/api/openapi.json",
     )
     app.state.sessions = sessions
+    app.add_middleware(BodyLimit, size=64 * 1024)
     if cors_origins:
         app.add_middleware(
             CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"]
