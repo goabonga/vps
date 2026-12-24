@@ -1,0 +1,344 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""The service as it runs, from the sources or in the image AUTH_IMAGE, in a real browser."""
+
+import base64
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import uvicorn
+from auth_example import Page, make_api
+from auth_world import ME, PASSWORD
+from fastapi import FastAPI
+from playwright.sync_api import Browser, expect, sync_playwright
+from playwright.sync_api import Page as Tab
+
+from vps_auth import totp
+
+BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
+
+
+@dataclass
+class Running:
+    """The provider and the application that uses it."""
+
+    address: str
+    internal: str
+    page: str
+    api: str
+    command: list[str]
+    environment: dict[str, str]
+    process: subprocess.Popen[bytes]
+
+    def admin(self, *arguments: str) -> str:
+        done = subprocess.run(
+            [*self.command, "vps_auth.admin", *arguments],
+            env=self.environment,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return done.stdout.strip()
+
+
+def serve(app: FastAPI, port: int) -> uvicorn.Server:
+    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    server = uvicorn.Server(config)
+    threading.Thread(target=server.run, daemon=True).start()
+    return server
+
+
+def wait(url: str, process: subprocess.Popen[bytes]) -> None:
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f"the service exited with status {process.returncode}")
+        try:
+            if httpx.get(url, timeout=1).status_code == 200:
+                return
+        except httpx.TransportError:
+            time.sleep(0.1)
+    raise RuntimeError(f"the service did not answer on {url}")
+
+
+@pytest.fixture
+def running(
+    auth_database_url: str, free_port: Callable[[], int], tmp_path: Path
+) -> Iterator[Running]:
+    port, internal, page_port, api_port = (free_port() for _ in range(4))
+    issuer, page = f"http://localhost:{port}", f"http://localhost:{page_port}"
+    given = {name: secrets.token_urlsafe(32) for name in ("page", "api")}
+    (tmp_path / "clients").mkdir()
+    for name, secret in given.items():
+        (tmp_path / "clients" / name).write_text(secret)
+    key = base64.b64encode(secrets.token_bytes(32)).decode()
+    (tmp_path / "keys").write_text(key)
+    declared: list[dict[str, Any]] = [
+        {
+            "id": "page",
+            "name": "Example",
+            "redirect_uris": [f"{page}/back"],
+            "post_logout_redirect_uris": [f"{page}/"],
+            "backchannel_logout_uri": f"{page}/logout",
+            "audiences": ["api"],
+        },
+        {"id": "api", "redirect_uris": [f"{page}/none"]},
+    ]
+    settings = {"product_name": "Accounts", "clients": declared}
+    (tmp_path / "settings.json").write_text(json.dumps(settings))
+    variables = {
+        "DATABASE_URL": auth_database_url,
+        "AUTH_ISSUER": issuer,
+        "AUTH_PORT": str(port),
+        "AUTH_INTERNAL_PORT": str(internal),
+        "AUTH_ENCRYPTION_KEYS_FILE": str(tmp_path / "keys"),
+        "AUTH_SETTINGS": str(tmp_path / "settings.json"),
+        "AUTH_CLIENT_SECRETS": str(tmp_path / "clients"),
+        "AUTH_ADDRESS_HEADER": "X-Forwarded-For",
+    }
+    command = [sys.executable, "-m"]
+    if image := os.environ.get("AUTH_IMAGE"):
+        command = [
+            *("docker", "run", "--rm", "--network=host", "--read-only"),
+            *("--cap-drop=ALL", f"--user={os.getuid()}:{os.getgid()}"),
+            f"--volume={tmp_path}:{tmp_path}:ro",
+            *(f"--env={name}={value}" for name, value in variables.items()),
+            *("--entrypoint=python", image, "-m"),
+        ]
+    environment = {**os.environ, **variables}
+    process = subprocess.Popen([*command, "vps_auth.main"], env=environment)
+    api = f"http://127.0.0.1:{api_port}"
+    example = Page(page, issuer, api, "page", given["page"])
+    introspection = f"http://127.0.0.1:{internal}/introspect"
+    servers: list[uvicorn.Server] = []
+    try:
+        servers.append(serve(example.make(), page_port))
+        protected = make_api(introspection, "api", given["api"])
+        servers.append(serve(protected, api_port))
+        wait(f"http://127.0.0.1:{internal}/ready", process)
+        yield Running(
+            issuer,
+            f"http://127.0.0.1:{internal}",
+            page,
+            api,
+            command,
+            environment,
+            process,
+        )
+    finally:
+        for server in servers:
+            server.should_exit = True
+        process.terminate()
+        process.wait(timeout=30)
+
+
+@pytest.fixture(scope="module")
+def browser() -> Iterator[Browser]:
+    path = os.environ.get("BROWSER") or next(
+        filter(None, map(shutil.which, BROWSERS)), ""
+    )
+    if not path:
+        if os.environ.get("CI"):
+            pytest.fail("no browser")
+        pytest.skip("no browser on this machine")
+    with sync_playwright() as playwright:
+        found = playwright.chromium.launch(executable_path=path)
+        yield found
+        found.close()
+
+
+@pytest.fixture
+def tab(browser: Browser) -> Iterator[Tab]:
+    context = browser.new_context()
+    context.set_default_timeout(15000)
+    opened = context.new_page()
+    problems: list[str] = []
+    opened.on("pageerror", lambda error: problems.append(str(error)))
+    opened.on(
+        "console",
+        lambda message: (
+            problems.append(message.text)
+            if "Content Security Policy" in message.text
+            else None
+        ),
+    )
+    yield opened
+    context.close()
+    assert problems == []
+
+
+def open_account(running: Running, tab: Tab) -> None:
+    tab.goto(running.admin("invite", ME))
+    tab.get_by_label("Password").fill(PASSWORD)
+    tab.get_by_role("button", name="Continue").click()
+    expect(
+        tab.get_by_role("heading", name="Your account is open", exact=True)
+    ).to_be_visible()
+
+
+def sign_in(tab: Tab) -> None:
+    tab.get_by_label("Email address").fill(ME)
+    tab.get_by_label("Password").fill(PASSWORD)
+    tab.get_by_role("button", name="Sign in", exact=True).click()
+
+
+def test_somebody_uses_an_application(running: Running, tab: Tab) -> None:
+    """From the page of the application to its API and back, then signed out of both."""
+    open_account(running, tab)
+    tab.goto(running.page)
+    tab.get_by_role("link", name="Sign in").click()
+    expect(tab.get_by_text("to continue to Example")).to_be_visible()
+    sign_in(tab)
+    tab.get_by_role("button", name="Accept").click()
+    expect(tab.locator("#email")).to_have_text(ME)
+    expect(tab.locator("#api")).to_have_text("200")
+    # The browser of the user has no token, not even in a place that scripts read.
+    kept = tab.context.cookies(running.page)
+    assert {
+        cookie["name"] for cookie in kept if cookie["value"].count(".") == 2
+    } == set()
+
+    tab.get_by_role("link", name="Sign out").click()
+    expect(tab.get_by_role("link", name="Sign in")).to_be_visible()
+    tab.goto(f"{running.address}/account")
+    expect(tab.get_by_role("heading", name="Sign in", exact=True)).to_be_visible()
+
+
+def test_a_sign_out_counts_at_once_everywhere(running: Running, tab: Tab) -> None:
+    open_account(running, tab)
+    tab.goto(f"{running.page}/enter")
+    sign_in(tab)
+    tab.get_by_role("button", name="Accept").click()
+    expect(tab.locator("#api")).to_have_text("200")
+
+    running.admin("sign-out", ME)
+    tab.goto(running.page)
+    # The API refuses now; the page is told a few seconds later.
+    if tab.locator("#api").count():
+        expect(tab.locator("#api")).to_have_text("401")
+    deadline = time.monotonic() + 20
+    while tab.locator("#email").count() and time.monotonic() < deadline:
+        time.sleep(0.5)
+        tab.reload()
+    expect(tab.get_by_role("link", name="Sign in")).to_be_visible()
+
+
+def test_without_the_provider_the_api_refuses(running: Running, tab: Tab) -> None:
+    open_account(running, tab)
+    tab.goto(f"{running.page}/enter")
+    sign_in(tab)
+    tab.get_by_role("button", name="Accept").click()
+    expect(tab.locator("#api")).to_have_text("200")
+    running.process.terminate()
+    running.process.wait(timeout=30)
+    tab.reload()
+    expect(tab.locator("#api")).to_have_text("503")
+
+
+def test_a_passkey_and_an_authenticator(running: Running, tab: Tab) -> None:
+    """With the authenticator that the browser simulates."""
+    open_account(running, tab)
+    tools = tab.context.new_cdp_session(tab)
+    tools.send("WebAuthn.enable")
+    options = {
+        "protocol": "ctap2",
+        "transport": "internal",
+        "hasResidentKey": True,
+        "hasUserVerification": True,
+        "isUserVerified": True,
+        "automaticPresenceSimulation": True,
+    }
+    tools.send("WebAuthn.addVirtualAuthenticator", {"options": options})
+    tab.goto(f"{running.address}/sign-in")
+    sign_in(tab)
+    tab.get_by_label("Name of the new passkey").fill("My phone")
+    tab.get_by_role("button", name="Add a passkey").click()
+    expect(
+        tab.get_by_role("heading", name="Keep your recovery codes", exact=True)
+    ).to_be_visible()
+    tab.get_by_role("link", name="I kept them").click()
+    expect(tab.get_by_text("My phone")).to_be_visible()
+
+    tab.get_by_role("link", name="Add an authenticator application").click()
+    expect(tab.get_by_role("img")).to_be_visible()
+    key = tab.locator(".key").inner_text()
+    secret = base64.b32decode(key)
+    tab.get_by_label("Code").fill(totp.code(secret, int(time.time()) // 30))
+    tab.get_by_role("button", name="Add").click()
+    expect(tab.get_by_text("Added", exact=True)).to_be_visible()
+
+    tab.get_by_role("button", name="Sign out").click()
+    expect(
+        tab.get_by_role("heading", name="You are signed out", exact=True)
+    ).to_be_visible()
+    tab.goto(f"{running.address}/sign-in")
+    tab.get_by_role("button", name="Sign in with a passkey").click()
+    expect(tab.get_by_role("heading", name="Your account")).to_be_visible()
+    tab.goto(f"{running.address}/sign-in")
+    sign_in(tab)
+    expect(tab.get_by_role("heading", name="One more step", exact=True)).to_be_visible()
+    tab.get_by_role("button", name="Use a passkey").click()
+    expect(tab.get_by_role("heading", name="Your account")).to_be_visible()
+
+
+def test_the_probes_and_the_measures(running: Running) -> None:
+    for path in ("/health", "/ready"):
+        assert httpx.get(running.internal + path).json() == {"status": "ok"}
+    assert "vps_auth_events" in httpx.get(f"{running.internal}/metrics").text
+    assert httpx.get(f"{running.address}/metrics").status_code == 404
+
+
+def test_the_service_stops_when_it_is_asked(running: Running) -> None:
+    before = time.monotonic()
+    running.process.terminate()
+    running.process.wait(timeout=30)
+    assert time.monotonic() - before < 15
+
+
+def test_many_sign_ins_do_not_delay_the_applications(running: Running) -> None:
+    """The passwords take the time and the threads of the public port only."""
+    with httpx.Client(base_url=running.address) as client:
+        shown = client.get("/sign-in")
+    visit = shown.headers["set-cookie"].partition(";")[0]
+    csrf = re.findall(r'name="csrf" value="(\w+)"', shown.text)[0]
+    headers = {"Origin": running.address, "Cookie": visit}
+
+    def guess(number: int) -> int:
+        form = {"csrf": csrf, "email": f"a{number}@mail.test", "password": "wrong"}
+        answer = httpx.post(
+            f"{running.address}/sign-in",
+            data=form,
+            headers={**headers, "X-Forwarded-For": f"192.0.2.{number}"},
+            timeout=60,
+        )
+        return answer.status_code
+
+    secret = Path(running.environment["AUTH_CLIENT_SECRETS"], "api").read_text()
+    with ThreadPoolExecutor(150) as pool:
+        tries = [pool.submit(guess, number) for number in range(150)]
+        slowest = 0.0
+        while not all(one.done() for one in tries):
+            before = time.monotonic()
+            answer = httpx.post(
+                f"{running.internal}/introspect",
+                data={"token": "unknown"},
+                auth=("api", secret),
+                timeout=30,
+            )
+            assert answer.json() == {"active": False}
+            slowest = max(slowest, time.monotonic() - before)
+    assert slowest < 1
