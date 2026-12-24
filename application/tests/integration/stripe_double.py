@@ -33,7 +33,15 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 # They open nothing: only this program knows them.
 SECRET_KEY = "sk" + "_test_chevetredouble0000"
 WEBHOOK_SECRET = "whsec" + "_chevetredouble0000"
-PRICES = {"price_month": (1900, "month"), "price_year": (19000, "year")}
+PRICES = {
+    "price_month": (1900, "month"),
+    "price_year": (19000, "year"),
+    # Two plans, when the api sells several of them.
+    "price_starter_month": (900, "month"),
+    "price_starter_year": (9000, "year"),
+    "price_pro_month": (2900, "month"),
+    "price_pro_year": (29000, "year"),
+}
 DAYS = {"month": 30, "year": 365}
 DAY = 24 * 3600
 
@@ -396,11 +404,12 @@ def create_app(double: Double) -> FastAPI:
             return page("This page has expired", "")
         price = double.prices[session["line_items"][0]["price"]]
         assert isinstance(price["unit_amount"], int)
+        assert isinstance(price["recurring"], dict)
         back = html.escape(session["cancel_url"])
         return page(
             "Test payment",
             f"""<p>€{price["unit_amount"] / 100:.2f} per
-{"month" if price["id"] == "price_month" else "year"}</p>
+{price["recurring"]["interval"]}</p>
 <form method="post"><button>Pay without money</button></form>
 <p><a href="{back}">Go back without paying</a></p>""",
         )
