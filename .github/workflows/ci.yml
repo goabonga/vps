@@ -296,7 +296,8 @@ jobs:
         with:
           enable-cache: true
           cache-suffix: ${{ github.job }}
-      - run: uv sync --frozen --only-group ci
+      - run: uv sync --frozen --group ci
+      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
       - name: Look for secrets in the history
         shell: bash
         env:
@@ -323,6 +324,10 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         run: npm --prefix application/web audit --package-lock-only 2>&1 | tee -a audit.txt
+      - name: Check the rights and the settings of what is deployed
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: uv run --no-sync scripts/check-manifests.sh 2>&1 | tee -a audit.txt
       - name: Summary
         if: always()
         env:
