@@ -7,6 +7,7 @@ import { type Call, caller, Refusal, type Shed } from "./client";
 import { LendPage } from "./LendPage";
 import { LoanPage } from "./LoanPage";
 import { link, type Route } from "./route";
+import { StockPage } from "./StockPage";
 import { TodayPage } from "./TodayPage";
 import { Problem } from "./ui";
 import { explain } from "./words";
@@ -23,6 +24,7 @@ export interface ScreenProps {
 const TABS = [
   ["today", "Today"],
   ["lend", "Lend"],
+  ["stock", "Equipment"],
 ] as const;
 
 /** How often the counter looks at what the others did. */
@@ -88,6 +90,9 @@ export function ShedPage({ apiUrl, route }: { apiUrl: string; route: ShedRoute }
   switch (route.screen) {
     case "lend":
       screen = <LendPage {...props} />;
+      break;
+    case "stock":
+      screen = <StockPage {...props} />;
       break;
     case "loan":
       screen = <LoanPage key={route.loan} {...props} id={route.loan} />;
