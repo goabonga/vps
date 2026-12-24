@@ -13,7 +13,7 @@ endef
 
 # The sources and the tests of each Python service.
 PYTHON := $(dir $(wildcard */pyproject.toml))
-PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration
+PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration tests/zap
 
 DOCKER ?= docker
 # The services that have an image, or only some: make images SERVICES=api.
@@ -192,3 +192,8 @@ zap-page: .zap ## Look for the weaknesses of the page of the stack, with OWASP Z
 .PHONY: zap-api
 zap-api: .zap ## Attack every route that the api of the stack describes, with OWASP ZAP.
 	$(call ZAP,zap-api-scan.py -t http://api:8000/api/openapi.json -f openapi,api)
+	$(STACK) up --detach api-unlimited
+	@# The secret opens a space that only exists in this stack.
+	@ZAP_AUTH_HEADER_VALUE="$$($(UV) run --all-packages python tests/zap/inside.py .zap)" && \
+		export ZAP_AUTH_HEADER_VALUE && \
+		$(call ZAP,zap-api-scan.py -t openapi.json -f openapi,inside)
