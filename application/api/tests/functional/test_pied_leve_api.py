@@ -294,6 +294,18 @@ def test_changes_that_cancel_each_other_are_not_told(
     assert after["notices"] == []
 
 
+def test_the_coordinator_notes_who_was_told(crew: Crew) -> None:
+    crew.is_absent("Bob")
+    (notice,) = crew.accept(crew.repairs())["notices"]
+    path = f"/event/notices/{notice['id']}"
+
+    told = crew.call("PATCH", path, json={"told": True}).json()["notices"][0]
+    again = crew.call("PATCH", path, json={"told": False}).json()["notices"][0]
+
+    assert told["told_at"] is not None
+    assert again["told_at"] is None
+
+
 def rows(sessions: sessionmaker[Session]) -> int:
     tables = (Event, Post, Shift, Volunteer, Away, Assignment, Notice)
     with sessions() as session:

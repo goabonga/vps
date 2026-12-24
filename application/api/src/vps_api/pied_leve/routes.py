@@ -33,7 +33,7 @@ from vps_api.pied_leve.plan import (
     violations,
 )
 from vps_api.pied_leve.solver import Repair, fill, repairs
-from vps_bdd.models.pied_leve import Away, Event, Volunteer
+from vps_bdd.models.pied_leve import Away, Event, Notice, Volunteer
 
 router = APIRouter(prefix="/api/pied-leve", tags=["pied-leve"])
 
@@ -112,6 +112,10 @@ class Changes(BaseModel):
 
     revision: int
     changes: Annotated[list[Change], Field(min_length=1, max_length=sheet.MAX_PEOPLE)]
+
+
+class NoticeBody(BaseModel):
+    told: bool
 
 
 def limiter_of(request: Request) -> Limiter:
@@ -514,3 +518,15 @@ def apply_changes(body: Changes, opened: Opened) -> dict[str, Any]:
         raise problem(422, "broken_rule", "this change breaks a rule of the event")
     store.give(opened.session, changes)
     return _saved(opened)
+
+
+@router.patch("/event/notices/{notice_id}")
+def mark_notice(notice_id: UUID, body: NoticeBody, opened: Opened) -> dict[str, Any]:
+    """The coordinator told somebody, or did not after all."""
+    notice = opened.session.get(Notice, notice_id)
+    if notice is None:
+        raise problem(404, "unknown", "no such notice")
+    opened.volunteer(notice.volunteer_id)
+    notice.told_at = datetime.now(UTC) if body.told else None
+    opened.session.commit()
+    return _state(opened)
