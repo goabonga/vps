@@ -216,11 +216,20 @@ def use_second_factor(
 
 
 def check_second_factor(
-    service: Service, account_id: uuid.UUID, typed: str, address: str
+    service: Service,
+    account_id: uuid.UUID,
+    typed: str,
+    address: str,
+    known: str | None = None,
 ) -> str | None:
-    """What the code was, if it was right. Counted for the account, wherever it comes from: the password is known already."""
-    service.throttle(SECOND_FACTOR, str(account_id))
-    service.throttle(SECOND_FACTOR_DAY, str(account_id))
+    """What the code was, if it was right. Counted for the account, wherever it comes from: the password is known already.
+
+    A browser that finished a sign-in before is counted apart: somebody else who has the
+    password cannot close the account to its owner.
+    """
+    counted = (str(account_id), known or "")
+    service.throttle(SECOND_FACTOR, *counted)
+    service.throttle(SECOND_FACTOR_DAY, *counted)
     with service.sessions.begin() as db:
         account = db.get(Account, account_id)
         if account is None or account.disabled_at is not None:
@@ -229,7 +238,7 @@ def check_second_factor(
         if not accepted:
             service.record(db, "second-factor-refused", account_id, address=address)
     if accepted:
-        service.forget(SECOND_FACTOR, str(account_id))
+        service.forget(SECOND_FACTOR, *counted)
     return accepted
 
 

@@ -187,10 +187,12 @@ def check_second_factor(ctx: Ctx, content: Body, later: BackgroundTasks) -> Resp
     with service.sessions() as db:
         attempt = accounts.find_attempt(service, db, cookie, accounts.SECOND)
         account_id = attempt.account_id if attempt else None
+        owner = db.get(Account, account_id) if account_id else None
+        known = ctx.known_browser(owner.email) if owner else None
     if account_id is None:
         return redirect(carry("/sign-in", request))
     typed = form.get("code", "")
-    used = accounts.check_second_factor(service, account_id, typed, ctx.address)
+    used = accounts.check_second_factor(service, account_id, typed, ctx.address, known)
     if used is None:
         return second_factor(ctx, request, WRONG_CODE)
     with service.sessions.begin() as db:

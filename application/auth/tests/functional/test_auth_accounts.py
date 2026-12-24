@@ -631,3 +631,27 @@ def test_a_new_invitation_replaces_the_previous_one(world: World) -> None:
     browser = world.browser()
     assert browser.get(first.removeprefix(ISSUER)).status_code == 400
     assert browser.get(second.removeprefix(ISSUER)).status_code == 200
+
+
+def test_wrong_codes_do_not_close_the_account_to_its_owner(world: World) -> None:
+    """Somebody has the password, and tries codes until the limit of the day."""
+    owner = world.signed_in()
+    secret = world.add_totp(owner)
+    for _ in range(5):
+        thief = world.browser("203.0.113.9")
+        thief.submit("/sign-in", email=ME, password=PASSWORD)
+        for _ in range(10):
+            assert thief.submit("/second-factor", code="000000").status_code == 400
+        world.clock.advance(minutes=16)
+    thief.submit("/sign-in", email=ME, password=PASSWORD)
+    assert thief.submit("/second-factor", code="000000").status_code == 429
+    owner.submit("/account/sign-out", "/account")
+    owner.submit("/sign-in", email=ME, password=PASSWORD)
+    entered = owner.submit("/second-factor", code=world.code(secret))
+    assert entered.headers["location"] == "/account"
+    # Its own tries are counted too.
+    owner.submit("/account/sign-out", "/account")
+    owner.submit("/sign-in", email=ME, password=PASSWORD)
+    for _ in range(10):
+        assert owner.submit("/second-factor", code="000000").status_code == 400
+    assert owner.submit("/second-factor", code="000000").status_code == 429
