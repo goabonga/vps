@@ -43,6 +43,22 @@ class Stripe:
 
 
 @dataclass(frozen=True)
+class Wording:
+    """What the emails say of the product that is sold."""
+
+    brand: str = "Chevêtre"
+    # What the subscription opens, at the beginning of a sentence.
+    opened: str = "Your solutions"
+    # What the customer asks for at once, and so gives up the right to withdraw.
+    delivery: str = "the delivery of a paid solution"
+    delivered: str = "the immediate delivery of the solutions of your subscription"
+    # What stays when a payment is missing, then after the end.
+    kept_unpaid: str = "The files that you already downloaded stay yours."
+    kept: str = "The files that you downloaded stay yours, with the right to use them."
+    blocked: str = "Its downloads are closed."
+
+
+@dataclass(frozen=True)
 class Settings:
     # The address of the page, for the links of the emails and the return from Stripe.
     page_url: str = "http://localhost:5173"
@@ -53,6 +69,7 @@ class Settings:
     # The public keys whose packages are accepted, as ssh-keygen writes them.
     signers: tuple[str, ...] = ()
     mail_from: str = "Chevetre <no-reply@localhost>"
+    wording: Wording = Wording()
     # Who answers the customers, and does what the software leaves to a person.
     mail_owner: str = ""
     # Development only: the messages are written there, and sent to nobody.
