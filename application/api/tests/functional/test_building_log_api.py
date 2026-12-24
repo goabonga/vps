@@ -15,7 +15,7 @@ from vps_api.building_log import access, buildings, limits
 from vps_api.building_log.limits import Rate
 from vps_api.main import create_app
 from vps_bdd.engine import create_engine, create_sessions
-from vps_bdd.models.building_log import Building
+from vps_bdd.models.building_log import Building, Entry
 
 ROOT = "/api/building-log"
 TODAY = datetime.now(UTC).date()
@@ -64,6 +64,15 @@ class Link:
         return number
 
 
+def works(**more: Any) -> dict[str, Any]:
+    body = {"kind": "work", "part": "roof", "title": "New roof"}
+    return {**body, "received_on": str(TODAY), "guarantees": ["ten_year"], **more}
+
+
+def months_ago(count: int) -> str:
+    return str(TODAY.replace(day=1) - timedelta(days=30 * count))
+
+
 def opened(client: TestClient, path: str = "/buildings", body: Any = None) -> Link:
     answer = client.post(ROOT + path, json=body or {"name": "12 rue Haute"})
     assert answer.status_code == 201, answer.text
@@ -107,29 +116,35 @@ def test_a_building_is_renamed_then_deleted_with_all_it_holds(
 ) -> None:
     owner.call("PUT", "/building", 204, {"name": "  14  rue Haute "})
     assert owner.call("GET", "/building")["name"] == "14 rue Haute"
+    owner.call("POST", "/entries", 201, works())
 
     owner.call("DELETE", "/building", 204)
 
     owner.refused("GET", "/building", 401)
     with sessions() as session:
-        for model in (Building,):
+        for model in (Building, Entry):
             assert session.scalar(select(func.count()).select_from(model)) == 0
 
 
 @pytest.mark.parametrize(
-    ("days", "kept"),
+    ("days", "filled", "kept"),
     [
-        (8, False),
-        (6, True),
+        (3 * 365 - 2, True, True),
+        (3 * 365 + 2, True, False),
+        (8, False, False),
+        (6, False, True),
     ],
 )
 def test_what_nobody_uses_is_deleted(
     client: TestClient,
     sessions: sessionmaker[Session],
     days: int,
+    filled: bool,
     kept: bool,
 ) -> None:
-    opened(client)
+    old = opened(client)
+    if filled:
+        old.call("POST", "/entries", 201, works())
     then = datetime.now(UTC) - timedelta(days=days)
     with sessions.begin() as session:
         session.execute(update(Building).values(created_at=then, used_at=then))
@@ -181,6 +196,43 @@ def test_a_removed_number_is_never_given_again(owner: Link) -> None:
 # The log.
 
 
+def test_what_is_due_comes_in_order(owner: Link) -> None:
+    check = {"kind": "check", "part": "lift", "title": "Lift", "every": 60}
+    never = owner.call("POST", "/entries", 201, check)["id"]
+    late = {**check, "done_on": [months_ago(61), months_ago(130)]}
+    late_id = owner.call("POST", "/entries", 201, late)["id"]
+    works_id = owner.call("POST", "/entries", 201, works())["id"]
+    end = TODAY + timedelta(days=20)
+    contract = {"kind": "contract", "part": "lift", "title": "Upkeep"}
+    contract |= {"starts_on": months_ago(10), "ends_on": str(end)}
+    ends = owner.call("POST", "/entries", 201, contract)["id"]
+    renewed = {**contract, "renewal": 12, "notice": 1}
+    renews = owner.call("POST", "/entries", 201, renewed)["id"]
+
+    due = owner.call("GET", "/entries")["due"]
+
+    found = [(item["entry"], item["what"]) for item in due]
+    assert found[:2] == [(never, "check"), (late_id, "check")]
+    assert set(found[2:4]) == {(ends, "contract_end"), (renews, "renews")}
+    assert found[4:] == [(works_id, "ten_year")]
+    assert due[0]["on"] is None and due[1]["days"] < 0
+
+
+def test_a_line_is_changed_then_deleted(owner: Link, client: TestClient) -> None:
+    identifier = owner.call("POST", "/entries", 201, works())["id"]
+    event = {"kind": "event", "part": "stairs", "title": "Leak"}
+    event["happened_on"] = "2026-01-02"
+    stranger = opened(client)
+
+    assert stranger.refused("PUT", f"/entries/{identifier}", 404, event) == "not_found"
+    owner.call("PUT", f"/entries/{identifier}", 204, event)
+    (line,) = owner.call("GET", "/entries")["entries"]
+    assert (line["id"], line["kind"], line["title"]) == (identifier, "event", "Leak")
+    assert stranger.refused("DELETE", f"/entries/{identifier}", 404) == "not_found"
+    owner.call("DELETE", f"/entries/{identifier}", 204)
+    assert owner.call("GET", "/entries")["entries"] == []
+
+
 # The file of the next volunteer.
 
 
@@ -196,6 +248,12 @@ def test_a_removed_number_is_never_given_again(owner: Link) -> None:
         ("/buildings", {"name": "x" * 81}),
         ("/buildings", {"name": "x", "example": True}),
         ("/buildings", []),
+        ("/entries", works(part="moon")),
+        ("/entries", works(received_on="0001-01-01")),
+        ("/entries", works(received_on="9999-12-31")),
+        ("/entries", works(guarantees=["ten_year"] * 4)),
+        ("/entries", {**works(), "kind": "check", "every": 0}),
+        ("/entries", {"kind": "nothing"}),
     ],
 )
 def test_what_makes_no_sense_is_refused(owner: Link, path: str, body: Any) -> None:
@@ -251,8 +309,8 @@ def test_the_requests_are_counted(
 def test_the_disk_is_not_filled(owner: Link, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(access, "MAX_BYTES", 1)
 
-    assert owner.refused("PUT", "/building", 503, {"name": "x"}) == "service_full"
-    owner.call("GET", "/building")
+    assert owner.refused("POST", "/entries", 503, works()) == "service_full"
+    owner.call("GET", "/entries")
 
 
 def test_the_database_that_does_not_answer_is_said() -> None:
