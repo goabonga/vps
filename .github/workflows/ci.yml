@@ -6,11 +6,8 @@ on:
   push:
     branches: [main]
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # On main too: when resign-main replaces unsigned commits, the run of the
-  # replaced head is useless and would start a second release and plan chain.
-  cancel-in-progress: true
+# No concurrency group: nothing is cancelled and nothing waits. Each push gets the result of its
+# own commit, and a new one starts at once, whatever the previous one is still testing.
 
 permissions:
   contents: read
