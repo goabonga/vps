@@ -7,12 +7,19 @@ import os
 from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
+from vps_api.chevetre import shop
+from vps_api.chevetre.context import context_of
+from vps_api.chevetre.limits import BodyLimit
+from vps_api.chevetre.settings import Settings
 from vps_api.database import DatabaseSession
 from vps_bdd.engine import create_engine, create_sessions
 
@@ -43,7 +50,25 @@ def version() -> dict[str, str]:
     return {"name": "vps-api", "version": __version__}
 
 
-def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> FastAPI:
+async def invalid(request: Request, error: Exception) -> Response:
+    """Says what is wrong, without what was sent: it may be private, or not even be text."""
+    errors = error.errors() if isinstance(error, RequestValidationError) else []
+    problems = [{key: one[key] for key in ("loc", "msg", "type")} for one in errors]
+    return JSONResponse({"detail": problems}, status_code=422)
+
+
+async def unavailable(request: Request, error: Exception) -> Response:
+    """The database is away, or too busy: the client may try again."""
+    logger.warning("the database does not answer: %s", type(error).__name__)
+    detail = {"code": "unavailable", "message": "the database does not answer"}
+    return JSONResponse({"detail": detail}, 503, headers={"Retry-After": "10"})
+
+
+def create_app(
+    cors_origins: list[str],
+    sessions: sessionmaker[Session],
+    settings: Settings | None = None,
+) -> FastAPI:
     """Builds the API; cors_origins are the origins of the pages calling it."""
     app = FastAPI(
         title="vps-api",
@@ -54,6 +79,8 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         openapi_url="/api/openapi.json",
     )
     app.state.sessions = sessions
+    app.state.chevetre = context_of(settings or Settings())
+    app.add_middleware(BodyLimit)
     if cors_origins:
         app.add_middleware(
             CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"]
@@ -68,7 +95,11 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
+    app.add_exception_handler(RequestValidationError, invalid)
+    for error in (OperationalError, PoolTimeoutError):
+        app.add_exception_handler(error, unavailable)
     app.include_router(router)
+    app.include_router(shop.router, prefix="/api/chevetre", tags=["chevetre"])
     return app
 
 
@@ -78,4 +109,8 @@ def origins_from_environment() -> list[str]:
     return [origin.strip() for origin in value.split(",") if origin.strip()]
 
 
-app = create_app(origins_from_environment(), create_sessions(create_engine(os.environ)))
+app = create_app(
+    origins_from_environment(),
+    create_sessions(create_engine(os.environ)),
+    Settings.from_environment(os.environ, origins_from_environment()),
+)
