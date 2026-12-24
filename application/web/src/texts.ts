@@ -23,6 +23,9 @@ const TEXTS: Record<string, string> = {
   empty: "This file is empty.",
   busy: "Many files are coming at the same time. Try again in a few seconds.",
   too_many_requests: "You made many checks. Try again in an hour.",
+  full: "There are too many logbooks for now. Try again later.",
+  unknown_link: "This link opens no logbook: it is incomplete, or the logbook was deleted.",
+  unavailable: "The logbooks do not answer. Try again in a moment.",
   away: "The service does not answer. Check your connection, then try again.",
 };
 

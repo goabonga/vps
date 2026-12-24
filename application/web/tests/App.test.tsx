@@ -26,6 +26,7 @@ const running = { "/api/health": { status: "ok" }, "/api/version": { version: "9
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  window.location.hash = "";
 });
 
 describe("App", () => {
@@ -151,5 +152,44 @@ describe("a report", () => {
     });
 
     expect(await screen.findByText(/not well formed.*line 12/)).toBeInTheDocument();
+  });
+});
+
+describe("a logbook", () => {
+  const log = { name: "My tool", deleted_on: "2027-12-24", titles: {}, checks: [] };
+
+  it("is opened by the key of the address, that is only sent as a header", async () => {
+    window.location.hash = "#/log/recto_key_abc";
+    const fetchMock = serve({ ...running, "/api/recto/log": log });
+    render(<App config={config} />);
+
+    expect(await screen.findByRole("heading", { name: "My tool" })).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([url]) => url.endsWith("/log"));
+    expect(call?.[1]?.headers).toEqual({ Authorization: "Bearer recto_key_abc" });
+    expect(fetchMock.mock.calls.every(([url]) => !url.includes("recto_key"))).toBe(true);
+  });
+
+  it("asks before it deletes everything", async () => {
+    window.location.hash = "#/log/recto_key_abc";
+    const fetchMock = serve({ ...running, "/api/recto/log": log });
+    render(<App config={config} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Delete this logbook…" }));
+    const deletes = () =>
+      fetchMock.mock.calls.filter(([, options]) => options?.method === "DELETE");
+    expect(deletes()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Delete the logbook" }));
+
+    await waitFor(() => expect(window.location.hash).toBe("#/"));
+    expect(deletes()).toHaveLength(1);
+  });
+
+  it("shows an example without the api", async () => {
+    window.location.hash = "#/sample-log";
+    serve(running);
+    render(<App config={config} />);
+
+    expect(screen.getByRole("row", { name: /Amount due.*3 of 9/ })).toBeInTheDocument();
+    await screen.findByText("healthy");
   });
 });

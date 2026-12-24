@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 
-import { checkFile, fetchExample, type Report } from "./client";
+import { checkFile, createLog, fetchExample, type Report } from "./client";
 import { DropZone } from "./DropZone";
 import { ReportView } from "./ReportView";
 import { explain } from "./texts";
@@ -45,7 +45,11 @@ export function Home({ apiUrl }: { apiUrl: string }) {
   };
 
   if (result) {
-    return <ReportView {...result} onAgain={() => setResult(undefined)} />;
+    return (
+      <ReportView {...result} onAgain={() => setResult(undefined)}>
+        <Follow apiUrl={apiUrl} />
+      </ReportView>
+    );
   }
 
   return (
@@ -110,7 +114,73 @@ export function Home({ apiUrl }: { apiUrl: string }) {
             result. A platform may refuse an invoice that passes here.
           </p>
         </div>
+        <div>
+          <h2>Do you write an invoicing tool?</h2>
+          <p>
+            A logbook keeps the codes of the faults, version after version, and never the invoices.
+            Your tests can fill it too, with one command.
+          </p>
+          <p>
+            <a href="#/sample-log">See a sample logbook</a>
+          </p>
+          <NewLog apiUrl={apiUrl} />
+        </div>
       </section>
     </>
+  );
+}
+
+function Follow({ apiUrl }: { apiUrl: string }) {
+  return (
+    <section className="follow" aria-labelledby="follow">
+      <h2 id="follow">Does this fault come back on each invoice?</h2>
+      <p>
+        Open a logbook for the tool that makes them. It only keeps the codes of the faults, with the
+        date, the format and the version of the tool.
+      </p>
+      <NewLog apiUrl={apiUrl} />
+    </section>
+  );
+}
+
+function NewLog({ apiUrl }: { apiUrl: string }) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <form
+      className="inline"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setBusy(true);
+        setError("");
+        createLog(apiUrl, name)
+          .then((key) => {
+            window.location.hash = `#/log/${key}`;
+          })
+          .catch((problem: unknown) => {
+            setError(explain(problem));
+            setBusy(false);
+          });
+      }}
+    >
+      <label>
+        Name of the tool
+        <input
+          value={name}
+          maxLength={80}
+          required
+          autoComplete="off"
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      <button type="submit" disabled={busy}>
+        Open a logbook
+      </button>
+      <p className="alert" role="alert">
+        {error}
+      </p>
+    </form>
   );
 }

@@ -53,6 +53,22 @@ export interface Report {
   checks: { code: string; title: string; state: "passed" | "fault" | "skipped" }[];
 }
 
+export interface Check {
+  id: string;
+  at: string;
+  version: string;
+  kind: string;
+  errors: string[];
+  warnings: string[];
+}
+
+export interface Log {
+  name: string;
+  deleted_on: string;
+  titles: Record<string, string>;
+  checks: Check[];
+}
+
 /** Why the api refused, by its code. */
 export class Problem extends Error {
   readonly code: string;
@@ -81,13 +97,43 @@ async function call(url: string, options: RequestInit = {}): Promise<Response> {
   throw new Problem(body?.detail?.code ?? "unknown", body?.detail?.line);
 }
 
-/** Reads a file, which the api does not keep. */
-export async function checkFile(apiUrl: string, file: Blob): Promise<Report> {
-  const headers = { "Content-Type": "application/octet-stream" };
-  const response = await call(`${apiUrl}/api/recto/check`, { method: "POST", body: file, headers });
+const bearer = (key: string) => ({ Authorization: `Bearer ${key}` });
+
+/** Reads a file. With a logbook, the codes of its faults are kept there. */
+export async function checkFile(
+  apiUrl: string,
+  file: Blob,
+  log?: { key: string; version: string },
+): Promise<Report> {
+  const url = log
+    ? `${apiUrl}/api/recto/log/checks?version=${encodeURIComponent(log.version)}`
+    : `${apiUrl}/api/recto/check`;
+  const headers = {
+    "Content-Type": "application/octet-stream",
+    ...(log ? bearer(log.key) : {}),
+  };
+  const response = await call(url, { method: "POST", body: file, headers });
   return (await response.json()) as Report;
 }
 
 export async function fetchExample(apiUrl: string, name: string): Promise<Blob> {
   return (await call(`${apiUrl}/api/recto/examples/${name}`)).blob();
+}
+
+export async function createLog(apiUrl: string, name: string): Promise<string> {
+  const response = await call(`${apiUrl}/api/recto/logs`, {
+    method: "POST",
+    body: JSON.stringify({ name }),
+    headers: { "Content-Type": "application/json" },
+  });
+  return ((await response.json()) as { key: string }).key;
+}
+
+export async function fetchLog(apiUrl: string, key: string): Promise<Log> {
+  const response = await call(`${apiUrl}/api/recto/log`, { headers: bearer(key) });
+  return (await response.json()) as Log;
+}
+
+export async function deleteLog(apiUrl: string, key: string): Promise<void> {
+  await call(`${apiUrl}/api/recto/log`, { method: "DELETE", headers: bearer(key) });
 }

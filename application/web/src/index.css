@@ -748,9 +748,103 @@ summary {
   font-weight: 700;
 }
 
+.follow {
+  border-top: 1px solid var(--rule);
+  padding-top: 2rem;
+}
+
 .quote {
   border-left: 3px solid var(--rule);
   padding-left: 0.75rem;
+}
+
+/* The logbook. */
+
+.log {
+  margin-top: 1.5rem;
+}
+
+.strip th,
+.strip td {
+  padding: 0.45rem 0.3rem;
+  border-top: 1px solid var(--rule);
+  text-align: center;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.strip thead th {
+  border: 0;
+  font-size: 0.85rem;
+  vertical-align: bottom;
+}
+
+.strip small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.75rem;
+}
+
+.strip th:first-child {
+  text-align: left;
+  white-space: normal;
+  min-width: 14rem;
+  padding-right: 1.25rem;
+}
+
+.strip th code {
+  display: block;
+  color: var(--soft);
+}
+
+.strip .sum {
+  text-align: left;
+  padding-left: 1rem;
+  font-weight: 700;
+}
+
+.strip .sum small {
+  color: var(--good);
+}
+
+.hit,
+.miss {
+  display: block;
+  width: 1.8rem;
+  height: 1.8rem;
+  margin: auto;
+  overflow: hidden;
+  color: transparent;
+  font-size: 0;
+}
+
+.hit {
+  background: var(--red);
+}
+
+.warning .hit {
+  background: var(--amber);
+}
+
+.miss {
+  background: radial-gradient(circle, var(--rule) 0 3px, transparent 3.5px);
+}
+
+.gone .hit {
+  opacity: 0.45;
+}
+
+.version {
+  display: block;
+  max-width: 18rem;
+  margin-bottom: 1rem;
+}
+
+pre {
+  background: var(--carbon);
+  color: var(--carbon-ink);
+  padding: 1rem;
+  overflow-x: auto;
 }
 
 footer {

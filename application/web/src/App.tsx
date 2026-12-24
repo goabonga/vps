@@ -6,8 +6,11 @@ import { useEffect, useState } from "react";
 import { type ApiState, fetchApiState } from "./api";
 import type { AppConfig } from "./config";
 import { Home } from "./Home";
+import { LogPage, SamplePage } from "./LogPage";
+import { useRoute } from "./route";
 
 export function App({ config }: { config: AppConfig }) {
+  const route = useRoute();
   return (
     <>
       <header className="top">
@@ -17,7 +20,11 @@ export function App({ config }: { config: AppConfig }) {
         <span>The faults of a French electronic invoice, explained</span>
       </header>
       <main>
-        <Home apiUrl={config.apiUrl} />
+        {route.page === "home" && <Home apiUrl={config.apiUrl} />}
+        {route.page === "sample" && <SamplePage />}
+        {route.page === "log" && (
+          <LogPage key={route.key} apiUrl={config.apiUrl} secret={route.key} />
+        )}
       </main>
       <Versions config={config} />
     </>
