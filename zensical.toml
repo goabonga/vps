@@ -26,6 +26,12 @@ nav = [
     "architecture/data.md",
     "architecture/application.md",
   ] },
+  { "Getting started" = [
+    "start/index.md",
+    "start/tools.md",
+    "start/development.md",
+    "start/first-deployment.md",
+  ] },
   { "Operations" = [
     "operations/index.md",
     "operations/daily.md",
