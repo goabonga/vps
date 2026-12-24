@@ -51,7 +51,8 @@ kubectl -n monitoring exec prometheus-0 -- promtool query instant \
   --http.config.file=/etc/prometheus/probe.yaml https://localhost:9090 'ALERTS'
 ```
 
-Look regularly: [nothing sends them](../limits.md). Each one has its [runbook](../runbooks/index.md#which-alert-is-it).
+They are also [sent by email](alerts.md), once a mail server is set. When the emails themselves do not work, only
+this says so: look from time to time. Each one has its [runbook](../runbooks/index.md#which-alert-is-it).
 
 ## Look into the database
 

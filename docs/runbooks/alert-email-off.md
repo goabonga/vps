@@ -9,7 +9,7 @@
 | Who, access | the owner, with SSH on the server, and an account that may send emails |
 | Impact | none for the visitors. The alerts are only seen in Prometheus and in Grafana |
 | Duration | 15 minutes, estimated, with the account at hand |
-| Last verified | that the alert starts: `tests/prometheus`. The rest is deduced from the code |
+| Last verified | that the alert starts: `tests/prometheus`. That the settings are taken, and that wrong ones send nothing: `tests/alertmanager`. Never with a real provider |
 
 ## Check first
 
@@ -31,7 +31,8 @@ kubectl -n monitoring logs deployment/alertmanager | grep -i 'not valid'
     kubectl -n openbao get pods
     ```
 
-2. Give the settings, from the root of the repository. They are asked for, and never shown:
+2. Give the settings, from the root of the repository. They are asked for, and never shown. See
+   [what to ask your provider](../operations/alerts.md#turn-the-emails-on):
 
     ```sh
     export KUBECTL="ssh -i ~/.ssh/ovh_vps ubuntu@<server> sudo k3s kubectl"

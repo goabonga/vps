@@ -17,8 +17,10 @@ request.
 
 ## Monitoring
 
-- **No alert is sent.** Nine rules are evaluated, and are only seen in Prometheus and Grafana.
-- **Nothing watches from outside.** When the server stops, its monitoring stops too.
+- **The alerts are only sent once the owner gives a mail server**, see [Alerts by email](operations/alerts.md). Until
+  then they are seen in Prometheus and in Grafana.
+- **Nothing watches from outside.** When the server stops, its monitoring stops too, and
+  [no email says so](operations/alerts.md#what-watches-the-server-itself).
 - Nothing warns before the intermediate of step-ca expires, after two years.
 - Let's Encrypt has no e-mail address to warn.
 
@@ -38,7 +40,7 @@ request.
 
 - The api has no function but its health and its version. The worker has one task, and nothing sends it.
 - The api connects to PostgreSQL, but there is no table yet. The worker does not use it.
-- OpenBao runs, but no service of the application uses it.
+- No service of the application uses OpenBao.
 - A new release of a service is not deployed by itself: its version is
   [changed by hand](operations/deploy.md#deploy-a-new-version-of-the-application) in `kubernetes/`.
 

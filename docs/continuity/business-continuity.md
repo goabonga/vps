@@ -16,7 +16,7 @@ incidents that are not a disaster:
 | A new version of the api, the page or the worker does not start | none: Flux goes back by itself, deduced | met |
 | A new version starts, but is wrong | about 30 minutes to [go back](../runbooks/go-back.md), measured on a correction | **missed** |
 | PostgreSQL stops, and a restart is enough | 5 to 15 minutes once somebody knows, estimated | **not sure** |
-| Any of them, when nobody looks | until somebody looks: **no alert is sent** | **missed** |
+| Any of them, when nobody looks | until somebody looks: **no alert is sent** until a [mail server is given](../operations/alerts.md), nor when the server is down | **missed** |
 
 Data are only lost with the disk or by a mistake. The copies are [off in production](../operations/backup.md#turn-it-on), so
 everything is lost then, and the 20 minutes are **missed**. With them on, about 5 minutes would be lost, 10 when one copy
@@ -132,7 +132,7 @@ Nothing of this is in service. The efforts and the costs, per month, are estimat
 
 | Improvement | What it changes | Cost | Effort |
 | --- | --- | --- | --- |
-| Watch from outside, and send the alerts | the interruption is known: **nothing else matters as much** | none to a few euros, by the service | a day |
+| Watch from outside, and [give a mail server](../operations/alerts.md) to the alerts | the interruption is known: **nothing else matters as much** | none to a few euros, by the service | a day |
 | [Turn on the copies of the data](../operations/backup.md#turn-it-on), which are written and tested | the 20 minutes | see [what they cost](../operations/ovhcloud.md#what-the-backups-cost) | an hour or two |
 | Copies of the keys, the envelope | the plans become possible | none | half a day |
 | Rehearse the PRA in the VM | real times instead of estimated ones | none | a day, then a day a year |
