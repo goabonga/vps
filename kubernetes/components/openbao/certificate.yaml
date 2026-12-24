@@ -1,0 +1,28 @@
+---
+# OpenBao reads the files again when they change. The same certificate lets the pod, and
+# nothing else, manage OpenBao (see config/server.hcl).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao
+  namespace: openbao
+spec:
+  secretName: openbao-tls
+  duration: 24h
+  renewBefore: 8h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages:
+    - server auth
+    - client auth
+  # OpenBao names a client after it, and refuses one that has none.
+  commonName: openbao.openbao.svc
+  dnsNames:
+    - openbao.openbao.svc
+    - openbao.openbao.svc.cluster.local
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal

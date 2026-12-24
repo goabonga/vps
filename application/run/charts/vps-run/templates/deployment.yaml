@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vps-run.fullname" . }}
+  labels:
+    {{- include "vps-run.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "vps-run.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vps-run.labels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: run
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: WORKER_CONCURRENCY
+              value: {{ .Values.concurrency | quote }}
+            - name: REDIS_URL
+              {{- if .Values.redis.existingSecret.name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.redis.existingSecret.name }}
+                  key: {{ .Values.redis.existingSecret.key }}
+              {{- else }}
+              value: {{ printf "%s://%s:%v/%v" (ternary "rediss" "redis" .Values.mtls.enabled) .Values.redis.host .Values.redis.port .Values.redis.database | quote }}
+              {{- end }}
+            {{- if .Values.mtls.enabled }}
+            - name: REDIS_TLS_CA_FILE
+              value: /tls/ca.crt
+            - name: REDIS_TLS_CERT_FILE
+              value: /tls/tls.crt
+            - name: REDIS_TLS_KEY_FILE
+              value: /tls/tls.key
+            {{- end }}
+          # The image has no shell. This only reads the age of a file, without Celery.
+          livenessProbe:
+            exec:
+              command: [/usr/bin/python3, -I, -S, /app/site-packages/vps_run/probe.py, alive]
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            exec:
+              command: [/usr/bin/python3, -I, -S, /app/site-packages/vps_run/probe.py, ready]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.mtls.enabled }}
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+            {{- end }}
+      volumes:
+        # The root filesystem is read-only.
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.mtls.enabled }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.mtls.secretName }}
+            # The user of the image reads it with its group, nobody else does.
+            defaultMode: 0440
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

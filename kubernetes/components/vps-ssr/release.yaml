@@ -1,0 +1,35 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vps-ssr
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: vps-ssr
+  releaseName: vps-ssr
+  targetNamespace: vps
+  storageNamespace: vps
+  upgrade:
+    # A failed upgrade goes back to the previous release, and is not tried again until
+    # these files change.
+    remediation:
+      retries: 0
+      remediateLastFailure: true
+      strategy: rollback
+  values:
+    # The service is ssr.vps.svc, as its certificate says.
+    fullnameOverride: ssr
+    # The browser calls the api, the ssr never does.
+    apiUrl: ${ssr_api_url}
+    # Only the gateway calls the ssr. It has no certificate to show: the network policy is
+    # what keeps everything else out.
+    mtls:
+      enabled: true
+      secretName: ssr-tls
+      forGateway: true
+    ciliumNetworkPolicy:
+      enabled: true

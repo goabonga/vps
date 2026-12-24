@@ -49,7 +49,7 @@ playbook applies to every host.
 | `ssh` | manages the settings of the SSH server in one file that sshd reads first; after a change a new connection must succeed, otherwise the host puts the previous settings back by itself; it does nothing until settings are given | `ssh_settings`, `ssh_rollback_delay`, described by `ansible-doc -t role goabonga.vps.ssh` |
 | `firewall` | closes every port of the host but the given ones, over IPv4 and IPv6, in an nftables table of its own; after a change a new connection must succeed, otherwise the host puts the previous rules back by itself; it does nothing until `firewall_enabled` is true | `firewall_enabled`, `firewall_tcp_ports`, `firewall_udp_ports`, `firewall_trusted_interfaces`, `firewall_rollback_delay`, described by `ansible-doc -t role goabonga.vps.firewall` |
 | `openvpn` | runs an OpenVPN server that gives access to the host, whose devices are managed over SSH from a small menu; it does nothing until `openvpn_host` is given | `openvpn_host`, `openvpn_port`, `openvpn_network`, `openvpn_admin_keys`, described by `ansible-doc -t role goabonga.vps.openvpn` |
-| `k3s` | runs a k3s cluster of one node, at a release checked with its SHA-256, without the parts that give it a network and entrances (flannel, kube-proxy, network policies, ServiceLB, Traefik, Gateway API): the node is not ready until another program provides them; it does nothing until `k3s_enabled` is true | `k3s_enabled`, `k3s_version`, `k3s_checksum`, `k3s_api_names`, described by `ansible-doc -t role goabonga.vps.k3s` |
+| `k3s` | runs a k3s cluster of one node, at a release checked with its SHA-256, without the parts that give it a network and entrances (flannel, kube-proxy, network policies, ServiceLB, Traefik, Gateway API): the node is not ready until another program provides them; k3s only uses IPv4 with the Internet, to fetch the images too; it does nothing until `k3s_enabled` is true | `k3s_enabled`, `k3s_version`, `k3s_checksum`, `k3s_api_names`, described by `ansible-doc -t role goabonga.vps.k3s` |
 | `cilium` | installs Cilium and the definitions of the Gateway API in the cluster of the `k3s` role, for its network, its network policies, its load balancers and its entrances; they are installed once, then the role never changes them; it does nothing until `cilium_enabled` is true | `cilium_enabled`, `cilium_url`, `cilium_digest`, `cilium_values`, `cilium_gateway_api_url`, `cilium_gateway_api_commit`, described by `ansible-doc -t role goabonga.vps.cilium` |
 | `flux` | installs Flux in the cluster of the `k3s` role, once, and again when `flux_repair` is true; given a public Git repository, Flux applies one of its directories, from a branch or a tag, and refuses a commit that no given PGP key signed; it needs no credentials; it does nothing until `flux_enabled` is true | `flux_enabled`, `flux_url`, `flux_digest`, `flux_patches`, `flux_repair`, `flux_repository`, `flux_path`, `flux_branch`, `flux_tag`, `flux_public_keys`, described by `ansible-doc -t role goabonga.vps.flux` |
 
@@ -88,6 +88,9 @@ The OVHcloud resources (the VPS and the storage of the Terraform state) are
 managed with Terragrunt and OpenTofu in `infra/`, with their own plan, pull
 request and apply pipelines (`terragrunt-plan` and `terragrunt-apply`, on the
 `terragrunt/<env>` branches). See [infra/README.md](infra/README.md).
+
+The application for the cluster is in `application/`, with its own tools. See
+[application/README.md](application/README.md).
 
 ## Usage
 
@@ -186,7 +189,7 @@ Deployment follows a plan, pull request, apply flow:
    the released `main`;
 2. if the dry run reports changes, or if `main` differs from
    `ansible/<env>` on the deployed paths, a tracking issue and a pull
-   request from `plan/ansible-<env>` (the last non-release commit of `main`) into
+   request from `plan/ansible-<env>` (one commit, with the files of `main`) into
    `ansible/<env>` are opened (both assigned to
    the `DEPLOY_ASSIGNEE` user). The issue only lists what is pending (check
    mode and commits not deployed yet); the pull request starts with a
@@ -343,7 +346,7 @@ To add an environment:
 
 Only signed commits should reach `main`. The rulesets in
 `.github/rulesets/` protect `main` (pull request, the `lint`, `syntax`, `collection`, `roles`,
-`kubernetes`, `workflows`, `audit`, `infra-fmt`, `infra-test`, `infra-docs`, `multicz` and `signatures` checks, signed commits, no
+`kubernetes`, `application`, `workflows`, `audit`, `infra-fmt`, `infra-test`, `infra-docs`, `multicz` and `signatures` checks, signed commits, no
 force push or deletion) and the
 `ansible/*`, `terragrunt/*` and `kubernetes/*` branches (pull request, signed commits, no force
 push or deletion). Repository admins bypass them, so the pipelines can push

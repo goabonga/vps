@@ -1,0 +1,28 @@
+---
+# What the webhook shows to the API server. The chart decides the name of its secret, and
+# cert-manager gives the authority to the API server from the name of the certificate.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: external-secrets-webhook
+  namespace: external-secrets
+spec:
+  secretName: external-secrets-webhook
+  commonName: external-secrets-webhook.external-secrets.svc
+  dnsNames:
+    - external-secrets-webhook.external-secrets.svc
+    - external-secrets-webhook.external-secrets.svc.cluster.local
+  duration: 24h
+  renewBefore: 8h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages:
+    - digital signature
+    - server auth
+    - client auth
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal

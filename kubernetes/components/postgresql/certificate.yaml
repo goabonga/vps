@@ -1,0 +1,29 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgresql
+  namespace: postgresql
+spec:
+  secretName: postgresql-tls
+  secretTemplate:
+    labels:
+      # PostgreSQL reads the files again when the secret changes.
+      cnpg.io/reload: "true"
+  commonName: postgresql.postgresql.svc
+  dnsNames:
+    - postgresql.postgresql.svc
+    - postgresql.postgresql.svc.cluster.local
+  duration: 24h
+  renewBefore: 8h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages:
+    - server auth
+    - client auth
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal

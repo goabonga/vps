@@ -16,11 +16,14 @@ import os
 import re
 import subprocess
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 import pytest
 import testinfra
 import yaml
+from authority import Authority
+from cluster import follow, install
 
 ROOT = Path(__file__).resolve().parent.parent
 INVENTORY = ROOT / "inventories" / "development"
@@ -149,12 +152,39 @@ def cilium_files():
 
 @pytest.fixture(scope="session")
 def flux_files():
-    """The options that make the flux role install what kubernetes/ describes."""
+    """The options that make the flux role install what kubernetes/ describes, and follow nothing.
+
+    The inventory of the development VM names a repository and its keys, that a test must ask
+    for.
+    """
     return {
+        "flux_repository": "",
+        "flux_public_keys": [],
         "flux_url": component("flux/source.yaml")["url"],
         "flux_digest": component("flux/source.yaml")["ref"]["digest"],
         "flux_patches": component("flux/release.yaml")["patches"],
     }
+
+
+@pytest.fixture(scope="module")
+def cluster(run_role, without_cluster, cilium_files, flux_files):
+    """A new cluster with what the roles install: Cilium, and Flux that follows nothing yet."""
+    return install(without_cluster, run_role, cilium_files, flux_files)
+
+
+@pytest.fixture(scope="module")
+def internal_authority(shell, tmp_path_factory):
+    """The authority of the cluster, made by the first run_components() that needs step-ca."""
+    return Authority(tmp_path_factory.mktemp("authority"), shell)
+
+
+@pytest.fixture(scope="module")
+def run_components(cluster, run_role, flux_files, internal_authority):
+    """Applies components of kubernetes/, and what they need, in the cluster.
+
+    with run_components("cilium", settings={"cilium": {"cilium_devices": "[eth0]"}}) as repository:
+    """
+    return partial(follow, cluster, run_role, flux_files, internal_authority)
 
 
 @pytest.fixture(scope="session")

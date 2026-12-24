@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Root of the uv workspace of the application, apart from the tools that deploy the server:
+# it is not a package, it holds the lock and the development tools of every member.
+[project]
+name = "vps-application"
+version = "0.0.0"
+description = "The application that runs in the cluster of the VPS."
+requires-python = ">=3.13"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["api", "run", "ssr"]
+
+[dependency-groups]
+dev = [
+    "celery-types>=0.26.0",
+    "httpx>=0.29.0",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "trustme>=1.2.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["api", "run", "ssr"]
+addopts = ["--import-mode=importlib"]
+
+[tool.ruff]
+# Where the packages of the workspace are imported from.
+src = ["*/src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+# The line length is enforced by the formatter.
+ignore = ["E501"]
+
+[tool.mypy]
+strict = true

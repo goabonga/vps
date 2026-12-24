@@ -1,0 +1,35 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: api
+  namespace: vps
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - ${api_name}
+  rules:
+    - backendRefs:
+        - name: api
+          port: 8000
+---
+# The gateway calls the api in TLS, and checks its name and its authority.
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: api
+  namespace: vps
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: api
+  validation:
+    hostname: api.vps.svc
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: internal-ca

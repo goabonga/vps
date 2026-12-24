@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+UV ?= uv
+NPM ?= npm
+
+# Runs a script of each package.json.
+define npm-run
+	@for file in */package.json; do \
+		$(NPM) --prefix $$(dirname $$file) run --silent $(1) || exit 1; \
+	done
+endef
+
+# The sources and the tests of each Python service.
+PYTHON := $(dir $(wildcard */pyproject.toml))
+PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON)))
+
+DOCKER ?= docker
+
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show the targets.
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Install the workspace in .venv, and the web app in web/node_modules.
+	$(UV) sync --locked --all-packages
+	@for file in */package.json; do \
+		$(NPM) --prefix $$(dirname $$file) ci --no-audit --no-fund || exit 1; \
+	done
+
+.PHONY: run-api
+run-api: ## Serve the api on http://127.0.0.1:8000, with reload.
+	$(UV) run --all-packages uvicorn vps_api.main:app --reload --port 8000
+
+.PHONY: run-ssr
+run-ssr: build-web ## Serve the page on http://127.0.0.1:8001; API_URL is its api.
+	WEB_DIST=web/dist $(UV) run --all-packages uvicorn vps_ssr.main:app --reload --port 8001
+
+.PHONY: run-web
+run-web: ## Serve the web app on http://127.0.0.1:5173, with the api of run-api.
+	$(NPM) --prefix web run dev
+
+.PHONY: build-web
+build-web: ## Build the web app in web/dist.
+	$(NPM) --prefix web run build
+
+.PHONY: run-redis
+run-redis: ## Run the Redis of compose.yaml on 127.0.0.1:6379.
+	$(DOCKER) compose up redis
+
+.PHONY: run-run
+run-run: ## Run the worker, on the Redis of 127.0.0.1:6379.
+	$(UV) run --all-packages celery --app vps_run.app worker --loglevel INFO
+
+.PHONY: test
+test: ## Run the unit and functional tests.
+	$(UV) run --all-packages pytest
+	$(call npm-run,test)
+
+.PHONY: format
+format: ## Format the sources.
+	$(UV) run --all-packages ruff format .
+	$(call npm-run,format)
+
+.PHONY: format-check
+format-check: ## Check the format of the sources.
+	$(UV) run --all-packages ruff format --check .
+	$(call npm-run,format-check)
+
+.PHONY: lint
+lint: ## Analyse the sources.
+	$(UV) run --all-packages ruff check .
+	$(call npm-run,lint)
+
+.PHONY: typecheck
+typecheck: ## Check the types of the sources and of the tests.
+	@for folder in $(PYTHON_FOLDERS); do \
+		$(UV) run --all-packages mypy $$folder || exit 1; \
+	done
+	$(call npm-run,typecheck)
+
+HELM ?= helm
+# A service that the gateway calls. Without one of these values, a chart must refuse to render.
+GATEWAY := --set mtls.enabled=true --set mtls.secretName=test --set mtls.forGateway=true \
+	--set ciliumNetworkPolicy.enabled=true
+
+.PHONY: chart-lint
+chart-lint: ## Check the charts and what they render.
+	@for chart in */charts/*; do \
+		$(HELM) lint --strict --quiet $$chart || exit 1; \
+		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true || exit 1; \
+		$(HELM) template test $$chart --set ciliumNetworkPolicy.enabled=true > /dev/null || exit 1; \
+		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true \
+			--set mtls.enabled=true --set mtls.secretName=test \
+			--set "mtls.allowedDnsNames={client.test.svc}" || exit 1; \
+		if grep -q '^  forGateway:' $$chart/values.yaml; then \
+			$(HELM) lint --strict --quiet $$chart $(GATEWAY) || exit 1; \
+			for refused in "mtls.forGateway=false" "ciliumNetworkPolicy.enabled=false" \
+				"mtls.enabled=false" "mtls.allowedDnsNames={client.test.svc}"; do \
+				if $(HELM) template test $$chart $(GATEWAY) --set "$$refused" > /dev/null 2>&1; then \
+					echo "$$chart: $$refused must be refused"; exit 1; \
+				fi; \
+			done; \
+		fi; \
+	done
+
+.PHONY: images
+images: ## Build the image of each service, vps-<service>:test.
+	@for file in */Dockerfile; do \
+		$(DOCKER) build --file $$file --tag vps-$$(dirname $$file):test . || exit 1; \
+	done
+
+# Run as in the cluster: without any right, and unable to write in the image. A service that
+# exposes no port cannot be called: its tests run the image themselves, <SERVICE>_IMAGE.
+.PHONY: test-images
+test-images: ## Run the functional tests of each service against its image.
+	@for file in */Dockerfile; do \
+		service=$$(dirname $$file); \
+		if ! grep -q '^EXPOSE' $$file; then \
+			env "$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
+				$(UV) run --all-packages pytest $$service/tests/functional || exit 1; \
+			continue; \
+		fi; \
+		id=$$($(DOCKER) run --detach --read-only --cap-drop ALL --publish 127.0.0.1::8000 vps-$$service:test) || exit 1; \
+		url=http://$$($(DOCKER) port $$id 8000/tcp); \
+		curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors $$url && \
+			env "$$(echo $$service | tr a-z A-Z)_BASE_URL=$$url" \
+			$(UV) run --all-packages pytest $$service/tests/functional; \
+		status=$$?; \
+		if [ $$status -ne 0 ]; then $(DOCKER) logs $$id; fi; \
+		$(DOCKER) rm --force $$id > /dev/null; \
+		if [ $$status -ne 0 ]; then exit $$status; fi; \
+	done

@@ -1,0 +1,27 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: letsencrypt
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: gateway
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/letsencrypt
+  prune: true
+  wait: true
+  # When Let's Encrypt does not answer, cert-manager tries again: a deployment goes on.
+  healthCheckExprs:
+    - apiVersion: cert-manager.io/v1
+      kind: Issuer
+      current: "true"
+  postBuild:
+    substitute:
+      letsencrypt_staging_server: https://acme-staging-v02.api.letsencrypt.org/directory
+      letsencrypt_production_server: https://acme-v02.api.letsencrypt.org/directory

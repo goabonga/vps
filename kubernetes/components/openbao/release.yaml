@@ -1,0 +1,177 @@
+---
+# Plain files instead of the chart of OpenBao: it has no way to apply policies, and its
+# probes need a listener that asks for no certificate.
+apiVersion: v1
+kind: Service
+metadata:
+  name: openbao
+  namespace: openbao
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/scheme: https
+    prometheus.io/path: /v1/sys/metrics
+spec:
+  selector:
+    app.kubernetes.io/name: openbao
+  ports:
+    - name: https
+      port: 8200
+      targetPort: api
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: openbao
+  namespace: openbao
+spec:
+  serviceName: openbao
+  # None until scripts/openbao.py made the key of the environment, then one: its data is on
+  # the disk of the node.
+  replicas: ${openbao_replicas}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openbao
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: openbao
+          image: &image ghcr.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+          command:
+            - bao
+            - server
+            - -config=/config/server.hcl
+          env: &env
+            # The commands run in the pod call OpenBao as its clients do.
+            - name: BAO_ADDR
+              value: https://127.0.0.1:8200
+            - name: BAO_TLS_SERVER_NAME
+              value: openbao.openbao.svc
+            - name: BAO_CACERT
+              value: /tls/ca.crt
+            - name: BAO_CLIENT_CERT
+              value: /tls/tls.crt
+            - name: BAO_CLIENT_KEY
+              value: /tls/tls.key
+            - name: HOME
+              value: /tmp
+            - name: GOMEMLIMIT
+              value: 200MiB
+          ports:
+            - name: api
+              containerPort: 8200
+          # These two present the certificate of the pod: they fail while OpenBao is locked.
+          startupProbe: &status
+            exec:
+              command:
+                - bao
+                - status
+            periodSeconds: 3
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            <<: *status
+            periodSeconds: 15
+            failureThreshold: 3
+          # The kubelet has no certificate: it only checks that the port is open.
+          livenessProbe:
+            tcpSocket:
+              port: api
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext: &security
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: tls
+              mountPath: /tls
+            - name: seal
+              mountPath: /seal
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+        # Applies the policies, then waits: scripts/openbao.py runs its commands here.
+        - name: configure
+          image: *image
+          command:
+            - sh
+            - -ec
+            - |
+              until sh /config/configure.sh; do sleep 5; done
+              touch /tmp/configured
+              trap 'exit 0' TERM
+              sleep infinity & wait
+          env: *env
+          startupProbe:
+            exec:
+              command:
+                - test
+                - -f
+                - /tmp/configured
+            periodSeconds: 3
+            failureThreshold: 60
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 128Mi
+          securityContext: *security
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: tls
+              mountPath: /tls
+            - name: configure
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: openbao-config
+        - name: tls
+          secret:
+            secretName: openbao-tls
+            defaultMode: 288 # 0440
+        - name: seal
+          secret:
+            secretName: openbao-seal
+            defaultMode: 288 # 0440
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Mi
+        - name: configure
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi

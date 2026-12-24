@@ -1,0 +1,64 @@
+# Measures, and the alerts that they must raise. Everything else must stay quiet.
+rule_files:
+  - rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: a healthy server
+    interval: 1m
+    input_series:
+      - series: node_memory_MemAvailable_bytes
+        values: 50x60
+      - series: node_memory_MemTotal_bytes
+        values: 100x60
+      - series: node_filesystem_avail_bytes{fstype="ext4", mountpoint="/"}
+        values: 50x60
+      - series: node_filesystem_size_bytes{fstype="ext4", mountpoint="/"}
+        values: 100x60
+      - series: certmanager_certificate_renewal_timestamp_seconds{name="a"}
+        values: 7200x60
+      - series: gotk_resource_info{name="a", ready="True"}
+        values: 1x60
+      - series: gotk_resource_info{name="b", ready="False", suspended="true"}
+        values: 1x60
+    promql_expr_test:
+      - expr: count(ALERTS)
+        eval_time: 1h
+        exp_samples: []
+  - name: a server in trouble
+    interval: 1m
+    input_series:
+      - series: node_memory_MemAvailable_bytes
+        values: 5x240
+      - series: node_memory_MemTotal_bytes
+        values: 100x240
+      - series: node_filesystem_avail_bytes{fstype="ext4", mountpoint="/"}
+        values: 10x240
+      - series: node_filesystem_size_bytes{fstype="ext4", mountpoint="/"}
+        values: 100x240
+      - series: certmanager_certificate_renewal_timestamp_seconds{name="a"}
+        values: 0x240
+      - series: gotk_resource_info{name="a", ready="False"}
+        values: 1x240
+      - series: gotk_resource_info{name="b"}
+        values: 1x240
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 3h
+        exp_samples:
+          - labels: '{alertname="MemoryAlmostFull"}'
+            value: 1
+          - labels: '{alertname="DiskAlmostFull"}'
+            value: 1
+          - labels: '{alertname="CertificateNotRenewed"}'
+            value: 1
+          - labels: '{alertname="FluxNotReady"}'
+            value: 2
+  - name: nothing is measured
+    interval: 1m
+    input_series: []
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 30m
+        exp_samples:
+          - labels: '{alertname="MeasuresMissing"}'
+            value: 1

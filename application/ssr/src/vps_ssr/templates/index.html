@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ title }}</title>
+    {%- for style in styles %}
+    <link rel="stylesheet" href="/{{ style }}" />
+    {%- endfor %}
+  </head>
+  <body>
+    <div id="root"></div>
+    <script id="app-config" type="application/json">{{ config | tojson }}</script>
+    <script type="module" src="/{{ script }}"></script>
+  </body>
+</html>

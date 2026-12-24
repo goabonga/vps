@@ -1,0 +1,26 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: postgresql
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: cloudnative-pg
+    - name: step-issuer
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/postgresql
+  # It holds the data: it stays when its files go away.
+  prune: false
+  wait: true
+  # The database is there once the operator says so.
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      inProgress: "!has(status.conditions) || !status.conditions.exists(e, e.type == 'Ready')"
+      current: status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')

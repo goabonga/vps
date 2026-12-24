@@ -2,6 +2,100 @@
 
 All notable changes to this component are documented here.
 
+## [0.6.0] - 2026-12-24
+
+### Added
+
+- **production**: run cert-manager (`d082615`)
+- **production**: run gateway (`3a151e8`)
+- **production**: run letsencrypt (`b915129`)
+- **production**: run step-ca (`a6d74e9`)
+- **production**: run step-issuer (`768c524`)
+- **production**: run redis (`2195451`)
+- **production**: run postgresql (`28ea87f`)
+- **production**: run openbao (`377b85d`)
+- **production**: run external-secrets (`3845217`)
+- **production**: run the namespace of the monitoring (`6ce9f94`)
+- **production**: run prometheus (`ee0d3aa`)
+- **production**: run loki (`fd642d1`)
+- **production**: run alloy (`910f113`)
+- **production**: run grafana (`0276588`)
+- **production**: run the namespace of the application (`b1e2de1`)
+- **production**: run the api (`d45cdd2`)
+- **production**: run the page (`2e91a06`)
+- **production**: run the worker (`533d875`)
+
+## [0.5.0] - 2026-12-23
+
+### Added
+
+- **kubernetes**: add openbao, which keeps the secrets (`cf10c59`)
+- **development**: run openbao (`01cc1e4`)
+- **kubernetes**: add external-secrets, which copies the secrets (`38856d1`)
+- **development**: run external-secrets (`49930f5`)
+- **kubernetes**: add the namespace of the monitoring (`ec1b147`)
+- **development**: run the namespace of the monitoring (`20bf6bf`)
+- **kubernetes**: add prometheus and the rules of its alerts (`b0917c0`)
+- **development**: run prometheus (`393be33`)
+- **kubernetes**: add loki, which keeps the logs (`8e8122a`)
+- **development**: run loki (`62d5238`)
+- **kubernetes**: serve the measures of the cilium agent (`5a91006`)
+- **kubernetes**: add alloy, which collects the logs and the measures (`a5cfcd3`)
+- **development**: run alloy (`e58c893`)
+- **kubernetes**: add grafana and its dashboards (`8ca9646`)
+- **development**: run grafana (`5e500f0`)
+- **kubernetes**: add the namespace of the application (`829d826`)
+- **development**: run the namespace of the application (`7ec859d`)
+- **kubernetes**: add the api behind the public gateway (`9bad426`)
+- **development**: give the gateway the name of the api (`6ad8896`)
+- **development**: run the api (`e7a57d6`)
+- **kubernetes**: add the page behind the public gateway (`a915c3c`)
+- **development**: give the gateway the second name of the page (`0df1d23`)
+- **development**: run the page (`ff587fe`)
+- **kubernetes**: add the worker (`a6319d9`)
+- **development**: run the worker (`4cbd3b7`)
+
+## [0.4.0] - 2026-12-23
+
+### Added
+
+- **kubernetes**: add redis, the queue of the worker (`55eeb60`)
+- **development**: run redis (`cb0fc60`)
+- **kubernetes**: add the operator that runs PostgreSQL (`e1f9a0c`)
+- **kubernetes**: add PostgreSQL, opened by certificates only (`ec1c4d5`)
+- **development**: run postgresql (`98a5c59`)
+
+## [0.3.0] - 2026-12-23
+
+### Added
+
+- **kubernetes**: add step-ca, the internal authority (`51c4be2`)
+- **development**: run step-ca (`1bd5e27`)
+- **kubernetes**: sign only the certificates that a policy allows (`a336414`)
+- **kubernetes**: add step-issuer and the issuer internal (`379f933`)
+- **development**: run step-issuer (`159bc78`)
+
+### Fixed
+
+- **kubernetes**: let only step-issuer call step-ca (`a6584d2`)
+
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- **kubernetes**: add the cert-manager component (`cf43115`)
+- **development**: run cert-manager (`d8758c0`)
+- **kubernetes**: add the gateway component (`2fde131`)
+- **development**: run gateway (`44962f0`)
+- **kubernetes**: add the letsencrypt component (`fdfba62`)
+- **development**: run letsencrypt (`ee4b423`)
+
+## [0.1.1] - 2026-12-23
+
+### Fixed
+
+- **kubernetes**: send no event to a controller that is not installed (`b231afa`)
+
 ## [0.1.0] - 2026-12-23
 
 ### Added

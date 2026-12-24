@@ -40,7 +40,8 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   what they need to run.
 - `github`: the GitHub repository settings and the ci workflow
   (`.github/rulesets/`, `.github/environments/`, branch protection, `ci.yml`,
-  `scripts/summary.sh`).
+  `scripts/summary.sh`, `scripts/plan-branch.sh`, `scripts/changed-tests.py` and their
+  tests in `tests/ci/`).
 
 ### Environments
 
@@ -55,6 +56,20 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 
 - `kubernetes`: the `kubernetes/` directory, which Flux applies in the clusters, its plan and
   apply workflows and what they need to run, and the tests in `tests/kubernetes/`.
+
+### Application
+
+- `application`: what the services of `application/` share: the workspace, its tools and its
+  documentation.
+- `api`: the HTTP API (`application/api/`, without its chart).
+- `chart-api`: the Helm chart of the api (`application/api/charts/`).
+- `web`: the web app (`application/web/`), which the image of the ssr embeds.
+- `ssr`: the server that renders the page of the web app (`application/ssr/`, without its
+  chart).
+- `chart-ssr`: the Helm chart of the ssr (`application/ssr/charts/`).
+- `run`: the background worker (`application/run/`).
+- `run`: the background worker (`application/run/`, without its chart).
+- `chart-run`: the Helm chart of the worker (`application/run/charts/`).
 
 ### Infrastructure
 
@@ -110,6 +125,19 @@ The ci finds them by itself, and runs each role on its own runner, a virtual
 machine that the tests may change. The `roles` check sums them up, so a role with
 tests needs no change in the workflow nor in the branch protection.
 
+A pull request only runs the tests that its files need: the ones of the changed role, and
+the ones that use it (the tests of `cilium` also run `k3s` and `firewall`).
+`scripts/changed-tests.py` reads this in the tests, so there is nothing to declare. A file
+it does not know, such as `uv.lock`, runs them all, and so does `main` before a release. To
+see what a branch runs:
+
+```sh
+scripts/changed-tests.py origin/main
+```
+
+The `application` check tests every service of `application/`, its image and its chart, when
+something changed there. A new service with the same files needs no change in the workflows.
+
 The checkers of the ci (`actionlint`, `zizmor`, `pip-audit`) are the `ci` dependency
 group, locked in `uv.lock`. Run them with `uv run --only-group ci <tool>`, and update
 them with `uv lock --upgrade-package <package>`.
@@ -148,7 +176,7 @@ deployment" in the [README](README.md).
 Every commit that reaches `main` must be signed. If a pull request fails the
 `signatures` check, ask the owner to add the `resign` label: the pipeline
 re-signs the commits. The `lint`, `syntax`, `collection`, `roles`, `workflows`,
-`kubernetes`, `audit`, `infra-fmt`, `infra-test`, `infra-docs` and `multicz` checks must
+`kubernetes`, `application`, `audit`, `infra-fmt`, `infra-test`, `infra-docs` and `multicz` checks must
 pass too (see "Branch protection and signed commits" in the [README](README.md)).
 
 ## Reporting bugs and asking for features

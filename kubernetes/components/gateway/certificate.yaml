@@ -1,0 +1,49 @@
+---
+# For the environments without a public name.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: self-signed
+  namespace: gateway
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: public
+  namespace: gateway
+spec:
+  secretName: public-tls
+  dnsNames: ${gateway_names}
+  issuerRef:
+    kind: Issuer
+    name: ${gateway_issuer}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+---
+# Only this certificate can come from the issuers of the gateway.
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: gateway
+spec:
+  allowed:
+    dnsNames:
+      required: true
+      values: ${gateway_names}
+  constraints:
+    privateKey:
+      algorithm: ECDSA
+      minSize: 256
+      maxSize: 256
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: Issuer
+      name: ${gateway_issuer}
+    namespace:
+      matchNames:
+        - gateway

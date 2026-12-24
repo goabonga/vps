@@ -1,0 +1,21 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - certificates.yaml
+  - policies.yaml
+  - prometheus.yaml
+  - kube-state-metrics.yaml
+# The name of each one holds a digest of its files: a change restarts what reads it.
+configMapGenerator:
+  - name: prometheus
+    files:
+      - files/prometheus.yaml
+      - files/rules.yaml
+      - files/web.yaml
+      - files/probe.yaml
+  - name: kube-state-metrics
+    files:
+      - files/flux.yaml
+      - web.yaml=files/kube-state-metrics-web.yaml

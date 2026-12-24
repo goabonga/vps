@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.1] - 2026-12-24
+
+### Fixed
+
+- **k3s**: fetch the images of the cluster over ipv4 (`c5e1f53`)
+
 ## [0.8.0] - 2026-12-23
 
 ### Added
