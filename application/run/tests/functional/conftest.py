@@ -128,15 +128,21 @@ class Stack:
             process = Process(command, directory, {}, image[1])
         self.processes.append(process)
 
-    def start_worker(self, environment: dict[str, str]) -> Process:
+    def start_worker(
+        self, environment: dict[str, str], tasks: Path | None = None
+    ) -> Process:
+        """Starts a worker, with the tasks of one more module when it is given."""
         directory = self.make("worker")
         image = os.environ.get("RUN_IMAGE")
         options = ("--read-only", "--cap-drop=ALL", "--tmpfs=/tmp")
-        command = [sys.executable, "-m", "celery", "--app", "vps_run.app", *WORKER]
+        program = [sys.executable, "-m", "celery", "--app", "vps_run.app"]
         # The image has its own command.
-        process = Process(
-            [] if image else command, directory, environment, image, options
-        )
+        command = [] if image else [*program, *WORKER]
+        if tasks:
+            command = [*([] if image else program), *WORKER, f"--include={tasks.stem}"]
+            path = f"{tasks.parent}:/app/site-packages" if image else str(tasks.parent)
+            environment = {**environment, "PYTHONPATH": path}
+        process = Process(command, directory, environment, image, options)
         self.processes.append(process)
         return process
 
