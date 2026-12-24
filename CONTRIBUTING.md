@@ -203,7 +203,8 @@ commit of its own, in this order:
 2. `feat(<role>): apply role in the site playbook`.
 3. `test(<role>): ...`: `tests/<role>/test_<role>.py`, when the role does more than a
    check in check mode can tell.
-4. `docs(<role>): document the role`, in the README.
+4. `docs(<role>): document the role`: its page in `docs/reference/roles/`, with its line in
+   the table of `docs/reference/roles/index.md` and in `zensical.toml`.
 5. `feat(development): configure the <role> role`: the values in
    `inventories/development/group_vars/all/<role>.yml`. Try the role on the
    development VM (see "Checking a change") before going further.
