@@ -16,6 +16,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from vps_auth.protocol import tokens
+from vps_auth.protocol.discovery import document
 from vps_auth.protocol.tokens import (
     ACCESS,
     IDENTITY,
@@ -222,3 +223,13 @@ def test_a_scope_only_gives_its_claims() -> None:
     assert claims_of(["roles"], "me@test", ["administrator"]) == {
         "roles": ["administrator"]
     }
+
+
+def test_the_discovery_only_names_what_exists() -> None:
+    found = document(URL)
+    assert found["issuer"] == URL
+    assert found["response_types_supported"] == ["code"]
+    assert found["code_challenge_methods_supported"] == ["S256"]
+    assert found["id_token_signing_alg_values_supported"] == ["RS256"]
+    assert found["request_uri_parameter_supported"] is False
+    assert not {"registration_endpoint", "introspection_endpoint"} & found.keys()
