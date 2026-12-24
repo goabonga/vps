@@ -43,7 +43,7 @@ The repository describes one server, with its names. To run your own, fork it, t
 
 ## 2. GitHub
 
-Follow GitHub, in this order:
+Follow [GitHub](../reference/github.md), in this order:
 
 1. the environments, with `scripts/apply-environments.sh`;
 2. the secrets of the repository, then the `VPS_*` ones of the environments;

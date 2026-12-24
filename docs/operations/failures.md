@@ -16,7 +16,7 @@ here.
 | Message | What to do |
 | --- | --- |
 | "cannot read the changes of the reviewed check" | the storage did not answer or refused. Run the failed job again. If it persists, check the `AWS_*` secrets of the environment |
-| the secret `VPS_KNOWN_HOSTS`, `GH_PAT`, `GPG_PRIVATE_KEY` or `GPG_PASSPHRASE` "is required" | add it, see GitHub |
+| the secret `VPS_KNOWN_HOSTS`, `GH_PAT`, `GPG_PRIVATE_KEY` or `GPG_PASSPHRASE` "is required" | add it, see [GitHub](../reference/github.md#secrets) |
 | the host key of the server is refused | the server was reinstalled, or somebody is in the middle. Compare the fingerprint before you change `VPS_KNOWN_HOSTS` |
 
 ## Flux did not finish
