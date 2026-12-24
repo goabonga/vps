@@ -1203,7 +1203,7 @@ wheels = [
 
 [[package]]
 name = "vps-api"
-version = "0.1.1"
+version = "0.2.0"
 source = { editable = "api" }
 dependencies = [
     { name = "fastapi" },
@@ -1249,7 +1249,7 @@ dev = [
 
 [[package]]
 name = "vps-bdd"
-version = "0.0.0"
+version = "0.1.0"
 source = { editable = "bdd" }
 dependencies = [
     { name = "alembic" },
@@ -1266,7 +1266,7 @@ requires-dist = [
 
 [[package]]
 name = "vps-run"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "run" }
 dependencies = [
     { name = "celery", extra = ["redis"] },

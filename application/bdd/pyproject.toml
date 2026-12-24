@@ -3,7 +3,7 @@
 
 [project]
 name = "vps-bdd"
-version = "0.0.0"
+version = "0.1.0"
 description = "Database of the application: models, sessions and migrations."
 requires-python = ">=3.13"
 license = "MIT"
