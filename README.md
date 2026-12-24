@@ -206,10 +206,10 @@ gh attestation verify oci://ghcr.io/goabonga/vps-api:<version> --repo goabonga/v
 
 Deployment follows a plan, pull request, apply flow:
 
-1. once **ci** and **release** succeeded on `main`, `goabonga.vps.site` is
-   run in check mode (**ansible-plan** workflow, `ansible-<env>-plan` GitHub
-   environment), so the dry run never runs alongside ci and always sees
-   the released `main`;
+1. once `main` was tested and released, and holds something that an environment does not
+   have, `goabonga.vps.site` is run in check mode (**ansible-plan** workflow,
+   `ansible-<env>-plan` GitHub environment). It also runs every week, to see what changed on
+   the host without a commit, and by hand: `gh workflow run ansible-plan`;
 2. if the dry run reports changes, or if `main` differs from
    `ansible/<env>` on the deployed paths, a tracking issue and a pull
    request from `plan/ansible-<env>` (one commit, with the files of `main`) into
@@ -358,8 +358,8 @@ To add an environment:
 
 1. create `inventories/<env>/` with a `requirements.yml` pinning the collection:
    the pipelines only deploy the inventories that have this file;
-2. add its `ansible-<env>` component to `multicz.toml`, and its mirror to the
-   `collection` component;
+2. add its `ansible-<env>` component to `inventories/multicz.component.toml`, and its mirror
+   to the `collection` component of `multicz.toml`;
 3. add `ansible-<env>-plan.json` and `ansible-<env>-apply.json` to
    `.github/environments/`, run `scripts/apply-environments.sh`, then add the
    secrets of both environments;
