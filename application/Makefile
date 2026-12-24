@@ -81,6 +81,10 @@ format: ## Format the sources.
 	$(UV) run --all-packages ruff format .
 	$(call npm-run,format)
 
+.PHONY: emails
+emails: ## Compile the emails from their sources.
+	$(UV) run --all-packages python emails.py
+
 .PHONY: format-check
 format-check: ## Check the format of the sources.
 	$(UV) run --all-packages ruff format --check .
@@ -93,7 +97,7 @@ lint: ## Analyse the sources.
 
 .PHONY: typecheck
 typecheck: ## Check the types of the sources and of the tests.
-	@for folder in conftest.py $(PYTHON_FOLDERS); do \
+	@for folder in conftest.py emails.py $(PYTHON_FOLDERS); do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
 	$(call npm-run,typecheck)
