@@ -1,0 +1,235 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""What the database keeps. A code, a token or a link is only kept as a hash."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    ARRAY,
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    LargeBinary,
+    MetaData,
+    String,
+    Uuid,
+    func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from vps_bdd.base import Base as OtherBase
+
+DEFAULT_DATABASE = "postgresql://auth@127.0.0.1:5432/auth"
+
+
+class Base(DeclarativeBase):
+    """The tables of this database, apart from the ones of the application."""
+
+    metadata = MetaData(naming_convention=OtherBase.metadata.naming_convention)
+    type_annotation_map = {
+        datetime: DateTime(timezone=True),
+        list[str]: ARRAY(String),
+        bytes: LargeBinary,
+        int: BigInteger,
+    }
+
+
+def identifier() -> Mapped[uuid.UUID]:
+    return mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+
+
+def belongs_to(
+    column: str, nullable: bool = False, index: bool = True
+) -> Mapped[uuid.UUID]:
+    """Goes away with what it belongs to."""
+    return mapped_column(
+        ForeignKey(column, ondelete="CASCADE"), nullable=nullable, index=index
+    )
+
+
+class Account(Base):
+    """A person, whose address was verified before the account was made."""
+
+    __tablename__ = "account"
+
+    # The "sub" of the tokens: it never changes, and tells nothing.
+    id: Mapped[uuid.UUID] = identifier()
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    # Argon2id.
+    password: Mapped[str]
+    administrator: Mapped[bool] = mapped_column(server_default="false")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    disabled_at: Mapped[datetime | None]
+    # The secret of the authenticator, encrypted, and the last step that was used.
+    totp: Mapped[bytes | None]
+    totp_step: Mapped[int] = mapped_column(server_default="0")
+
+
+class Passkey(Base):
+    __tablename__ = "passkey"
+
+    id: Mapped[uuid.UUID] = identifier()
+    account_id: Mapped[uuid.UUID] = belongs_to("account.id")
+    credential: Mapped[bytes] = mapped_column(unique=True)
+    public_key: Mapped[bytes]
+    sign_count: Mapped[int]
+    name: Mapped[str] = mapped_column(String(60))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    used_at: Mapped[datetime | None]
+
+
+class RecoveryCode(Base):
+    """It is removed when it is used."""
+
+    __tablename__ = "recovery_code"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    mac: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+
+class SignIn(Base):
+    """A session of a browser. What it gave to the applications goes away with it."""
+
+    __tablename__ = "sign_in"
+
+    # The "sid" of the tokens.
+    id: Mapped[uuid.UUID] = identifier()
+    account_id: Mapped[uuid.UUID] = belongs_to("account.id")
+    digest: Mapped[str] = mapped_column(String(64), unique=True)
+    # When the person last proved who they are ("auth_time"), and how ("amr").
+    authenticated_at: Mapped[datetime]
+    methods: Mapped[list[str]]
+    created_at: Mapped[datetime]
+    seen_at: Mapped[datetime]
+    address: Mapped[str] = mapped_column(String(45))
+    browser: Mapped[str] = mapped_column(String(60))
+
+
+class Attempt(Base):
+    """A sign-in that is not finished, or a passkey that is being added."""
+
+    __tablename__ = "attempt"
+
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # What it can finish, and nothing else.
+    purpose: Mapped[str] = mapped_column(String(20))
+    account_id: Mapped[uuid.UUID | None] = belongs_to("account.id", nullable=True)
+    # The challenge of a passkey, or the encrypted secret of a new authenticator.
+    challenge: Mapped[bytes | None]
+    expires_at: Mapped[datetime]
+
+
+class Link(Base):
+    """A link sent by email. It works once: it is removed when it is used."""
+
+    __tablename__ = "link"
+
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(20))
+    email: Mapped[str] = mapped_column(String(254))
+    account_id: Mapped[uuid.UUID | None] = belongs_to("account.id", nullable=True)
+    expires_at: Mapped[datetime]
+
+
+class Consent(Base):
+    __tablename__ = "consent"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    client_id: Mapped[str] = mapped_column(String(63), primary_key=True)
+    scopes: Mapped[list[str]]
+    given_at: Mapped[datetime]
+
+
+class Grant(Base):
+    """What one sign-in gave to one application. Its code and its tokens go away with it."""
+
+    __tablename__ = "grant"
+
+    id: Mapped[uuid.UUID] = identifier()
+    sign_in_id: Mapped[uuid.UUID] = belongs_to("sign_in.id")
+    client_id: Mapped[str] = mapped_column(String(63))
+    scopes: Mapped[list[str]]
+    created_at: Mapped[datetime]
+
+
+class Code(Base):
+    """An authorization code. It stays once used, so that a second use is seen."""
+
+    __tablename__ = "code"
+
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    grant_id: Mapped[uuid.UUID] = belongs_to("grant.id")
+    redirect_uri: Mapped[str]
+    challenge: Mapped[str] = mapped_column(String(43))
+    nonce: Mapped[str | None]
+    # Of the sign-in when the code was given: it may change before the code is used.
+    authenticated_at: Mapped[datetime]
+    methods: Mapped[list[str]]
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
+class RefreshToken(Base):
+    """It works once, and stays once used, so that a second use is seen."""
+
+    __tablename__ = "refresh_token"
+
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    grant_id: Mapped[uuid.UUID] = belongs_to("grant.id")
+    authenticated_at: Mapped[datetime]
+    methods: Mapped[list[str]]
+    created_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
+class LogoutNotice(Base):
+    """An application that must be told that a session ended."""
+
+    __tablename__ = "logout_notice"
+
+    id: Mapped[uuid.UUID] = identifier()
+    client_id: Mapped[str] = mapped_column(String(63))
+    subject: Mapped[uuid.UUID]
+    session: Mapped[uuid.UUID]
+    tries: Mapped[int] = mapped_column(server_default="0")
+    next_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class StoredKey(Base):
+    """A key that signs the tokens, encrypted."""
+
+    __tablename__ = "signing_key"
+
+    id: Mapped[str] = mapped_column(String(43), primary_key=True)
+    sealed: Mapped[bytes]
+    # It is published before, for the applications that keep the keys for a while.
+    starts_at: Mapped[datetime] = mapped_column(unique=True)
+
+
+class Throttle(Base):
+    """How many times something was tried. The key is a hash."""
+
+    __tablename__ = "throttle"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    count: Mapped[int]
+    ends_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class Event(Base):
+    """The audit log. It has neither secret nor email address."""
+
+    __tablename__ = "event"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(index=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    # No foreign key: it stays after the account, until it is too old.
+    account_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    client_id: Mapped[str | None] = mapped_column(String(63))
+    address: Mapped[str | None] = mapped_column(String(45))
