@@ -16,7 +16,8 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
-from vps_api.chevetre import shop
+from vps_api.chevetre import shop, sign_in
+from vps_api.chevetre.accounts import HEADER
 from vps_api.chevetre.context import context_of
 from vps_api.chevetre.limits import BodyLimit
 from vps_api.chevetre.settings import Settings
@@ -83,23 +84,30 @@ def create_app(
     app.add_middleware(BodyLimit)
     if cors_origins:
         app.add_middleware(
-            CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"]
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_methods=["*"],
+            allow_headers=["Content-Type", HEADER],
+            # The cookie of Chevetre.
+            allow_credentials=True,
         )
 
     @app.middleware("http")
     async def no_sniffing(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """The browser must not guess the type of an answer."""
+        """The browser must not guess the type of an answer, nor keep the ones of a person."""
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     app.add_exception_handler(RequestValidationError, invalid)
     for error in (OperationalError, PoolTimeoutError):
         app.add_exception_handler(error, unavailable)
     app.include_router(router)
-    app.include_router(shop.router, prefix="/api/chevetre", tags=["chevetre"])
+    for module in (shop, sign_in):
+        app.include_router(module.router, prefix="/api/chevetre", tags=["chevetre"])
     return app
 
 

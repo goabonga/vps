@@ -1225,6 +1225,7 @@ source = { editable = "api" }
 dependencies = [
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "jinja2" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
     { name = "vps-bdd" },
@@ -1234,6 +1235,7 @@ dependencies = [
 requires-dist = [
     { name = "cryptography", specifier = ">=51.0.0" },
     { name = "fastapi", specifier = ">=0.168.4" },
+    { name = "jinja2", specifier = ">=3.1.6" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "uvicorn", specifier = ">=0.58.0" },
     { name = "vps-bdd", editable = "bdd" },

@@ -9,6 +9,7 @@ from fastapi import Depends, FastAPI, Request
 
 from vps_api.chevetre.catalogue import Directory, Store
 from vps_api.chevetre.limits import Limiter
+from vps_api.chevetre.mail import Mailer, mailer_of
 from vps_api.chevetre.settings import Settings
 
 
@@ -16,11 +17,16 @@ from vps_api.chevetre.settings import Settings
 class Context:
     settings: Settings
     store: Store
+    mailer: Mailer
     limiter: Limiter = field(default_factory=Limiter)
 
 
 def context_of(settings: Settings) -> Context:
-    return Context(settings=settings, store=Directory(settings.catalogue))
+    return Context(
+        settings=settings,
+        store=Directory(settings.catalogue),
+        mailer=mailer_of(settings),
+    )
 
 
 def context(request: Request) -> Context:
