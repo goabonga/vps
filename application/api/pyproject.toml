@@ -9,6 +9,7 @@ requires-python = ">=3.13"
 license = "MIT"
 authors = [{ name = "Chris", email = "goabonga@pm.me" }]
 dependencies = [
+    "cryptography>=51.0.0",
     "fastapi>=0.168.4",
     "sqlalchemy>=2.1.10",
     "uvicorn>=0.58.0",

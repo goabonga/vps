@@ -1206,6 +1206,7 @@ name = "vps-api"
 version = "0.2.0"
 source = { editable = "api" }
 dependencies = [
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
@@ -1214,6 +1215,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = ">=51.0.0" },
     { name = "fastapi", specifier = ">=0.168.4" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "uvicorn", specifier = ">=0.58.0" },
