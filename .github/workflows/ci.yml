@@ -117,6 +117,7 @@ jobs:
       services: ${{ steps.decide.outputs.services }}
       charts: ${{ steps.decide.outputs.charts }}
       infra: ${{ steps.decide.outputs.infra }}
+      isms: ${{ steps.decide.outputs.isms }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -533,3 +534,33 @@ jobs:
         env:
           JOB_STATUS: ${{ job.status }}
         run: scripts/summary.sh "infra docs (terraform-docs)" "$JOB_STATUS" --file infra-docs.txt
+
+  isms:
+    name: isms
+    # The documents of isms/, built as the release builds them.
+    needs: [changes]
+    if: needs.changes.outputs.isms == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the proofs are read in the history
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+      - name: Check, test and build the documents
+        shell: bash
+        run: make -C isms check test build 2>&1 | tee isms.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: isms
+          path: isms/build/
+          retention-days: 7
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "isms" "$JOB_STATUS" --file isms.txt

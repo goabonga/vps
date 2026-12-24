@@ -18,7 +18,7 @@ SCRIPT = "scripts/changed-tests.py"
 HOSTS = {path.parent.name for path in ROOT.glob("tests/*/test_*.py")} - {"ci", "collection"}
 # Each one needs a cluster, as tests/kubernetes: the expected results do not name them.
 COMPONENTS = {path.name for path in (ROOT / "kubernetes" / "components").iterdir()} - {"cilium", "flux"}
-ALL = {"hosts": HOSTS, "services": True, "charts": True, "infra": True}
+ALL = {"hosts": HOSTS, "services": True, "charts": True, "infra": True, "isms": True}
 
 
 @pytest.fixture(scope="module")
@@ -65,8 +65,8 @@ def decide(tmp_path_factory):
     return decide
 
 
-def expected(*hosts, services=False, charts=False, infra=False):
-    return {"hosts": set(hosts), "services": services, "charts": charts, "infra": infra}
+def expected(*hosts, services=False, charts=False, infra=False, isms=False):
+    return {"hosts": set(hosts), "services": services, "charts": charts, "infra": infra, "isms": isms}
 
 
 @pytest.mark.parametrize(
@@ -94,6 +94,12 @@ def expected(*hosts, services=False, charts=False, infra=False):
         ("infra/modules/vps/README.md", expected(infra=True)),
         ("infra/configs/production/config.yaml", expected(infra=True)),
         ("infra/something-new", expected(infra=True)),
+        # The documents, and the programs that build and check them.
+        ("isms/documents/ISMS-CTX.typ", expected(isms=True)),
+        ("isms/data/risks.yaml", expected(isms=True)),
+        ("isms/scripts/soa.py", expected(isms=True)),
+        ("isms/something-new", expected(isms=True)),
+        ("isms/README.md", expected()),
         # A role. The tests of Cilium also run the firewall and the k3s ones.
         ("roles/ssh/tasks/main.yml", expected("ssh")),
         ("roles/firewall/templates/rules.nft.j2", expected("firewall", "cilium")),
