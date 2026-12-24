@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# An invented carrier, for the example of accroc.
+openapi: 3.0.3
+info:
+  title: Zéphyrine Express
+  version: "4.2"
+servers:
+  - url: https://api.zephyrine.example/v4
+security:
+  - key: []
+paths:
+  /shipments:
+    get:
+      summary: List the shipments
+      parameters:
+        - { name: created_after, in: query, schema: { type: string, format: date } }
+        - { name: limit, in: query, schema: { type: integer, default: 100, maximum: 100 } }
+      responses:
+        "200":
+          description: The shipments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, has_more]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Shipment" } }
+                  has_more: { type: boolean }
+    post:
+      summary: Create a shipment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipient, parcel, service]
+              properties:
+                recipient: { $ref: "#/components/schemas/Party" }
+                sender: { $ref: "#/components/schemas/Party" }
+                parcel:
+                  type: object
+                  required: [weight]
+                  properties:
+                    weight: { type: number, description: "In kilograms" }
+                    length: { type: number }
+                    width: { type: number }
+                    height: { type: number }
+                service: { type: string, enum: [eco, standard, express] }
+                insurance:
+                  type: object
+                  required: [value]
+                  properties:
+                    value: { type: number }
+                note: { type: string, maxLength: 200 }
+      responses:
+        "201":
+          description: The created shipment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Shipment" }
+        "422": { $ref: "#/components/responses/Refused" }
+  /shipments/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Read a shipment
+      responses:
+        "200":
+          description: The shipment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Shipment" }
+    delete:
+      summary: Cancel a shipment
+      responses:
+        "204": { description: Cancelled }
+  /shipments/{id}/label:
+    get:
+      summary: Download the label
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: size, in: query, schema: { type: string, enum: [a4, a6] } }
+      responses:
+        "200":
+          description: The label
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+  /quotes:
+    get:
+      summary: Ask for a quote
+      parameters:
+        - { name: postcode, in: query, required: true, schema: { type: string } }
+        - { name: weight, in: query, required: true, schema: { type: number } }
+      responses:
+        "200":
+          description: The quote
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [price, currency]
+                properties:
+                  price: { type: integer, description: In cents }
+                  currency: { type: string, enum: [EUR] }
+                  days: { type: integer }
+  /pickup-points:
+    get:
+      summary: Find a pickup point
+      parameters:
+        - { name: postcode, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The pickup points
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PickupPoint" } }
+  /pickup-points/{id}:
+    get:
+      summary: Read a pickup point
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The pickup point
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PickupPoint" }
+  /returns:
+    post:
+      summary: Ask for a return
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { shipment: { type: string } } }
+      responses:
+        "201": { description: The requested return }
+  /invoices:
+    get:
+      summary: List the invoices
+      responses:
+        "200":
+          description: The invoices
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Invoice" } }
+  /invoices/{id}:
+    get:
+      summary: Read an invoice
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The invoice
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+  /depots:
+    get:
+      summary: List the depots
+      responses:
+        "200":
+          description: The depots
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+  /hooks:
+    post:
+      summary: Receive the events
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { url: { type: string, format: uri } } }
+      responses:
+        "201": { description: Subscribed }
+components:
+  securitySchemes:
+    key: { type: apiKey, in: header, name: X-Zephyrine-Key }
+  responses:
+    Refused:
+      description: Refused
+      content:
+        application/json:
+          schema: { type: object, properties: { message: { type: string } } }
+  schemas:
+    Party:
+      type: object
+      required: [name, city, postcode]
+      properties:
+        name: { type: string }
+        street: { type: string }
+        city: { type: string }
+        postcode: { type: string }
+        phone: { type: string }
+    Shipment:
+      type: object
+      required: [id, status, recipient, tracking_url, delivered_at, created_at]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [created, in_transit, delivered, lost] }
+        recipient: { $ref: "#/components/schemas/Party" }
+        tracking_url: { type: string, format: uri }
+        delivered_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        depot: { type: string }
+        carbon: { type: number }
+    PickupPoint:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        opening: { type: string }
+    Invoice:
+      type: object
+      properties:
+        id: { type: string }
+        total: { type: number }
+        paid: { type: boolean }
