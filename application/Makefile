@@ -174,6 +174,18 @@ STACK := $(DOCKER) compose --file tests/compose.yaml
 stack: ## Run the images together (make images builds them).
 	$(STACK) up --detach
 
+.PHONY: demo
+demo: ## Fill the catalogue of the stack, to try it. The payment page takes no money.
+	$(UV) run --all-packages python tests/integration/demo.py http://127.0.0.1:8000
+	@echo "The page is on http://127.0.0.1:8001; make demo-emails shows what it sends."
+
+.PHONY: demo-emails
+demo-emails: ## Show the text of the last email that the stack wrote instead of sending it.
+	@$(STACK) exec --no-TTY api python3 -c 'import email, email.policy, pathlib; \
+		last = max(pathlib.Path("/tmp/mail").glob("*.eml")); \
+		print(email.message_from_bytes(last.read_bytes(), policy=email.policy.default) \
+			.get_body(("plain",)).get_content())'
+
 .PHONY: stop-stack
 stop-stack: ## Stop them.
 	$(STACK) --profile zap down --volumes
