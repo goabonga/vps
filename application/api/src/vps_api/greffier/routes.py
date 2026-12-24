@@ -10,6 +10,7 @@ from pydantic import AwareDatetime
 
 from vps_api.database import DatabaseSession
 from vps_api.greffier import queries
+from vps_api.greffier.badge import badge
 from vps_api.greffier.feed import atom
 from vps_api.greffier.schemas import (
     ActionDetail,
@@ -21,8 +22,9 @@ from vps_api.greffier.schemas import (
     Round,
     Summary,
     TagPage,
+    TagState,
 )
-from vps_bdd.models.greffier import Action
+from vps_bdd.models.greffier import Action, Tag
 
 # A round comes every hour: a minute late changes nothing.
 FRESH = {"Cache-Control": "public, max-age=60"}
@@ -123,6 +125,22 @@ def read_past(
     if past is None:
         raise HTTPException(404, "this tag was not read yet at this date")
     return past
+
+
+@router.get("/actions/{owner}/{repository}/badge.svg", response_class=Response)
+def read_badge(
+    action: FollowedAction, session: DatabaseSession, tag: Annotated[str, Text]
+) -> Response:
+    """A picture that says whether a tag moved, for a README."""
+    found = session.get(Tag, (action.id, tag))
+    if found is None:
+        raise HTTPException(404, "this tag was never read")
+    svg = badge(TagState.model_validate(found, from_attributes=True))
+    headers = {
+        "Cache-Control": "public, max-age=3600",
+        "Content-Security-Policy": "default-src 'none'",
+    }
+    return Response(svg, media_type="image/svg+xml", headers=headers)
 
 
 @router.get("/movements")

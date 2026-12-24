@@ -12,9 +12,10 @@ from xml.etree import ElementTree
 import pytest
 from fastapi import HTTPException, Request
 
+from vps_api.greffier.badge import badge
 from vps_api.greffier.feed import atom
 from vps_api.greffier.limits import ADDRESSES, RateLimit
-from vps_api.greffier.schemas import Event
+from vps_api.greffier.schemas import Event, TagState
 
 AT = datetime(2026, 1, 2, 3, tzinfo=UTC)
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -78,10 +79,32 @@ def test_the_feed_says_what_moved_and_between_which_readings() -> None:
     assert feed.findtext(f"{ATOM}updated") == "2026-01-02T03:00:00Z"
 
 
-def test_a_tag_cannot_write_in_the_feed() -> None:
+def tag(**values: Any) -> TagState:
+    defaults: dict[str, Any] = {
+        **{"name": "v1.0.0", "kind": "exact", "commit": "a" * 40, "movements": 0},
+        **{"first_seen_at": AT, "changed_at": AT, "position": 1},
+    }
+    return TagState(**{**defaults, **values})
+
+
+@pytest.mark.parametrize(
+    ("values", "label"),
+    [
+        ({}, "v1.0.0: not moved since 2026-01-02"),
+        ({"movements": 1}, "v1.0.0: moved 2026-01-02"),
+        ({"movements": 1, "commit": None}, "v1.0.0: deleted 2026-01-02"),
+    ],
+)
+def test_the_badge_says_how_the_tag_did(values: dict[str, Any], label: str) -> None:
+    assert ElementTree.fromstring(badge(tag(**values))).get("aria-label") == label
+
+
+def test_a_tag_cannot_write_in_the_feed_nor_in_the_badge() -> None:
     name = '"><script>alert(1)</script>&'
 
+    svg = badge(tag(name=name))
     feed = atom([event(tag=name)], "Tags", "http://api.test/feed", "/")
 
-    assert b"<script" not in feed
-    ElementTree.fromstring(feed)
+    for content in (svg, feed):
+        assert b"<script" not in content
+        ElementTree.fromstring(content)

@@ -203,6 +203,16 @@ def test_the_movements_are_read_page_after_page(client: TestClient) -> None:
     assert "https://page.test/#/actions/actions/checkout" in feed.text
 
 
+@pytest.mark.usefixtures("history")
+def test_the_badge_of_a_tag(client: TestClient) -> None:
+    response = client.get(f"{CHECKOUT}/badge.svg", params={"tag": "v1.0.0"})
+
+    assert response.headers["content-type"] == "image/svg+xml"
+    assert "v1.0.0: moved 2026-01-01" in response.text
+    unknown = client.get(f"{CHECKOUT}/badge.svg", params={"tag": "v9"})
+    assert unknown.status_code == 404
+
+
 def test_a_visitor_cannot_call_without_end(client: TestClient) -> None:
     # Twice as many: a new minute may start meanwhile.
     responses = [client.get("/actions/a/b") for _ in range(2 * CALLS + 1)]
