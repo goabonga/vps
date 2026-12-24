@@ -71,7 +71,7 @@ class BodyLimit:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        is_file = scope["path"] == "/api/recto/check"
+        is_file = scope["path"] in ("/api/recto/check", "/api/recto/log/checks")
         limit = MAX_FILE if is_file else MAX_REQUEST
         size = 0
 

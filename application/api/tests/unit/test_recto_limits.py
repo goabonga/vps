@@ -51,6 +51,12 @@ def test_a_refusal_has_a_code(
     assert (response.status_code, response.json()["detail"]["code"]) == (status, code)
 
 
+def test_a_small_route_takes_no_large_body(client: TestClient) -> None:
+    response = client.post("/api/recto/logs", json={"name": "a" * 20_000})
+
+    assert response.status_code == 413
+
+
 def test_too_many_checks_are_refused(client: TestClient) -> None:
     for _ in range(CHECKS.count):
         client.post("/api/recto/check", content=b"")
@@ -59,6 +65,20 @@ def test_too_many_checks_are_refused(client: TestClient) -> None:
 
     assert response.status_code == 429
     assert int(response.headers["retry-after"]) > 0
+
+
+def test_a_logbook_without_its_database_is_unavailable(client: TestClient) -> None:
+    response = client.post("/api/recto/logs", json={"name": "Tool"})
+
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "unavailable"
+
+
+def test_a_refused_name_is_not_repeated(client: TestClient) -> None:
+    response = client.post("/api/recto/logs", json={"name": "private\u0000"})
+
+    assert response.status_code == 422
+    assert "private" not in response.text
 
 
 def test_the_examples_are_served(client: TestClient) -> None:
