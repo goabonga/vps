@@ -162,6 +162,11 @@ def test_the_authority_runs_the_tests_that_need_it(decide, path):
     assert decide(path)["hosts"] & {"step-ca", "cert-manager", "cilium", "kubernetes"} == {"step-ca"}
 
 
+@pytest.mark.parametrize("path", ["tests/runbook.py", "scripts/runbook.py", "scripts/runbooks/restart.yaml"])
+def test_the_runbooks_run_the_test_that_uses_them(decide, path):
+    assert decide(path)["hosts"] == {"redis"}
+
+
 @pytest.fixture
 def repository(tmp_path):
     """Two components, "top" that waits for "base", and a third one that nothing needs."""
