@@ -101,6 +101,7 @@ class RecoveryCode(Base):
         ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
     )
     mac: Mapped[str] = mapped_column(String(64), primary_key=True)
+    made_at: Mapped[datetime]
 
 
 class SignIn(Base):

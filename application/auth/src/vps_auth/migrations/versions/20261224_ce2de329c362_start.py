@@ -249,6 +249,7 @@ def upgrade() -> None:
         "recovery_code",
         sa.Column("account_id", sa.Uuid(), nullable=False),
         sa.Column("mac", sa.String(length=64), nullable=False),
+        sa.Column("made_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(
             ["account_id"],
             ["account.id"],

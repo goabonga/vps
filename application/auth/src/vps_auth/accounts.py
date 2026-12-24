@@ -252,7 +252,11 @@ def new_recovery_codes(service: Service, db: Session, account: Account) -> list[
     db.execute(delete(RecoveryCode).where(RecoveryCode.account_id == account.id))
     vault = service.settings.vault
     db.add_all(
-        RecoveryCode(account_id=account.id, mac=vault.mac(f"{account.id} {code}"))
+        RecoveryCode(
+            account_id=account.id,
+            mac=vault.mac(f"{account.id} {code}"),
+            made_at=service.now(),
+        )
         for code in codes
     )
     service.record(db, "recovery-codes-made", account.id)
@@ -406,8 +410,10 @@ def recover(
     for _ in db.scalars(recent.returning(Passkey.id)).all():
         service.record(db, "passkey-removed", account.id)
     db.flush()
-    if not has_second_factor(db, account):
-        db.execute(delete(RecoveryCode).where(RecoveryCode.account_id == account.id))
+    codes = delete(RecoveryCode).where(RecoveryCode.account_id == account.id)
+    if has_second_factor(db, account):
+        codes = codes.where(RecoveryCode.made_at > since)
+    db.execute(codes)
     return True
 
 

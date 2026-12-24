@@ -244,3 +244,22 @@ def test_an_address_is_free_once_its_way_back_is_closed(world: World) -> None:
     world.clock.advance(days=3)
     world.browser().submit("/sign-up", email=ME)
     assert "/link?" in world.mailbox.messages[-1][2]
+
+
+def test_a_recovery_removes_the_codes_that_were_just_made(world: World) -> None:
+    owner = world.signed_in()
+    secret = world.add_totp(owner)
+    old = world.codes
+    world.clock.advance(days=4)
+    thief = world.browser()
+    thief.submit("/sign-in", email=ME, password=PASSWORD)
+    thief.submit("/second-factor", code=old[0])
+    page = thief.submit("/account/recovery-codes", "/account").text
+    made = re.findall(r"<code>([\w-]+)</code>", page)
+    assert len(made) == 10
+    assert recover(world) == 200
+    browser = world.browser()
+    browser.submit("/sign-in", email=ME, password=NEW)
+    assert browser.submit("/second-factor", code=made[0]).status_code == 400
+    entered = browser.submit("/second-factor", code=world.code(secret))
+    assert entered.headers["location"] == "/account"
