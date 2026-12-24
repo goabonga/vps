@@ -125,8 +125,8 @@ jobs:
             application=false
           fi
           echo "application=$application" | tee -a "$GITHUB_OUTPUT"
-          # A role, or a component of kubernetes/, is tested when it has a
-          # tests/<name>/test_<name>.py.
+          # A role, or a component of kubernetes/, is tested when tests/<name>/ holds a
+          # test_*.py.
           found=0
           tested=()
           {
@@ -136,7 +136,7 @@ jobs:
             echo "| --- | --- |"
           } >> "$GITHUB_STEP_SUMMARY"
           for role in $(printf '%s\n' roles/*/ kubernetes/components/*/ | xargs -n 1 basename | sort -u); do
-            if [ ! -f "tests/${role}/test_${role}.py" ]; then
+            if ! compgen -G "tests/${role}/test_*.py" > /dev/null; then
               echo "| \`${role}\` | none |" >> "$GITHUB_STEP_SUMMARY"
               continue
             fi
