@@ -43,6 +43,16 @@ def test_the_page_says_that_the_api_is_away(stack: Any, tmp_path: Path) -> None:
     assert shown(page, "api-version") == "unknown"
 
 
+def test_the_page_opens_a_building_with_its_link(stack: Any, tmp_path: Path) -> None:
+    example = httpx.post(f"{stack.api_url}/api/building-log/example")
+    assert example.status_code == 201, example.text
+
+    page = stack.shown(tmp_path, f"#/b/{example.json()['secret']}")
+
+    assert "14 rue des Tilleuls (example)" in page
+    assert "Technical inspection of the lift" in page
+
+
 def test_the_page_may_only_call_the_api(stack: Any) -> None:
     policy = httpx.get(stack.page_url).headers["content-security-policy"]
 
