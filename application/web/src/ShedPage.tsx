@@ -4,6 +4,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { type Call, caller, Refusal, type Shed } from "./client";
+import { LendPage } from "./LendPage";
 import { link, type Route } from "./route";
 import { TodayPage } from "./TodayPage";
 import { Problem } from "./ui";
@@ -18,7 +19,10 @@ export interface ScreenProps {
   reload: () => Promise<void>;
 }
 
-const TABS = [["today", "Today"]] as const;
+const TABS = [
+  ["today", "Today"],
+  ["lend", "Lend"],
+] as const;
 
 /** How often the counter looks at what the others did. */
 const REFRESH = 20_000;
@@ -81,6 +85,9 @@ export function ShedPage({ apiUrl, route }: { apiUrl: string; route: ShedRoute }
   const urgent = shed.shortages.length + shed.loans.filter((loan) => loan.state === "late").length;
   let screen: ReactNode;
   switch (route.screen) {
+    case "lend":
+      screen = <LendPage {...props} />;
+      break;
     default:
       screen = <TodayPage {...props} />;
   }

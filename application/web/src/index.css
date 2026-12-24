@@ -450,6 +450,35 @@ nav .count,
   }
 }
 
+/* The days. */
+.days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0.5rem;
+}
+
+.chips button {
+  border-color: var(--edge);
+  padding-inline: 0.8rem;
+}
+
+.chips button[aria-pressed="true"] {
+  border-color: var(--door);
+  background: var(--door);
+  color: var(--on-door);
+}
+
 /* An item: how many are free, large enough to read at arm's length. */
 .items {
   display: grid;
