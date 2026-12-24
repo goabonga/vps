@@ -16,3 +16,4 @@ web/dist/
 run/tests/
 run/Dockerfile
 **/__pycache__/
+**/multicz.component.toml

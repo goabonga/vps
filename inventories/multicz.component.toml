@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Written here and not in inventories/<env>/: Ansible reads every file of that directory.
+#
+# The version of a deployment is the `deployment_version` variable of
+# <env>/group_vars/all/ansible.yml: the pipelines compute the next one before the apply, pass it
+# to Ansible with `-e deployment_version=...`, and multicz writes the same value back after a
+# successful apply. The changelog of what a deployment shipped lives next to it, in <env>/.
+#
+# Adding an environment: create <env>/ (hosts.yml, requirements.yml and
+# group_vars/all/{main,ansible}.yml), copy the component below, add its mirror to the
+# `collection` component of multicz.toml, and create an `ansible/<env>` branch from `main`.
+
+# --- ansible-production: deployed state, not a library -------------------
+# Bumped only after a successful apply, never by the generic release.
+[components.ansible-production]
+paths = ["production/**"]
+# Written by multicz itself: not part of what a deployment ships.
+exclude_paths = [
+    "production/CHANGELOG.md",
+    "production/group_vars/all/ansible.yml",
+]
+bump_files = [
+    { file = "production/group_vars/all/ansible.yml", key = "deployment_version" },
+]
+changelog = "production/CHANGELOG.md"
+post_bump = ["scripts/format-changelog.sh inventories/production/CHANGELOG.md"]
+depends_on = ["collection"]
