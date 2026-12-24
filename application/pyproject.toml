@@ -27,8 +27,10 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["api", "run", "ssr"]
+testpaths = ["api", "bdd", "run", "ssr"]
 addopts = ["--import-mode=importlib"]
+# Each PostgreSQL of the tests leaves tens of megabytes in /tmp.
+tmp_path_retention_policy = "failed"
 
 [tool.ruff]
 # Where the packages of the workspace are imported from.
@@ -42,6 +44,7 @@ ignore = ["E501"]
 [tool.ruff.lint.per-file-ignores]
 # pytest uses assert, and the tests start the servers that they call.
 "**/tests/**" = ["S101", "S603", "S607"]
+"conftest.py" = ["S101", "S603", "S607"]
 # The container has a /tmp of its own, and the file holds nothing but its date.
 "run/src/vps_run/probe.py" = ["S108"]
 
