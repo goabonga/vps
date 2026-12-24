@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Installs a pinned terraform-docs release, checked against its SHA-256. To upgrade: change the
+# version and the checksum of the linux-amd64 archive in
+# https://github.com/terraform-docs/terraform-docs/releases.
+
+name: setup-terraform-docs
+description: Installs a pinned terraform-docs release after checking its checksum.
+
+runs:
+  using: composite
+  steps:
+    - name: Install terraform-docs
+      shell: bash
+      env:
+        VERSION: v0.24.0
+        SHA256: 9005daf969de0b50134493a2c00078b49f5f5b39d021cda7c89bf4d4f3d776d3
+      run: |
+        set -euo pipefail
+        curl -sSfL -o terraform-docs.tar.gz \
+          "https://github.com/terraform-docs/terraform-docs/releases/download/${VERSION}/terraform-docs-${VERSION}-linux-amd64.tar.gz"
+        echo "${SHA256}  terraform-docs.tar.gz" | sha256sum -c -
+        tar xzf terraform-docs.tar.gz terraform-docs
+        sudo install -m 755 terraform-docs /usr/local/bin/terraform-docs
+        rm -f terraform-docs.tar.gz terraform-docs
