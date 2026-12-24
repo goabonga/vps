@@ -33,7 +33,7 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   `scripts/docs-reference.py`). A change that only documents one module may carry the
   scope of this module.
 - `collection`: what else the `goabonga.vps` collection ships
-  (`playbooks/`, `galaxy.yml`, `meta/`, `plugins/`).
+  (`playbooks/`, `galaxy.yml`, `meta/`).
 - `release`: versioning and releases (`multicz.toml`, the release
   workflow, the changelogs).
 - `signatures`: signed commits and their checks (the `signatures` and
