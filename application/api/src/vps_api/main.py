@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
 from vps_api.database import DatabaseSession
+from vps_api.decalage.routes import router as decalage
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("uvicorn.error")
@@ -69,6 +70,7 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         return response
 
     app.include_router(router)
+    app.include_router(decalage)
     return app
 
 
