@@ -3,8 +3,8 @@ name: ci
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  # On a push to main, by main.yml, once its commits are signed.
+  workflow_call: {}
 
 # No concurrency group: nothing is cancelled and nothing waits. Each push gets the result of its
 # own commit, and a new one starts at once, whatever the previous one is still testing.
