@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Terragrunt and Terraform: the wiring and the modules are libraries, `terragrunt-<env>` is the
+# state applied on an environment.
+
+# --- infra: the Terragrunt wiring and the state storage unit -------------
+[components.infra]
+paths = [
+    "ovh/**",
+    "bootstrap/**",
+    "scripts/**",
+    "/Makefile",
+    "/README.md",
+    "/CHANGELOG.md",
+]
+bump_files = [
+    { file = "README.md", key = "regex:\\| version (\\S+)" },
+]
+changelog = "CHANGELOG.md"
+
+# --- module-*: the Terraform modules, libraries like the collection ------
+[components.module-vps]
+paths = ["modules/vps/**"]
+bump_files = [
+    { file = "modules/vps/README.md", key = "regex:\\| version (\\S+)" },
+]
+changelog = "modules/vps/CHANGELOG.md"
+
+[components.module-bootstrap]
+paths = ["modules/bootstrap/**"]
+bump_files = [
+    { file = "modules/bootstrap/README.md", key = "regex:\\| version (\\S+)" },
+]
+changelog = "modules/bootstrap/CHANGELOG.md"
+
+# --- terragrunt-production: applied state, not a library ----------------
+# Bumped only after a successful terragrunt apply, never by the generic
+# release. The bootstrap is run by hand and is not part of what it ships.
+[components.terragrunt-production]
+paths = ["configs/production/**"]
+# Written by multicz itself: not part of what a deployment ships.
+exclude_paths = ["configs/production/CHANGELOG.md"]
+bump_files = [
+    { file = "configs/production/config.yaml", key = "version" },
+]
+changelog = "configs/production/CHANGELOG.md"
+post_bump = ["scripts/format-changelog.sh infra/configs/production/CHANGELOG.md"]
+depends_on = ["infra", "module-vps"]

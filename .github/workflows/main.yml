@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Everything that a push to main starts, in one run:
+#
+#   sign -> ci -> release -> plans
+#
+# GitHub's "Rebase and merge" recreates the commits of a pull request without a signature. The
+# sign job signs them again and moves main: that push starts a run of its own, which does the
+# rest. The run of the merge ends there, as a success, before any test starts. When main moved
+# on for another reason, the run of the newer push does the work, for both.
+#
+# Nothing is cancelled: two runs can test at the same time, but only one can release, and it
+# must hold the last commit of main (see release.yml).
+#
+# The release commits of the pipelines start nothing: their message holds [skip ci].
+
+name: main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    name: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      state: ${{ steps.state.outputs.state }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look for unsigned commits
+        id: scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          state=$(scripts/main-state.sh "$GITHUB_SHA")
+          echo "state=$state" | tee -a "$GITHUB_OUTPUT"
+      - name: Get the key that signs
+        if: steps.scan.outputs.state == 'unsigned'
+        uses: ./.github/actions/signing-key # zizmor: ignore[self-repository]
+        with:
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Sign the commits and move main
+        id: sign
+        if: steps.scan.outputs.state == 'unsigned'
+        env:
+          # The push must start the next run, which the one of GITHUB_TOKEN would not.
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::the GH_PAT secret (personal access token) is required"
+            exit 1
+          fi
+          state=$(scripts/main-state.sh "$GITHUB_SHA" --sign)
+          echo "state=$state" | tee -a "$GITHUB_OUTPUT"
+      - name: Say what comes next
+        id: state
+        env:
+          STATE: ${{ steps.sign.outputs.state || steps.scan.outputs.state }}
+        run: |
+          case "$STATE" in
+            ready) NOTE="Every commit since the last release is signed." ;;
+            unsigned) NOTE="The commits were signed and main was moved: **the run of that push tests and releases them**." ;;
+            superseded) NOTE="main moved on: **the run of the newer push does the work**." ;;
+          esac
+          echo "state=$STATE" >> "$GITHUB_OUTPUT"
+          scripts/summary.sh "sign" success --note "$NOTE" --file scan.txt
+      - name: Summary
+        if: failure()
+        run: scripts/summary.sh "sign" failure --file scan.txt
+
+  ci:
+    name: ci
+    needs: [sign]
+    if: needs.sign.outputs.state == 'ready'
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+
+  release:
+    name: release
+    needs: [ci]
+    permissions:
+      contents: read
+      packages: write # pushes the images and the charts to ghcr.io
+      id-token: write # signs where the images come from
+      attestations: write
+    uses: ./.github/workflows/release.yml # zizmor: ignore[self-repository]
+    secrets:
+      GH_PAT: ${{ secrets.GH_PAT }}
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+  plans:
+    name: plans
+    # After the release, so that a plan sees what was released. In its own job: starting a
+    # workflow needs a permission that no other job gets.
+    needs: [release]
+    # Even when the images could not be published: a plan does not need them.
+    if: ${{ !cancelled() && needs.release.outputs.state == 'ready' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write # starts the plan workflows
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+      - name: Install multicz
+        run: uv sync --frozen --only-group release
+      - name: Start the plans of what is not deployed yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Plans started"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          plans=$(uv run --no-sync scripts/pending-plans.sh)
+          for plan in $plans; do
+            gh workflow run "${plan}.yml" --repo "$GITHUB_REPOSITORY" --ref main
+            echo "- [${plan}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/${plan}.yml)" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if [ -z "$plans" ]; then
+            echo "None: what is deployed holds every change of main." >> "$GITHUB_STEP_SUMMARY"
+          fi

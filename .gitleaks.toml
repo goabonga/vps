@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# The secrets that the ci looks for in the history: the rules of gitleaks, but for what is
+# known not to be one.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The published SHA-256 of a file that a role downloads"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = ['''^\s*\w+_checksum: [0-9a-f]{64}$''']
+
+[[allowlists]]
+description = "The first line of a key without the key: a test that the role refuses it"
+targetRules = ["private-key"]
+paths = ['''^tests/flux/test_flux\.py$''']
+regexTarget = "line"
+regexes = ['''"-----BEGIN PGP PRIVATE KEY BLOCK-----"''']

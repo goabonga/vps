@@ -152,7 +152,8 @@ installed wins.
 ## Releases and deployment
 
 Components are versioned by [multicz](https://goabonga.github.io/multicz/)
-from Conventional Commits (see `multicz.toml`):
+from Conventional Commits. `multicz.toml` holds the rules and the collection; every other
+component is described next to its files, in a `multicz.component.toml`:
 
 - `collection` (roles, playbooks, plugins, `galaxy.yml`) is released on
   every push to `main`, tagged `collection-v<version>`;
@@ -181,12 +182,34 @@ mirror of an environment to pin it by hand, for instance to let staging
 follow the releases while production waits. Only one version of the
 collection can be used in a run.
 
+Everything that a push to `main` starts is in one run of the **main** workflow:
+
+1. **sign**: when the push holds commits without a signature, it signs them, moves `main`, and
+   stops there. That push starts the run that does the rest;
+2. **ci**: every test;
+3. **release**: one version, tag, changelog and GitHub release for each component that
+   changed. The images and the charts of `application/` are published on `ghcr.io`;
+4. **plans**: starts the plan workflow of each deployment that has something to ship, as
+   `multicz changed` says (`scripts/pending-plans.sh`).
+
+Nothing is cancelled when `main` moves on meanwhile: the older run ends without a release, and
+the newer one releases for both.
+
+Each published image comes with two signed attestations: the commit and the workflow that built
+it, and the list of what it holds (SBOM). To check them:
+
+```sh
+gh attestation verify oci://ghcr.io/goabonga/vps-api:<version> --repo goabonga/vps
+gh attestation verify oci://ghcr.io/goabonga/vps-api:<version> --repo goabonga/vps \
+  --predicate-type https://cyclonedx.org/bom
+```
+
 Deployment follows a plan, pull request, apply flow:
 
-1. once **ci** and **release** succeeded on `main`, `goabonga.vps.site` is
-   run in check mode (**ansible-plan** workflow, `ansible-<env>-plan` GitHub
-   environment), so the dry run never runs alongside ci and always sees
-   the released `main`;
+1. once `main` was tested and released, and holds something that an environment does not
+   have, `goabonga.vps.site` is run in check mode (**ansible-plan** workflow,
+   `ansible-<env>-plan` GitHub environment). It also runs every week, to see what changed on
+   the host without a commit, and by hand: `gh workflow run ansible-plan`;
 2. if the dry run reports changes, or if `main` differs from
    `ansible/<env>` on the deployed paths, a tracking issue and a pull
    request from `plan/ansible-<env>` (one commit, with the files of `main`) into
@@ -245,7 +268,7 @@ Flux deploys `kubernetes/`, Ansible does not. The cluster of the VPS follows the
 `kubernetes/production`, which only holds deployed releases (the development VM follows
 `main`):
 
-1. once **release** succeeded on `main`, the **kubernetes-plan** workflow compares the last
+1. once `main` was tested and released, the **kubernetes-plan** workflow compares the last
    `kubernetes-v*` tag with `kubernetes/<env>`: the objects that Flux applies in this
    environment (`scripts/kubernetes-render.py`), not the files. When they differ, it opens
    a tracking issue and a pull request into `kubernetes/<env>`, with the diff. A release
@@ -303,8 +326,8 @@ by itself.
   `infra/scripts/push-secrets.sh` (see
   [infra/README.md](infra/README.md#credentials-of-the-pipelines)). Without them
   the plan still runs, but its output is not stored and nothing can be applied.
-- Optional secrets `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` to sign release
-  commits and tags. The committer then takes the identity of the key (its
+- Secrets `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` to sign the commits and the tags of the
+  pipelines, which stop without them. The committer then takes the identity of the key (its
   e-mail must be one of its uids and the public key added to your GitHub
   account for the commits to show as verified).
 - Create the deployment branch once at the root commit, so the first
@@ -335,8 +358,8 @@ To add an environment:
 
 1. create `inventories/<env>/` with a `requirements.yml` pinning the collection:
    the pipelines only deploy the inventories that have this file;
-2. add its `ansible-<env>` component to `multicz.toml`, and its mirror to the
-   `collection` component;
+2. add its `ansible-<env>` component to `inventories/multicz.component.toml`, and its mirror
+   to the `collection` component of `multicz.toml`;
 3. add `ansible-<env>-plan.json` and `ansible-<env>-apply.json` to
    `.github/environments/`, run `scripts/apply-environments.sh`, then add the
    secrets of both environments;
@@ -367,12 +390,8 @@ back, so the commits that get merged are signed. It needs the `GH_PAT`,
 `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` secrets.
 
 GitHub's *Rebase and merge* recreates the commits of a pull request and does
-not sign them. When commits without any signature land on `main`, the
-**resign-main** workflow replays them on the previous head, re-signs them
-with the GPG key and moves `main` with an explicit lease (the hashes change,
-so pull again). The rewritten head starts a new ci, release and plan chain,
-and the release workflow waits for it: its gate refuses unsigned commits.
-The chain of the replaced head stops early: its ci run is cancelled, or, when
-ci was faster, nothing is released and the plan workflows do not plan.
-Only commits with no signature at all are rewritten, so the rewrite does
-not loop.
+not sign them. The first job of the **main** workflow, **sign**, replays the commits without any
+signature on the previous head, signs them with the GPG key and moves `main` with an explicit
+lease (the hashes change, so pull again). This push starts a new run, which tests and releases;
+the run of the merge ends there, before any test. Only commits with no signature at all are
+rewritten, so this does not loop, and nothing is released while `main` holds one.

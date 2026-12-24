@@ -54,6 +54,7 @@ jobs:
     if: >-
       !startsWith(github.event.head_commit.message, 'chore(release): bump ansible-')
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       env: ${{ steps.name.outputs.env }}
     steps:
@@ -70,6 +71,7 @@ jobs:
     name: apply (${{ needs.resolve-env.outputs.env }})
     needs: [resolve-env]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     # Protect this environment (Settings -> Environments -> required
     # reviewers, on a plan that supports it) for a second gate on top of
     # ansible/<env> branch protection.
@@ -97,59 +99,18 @@ jobs:
           cache-suffix: ${{ github.job }}
       - run: uv sync --frozen --no-dev
       - name: Configure ssh
-        env:
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          VPS_SSH_KEY_CONTENT: ${{ secrets.VPS_SSH_KEY }}
-        run: |
-          # The host key comes from a secret, never from a scan of the
-          # network: an unexpected host makes the run fail.
-          if [ -z "$VPS_KNOWN_HOSTS" ]; then
-            echo "::error::the VPS_KNOWN_HOSTS secret (known_hosts line of the VPS) is required"
-            exit 1
-          fi
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY_CONTENT" > ~/.ssh/ovh_vps
-          chmod 600 ~/.ssh/ovh_vps
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+        uses: ./.github/actions/ssh # zizmor: ignore[self-repository]
+        with:
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
 
       - name: Install multicz
         run: uv sync --frozen --inexact --only-group release
-      - name: Configure git author from the PAT owner
-        env:
-          GH_TOKEN: ${{ secrets.GH_PAT }}
-        run: |
-          user=$(gh api user)
-          login=$(echo "$user" | jq -r .login)
-          git config user.name  "$(echo "$user" | jq -r '.name // .login')"
-          git config user.email "$(echo "$user" | jq -r .id)+${login}@users.noreply.github.com"
-      - name: Detect GPG availability
-        id: gpg
-        env:
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: |
-          if [ -n "$GPG_PRIVATE_KEY" ] && [ -n "$GPG_PASSPHRASE" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Import and unlock GPG key
-        if: steps.gpg.outputs.available == 'true'
-        env:
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: |
-          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
-          echo test | gpg --batch --yes --passphrase "$GPG_PASSPHRASE" \
-            --pinentry-mode loopback --sign > /dev/null
-          KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec/{print $5; exit}')
-          git config user.signingkey "$KEY_ID"
-          # GitHub only marks a signature "Verified" when the committer
-          # e-mail is one of the key's identities: use the key's first uid
-          # instead of the PAT owner's noreply address.
-          UID_LINE=$(gpg --list-secret-keys --with-colons | awk -F: '/^uid/{print $10; exit}')
-          git config user.name  "${UID_LINE% <*}"
-          git config user.email "$(echo "$UID_LINE" | sed -E 's/.*<(.*)>/\1/')"
+      - name: Sign the commits and the tags
+        uses: ./.github/actions/signing-key # zizmor: ignore[self-repository]
+        with:
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
 
       - name: Align the ansible branch on main
         id: align
@@ -307,25 +268,19 @@ jobs:
       - name: Bump ansible-<env> and sync ansible branch
         env:
           COMPONENT: ansible-${{ needs.resolve-env.outputs.env }}
-          GPG_AVAILABLE: ${{ steps.gpg.outputs.available }}
           DEPLOYMENT_VERSION: ${{ steps.version.outputs.value }}
           PREVIOUS: ${{ steps.align.outputs.previous }}
         run: |
           set -euo pipefail
-          SIGN_FLAG=""
-          if [ "$GPG_AVAILABLE" = "true" ]; then SIGN_FLAG="--sign"; fi
-
           PLAN=$(uv run --no-sync multicz plan --output json)
-          # `plan --output json` may print a second JSON document (plugin
-          # advice) without `bumps`: only read the document that has them.
-          PENDING=$(echo "$PLAN" | jq -r --arg c "$COMPONENT" 'select(.bumps != null) | .bumps[$c].kind // empty')
+          PENDING=$(echo "$PLAN" | jq -r --arg c "$COMPONENT" '.bumps[$c].kind // empty')
           if [ -n "$PENDING" ]; then
-            uv run --no-sync multicz bump --component "$COMPONENT" --commit --tag $SIGN_FLAG --output json | tee bump-result.json
+            uv run --no-sync multicz bump --component "$COMPONENT" --commit --tag --sign --output json | tee bump-result.json
           else
             # No commit on inventories/<env>/ itself justified a bump (the
             # apply may have been driven by a collection change instead) -
             # the deploy still happened, so record it.
-            uv run --no-sync multicz bump --force "${COMPONENT}:patch" --commit --tag $SIGN_FLAG --output json | tee bump-result.json
+            uv run --no-sync multicz bump --force "${COMPONENT}:patch" --commit --tag --sign --output json | tee bump-result.json
           fi
 
           # The version passed to the playbook is the one now recorded.
@@ -370,14 +325,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
           ENV_NAME: ${{ needs.resolve-env.outputs.env }}
-        run: |
-          set -euo pipefail
-          TITLE="ansible(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -n "$ISSUE" ]; then
-            gh issue close "$ISSUE" --comment "Deployed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          fi
+        run: >-
+          scripts/deployment-request.sh deployed "ansible/${ENV_NAME}"
+          "Deployed: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
       - name: Summary
         if: always()
@@ -398,6 +348,7 @@ jobs:
     needs: [apply]
     if: failure() && needs.apply.outputs.replan == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       actions: write # starts ansible-plan
     steps:

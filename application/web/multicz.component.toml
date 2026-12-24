@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# --- web: the web app, which the image of the ssr embeds: no artifact ----
+[components.web]
+paths = [
+    "src/**",
+    "/index.html",
+    "/vite.config.ts",
+    "/package.json",
+    "/package-lock.json",
+]
+# The lock records the version twice. npm is not run here: this step holds the secrets of the
+# release.
+bump_files = [
+    { file = "package.json", key = "version" },
+    { file = "package-lock.json", key = 'regex:"version": "([^"]+)",\s+"lockfileVersion"' },
+    { file = "package-lock.json", key = 'regex:"name": "vps-web",\s+"version": "([^"]+)",\s+"license"' },
+]
+changelog = "CHANGELOG.md"

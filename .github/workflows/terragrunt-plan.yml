@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
-# Runs `terragrunt plan` for every environment of `infra/configs/` once ci and
-# release succeeded on `main`.
+# Runs `terragrunt plan` for every environment of `infra/configs/`, once
+# `main` was tested and released and holds something to deploy.
 #
 # A deployment is pending when the plan reports changes OR when `main` differs
 # from `terragrunt/<env>` on the deployed paths (a first deployment starts from
@@ -20,18 +20,18 @@
 
 name: terragrunt-plan
 
-on: # zizmor: ignore[dangerous-triggers]
-  # After the release workflow (itself chained after ci) succeeded on main,
-  # so the plan always sees the released main and never runs alongside ci.
-  workflow_run:
-    workflows: [release]
-    types: [completed]
-    branches: [main]
+on:
+  # Started by the plans job of main.yml after a release, when multicz finds something to
+  # deploy (scripts/pending-plans.sh), by the apply when it refuses a plan, or by hand.
   workflow_dispatch: {}
+  # Every week too: the resources may have changed without any commit.
+  schedule:
+    - cron: "26 5 * * 1"
 
 concurrency:
   group: terragrunt-plan-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
@@ -39,38 +39,11 @@ permissions:
 jobs:
   discover-envs:
     name: discover-envs
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      actions: read # reads the jobs of the release run
+    timeout-minutes: 10
     outputs:
       envs: ${{ steps.list.outputs.envs }}
-      released: ${{ steps.release.outputs.released }}
     steps:
-      # The release run succeeds with its release job skipped when main holds
-      # unsigned commits: resign-main moves main and starts a new chain, which
-      # ends with its own plan.
-      - name: Check that the release was not held back
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-        run: |
-          set -euo pipefail
-          released=true
-          if [ -n "$RUN_ID" ]; then
-            conclusion=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs" \
-              --jq '.jobs[] | select(.name == "release") | .conclusion')
-            if [ "$conclusion" = "skipped" ]; then
-              released=false
-              echo "Release held back (unsigned commits): the next chain plans." >> "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
-          echo "released=$released" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
@@ -93,12 +66,12 @@ jobs:
   plan:
     name: plan (${{ matrix.env }})
     needs: [discover-envs]
-    if: needs.discover-envs.outputs.released == 'true'
     strategy:
       fail-fast: false
       matrix:
         env: ${{ fromJson(needs.discover-envs.outputs.envs) }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     # Own GitHub Environment (own secrets), so that protecting the apply
     # environment with required reviewers does not block this automatic plan.
     environment: terragrunt-${{ matrix.env }}-plan
@@ -287,28 +260,13 @@ jobs:
           REVIEWER: ${{ vars.DEPLOY_REVIEWER }}
         run: |
           set -euo pipefail
-          ASSIGNEE=${ASSIGNEE:-@me}
-          REVIEWER=${REVIEWER:-$ASSIGNEE}
-          if [ "$REVIEWER" = "@me" ]; then REVIEWER=$(gh api user --jq .login); fi
-          BASE="terragrunt/${ENV_NAME}"
-          if ! gh api "repos/${{ github.repository }}/branches/${BASE}" >/dev/null 2>&1; then
-            echo "::error::branch ${BASE} does not exist on origin - create it once from main (see infra/README.md)"
-            exit 1
-          fi
-          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          HEAD_BRANCH="plan/terragrunt-${ENV_NAME}"
-          PR_TITLE="terragrunt(${ENV_NAME}): apply pending infrastructure changes"
-          scripts/plan-branch.sh "$BASE" "$HEAD_BRANCH" HEAD "$PR_TITLE"
-
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           # Counts only, summed over the units: no Terragrunt output in the issue.
           # grep finds nothing when the plan is empty (only the commits are
           # pending): that must not stop the script.
           PLAN_SUMMARY=$({ grep -E '^Plan: ' "plan-${ENV_NAME}.txt" || true; } \
             | awk '{a += $2; c += $5; d += $8} END {if (NR) printf "%d to add, %d to change, %d to destroy", a, c, d}')
           PLAN_SUMMARY=${PLAN_SUMMARY:-"no resource to change"}
-
-          # What is pending: shared by the issue and the pull request.
-          SUMMARY_FILE=$(mktemp)
           {
             echo "A deployment of **${ENV_NAME}** infrastructure is pending."
             echo
@@ -317,28 +275,9 @@ jobs:
               echo "- Commits not deployed yet:"
               sed 's/^/  /' "commits-${ENV_NAME}.txt"
             fi
-          } > "$SUMMARY_FILE"
-
-          # The tracking issue comes first so that the pull request can
-          # reference it; the apply closes it (a pull request into a
-          # non-default branch cannot).
-          ISSUE_TITLE="terragrunt(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$ISSUE_TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -z "$ISSUE" ]; then
-            ISSUE_URL=$(gh issue create --title "$ISSUE_TITLE" --body-file "$SUMMARY_FILE" --assignee "$ASSIGNEE")
-            ISSUE=${ISSUE_URL##*/}
-          else
-            gh issue edit "$ISSUE" --body-file "$SUMMARY_FILE" --add-assignee "$ASSIGNEE"
-          fi
-
-          # Pull request: tracking issue and summary only. The diff and the full
-          # plan are not posted: this repository may be public.
-          PR_FILE=$(mktemp)
+          } > summary.md
+          # The diff and the full plan are not posted: this repository may be public.
           {
-            echo "Tracking issue: #${ISSUE}"
-            echo
-            cat "$SUMMARY_FILE"
             if [ -s "stat-${ENV_NAME}.txt" ]; then
               echo
               echo "Changed files:"
@@ -353,38 +292,15 @@ jobs:
             echo '```sh'
             echo "aws s3 cp s3://${PLAN_BUCKET}/${PLAN_KEY} - --endpoint-url ${PLAN_ENDPOINT} --region ${PLAN_REGION}"
             echo '```'
-          } > "$PR_FILE"
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$PR_NUMBER" ]; then
-            PR_URL=$(gh pr create --base "$BASE" --head "$HEAD_BRANCH" \
-              --title "$PR_TITLE" \
-              --assignee "$ASSIGNEE" --body-file "$PR_FILE")
-            PR_NUMBER=${PR_URL##*/}
-          else
-            gh pr edit "$PR_NUMBER" --body-file "$PR_FILE" --add-assignee "$ASSIGNEE"
-          fi
-          # GitHub refuses a review request addressed to the pull request's
-          # author: do not fail the run on it.
-          if ! gh pr edit "$PR_NUMBER" --add-reviewer "$REVIEWER"; then
-            echo "::warning::could not request a review from ${REVIEWER} (is it the author of the pull request?)"
-          fi
+          } > details.md
+          scripts/deployment-request.sh open "terragrunt/${ENV_NAME}" HEAD \
+            "terragrunt(${ENV_NAME}): apply pending infrastructure changes" summary.md details.md
 
       - name: Close the stale pull request and issue (plan is clean)
         if: steps.terragrunt.outputs.exit_code == '0'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
           ENV_NAME: ${{ matrix.env }}
-        run: |
-          set -euo pipefail
-          BASE="terragrunt/${ENV_NAME}"
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "plan/terragrunt-${ENV_NAME}" --state open --json number --jq '.[0].number // empty')
-          if [ -n "$PR_NUMBER" ]; then
-            gh pr comment "$PR_NUMBER" --body "The plan is now clean (no pending changes) - closing."
-            gh pr close "$PR_NUMBER"
-          fi
-          TITLE="terragrunt(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -n "$ISSUE" ]; then
-            gh issue close "$ISSUE" --comment "No pending changes anymore - closing."
-          fi
+        run: >-
+          scripts/deployment-request.sh close "terragrunt/${ENV_NAME}"
+          "The plan is clean: nothing is pending anymore."

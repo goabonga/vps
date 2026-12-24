@@ -3,8 +3,9 @@
 """HTTP API of the application. Every route lives under /api."""
 
 import os
+from collections.abc import Awaitable, Callable
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from vps_api import __version__
@@ -38,6 +39,16 @@ def create_app(cors_origins: list[str]) -> FastAPI:
         app.add_middleware(
             CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"]
         )
+
+    @app.middleware("http")
+    async def no_sniffing(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """The browser must not guess the type of an answer."""
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     app.include_router(router)
     return app
 

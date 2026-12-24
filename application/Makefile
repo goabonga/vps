@@ -13,9 +13,11 @@ endef
 
 # The sources and the tests of each Python service.
 PYTHON := $(dir $(wildcard */pyproject.toml))
-PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON)))
+PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration
 
 DOCKER ?= docker
+# The services that have an image, or only some: make images SERVICES=api.
+SERVICES ?= $(patsubst %/Dockerfile,%,$(wildcard */Dockerfile))
 
 .DEFAULT_GOAL := help
 
@@ -108,17 +110,16 @@ chart-lint: ## Check the charts and what they render.
 
 .PHONY: images
 images: ## Build the image of each service, vps-<service>:test.
-	@for file in */Dockerfile; do \
-		$(DOCKER) build --file $$file --tag vps-$$(dirname $$file):test . || exit 1; \
+	@for service in $(SERVICES); do \
+		$(DOCKER) build --file $$service/Dockerfile --tag vps-$$service:test . || exit 1; \
 	done
 
 # Run as in the cluster: without any right, and unable to write in the image. A service that
 # exposes no port cannot be called: its tests run the image themselves, <SERVICE>_IMAGE.
 .PHONY: test-images
 test-images: ## Run the functional tests of each service against its image.
-	@for file in */Dockerfile; do \
-		service=$$(dirname $$file); \
-		if ! grep -q '^EXPOSE' $$file; then \
+	@for service in $(SERVICES); do \
+		if ! grep -q '^EXPOSE' $$service/Dockerfile; then \
 			env "$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
 				$(UV) run --all-packages pytest $$service/tests/functional || exit 1; \
 			continue; \
@@ -133,3 +134,43 @@ test-images: ## Run the functional tests of each service against its image.
 		$(DOCKER) rm --force $$id > /dev/null; \
 		if [ $$status -ne 0 ]; then exit $$status; fi; \
 	done
+
+TRIVY ?= trivy
+
+# Only what has a fix: a new image is the answer. The others wait for one.
+.PHONY: scan-images
+scan-images: ## Look for known vulnerabilities and secrets in the image of each service.
+	@for service in $(SERVICES); do \
+		$(TRIVY) image --quiet --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed \
+			--exit-code 1 vps-$$service:test || exit 1; \
+	done
+
+# The whole application, on this machine only: the page is on http://127.0.0.1:8001.
+STACK := $(DOCKER) compose --file tests/compose.yaml
+
+.PHONY: stack
+stack: ## Run the images together (make images builds them).
+	$(STACK) up --detach
+
+.PHONY: stop-stack
+stop-stack: ## Stop them.
+	$(STACK) --profile zap down --volumes
+
+.PHONY: test-stack
+test-stack: ## Run the integration tests against the stack. They need Chrome or Chromium.
+	$(UV) run --all-packages pytest tests/integration
+
+# Each warning is a failure, but for the rules that tests/zap/ gives a reason to ignore. The
+# reports are in .zap/. "-silent": ZAP asks nothing to the Internet, which it cannot reach.
+ZAP = $(STACK) run --rm --no-deps zap $(1) -J $(2).json -r $(2).html -z -silent
+
+.zap: $(wildcard tests/zap/*)
+	@mkdir -p .zap && cp tests/zap/*.tsv .zap/ && chmod a+rwx .zap && touch .zap
+
+.PHONY: zap-page
+zap-page: .zap ## Look for the weaknesses of the page of the stack, with OWASP ZAP.
+	$(call ZAP,zap-baseline.py -t http://ssr:8000 -c page.tsv,page)
+
+.PHONY: zap-api
+zap-api: .zap ## Attack every route that the api of the stack describes, with OWASP ZAP.
+	$(call ZAP,zap-api-scan.py -t http://api:8000/api/openapi.json -f openapi,api)

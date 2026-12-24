@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.1.1] - 2026-12-24
+
+### Fixed
+
+- **api**: forbid the browser to guess the type of an answer (`1e2ecd3`)
+
 ## [0.1.0] - 2026-12-23
 
 ### Added

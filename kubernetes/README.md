@@ -1,5 +1,5 @@
 # kubernetes
-| version 0.6.1
+| version 0.6.2
 
 What runs in the k3s cluster of each environment. Flux reads this directory from Git,
 applies it, and undoes what somebody changes by hand in the cluster.
@@ -523,7 +523,7 @@ the digest is what gets installed, and a test checks that it is the one of the t
 ## Adding an environment to the pipeline
 
 1. Create `environments/<env>/`, with every component it runs.
-2. In `multicz.toml`, add its `kubernetes-<env>` component and exclude its changelog from
+2. In `multicz.component.toml`, add its `kubernetes-<env>` component and exclude its changelog from
    the `kubernetes` one.
 3. Add `kubernetes-<env>-apply.json` to `.github/environments/`: the pipeline deploys the
    environments that have this file. Run `scripts/apply-environments.sh`, then add its
