@@ -1,20 +1,637 @@
+/* A nautical chart: pale water, buff land, navy ink, and magenta for the route. */
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  --water: #e9f3f6;
+  --sheet: #fbfdfd;
+  --land: #f3e7c1;
+  --ink: #12283a;
+  --faded: #47606f;
+  --line: #a9c1cc;
+  --route: #a1145c;
+  --on-route: #ffffff;
+  --alert: #fbe3dc;
+  --alert-ink: #7a1d0b;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-family: "Avenir Next", Avenir, "Segoe UI", "Noto Sans", system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+/* The same chart under the red light of the bridge, at night. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --water: #0b1a26;
+    --sheet: #122534;
+    --land: #2f2a18;
+    --ink: #e2ecf0;
+    --faded: #a5bac6;
+    --line: #35505f;
+    --route: #ff94c2;
+    --on-route: #2a0417;
+    --alert: #43180f;
+    --alert-ink: #ffcfc2;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--water);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* The scale of latitudes at the edge of a chart. */
+header {
+  border-bottom: 1px solid var(--line);
+  background: var(--sheet);
+}
+
+header::before {
+  display: block;
+  height: 0.5rem;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 3rem, var(--sheet) 3rem 6rem);
+  content: "";
+}
+
+.frame {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+header .frame {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.6rem;
+}
+
+.name {
+  margin: 0;
+  font-size: 1.35rem;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 main {
-  max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
+  padding-block: 1rem 3rem;
 }
 
-dl {
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: clamp(1.75rem, 1.2rem + 2.6vw, 2.75rem);
+  font-weight: 650;
+}
+
+h1:focus {
+  outline: none;
+}
+
+h2 {
+  margin: 2.75rem 0 0.75rem;
+  font-size: 1.4rem;
+}
+
+h3 {
+  margin: 0;
+  color: var(--faded);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+p,
+.pitch p {
+  max-width: 42rem;
+}
+
+a {
+  color: var(--route);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--route);
+  outline-offset: 2px;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+.versions {
+  font-variant-numeric: tabular-nums;
+}
+
+.small {
+  color: var(--faded);
+  font-size: 0.875rem;
+}
+
+.label {
+  display: block;
+  color: var(--faded);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Buttons and fields */
+button,
+.button,
+input:not([type="checkbox"]),
+select,
+textarea {
+  min-height: 2.75rem;
+  border: 1px solid var(--faded);
+  border-radius: 0.25rem;
+  background: var(--sheet);
+  color: inherit;
+  font: inherit;
+}
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover,
+.button:hover {
+  border-color: var(--route);
+  color: var(--route);
+}
+
+button.main {
+  border-color: var(--route);
+  background: var(--route);
+  color: var(--on-route);
+}
+
+button.main:hover {
+  filter: brightness(1.12);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button.quiet {
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+button.danger {
+  border-color: var(--alert-ink);
+  color: var(--alert-ink);
+}
+
+/* The field of the file is there for the keyboard, under its label. */
+.button {
+  position: relative;
+}
+
+.button input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.button:focus-within {
+  outline: 3px solid var(--route);
+  outline-offset: 2px;
+}
+
+input:not([type="checkbox"]),
+select {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.8rem;
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+::placeholder {
+  color: var(--faded);
+  opacity: 1;
+}
+
+[aria-invalid="true"] {
+  border-color: var(--alert-ink);
+}
+
+.wrong {
+  color: var(--alert-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block: 0.9rem;
+}
+
+.alert,
+.note {
+  max-width: none;
+  margin-block: 0.9rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.25rem;
+}
+
+.alert {
+  background: var(--alert);
+  color: var(--alert-ink);
+}
+
+.alert a,
+.alert .source {
+  color: inherit;
+}
+
+.alert p {
+  margin: 0;
+}
+
+.note {
+  background: var(--land);
+}
+
+/* Departure */
+.departure {
+  margin-top: 1.75rem;
+}
+
+.departure > label {
+  font-weight: 600;
+}
+
+.departure > label .small {
+  font-weight: 400;
+}
+
+.privacy {
+  padding: 0.7rem 1rem;
+  border-radius: 0.25rem;
+  background: var(--land);
+}
+
+.cargo,
+.fleet,
+.harbours,
+.route,
+.phase ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cargo {
+  border-top: 1px solid var(--line);
+}
+
+.cargo > li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 0.5rem 1.5rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.cargo code {
+  display: block;
+  color: var(--faded);
+}
+
+.cargo label {
+  color: var(--faded);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cargo p {
+  margin: 0.3rem 0 0;
+}
+
+details {
+  margin-block: 1rem;
+}
+
+summary {
+  padding-block: 0.6rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+pre {
+  max-width: 100%;
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  overflow-x: auto;
+  border-radius: 0.25rem;
+  background: var(--land);
+}
+
+/* The route */
+.log {
+  margin-bottom: 1.5rem;
+}
+
+.log p {
+  margin-block: 0 0.4rem;
+}
+
+progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--route);
+}
+
+.fleet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 2.5rem;
+}
+
+.fleet li {
+  display: flex;
+  flex-direction: column;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--sheet);
+}
+
+.fleet p {
+  margin: 0.4rem 0 0;
+}
+
+.status {
+  color: var(--faded);
+  font-size: 0.9375rem;
+}
+
+[data-status="route"] .status {
+  color: var(--route);
+}
+
+/* A dashed line from port to port, as a course drawn on a chart. */
+.route > li {
+  position: relative;
+  padding: 0 0 2.75rem 2.75rem;
+}
+
+.route > li::before {
+  position: absolute;
+  top: 0.75rem;
+  bottom: -0.75rem;
+  left: 0.6875rem;
+  border-left: 3px dashed var(--route);
+  content: "";
+}
+
+.route > li:last-child {
+  padding-bottom: 0;
+}
+
+.route > li:last-child::before {
+  display: none;
+}
+
+.route > li::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 3px solid var(--route);
+  border-radius: 50%;
+  background: var(--water);
+  content: "";
+}
+
+.route > li[data-complete="true"]::after,
+.arrival::after {
+  background: radial-gradient(var(--route) 45%, var(--water) 50%);
+}
+
+.route h2,
+.keep h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.route h2 code {
+  margin-left: 0.4rem;
+  color: var(--faded);
+  font-weight: 400;
+}
+
+.reason {
+  margin-block: 0.7rem 1rem;
+}
+
+.reason p {
+  margin: 0;
+}
+
+.phase {
+  margin-top: 1.1rem;
+}
+
+.task {
+  margin-top: 0.5rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--sheet);
+}
+
+[data-phase="backup"] .task {
+  border-color: var(--route);
+}
+
+.task > label {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  padding-block: 0.3rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.task input {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--route);
+}
+
+.task[data-done="true"] > label span {
+  color: var(--faded);
+  text-decoration: line-through;
+}
+
+.task > p,
+.task > .variables,
+.task > .command,
+.task > .source {
+  margin: 0.4rem 0 0 2.05rem;
+}
+
+.condition .label {
+  display: inline;
+}
+
+.variables {
+  padding: 0;
+  list-style: none;
+}
+
+.command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.command pre {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.source {
+  color: var(--faded);
+  font-size: 0.875rem;
+}
+
+.source p {
+  margin: 0 0 0.3rem;
+}
+
+.source blockquote {
+  max-width: 42rem;
+  margin: 0;
+  font-style: italic;
+}
+
+.source blockquote::before {
+  content: "“";
+}
+
+.source blockquote::after {
+  content: "”";
+}
+
+.keep {
+  margin-top: 2.5rem;
+  padding: 1.1rem 1.25rem;
+  border-radius: 0.25rem;
+  background: var(--land);
+}
+
+.keep p {
+  margin-block: 0.5rem;
+}
+
+.keep .link {
+  max-width: none;
+}
+
+.harbours {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1.25rem 2rem;
+  margin-top: 1.25rem;
+}
+
+.harbours li {
+  display: flex;
+  flex-direction: column;
+}
+
+.harbours a {
+  align-self: flex-start;
+  font-weight: 600;
+}
+
+footer {
+  padding-block: 1rem 2rem;
+}
+
+.state dl {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.5rem 1.5rem;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
 }
 
-dd {
+.state dd {
   margin: 0;
+}
+
+@media (max-width: 40rem) {
+  .cargo > li {
+    grid-template-columns: 1fr;
+  }
+
+  .route > li {
+    padding-left: 2.1rem;
+  }
+
+  .task {
+    padding-inline: 0.75rem;
+  }
+
+  .task > p,
+  .task > .variables,
+  .task > .command,
+  .task > .source {
+    margin-left: 0;
+  }
+}
+
+@media print {
+  header button,
+  .actions,
+  .keep,
+  footer {
+    display: none;
+  }
 }
