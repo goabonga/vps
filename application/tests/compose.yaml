@@ -23,7 +23,22 @@ services:
     image: vps-api:test
     environment:
       CORS_ORIGINS: http://127.0.0.1:8001
+      DATABASE_URL: &database postgresql://vps@postgresql:5432/vps
     ports: ["127.0.0.1:8000:8000"]
+    # As in the cluster, the migrations come first.
+    depends_on:
+      bdd:
+        condition: service_completed_successfully
+
+  bdd:
+    <<: *service
+    image: vps-bdd:test
+    environment:
+      DATABASE_URL: *database
+    networks: [default]
+    depends_on:
+      postgresql:
+        condition: service_healthy
 
   ssr:
     <<: *service
@@ -45,6 +60,17 @@ services:
       file: ../compose.yaml
       service: redis
 
+  postgresql:
+    extends:
+      file: ../compose.yaml
+      service: postgresql
+    healthcheck:
+      # On its address: while it makes its files, it only listens on a socket.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=vps"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
   # Only started by name: `make zap-page zap-api`.
   zap:
     profiles: [zap]
@@ -52,6 +78,9 @@ services:
     # The copy of tests/zap/ that make gives it, where it writes its reports.
     volumes: ["../.zap:/zap/wrk"]
     networks: [scan]
+
+volumes:
+  postgresql:
 
 networks:
   # No way out: ZAP attacks what it is given, and can only be given the containers above.
