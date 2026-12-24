@@ -2,11 +2,12 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """The accounts: links by email, passwords and second factors."""
 
+import json
 import re
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select, update
@@ -25,6 +26,7 @@ from vps_auth.models import (
 )
 from vps_auth.protocol.clients import digest
 from vps_auth.service import (
+    EVENTS,
     SECOND_FACTOR,
     SECOND_FACTOR_DAY,
     SIGN_IN_ACCOUNT,
@@ -32,6 +34,7 @@ from vps_auth.service import (
     SIGN_IN_BROWSER,
     SIGN_IN_PAIR,
     Service,
+    logger,
     new_secret,
 )
 from vps_auth.sign_ins import end_all
@@ -41,6 +44,9 @@ ATTEMPT_LASTS = timedelta(minutes=10)
 LINK_LASTS = timedelta(minutes=30)
 INVITATION_LASTS = timedelta(days=1)
 RECOVERY_CODES = 10
+# How long a recovery takes back what somebody else may have added: the emails that warn say
+# it. A second factor only protects from who reads the emails once it is older than that.
+REGRET = timedelta(days=3)
 
 SIGN_UP, INVITATION, FIRST = "sign-up", "invitation", "administrator"
 RECOVERY, NEW_EMAIL = "recovery", "email"
@@ -179,7 +185,7 @@ def take_attempt(
 def use_second_factor(
     service: Service, db: Session, account: Account, typed: str
 ) -> str | None:
-    """How the code was accepted: "otp" for both kinds. Each one works once."""
+    """What the code was: "authenticator" or "recovery-code". Each one works once."""
     if account.totp is not None:
         secret = service.settings.vault.open(account.totp, f"totp {account.id}")
         step = matching_step(secret, typed, service.clock())
@@ -190,7 +196,7 @@ def use_second_factor(
             .values(totp_step=step)
             .returning(Account.id)
         ):
-            return "otp"
+            return "authenticator"
     code = re.sub(r"[\s-]", "", typed).upper()
     macs = service.settings.vault.all_macs(f"{account.id} {code}")
     used = (
@@ -200,21 +206,21 @@ def use_second_factor(
     )
     if db.scalar(used):
         service.record(db, "recovery-code-used", account.id)
-        return "otp"
+        return "recovery-code"
     return None
 
 
 def check_second_factor(
     service: Service, account_id: uuid.UUID, typed: str, address: str
-) -> bool:
-    """Counted for the account, wherever it comes from: the password is known already."""
+) -> str | None:
+    """What the code was, if it was right. Counted for the account, wherever it comes from: the password is known already."""
     service.throttle(SECOND_FACTOR, str(account_id))
     service.throttle(SECOND_FACTOR_DAY, str(account_id))
     with service.sessions.begin() as db:
         account = db.get(Account, account_id)
         if account is None or account.disabled_at is not None:
-            return False
-        accepted = use_second_factor(service, db, account, typed) is not None
+            return None
+        accepted = use_second_factor(service, db, account, typed)
         if not accepted:
             service.record(db, "second-factor-refused", account_id, address=address)
     if accepted:
@@ -288,6 +294,18 @@ class Message:
     text: str
 
 
+def send(service: Service, message: Message | None) -> None:
+    """After what it tells is done: without an email, the audit log still has it."""
+    if message is None or service.settings.mail is None:
+        return
+    try:
+        service.settings.mail.send(message.to, message.subject, message.text)
+    except Exception as error:
+        # Neither the address nor the link is in the log.
+        EVENTS.labels("mail-failed").inc()
+        logger.error(json.dumps({"event": "mail-failed", "why": type(error).__name__}))
+
+
 def sign_up_message(service: Service, email: str) -> Message:
     """The page says the same for an address that has an account: only its email tells."""
     name = service.settings.product_name
@@ -316,6 +334,8 @@ def recovery_message(service: Service, email: str) -> Message | None:
     name = service.settings.product_name
     with service.sessions.begin() as db:
         account = db.scalar(select(Account).where(Account.email == email))
+        if account is None:
+            account = formerly(service, db, email)
         if account is None or account.disabled_at is not None:
             return None
         link = new_link(service, db, RECOVERY, email, account.id)
@@ -324,9 +344,66 @@ def recovery_message(service: Service, email: str) -> Message | None:
         email,
         f"Choose a new password at {name}",
         f"To choose a new password at {name}:\n\n{link}\n\n"
-        "The link works once, for 30 minutes. If you have a second factor, it is asked at\n"
-        "the next sign-in. If you did not ask for it, ignore it: nothing changed.\n",
+        "The link works once, for 30 minutes. It ends every session, and takes back the\n"
+        f"second factors that were added in the last {REGRET.days} days. An older one is asked at the\n"
+        "next sign-in. If you did not ask for it, ignore it: nothing changed.\n",
     )
+
+
+def formerly(service: Service, db: Session, email: str) -> Account | None:
+    """The account that just left this address: perhaps its owner did not want it."""
+    since = service.now() - REGRET
+    query = select(Account).where(
+        Account.former_email == email, Account.email_changed_at > since
+    )
+    return db.scalar(query.order_by(Account.email_changed_at.desc()).limit(1))
+
+
+def change_address(service: Service, db: Session, account: Account, email: str) -> None:
+    """Of several changes in a row, the address before the first one is the one to keep."""
+    now = service.now()
+    if account.email_changed_at is None or account.email_changed_at <= now - REGRET:
+        account.former_email, account.email_changed_at = account.email, now
+    account.email = email
+    db.execute(delete(Link).where(Link.account_id == account.id))
+    db.flush()
+
+
+def recover(
+    service: Service, db: Session, account: Account, email: str, known: str
+) -> bool:
+    """Gives the account back to who reads the emails of email.
+
+    A second factor stays, but for the new ones: the owner was warned of them, and somebody
+    else may have added them to keep the account.
+    """
+    if account.email != email:
+        if formerly(service, db, email) is not account:
+            return False
+        account.email, account.former_email, account.email_changed_at = (
+            email,
+            None,
+            None,
+        )
+    set_password(service, db, account, known)
+    end_all(service, db, account.id)
+    since = service.now() - REGRET
+    if account.totp_added_at and account.totp_added_at > since:
+        account.totp = account.totp_added_at = None
+        service.record(db, "authenticator-removed", account.id)
+    recent = delete(Passkey).where(
+        Passkey.account_id == account.id, Passkey.created_at > since
+    )
+    for _ in db.scalars(recent.returning(Passkey.id)).all():
+        service.record(db, "passkey-removed", account.id)
+    db.flush()
+    if not has_second_factor(db, account):
+        db.execute(delete(RecoveryCode).where(RecoveryCode.account_id == account.id))
+    return True
+
+
+def at(moment: datetime) -> str:
+    return moment.strftime("%Y-%m-%d %H:%M UTC")
 
 
 def new_email_message(service: Service, account: uuid.UUID, email: str) -> Message:
@@ -349,13 +426,20 @@ def new_email_message(service: Service, account: uuid.UUID, email: str) -> Messa
 
 
 def notice(service: Service, email: str, what: str) -> Message:
-    """Tells the person what changed, in case it was not them."""
+    """Tells the person what happened, in case it was not them.
+
+    No link in it opens or changes anything: whoever finds this email later gets nothing.
+    """
     name = service.settings.product_name
     return Message(
         email,
-        f"Your account at {name} changed",
-        f"{what}\n\nIf it was not you, choose a new password now:\n\n"
-        f"{service.settings.issuer}/recover\n",
+        f"About your account at {name}",
+        f"{what}\n\n"
+        f"It was on {at(service.now())}. If it was you, there is nothing to do. If it was not,\n"
+        f"choose a new password within {REGRET.days} days, with this address:\n\n"
+        f"{service.settings.issuer}/recover\n\n"
+        "It ends every session, and takes back the second factors and the change of address\n"
+        f"of the last {REGRET.days} days.\n",
     )
 
 
@@ -369,7 +453,7 @@ def set_password(service: Service, db: Session, account: Account, known: str) ->
 
 
 def remove_second_factors(service: Service, db: Session, account: Account) -> None:
-    account.totp = None
+    account.totp = account.totp_added_at = None
     db.execute(delete(Passkey).where(Passkey.account_id == account.id))
     db.execute(delete(RecoveryCode).where(RecoveryCode.account_id == account.id))
     service.record(db, "second-factors-removed", account.id)
@@ -400,6 +484,7 @@ def export(db: Session, account: Account) -> dict[str, Any]:
     return {
         "id": str(account.id),
         "email": account.email,
+        "former_email": account.former_email,
         "administrator": account.administrator,
         "created_at": account.created_at.isoformat(),
         "groups": groups_of(db, account.id),

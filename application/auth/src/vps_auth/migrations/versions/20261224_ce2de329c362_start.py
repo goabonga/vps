@@ -32,8 +32,14 @@ def upgrade() -> None:
         sa.Column("disabled_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("totp", sa.LargeBinary(), nullable=True),
         sa.Column("totp_step", sa.BigInteger(), server_default="0", nullable=False),
+        sa.Column("totp_added_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("former_email", sa.String(length=254), nullable=True),
+        sa.Column("email_changed_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_account")),
         sa.UniqueConstraint("email", name=op.f("uq_account_email")),
+    )
+    op.create_index(
+        op.f("ix_account_former_email"), "account", ["former_email"], unique=False
     )
     op.create_table(
         "event",
@@ -318,5 +324,6 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_event_at"), table_name="event")
     op.drop_index(op.f("ix_event_account_id"), table_name="event")
     op.drop_table("event")
+    op.drop_index(op.f("ix_account_former_email"), table_name="account")
     op.drop_table("account")
     # ### end Alembic commands ###

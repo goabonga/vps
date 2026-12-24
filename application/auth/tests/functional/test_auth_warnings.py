@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""What a person is told by email, and how they take their account back."""
+
+import re
+
+from auth_world import ISSUER, ME, PASSWORD, Browser, World
+from sqlalchemy import select
+
+from vps_auth.models import Event
+
+NEW = "another long sentence"
+THIEF = "thief@mail.test"
+
+
+def link_in(text: str) -> str:
+    found = re.search(r"https://auth\.test(/link\?token=\S+)", text)
+    assert found, text
+    return found[1]
+
+
+def recover(world: World, email: str = ME) -> int:
+    """From another place, with the emails of this address."""
+    browser = world.browser("198.51.100.7")
+    before = len(world.mailbox.messages)
+    browser.submit("/recover", email=email)
+    if len(world.mailbox.messages) == before:
+        return 0
+    path = link_in(world.mailbox.messages[-1][2])
+    return int(browser.submit("/link", path, password=NEW).status_code)
+
+
+def enter(world: World, email: str = ME, password: str = NEW) -> str:
+    answer = world.browser("198.51.100.7").submit(
+        "/sign-in", email=email, password=password
+    )
+    return str(answer.headers.get("location"))
+
+
+def move(world: World, browser: Browser, email: str) -> None:
+    browser.submit("/account/email", "/account", email=email)
+    path = link_in(world.mailbox.messages[-1][2])
+    assert browser.submit("/link", path).status_code == 200
+
+
+def told(world: World) -> list[tuple[str, str]]:
+    """Who received which sentence."""
+    return [(to, text.partition("\n")[0]) for to, _, text in world.mailbox.messages]
+
+
+def test_a_new_browser_is_told_once(world: World) -> None:
+    browser = world.signed_in()
+    (message,) = told(world)
+    assert message[0] == ME
+    assert "not used before" in message[1]
+    assert "192.0.2.1" in message[1]
+    for _ in range(2):
+        browser.submit("/account/sign-out", "/account")
+        browser.submit("/sign-in", email=ME, password=PASSWORD)
+    assert len(world.mailbox.messages) == 1
+    # Another browser, with the same name and the same address, is another one.
+    world.signed_in()
+    assert len(world.mailbox.messages) == 2
+
+
+def test_what_changes_an_account_is_told(world: World) -> None:
+    browser = world.signed_in()
+    world.add_totp(browser)
+    code = world.codes[0]
+    browser.submit("/account/recovery-codes", "/account")
+    other = world.browser()
+    other.submit("/sign-in", email=ME, password=PASSWORD)
+    other.submit("/second-factor", code=code)
+    browser.submit("/account/password", "/account", current=PASSWORD, password=NEW)
+    browser.submit("/account/authenticator/remove", "/account")
+    move(world, browser, "new@mail.test")
+    world.admin("reset-factors", "new@mail.test")
+
+    sentences = [text for _, text in told(world)]
+    for part in (
+        "authenticator application was added",
+        "new recovery codes",
+        "password was changed",
+        "authenticator was removed",
+        "address was changed",
+        "second factors were removed by who administers",
+    ):
+        assert any(part in text for text in sentences), (part, sentences)
+    # The change of address is told to the one that is left.
+    assert next(to for to, text in told(world) if "address was" in text) == ME
+    for to, subject, text in world.mailbox.messages:
+        for secret in (PASSWORD, NEW, code, *world.codes):
+            assert secret not in subject + text
+        # Only the message that was asked for has a link that does something.
+        links = set(re.findall(r"https?://\S+", text))
+        if "Confirm" not in subject:
+            assert links <= {f"{ISSUER}/recover"}, (to, links)
+
+
+def test_the_code_that_replaces_a_factor_is_told(world: World) -> None:
+    world.add_totp(world.signed_in())
+    browser = world.browser()
+    browser.submit("/sign-in", email=ME, password=PASSWORD)
+    browser.submit("/second-factor", code=world.codes[0])
+    assert any("9 are left" in text for _, text in told(world))
+
+
+def test_without_email_the_audit_log_still_has_it(world: World) -> None:
+    object.__setattr__(world.service.settings, "mail", None)
+    world.add_totp(world.signed_in())
+    assert world.mailbox.messages == []
+    with world.service.sessions() as db:
+        assert "authenticator-added" in db.scalars(select(Event.kind)).all()
+
+
+def test_a_recovery_removes_who_added_a_second_factor(world: World) -> None:
+    """Somebody with the password adds a factor of theirs, to keep the account."""
+    thief = world.signed_in()
+    world.add_totp(thief)
+    world.clock.advance(days=2)
+    assert recover(world) == 200
+    assert enter(world) == "/account"
+    assert thief.get("/account").status_code == 303
+
+
+def test_a_recovery_keeps_an_old_second_factor(world: World) -> None:
+    """Who only reads the emails does not get an account that is protected."""
+    world.add_totp(world.signed_in())
+    world.clock.advance(days=4)
+    assert recover(world) == 200
+    assert enter(world) == "/second-factor"
+
+
+def test_the_address_before_the_change_recovers_the_account(world: World) -> None:
+    thief = world.signed_in()
+    identifier = world.account().id
+    move(world, thief, THIEF)
+    move(world, thief, "thief-again@mail.test")
+    world.clock.advance(days=2)
+    # The thief can also ask for a new password: it changes nothing for the owner.
+    assert recover(world, "thief-again@mail.test") == 200
+
+    assert recover(world) == 200
+    assert world.account().id == identifier
+    assert enter(world) == "/account"
+    assert recover(world, THIEF) == recover(world, "thief-again@mail.test") == 0
+
+
+def test_the_address_before_the_change_ends(world: World) -> None:
+    move(world, world.signed_in(), "new@mail.test")
+    world.clock.advance(days=3)
+    assert recover(world) == 0

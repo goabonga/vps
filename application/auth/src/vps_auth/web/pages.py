@@ -41,7 +41,6 @@ from vps_auth.web.context import (
     page,
     read_request,
     redirect,
-    send,
     set_cookie,
 )
 from vps_auth.web.protocol import accept, refuse
@@ -81,7 +80,7 @@ def sign_in_page(ctx: Ctx) -> Response:
 
 
 @router.post("/sign-in")
-def sign_in(ctx: Ctx, content: Body) -> Response:
+def sign_in(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     form = ctx.form(content)
     request, _ = read_request(ctx, form.get("request", ""))
     typed = form.get("email", "")
@@ -100,7 +99,7 @@ def sign_in(ctx: Ctx, content: Body) -> Response:
                 ctx, "sign-in.html", 400, request=request, email=typed, error=WRONG
             )
         if not accounts.has_second_factor(db, account):
-            return enter(ctx, db, account, ["pwd"], request)
+            return enter(ctx, db, account, ["pwd"], request, later)
         token = accounts.begin_attempt(ctx.service, db, accounts.SECOND, account.id)
     response = redirect(carry("/second-factor", request))
     set_cookie(response, ATTEMPT, token)
@@ -108,9 +107,17 @@ def sign_in(ctx: Ctx, content: Body) -> Response:
 
 
 def enter(
-    ctx: Context, db: Session, account: Account, methods: list[str], request: str
+    ctx: Context,
+    db: Session,
+    account: Account,
+    methods: list[str],
+    request: str,
+    later: BackgroundTasks,
 ) -> Response:
     """Opens the session, and goes to where the person was going."""
+    if not ctx.known_browser(account.email):
+        text = f"A browser that was not used before signed in: {ctx.browser}, {ctx.address}."
+        warn(ctx, later, account.email, text)
     token = start(
         ctx.service,
         db,
@@ -125,6 +132,11 @@ def enter(
     drop_cookie(response, ATTEMPT)
     ctx.remember_browser(response, account.email)
     return response
+
+
+def warn(ctx: Context, later: BackgroundTasks, email: str, what: str) -> None:
+    message = accounts.notice(ctx.service, email, what)
+    later.add_task(accounts.send, ctx.service, message)
 
 
 @router.get("/second-factor")
@@ -152,7 +164,7 @@ def second_factor(ctx: Context, request: str, error: str = "") -> Response:
 
 
 @router.post("/second-factor")
-def check_second_factor(ctx: Ctx, content: Body) -> Response:
+def check_second_factor(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     form = ctx.form(content)
     request, _ = read_request(ctx, form.get("request", ""))
     service, cookie = ctx.service, ctx.cookie(ATTEMPT)
@@ -162,14 +174,18 @@ def check_second_factor(ctx: Ctx, content: Body) -> Response:
     if account_id is None:
         return redirect(carry("/sign-in", request))
     typed = form.get("code", "")
-    if not accounts.check_second_factor(service, account_id, typed, ctx.address):
+    used = accounts.check_second_factor(service, account_id, typed, ctx.address)
+    if used is None:
         return second_factor(ctx, request, WRONG_CODE)
     with service.sessions.begin() as db:
         # Taken after the code, so that an error does not ask the password again.
         if not accounts.take_attempt(service, db, cookie, accounts.SECOND):
             return redirect(carry("/sign-in", request))
         account = db.get_one(Account, account_id)
-        return enter(ctx, db, account, ["pwd", "otp", "mfa"], request)
+        if used == "recovery-code":
+            left = f"One of its recovery codes was used. {count_codes(db, account)} are left."
+            warn(ctx, later, account.email, left)
+        return enter(ctx, db, account, ["pwd", "otp", "mfa"], request, later)
 
 
 @router.post("/passkey/options")
@@ -214,7 +230,7 @@ def read_credential(form: dict[str, str]) -> dict[str, Any]:
 
 
 @router.post("/passkey")
-def passkey_sign_in(ctx: Ctx, content: Body) -> Response:
+def passkey_sign_in(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     form = ctx.form(content)
     request, _ = read_request(ctx, form.get("request", ""))
     service, cookie = ctx.service, ctx.cookie(ATTEMPT)
@@ -226,7 +242,7 @@ def passkey_sign_in(ctx: Ctx, content: Body) -> Response:
         if attempt:
             account = passkeys.use(service, db, attempt, read_credential(form))
             if account:
-                return enter(ctx, db, account, ["hwk", "mfa", "user"], request)
+                return enter(ctx, db, account, ["hwk", "mfa", "user"], request, later)
         service.record(db, "passkey-refused", address=ctx.address)
     return page(
         ctx, "sign-in.html", 400, request=request, email="", error=WRONG_PASSKEY
@@ -252,7 +268,9 @@ def sign_up(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         return page(ctx, "sign-up.html", 400, sent=False, error=WRONG_EMAIL)
     count_mail(ctx, accounts.SIGN_UP, email)
     # After the answer, the lookup too: the time says nothing about the address.
-    later.add_task(lambda: send(service, accounts.sign_up_message(service, email)))
+    later.add_task(
+        lambda: accounts.send(service, accounts.sign_up_message(service, email))
+    )
     return page(ctx, "sign-up.html", sent=True, error="")
 
 
@@ -271,7 +289,9 @@ def recover(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     if email is None:
         return page(ctx, "recover.html", 400, sent=False, error=WRONG_EMAIL)
     count_mail(ctx, accounts.RECOVERY, email)
-    later.add_task(lambda: send(service, accounts.recovery_message(service, email)))
+    later.add_task(
+        lambda: accounts.send(service, accounts.recovery_message(service, email))
+    )
     return page(ctx, "recover.html", sent=True, error="")
 
 
@@ -355,22 +375,20 @@ def apply_link(
         db.flush()
         service.record(db, "account-opened", account.id, address=ctx.address)
         return True
-    found = db.get(Account, link.account_id) if link.account_id else None
+    found = accounts.lock_account(db, link.account_id) if link.account_id else None
     if found is None or found.disabled_at is not None:
         return False
     if link.purpose == accounts.RECOVERY:
-        # The second factor stays: who reads the emails does not get the account.
-        accounts.set_password(service, db, found, known)
-        end_all(service, db, found.id)
+        if not accounts.recover(service, db, found, link.email, known):
+            return False
         text = "Its password was changed, and every session was ended."
-        later.add_task(send, service, accounts.notice(service, found.email, text))
+        warn(ctx, later, found.email, text)
         return True
-    previous, found.email = found.email, link.email
-    db.execute(delete(Link).where(Link.account_id == found.id))
-    db.flush()
+    previous = found.email
+    accounts.change_address(service, db, found, link.email)
     service.record(db, "email-changed", found.id, address=ctx.address)
     text = "Its email address was changed: this one is not used any more."
-    later.add_task(send, service, accounts.notice(service, previous, text))
+    warn(ctx, later, previous, text)
     return True
 
 
@@ -555,7 +573,7 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
         accounts.set_password(service, db, account, known)
         end_all(service, db, account.id, but=sign_in.id)
         text = "Its password was changed, and the other sessions were ended."
-        later.add_task(send, service, accounts.notice(service, account.email, text))
+        warn(ctx, later, account.email, text)
     return show_account(ctx, message="Your password was changed.")
 
 
@@ -572,7 +590,9 @@ def change_email(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         return show_account(ctx, error=WRONG_EMAIL)
     count_mail(ctx, accounts.NEW_EMAIL, email)
     later.add_task(
-        lambda: send(service, accounts.new_email_message(service, account_id, email))
+        lambda: accounts.send(
+            service, accounts.new_email_message(service, account_id, email)
+        )
     )
     return show_account(ctx, message="Open the link that was sent to this address.")
 
@@ -623,6 +643,7 @@ def add_authenticator(ctx: Ctx, content: Body, later: BackgroundTasks) -> Respon
         if step is None:
             return show_authenticator(ctx, account, secret, WRONG_CODE)
         account.totp, account.totp_step = sealed, step
+        account.totp_added_at = service.now()
         db.delete(attempt)
         service.record(db, "authenticator-added", account.id, address=ctx.address)
         text = "An authenticator application was added to it."
@@ -633,11 +654,10 @@ def factor_added(
     ctx: Context, db: Session, account: Account, text: str, later: BackgroundTasks
 ) -> Response:
     """With the first factor come the codes that replace it when it is lost."""
-    service = ctx.service
-    later.add_task(send, service, accounts.notice(service, account.email, text))
+    warn(ctx, later, account.email, text)
     if count_codes(db, account):
         return redirect("/account")
-    codes = accounts.new_recovery_codes(service, db, account)
+    codes = accounts.new_recovery_codes(ctx.service, db, account)
     return page(ctx, "recovery-codes.html", codes=codes)
 
 
@@ -646,7 +666,7 @@ def remove_authenticator(ctx: Ctx, content: Body, later: BackgroundTasks) -> Res
     ctx.form(content)
     with ctx.service.sessions.begin() as db:
         _, account = recent(ctx, db)
-        account.totp = None
+        account.totp = account.totp_added_at = None
         ctx.service.record(db, "authenticator-removed", account.id, address=ctx.address)
         factor_removed(ctx, db, account, "Its authenticator was removed.", later)
     return redirect("/account")
@@ -660,17 +680,20 @@ def factor_removed(
     if not accounts.has_second_factor(db, account):
         query = delete(RecoveryCode).where(RecoveryCode.account_id == account.id)
         db.execute(query)
-    later.add_task(send, ctx.service, accounts.notice(ctx.service, account.email, text))
+    warn(ctx, later, account.email, text)
 
 
 @router.post("/account/recovery-codes")
-def recovery_codes(ctx: Ctx, content: Body) -> Response:
+def recovery_codes(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     ctx.form(content)
     with ctx.service.sessions.begin() as db:
         _, account = recent(ctx, db)
         if not accounts.has_second_factor(db, account):
             return redirect("/account")
         codes = accounts.new_recovery_codes(ctx.service, db, account)
+        warn(
+            ctx, later, account.email, "It has new recovery codes: the others stopped."
+        )
         return page(ctx, "recovery-codes.html", codes=codes)
 
 
@@ -749,7 +772,7 @@ def delete_account(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         f"Your account at {name} was deleted",
         f"Your account at {name} was deleted, with what it held.\n",
     )
-    later.add_task(send, service, message)
+    later.add_task(accounts.send, service, message)
     response = page(ctx, "done.html", purpose="deleted")
     drop_cookie(response, SESSION)
     return response

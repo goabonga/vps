@@ -270,7 +270,7 @@ def test_the_password_changes(world: World) -> None:
     assert other.get("/account").status_code == 303
     assert try_password(world.browser(), PASSWORD).status_code == 400
     assert try_password(world.browser(), NEW).status_code == 303
-    assert "changed" in world.mailbox.messages[-1][1]
+    assert any("password was changed" in text for _, _, text in world.mailbox.messages)
 
 
 def test_the_previous_password_opens_nothing_after_the_change(world: World) -> None:
@@ -473,6 +473,8 @@ def test_a_recovery_code_works_once(world: World) -> None:
 
 def test_a_new_password_does_not_remove_the_second_factor(world: World) -> None:
     world.add_totp(world.signed_in())
+    # A new one goes away with a recovery: the emails that warn say so.
+    world.clock.advance(days=4)
     world.browser().submit("/recover", email=ME)
     path = link_in(world.mailbox.messages[-1][2])
     world.browser().submit("/link", path, password=NEW)

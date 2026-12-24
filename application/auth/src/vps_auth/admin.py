@@ -129,6 +129,7 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
 
 def run(service: Service, arguments: Sequence[str]) -> str:
     options = read_arguments(arguments)
+    message = None
     with service.sessions.begin() as db:
         if options.command == "replace-keys":
             Keyring(service).replace(db)
@@ -141,7 +142,13 @@ def run(service: Service, arguments: Sequence[str]) -> str:
             if email is None:
                 raise SystemExit("this is not an email address")
             return invite(service, db, email, options.administrator)
-        return act(service, db, options.command, find_account(db, options.email))
+        account = find_account(db, options.email)
+        done = act(service, db, options.command, account)
+        if options.command == "reset-factors":
+            text = "Its second factors were removed by who administers the accounts."
+            message = accounts.notice(service, account.email, text)
+    accounts.send(service, message)
+    return done
 
 
 if __name__ == "__main__":

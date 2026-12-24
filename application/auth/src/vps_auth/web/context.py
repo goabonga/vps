@@ -16,14 +16,13 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from sqlalchemy.orm import Session
 
-from vps_auth.accounts import Message
 from vps_auth.keyring import Keyring
 from vps_auth.models import Account, SignIn
 from vps_auth.protocol.authorization import AuthorizationRequest, Returned, check
 from vps_auth.protocol.errors import ProtocolError, Untrusted
 from vps_auth.protocol.parameters import LONGEST, decode
 from vps_auth.protocol.redirects import add_parameters, origin
-from vps_auth.service import EVENTS, Service, logger
+from vps_auth.service import Service
 from vps_auth.sign_ins import RECENT, find
 
 # The prefix makes the browser refuse a cookie that another host of the domain set, or that
@@ -263,15 +262,3 @@ def answer_error(ctx: Context, error: Returned) -> RedirectResponse:
         **({"state": error.state} if error.state else {}),
     }
     return redirect(add_parameters(error.redirect_uri, values))
-
-
-def send(service: Service, message: Message | None) -> None:
-    """After the answer: how long it takes tells nothing."""
-    if message is None or service.settings.mail is None:
-        return
-    try:
-        service.settings.mail.send(message.to, message.subject, message.text)
-    except Exception as error:
-        # Neither the address nor the link is in the log.
-        EVENTS.labels("mail-failed").inc()
-        logger.error(json.dumps({"event": "mail-failed", "why": type(error).__name__}))

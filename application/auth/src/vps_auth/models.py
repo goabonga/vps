@@ -64,6 +64,10 @@ class Account(Base):
     # The secret of the authenticator, encrypted, and the last step that was used.
     totp: Mapped[bytes | None]
     totp_step: Mapped[int] = mapped_column(server_default="0")
+    totp_added_at: Mapped[datetime | None]
+    # The address before the last change: for some days, it still recovers the account.
+    former_email: Mapped[str | None] = mapped_column(String(254), index=True)
+    email_changed_at: Mapped[datetime | None]
 
 
 class Passkey(Base):
