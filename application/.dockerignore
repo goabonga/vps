@@ -8,6 +8,8 @@ api/Dockerfile
 !bdd/
 bdd/tests/
 bdd/Dockerfile
+!escales/
+escales/tests/
 !ssr/
 ssr/tests/
 ssr/Dockerfile
