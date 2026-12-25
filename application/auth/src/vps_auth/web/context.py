@@ -44,6 +44,8 @@ templates = Environment(
     undefined=StrictUndefined,
     trim_blocks=True,
     lstrip_blocks=True,
+    # They never change while the service runs: they are not looked at again.
+    auto_reload=False,
 )
 
 

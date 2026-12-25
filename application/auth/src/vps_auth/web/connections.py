@@ -9,6 +9,7 @@ h11: each connection has one deadline at any time, whatever it does.
 
 import asyncio
 import json
+import time
 from collections import Counter
 from collections.abc import Callable
 from typing import Any
@@ -37,6 +38,10 @@ LONGEST_HEAD = 32 * 1024
 MOST_PUBLIC, MOST_INTERNAL = 400, 100
 # Of them, for one address, when it is known.
 MOST_FOR_ONE = 40
+# Requests in a second for one address, behind a proxy, and how many may come together. One
+# process answers about 700 simple requests in a second: a single caller does not take them all,
+# and the ones that are over wait for their turn.
+RATE, TOGETHER = 50.0, 200
 
 
 class Limits(Config):
@@ -159,6 +164,8 @@ class Gate:
     ) -> None:
         self.app, self.address = app, address
         self.counts: Counter[str] = Counter()
+        # When each address has used nothing any more. The ones of the past say nothing.
+        self.used_until: dict[str, float] = {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -184,11 +191,24 @@ class Gate:
             return
         self.counts[address] += 1
         try:
+            if wait := self.turn(address):
+                await asyncio.sleep(wait)
             await self.app(scope, receive, send)
         finally:
             self.counts[address] -= 1
             if not self.counts[address]:
                 del self.counts[address]
+
+    def turn(self, address: str) -> float:
+        """How long this request waits for its turn, in seconds: under a second, since few of
+        one address wait together. Refused at once, a caller would only ask again faster."""
+        now = time.monotonic()
+        until = max(self.used_until.get(address, 0), now) + 1 / RATE
+        self.used_until[address] = until
+        if len(self.used_until) > 5000:
+            kept = {name: at for name, at in self.used_until.items() if at > now}
+            self.used_until = kept
+        return max(0, until - now - TOGETHER / RATE)
 
 
 def check_head(scope: Scope) -> int | None:

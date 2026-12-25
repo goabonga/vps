@@ -8,11 +8,13 @@ import socket
 import threading
 import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from typing import Any
 
 import pytest
 from auth_world import API, SECRETS, World
+from fastapi import FastAPI
 
 from vps_auth.main import make_server
 from vps_auth.web import connections
@@ -251,3 +253,30 @@ def test_an_old_request_has_no_chunks(world: World, serve: Serve) -> None:
 def test_a_long_head_is_refused(world: World, serve: Serve, path: str) -> None:
     more = "Cookie: a=" + "b" * 40_000 + "\r\n" if path == "/jwks.json" else ""
     assert ask(serve(world.public), path, more) in {400, 431}
+
+
+def test_a_caller_that_is_too_fast_leaves_time_for_the_others(
+    world: World, serve: Serve, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(connections, "TOGETHER", 10)
+    monkeypatch.setattr(connections, "RATE", 10.0)
+    port = serve(world.public)
+    one, other = "X-Forwarded-For: 192.0.2.7\r\n", "X-Forwarded-For: 192.0.2.8\r\n"
+    since = time.monotonic()
+    with ThreadPoolExecutor(10) as pool:
+        asked = [pool.submit(ask, port, "/jwks.json", one) for _ in range(40)]
+        time.sleep(0.3)
+        assert ask(port, "/jwks.json", other) == 200
+        assert not all(item.done() for item in asked)
+        # Nothing is refused: 10 at once, then 10 in a second.
+        assert {item.result() for item in asked} == {200}
+    assert time.monotonic() - since > 2.9
+
+
+def test_the_addresses_that_are_gone_are_forgotten(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(connections, "RATE", 1e6)
+    gate = connections.Gate(FastAPI())
+    assert not any(gate.turn(str(number)) for number in range(20_000))
+    assert len(gate.used_until) <= 5001
