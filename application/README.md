@@ -131,17 +131,20 @@ uv run --all-packages python -m vps_auth.admin invite somebody@example.org --adm
 | --- | --- |
 | `AUTH_ISSUER` | where the browsers find it, `http://localhost:8000` by default |
 | `AUTH_ENCRYPTION_KEYS_FILE` | 32 random bytes in base64 on each line. The first key encrypts, the others still read |
-| `AUTH_SETTINGS` | a JSON file: `product_name`, `sign_up`, `second_factor`, `personal_token_days`, `limits` and `clients` |
+| `AUTH_SETTINGS` | a JSON file: `product_name`, `sign_up`, `second_factor`, `personal_token_days`, `limits`, `own_domains` and `clients` |
 | `AUTH_CLIENT_SECRETS` | a directory with a file for each client, named by its id: 32 characters or more |
 | `SMTP_DIRECTORY` | a directory with the files `host`, `port`, `from`, `username` and `password`. Without them, no email is sent, and the sign-up and the recovery stay closed |
 | `AUTH_ADDRESS_HEADER` | the header at the end of which the proxy in front writes who calls. Only behind such a proxy |
 | `AUTH_HOST`, `AUTH_PORT` | `127.0.0.1` and 8000 by default |
 | `AUTH_INTERNAL_HOST`, `AUTH_INTERNAL_PORT` | `127.0.0.1` and 8001 by default |
+| `AUTH_CONSOLE_ADDRESS` | where the browsers find [the console](../docs/architecture/accounts-console.md). Without it, there is none |
+| `AUTH_CONSOLE_PORT` | 8002 by default, on `AUTH_HOST` |
 
 A client has an `id`, a `name`, its `redirect_uris`, and if needed `post_logout_redirect_uris`,
 `backchannel_logout_uri`, `audiences` (who receives its tokens), `scopes` (`openid`, `email`, `roles`),
 `first_party`, which skips the question to the user, `roles` (the names of its roles), `second_factor`,
-`personal_tokens` and `token_scopes`. A program without a browser has `device`, and neither `redirect_uris`
+`personal_tokens`, `token_scopes`, and `service_scopes`: the scopes of a service, each with the words that
+people read. Another client that calls it has them in its `scopes`, as `service:scope`. A program without a browser has `device`, and neither `redirect_uris`
 nor a file in `AUTH_CLIENT_SECRETS`. A setting that is not known, or not safe, keeps the
 service from starting.
 
@@ -184,7 +187,8 @@ curl -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: false' https://auth.e
 
 With the three files, the client and the server check each other, without a password. The files
 are read at each new connection, so a renewed certificate needs no restart. A process opens at
-most 5 connections: the server of the cluster takes 30 in all.
+most 5 connections, and the accounts 6 with their console: the server of the cluster takes 30 in
+all.
 
 To add a table, write its model in a new module of `bdd/src/vps_bdd/models/`, then its
 migration, and read what Alembic wrote before keeping it:
