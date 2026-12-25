@@ -134,7 +134,6 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
         "disable": people.disable,
         "sign-out": people.end_sessions,
         "reset-factors": people.reset_factors,
-        "forget-addresses": addresses.forget,
         "delete": accounts.remove,
     }
     changes[command](service, db, account)
@@ -169,7 +168,10 @@ def run_command(service: Service, options: argparse.Namespace) -> str:
                 raise SystemExit("this is not an email address")
             return people.invite(service, db, email, options.administrator)
         account = accounts.find(db, options.email)
-        done = act(service, db, options.command, account)
+        if options.command == "forget-addresses":
+            messages, done = people.forget_addresses(service, db, account), "done"
+        else:
+            done = act(service, db, options.command, account)
         if options.command == "reset-factors":
             told = "Its second factors were removed by who administers the accounts."
             for email in addresses.emails(db, account):

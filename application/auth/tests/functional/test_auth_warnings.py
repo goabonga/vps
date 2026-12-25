@@ -308,7 +308,11 @@ def test_a_former_address_does_not_go_around_a_second_factor(world: World) -> No
 def test_a_command_ends_the_right_of_a_lost_address(world: World) -> None:
     """For who has no second factor, once who runs the service knows who they are."""
     move(world, world.signed_in(), "new@mail.test")
+    world.mailbox.messages.clear()
     world.admin("forget-addresses", "new@mail.test")
+    [(to, _, text)] = world.mailbox.messages
+    assert to == ME
+    assert "who administers the accounts ended it" in " ".join(text.split())
     assert recover(world) == 0
 
 

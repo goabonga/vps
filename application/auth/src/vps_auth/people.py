@@ -6,7 +6,7 @@ Nothing here opens the account of anybody, nor shows a secret."""
 
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, addresses, personal_tokens
+from vps_auth import accounts, addresses, personal_tokens, texts
 from vps_auth.models import Account
 from vps_auth.service import Refusal, Service
 from vps_auth.sign_ins import end_all
@@ -32,6 +32,17 @@ def end_sessions(service: Service, db: Session, account: Account) -> None:
 def reset_factors(service: Service, db: Session, account: Account) -> None:
     accounts.remove_second_factors(service, db, account)
     end(service, db, account)
+
+
+def forget_addresses(
+    service: Service, db: Session, account: Account
+) -> list[accounts.Message]:
+    """Who reads them loses the way back: they are told, by these emails."""
+    told = texts.closed_address(
+        service.settings, accounts.moment_of(service.now()), administrator=True
+    )
+    left = addresses.forget(service, db, account)
+    return [accounts.Message(email, told) for email in left]
 
 
 def end(service: Service, db: Session, account: Account) -> None:

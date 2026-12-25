@@ -40,6 +40,9 @@ EMAILS: dict[str, Callable[[Settings], Email]] = {
     "closed_address removed": lambda settings: texts.closed_address(
         settings, "24 December 2026 at 10:05 UTC", removed=True
     ),
+    "closed_address by an administrator": lambda settings: texts.closed_address(
+        settings, "24 December 2026 at 10:05 UTC", administrator=True
+    ),
     "waiting_address": lambda settings: texts.waiting_address(
         settings, "27 December 2026 at 10:05 UTC"
     ),

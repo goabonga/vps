@@ -9,7 +9,7 @@
     <mj-section css-class="sheet" padding="0 8px 8px">
       <mj-column>
         <mj-text css-class="ink">
-          <p>{% if removed %}This address was removed from its account at {{ product }}. It does not open the account any more, and cannot take it back.{% else %}The account that used this address before at {{ product }} cannot be recovered with it any more: who is signed in to the account, with a second factor, ended it.{% endif %}</p>
+          <p>{% if removed %}This address was removed from its account at {{ product }}. It does not open the account any more, and cannot take it back.{% else %}The account that used this address before at {{ product }} cannot be recovered with it any more: {{ 'who administers the accounts' if administrator else 'who is signed in to the account, with a second factor,' }} ended it.{% endif %}</p>
           <p>It was on {{ moment }}.</p>
         </mj-text>
       </mj-column>

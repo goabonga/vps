@@ -36,9 +36,17 @@ def removed_address(settings: Settings, moment: str) -> Email:
     return render("removed_address", product=settings.product_name, moment=moment)
 
 
-def closed_address(settings: Settings, moment: str, removed: bool = False) -> Email:
-    product = settings.product_name
-    return render("closed_address", product=product, moment=moment, removed=removed)
+def closed_address(
+    settings: Settings, moment: str, removed: bool = False, administrator: bool = False
+) -> Email:
+    """administrator: they ended it, and not who is signed in."""
+    return render(
+        "closed_address",
+        product=settings.product_name,
+        moment=moment,
+        removed=removed,
+        administrator=administrator,
+    )
 
 
 def waiting_address(settings: Settings, moment: str) -> Email:
