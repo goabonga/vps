@@ -5,7 +5,7 @@
 | | |
 | --- | --- |
 | Identifier | `RB-update-component` |
-| Use it when | a program of the cluster has a new release that you need |
+| Use it when | [a pipeline proposes a release](../operations/updates.md#the-kubernetes-components), and has done the steps 1 to 3. Or by hand, when you need another one |
 | Who, access | the owner, with the repository and the right to approve |
 | Impact | the service restarts. All the network for `cilium`, the database for `postgresql` |
 | Duration | about 30 minutes to [deploy](go-back.md), and the time of the tests before |

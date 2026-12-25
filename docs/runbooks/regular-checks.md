@@ -34,7 +34,7 @@ kubectl get pods --all-namespaces | grep -v -E 'Running|Completed'
 ### Each month
 
 - [Update Ubuntu](update-ubuntu.md), and restart if it asks for it.
-- The releases of k3s and of [the components](../reference/components/index.md), for their vulnerabilities.
+- The new versions that the pipelines [propose](../operations/updates.md) and that still wait, for their vulnerabilities.
 - The devices of the VPN that nobody uses: `ssh vpn@<server> list` shows when each was last seen.
 - The logins: `last -a | head -20`.
 - The space that each volume takes: [The disk fills up](alert-disk-almost-full.md#check-first).
