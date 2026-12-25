@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from prometheus_client import Counter
-from sqlalchemy import case, event, func, select, text
+from sqlalchemy import case, delete, event, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -143,11 +143,16 @@ class Service:
             self.throttle(wide, str(network))
 
     def forget(self, limit: Limit, *key: str) -> None:
-        """After a success: the next errors start from zero."""
+        """After a success: the next errors start from zero.
+
+        Never waits: when somebody else holds the count, it stays, and the success too.
+        """
+        kept = select(Throttle.key).where(
+            Throttle.key == digest("\n".join([limit.name, *key]))
+        )
+        free = kept.with_for_update(skip_locked=True)
         with self.sessions.begin() as db:
-            stored = db.get(Throttle, digest("\n".join([limit.name, *key])))
-            if stored:
-                db.delete(stored)
+            db.execute(delete(Throttle).where(Throttle.key.in_(free)))
 
     def unseal(self, sealed: bytes, kind: str, name: object) -> bytes:
         """The content of what the vault sealed. Unreadable is told, and never means "none"."""

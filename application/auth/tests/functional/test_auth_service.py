@@ -36,7 +36,7 @@ from joserfc.jwk import KeySet
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import OperationalError
 
-from vps_auth import admin, grants, sign_ins
+from vps_auth import accounts, admin, grants, sign_ins
 from vps_auth.background import clean, tell
 from vps_auth.keyring import LOCK, Keyring
 from vps_auth.main import create
@@ -56,7 +56,9 @@ from vps_auth.service import (
     BOUNDS,
     EVENTS,
     INTERNAL_CONNECTIONS,
+    MAIL_TO,
     PUBLIC_CONNECTIONS,
+    SECOND_FACTOR_AGAIN,
     Limit,
     Service,
     connect,
@@ -549,6 +551,32 @@ def test_a_try_that_cannot_be_counted_is_not_made(world: World, what: str) -> No
         assert fresh.get("/account").status_code == 303
         assert entering.get("/account").status_code == 303
     assert attempt() in {200, 303}
+
+
+def test_what_is_done_does_not_fail_for_a_count(world: World) -> None:
+    """A recovery is finished before the counts are started again."""
+    world.browser().submit("/recover", email=ME)
+    path = re.findall(r"/link\?token=\S+", world.mailbox.messages[-1][2])[0]
+    known = digest(f"{SECOND_FACTOR_AGAIN.name}\n{world.account().id}")
+    browser = world.browser()
+    page = browser.get(path).text
+    with world.service.sessions.begin() as db:
+        db.add(Throttle(key=known, count=1, ends_at=world.service.now()))
+    kept = [
+        digest("\n".join([MAIL_TO.name, accounts.RECOVERY, ME])),
+        known,
+    ]
+    csrf = re.findall(r'name="csrf" value="(\w+)"', page)[0]
+    token = path.partition("=")[2]
+    with world.service.sessions() as holder:
+        rows = select(Throttle).where(Throttle.key.in_(kept)).with_for_update()
+        assert len(holder.scalars(rows).all()) == 2
+        form = {"csrf": csrf, "token": token, "password": "another long sentence"}
+        assert browser.send_form("/link", **form).status_code == 200
+    entered = world.browser().submit(
+        "/sign-in", email=ME, password="another long sentence"
+    )
+    assert entered.headers["location"] == "/account"
 
 
 def test_many_counts_at_the_same_time_are_all_taken(

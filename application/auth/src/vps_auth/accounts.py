@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from vps_auth import texts
@@ -259,10 +260,10 @@ def check_second_factor(
 
 
 def allow_codes_again(service: Service, account: uuid.UUID) -> None:
-    """After a recovery."""
+    """After a recovery, that is done whatever happens here."""
     try:
         service.throttle(SECOND_FACTOR_AGAIN, str(account))
-    except TooMany:
+    except (TooMany, OperationalError):
         return
     for limit in (SECOND_FACTOR, SECOND_FACTOR_DAY):
         service.forget(limit, str(account), "")
