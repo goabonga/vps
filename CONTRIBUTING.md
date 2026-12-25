@@ -131,6 +131,16 @@ The ci finds them by itself, and runs each role on its own runner, a virtual
 machine that the tests may change. The `roles` check sums them up, so a role with
 tests needs no change in the workflow nor in the branch protection.
 
+These tests use their own values, never the ones of `inventories/`. The `syntax` check looks at
+those for every pull request, without a host: `tests/environments/` gives the values of each
+environment to the checks of the roles, and refuses a variable that nothing reads, such as a
+misspelt one. A value that only the host can refuse is found by the plan of the deployment. To run
+them, with `origin/kubernetes/production` fetched:
+
+```sh
+uv run pytest tests/environments
+```
+
 A pull request only runs the tests that its files need: the ones of the changed role, and
 the ones that use it (the tests of `cilium` also run `k3s` and `firewall`).
 `scripts/changed-tests.py` reads this in the tests, so there is nothing to declare.
