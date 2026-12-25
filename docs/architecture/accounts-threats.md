@@ -5,7 +5,7 @@ remains.
 
 **What it holds**: email addresses, hashes of passwords, public keys of passkeys, encrypted secrets of
 authenticators, encrypted private keys, sessions with an address and the name of a browser, and an audit
-log of 90 days.
+log of 90 days, and of a year for what administrators did.
 
 | Who | What they try | What stops them | What remains |
 | --- | --- | --- | --- |
@@ -57,6 +57,33 @@ done: run it again.
 When the database leaked with the encryption key, put a new key first in its file. The secrets of the
 authenticators are then known too: `vps_auth.admin reset-factors` for each account that has one, and a new
 password for everybody.
+
+## The console
+
+Who holds [the console](accounts-console.md) decides who signs in to what. It is the part to rob.
+
+| Who | What they try | What stops them | What remains |
+| --- | --- | --- | --- |
+| Anybody on the Internet | to reach it | a port of its own, off by default, that the public gateway must not route; it only answers to its own name | a route added by mistake with that name: the sign-in and the second factor are then what is left |
+| Another site, open in the browser of an administrator | to change something | the origin of each form and a value that ends with the session; cookies `__Host-`; no page can be put in a frame; the name in the request, against an address that changes under a page | |
+| Who writes in a field: the name of an application, an address | to run a script, or a formula in the export | everything is escaped, scripts are refused by the policy of the page, and a cell that begins like a formula is made text | |
+| Who has the password of an administrator | to enter | the second factor, asked at each new sign-in | an administrator who gives their code to a false page. A passkey does not |
+| Who finds the browser of an administrator open | to change something | a sign-in of less than 10 minutes, and 30 minutes without a request end the session | they read the list of the people and the log |
+| Two administrators at the same time | to undo each other without knowing | one change at a time, and an older page changes nothing | |
+
+**A robbed administrator**, with the second factor and a recent sign-in, can in an hour make 100 changes: add an
+application, replace secrets, give roles, remove the second factors and the former addresses of people, disable
+accounts, also the ones of the other administrators, and read the addresses and the log. They cannot:
+
+- make an administrator, nor remove the second factor of one;
+- read a password, a secret that exists, or a token, nor act in the name of somebody;
+- add an application that nobody is asked about, or an address that the service calls, outside of our own hosts;
+- change the applications of the settings;
+- do it in silence: every administrator gets an email, before their account is disabled too, and the log and the
+  output of the service keep the line.
+
+To put it back: `vps_auth.admin sign-out` and `reset-factors` on the account, `enable` on the others, then the log
+of that hour says what to undo.
 
 ## A limit that some people share
 
