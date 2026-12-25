@@ -1,0 +1,21 @@
+<mjml lang="en">
+  <mj-head>
+    <mj-title>{{ subject }}</mj-title>
+    <mj-preview>{{ preview }}</mj-preview>
+    <mj-include path="layout/head.mjml" />
+  </mj-head>
+  <mj-body width="600px" background-color="#e4e8e5">
+    <mj-include path="layout/header.mjml" />
+    <mj-section css-class="sheet">
+      <mj-column>
+        <mj-text css-class="ink">
+          <p>Hello,</p>
+          <p>Price shown today: {{ price }}.<br />Your account: <a href="{{ account }}">{{ account }}</a></p>
+          <p style="padding: 12px 16px; border: 2px solid #f2c230"><strong>Your yearly subscription renews by itself on {{ end }}. You can refuse this renewal until that date, online:</strong></p>
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-include path="layout/button.mjml" />
+    <mj-include path="layout/footer.mjml" />
+  </mj-body>
+</mjml>

@@ -1,0 +1,4 @@
+---
+# Reboots by itself when an update of the kernel needs it.
+updates_reboot: false
+updates_reboot_time: "04:30"

@@ -1,0 +1,28 @@
+---
+# As often as you want: it only changes what differs.
+#   ansible-playbook harden.yml
+- name: Harden the server
+  hosts: all
+  become: true
+  # One server at a time: a mistake stops at the first one.
+  serial: 1
+  vars:
+    ansible_user: "{{ admin_user }}"
+  pre_tasks:
+    - name: Check the system
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+        fail_msg: this version was made for Ubuntu 24.04
+        quiet: true
+  roles:
+    - updates
+    - kernel
+    - role: net
+      net_step: open
+    - ssh
+    - firewall
+    - role: net
+      net_step: close
+    - checks

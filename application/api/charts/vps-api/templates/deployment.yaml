@@ -49,6 +49,7 @@ spec:
               value: /database-tls/tls.key
             {{- end }}
             {{- end }}
+            {{- include "vps-api.chevetreEnv" . | trim | nindent 12 }}
           {{- if .Values.mtls.enabled }}
           # The kubelet cannot reach 127.0.0.1 in the pod: the check runs in the container. The
           # sidecar tells whether the pod is ready.
@@ -85,6 +86,10 @@ spec:
             - name: database-tls
               mountPath: /database-tls
               readOnly: true
+            {{- end }}
+            {{- if .Values.chevetre.catalogue.existingClaim }}
+            - name: catalogue
+              mountPath: /catalogue
             {{- end }}
         {{- if .Values.mtls.enabled }}
         - name: mtls
@@ -155,6 +160,11 @@ spec:
           secret:
             secretName: {{ required "database.mtls.secretName must name the secret of the certificate" .Values.database.mtls.secretName }}
             defaultMode: 0440
+        {{- end }}
+        {{- with .Values.chevetre.catalogue.existingClaim }}
+        - name: catalogue
+          persistentVolumeClaim:
+            claimName: {{ . }}
         {{- end }}
         # The root filesystem is read-only.
         - name: tmp

@@ -1,0 +1,20 @@
+---
+- name: Apply what waits
+  ansible.builtin.meta: flush_handlers
+
+- name: Forget the current connection
+  ansible.builtin.meta: reset_connection
+
+- name: Connect again, with the new settings
+  ansible.builtin.wait_for_connection:
+    timeout: 60
+
+- name: Stop the countdown
+  ansible.builtin.systemd_service:
+    name: harden-rollback.timer
+    state: stopped
+  register: net_stopped
+  changed_when: false
+  failed_when:
+    - net_stopped is failed
+    - "'Could not find the requested service' not in (net_stopped.msg | default(''))"

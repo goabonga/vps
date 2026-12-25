@@ -1,0 +1,5 @@
+---
+firewall_tcp_ports: [22]
+firewall_udp_ports: []
+# New connections to SSH that one address may open in a minute.
+firewall_ssh_per_minute: 20

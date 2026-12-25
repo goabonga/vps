@@ -1,0 +1,16 @@
+{% set subject %}The payment of your {{ product }} subscription failed{% endset %}
+{% set preview %}Your solutions stay available until {{ until }}.{% endset %}
+{% set action %}Update your payment{% endset %}
+{% set reason %}
+You receive this email because this address has a subscription to {{ product }}.
+{% include "layout/not_you.txt" %}
+{%- endset %}
+Hello,
+
+The payment of your subscription did not succeed. Your solutions stay available until
+{{ until }}. To update your means of payment:
+
+{{ link }}
+
+The files that you already downloaded stay yours.
+{% include "layout/footer.txt" %}

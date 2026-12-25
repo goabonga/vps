@@ -48,6 +48,10 @@ run-web: ## Serve the web app on http://127.0.0.1:5173, with the api of run-api.
 build-web: ## Build the web app in web/dist.
 	$(NPM) --prefix web run build
 
+.PHONY: emails
+emails: ## Compile the HTML of the emails from their MJML. A test checks that it was done.
+	$(UV) run --all-packages python emails.py
+
 .PHONY: run-redis
 run-redis: ## Run the Redis of compose.yaml on 127.0.0.1:6379.
 	$(DOCKER) compose up redis
@@ -93,7 +97,7 @@ lint: ## Analyse the sources.
 
 .PHONY: typecheck
 typecheck: ## Check the types of the sources and of the tests.
-	@for folder in conftest.py $(PYTHON_FOLDERS); do \
+	@for folder in conftest.py emails.py $(PYTHON_FOLDERS); do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
 	$(call npm-run,typecheck)
@@ -102,6 +106,18 @@ HELM ?= helm
 # A service that the gateway calls. Without one of these values, a chart must refuse to render.
 GATEWAY := --set mtls.enabled=true --set mtls.secretName=test --set mtls.forGateway=true \
 	--set ciliumNetworkPolicy.enabled=true
+
+# The shop, open: it must refuse to render without its secrets, or without a way to write to the
+# customers.
+SHOP := --set ciliumNetworkPolicy.enabled=true \
+	--set "corsOrigins={https://page.test}" --set chevetre.pageUrl=https://page.test \
+	--set "chevetre.catalogue.signers={ssh-ed25519 AAAA test}" \
+	--set chevetre.catalogue.existingClaim=catalogue --set chevetre.termsVersion=1 \
+	--set chevetre.mail.enabled=true --set chevetre.mail.host=smtp.test \
+	--set chevetre.mail.from=shop@page.test --set chevetre.mail.owner=owner@page.test \
+	--set chevetre.mail.existingSecret=smtp \
+	--set chevetre.stripe.enabled=true --set chevetre.stripe.existingSecret=stripe \
+	--set chevetre.stripe.priceMonth=price_m --set chevetre.stripe.priceYear=price_y
 
 .PHONY: chart-lint
 chart-lint: ## Check the charts and what they render.
@@ -118,6 +134,16 @@ chart-lint: ## Check the charts and what they render.
 			for refused in "mtls.forGateway=false" "ciliumNetworkPolicy.enabled=false" \
 				"mtls.enabled=false" "mtls.allowedDnsNames={client.test.svc}"; do \
 				if $(HELM) template test $$chart $(GATEWAY) --set "$$refused" > /dev/null 2>&1; then \
+					echo "$$chart: $$refused must be refused"; exit 1; \
+				fi; \
+			done; \
+		fi; \
+		if grep -q '^chevetre:' $$chart/values.yaml; then \
+			$(HELM) lint --strict --quiet $$chart $(SHOP) || exit 1; \
+			for refused in "chevetre.stripe.existingSecret=" "chevetre.mail.enabled=false" \
+				"chevetre.mail.existingSecret=" "chevetre.pageUrl=https://other.test" \
+				"chevetre.catalogue.existingClaim="; do \
+				if $(HELM) template test $$chart $(SHOP) --set "$$refused" > /dev/null 2>&1; then \
 					echo "$$chart: $$refused must be refused"; exit 1; \
 				fi; \
 			done; \
@@ -169,6 +195,18 @@ STACK := $(DOCKER) compose --file tests/compose.yaml
 .PHONY: stack
 stack: ## Run the images together (make images builds them).
 	$(STACK) up --detach
+
+.PHONY: demo
+demo: ## Fill the catalogue of the stack, to try it. The payment page takes no money.
+	$(UV) run --all-packages python tests/integration/demo.py http://127.0.0.1:8000
+	@echo "The page is on http://127.0.0.1:8001; make demo-emails shows what it sends."
+
+.PHONY: demo-emails
+demo-emails: ## Show the text of the last email that the stack wrote instead of sending it.
+	@$(STACK) exec --no-TTY api python3 -c 'import email, email.policy, pathlib; \
+		last = max(pathlib.Path("/tmp/mail").glob("*.eml")); \
+		print(email.message_from_bytes(last.read_bytes(), policy=email.policy.default) \
+			.get_body(("plain",)).get_content())'
 
 .PHONY: stop-stack
 stop-stack: ## Stop them.

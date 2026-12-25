@@ -1,0 +1,24 @@
+{% set subject %}Your {{ product }} subscription is open{% endset %}
+{% set preview %}Keep this message: it confirms your contract.{% endset %}
+{% set action %}Open your account{% endset %}
+{% set reason %}
+You receive this email because a subscription was ordered with this address.
+{% include "layout/not_you.txt" %}
+{%- endset %}
+Hello,
+
+Your subscription is open. Keep this message: it confirms your contract.
+
+Price: {{ price }}
+Order: {{ order }}, placed on {{ ordered_at }}
+Terms that you accepted: version {{ terms_version }}, {{ page }}/#/terms
+
+Your solutions, your subscription and your invoices: {{ link }}
+
+The subscription renews by itself. You can cancel it online at any time, from your account or
+{{ page }}/#/cancel: it stays open until the end of the period that is paid.
+
+You can also withdraw for 14 days and be refunded, from your account or
+{{ page }}/#/withdraw, as long as you have not asked for the delivery of a paid
+solution.
+{% include "layout/footer.txt" %}

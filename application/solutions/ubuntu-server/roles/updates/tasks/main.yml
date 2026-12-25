@@ -1,0 +1,27 @@
+---
+- name: Install the packages
+  ansible.builtin.apt:
+    name:
+      - unattended-upgrades
+      - nftables
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configure the updates of security
+  ansible.builtin.template:
+    src: updates.conf.j2
+    # After the files of the package, which it completes.
+    dest: /etc/apt/apt.conf.d/90-harden
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Run them every day
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer

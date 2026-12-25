@@ -1,0 +1,14 @@
+---
+# Copy this file to hosts.yml, and write the address of your server.
+all:
+  hosts:
+    server:
+      ansible_host: 192.0.2.10
+  vars:
+    # The account that bootstrap.yml creates, and that harden.yml connects with.
+    admin_user: admin
+    # The public key that may connect with it.
+    admin_key: "{{ lookup('ansible.builtin.file', '~/.ssh/id_ed25519.pub') }}"
+    # What the Internet may reach. SSH must stay in the list.
+    firewall_tcp_ports: [22]
+    firewall_udp_ports: []

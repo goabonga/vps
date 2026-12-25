@@ -1,0 +1,52 @@
+---
+# Once, on a new server, with the account that the host gave you:
+#   ansible-playbook bootstrap.yml -u root
+- name: Create the account that manages the server
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Check the variables
+      ansible.builtin.assert:
+        that:
+          - admin_user is match('^[a-z][a-z0-9-]{0,30}$')
+          - admin_user != 'root'
+          - admin_key is match('^(ssh-ed25519|sk-ssh-ed25519@openssh.com) ')
+        fail_msg: admin_user is a name such as admin, and admin_key an ed25519 public key
+        quiet: true
+
+    - name: Create the account
+      ansible.builtin.user:
+        name: "{{ admin_user }}"
+        groups: [sudo]
+        append: true
+        shell: /bin/bash
+        # No password: only the key opens it.
+        password_lock: true
+
+    - name: Create the directory of its key
+      ansible.builtin.file:
+        path: "/home/{{ admin_user }}/.ssh"
+        state: directory
+        owner: "{{ admin_user }}"
+        group: "{{ admin_user }}"
+        mode: "0700"
+
+    - name: Install its key
+      ansible.builtin.lineinfile:
+        path: "/home/{{ admin_user }}/.ssh/authorized_keys"
+        line: "{{ admin_key | trim }}"
+        create: true
+        owner: "{{ admin_user }}"
+        group: "{{ admin_user }}"
+        mode: "0600"
+
+    # An account without a password cannot type one.
+    - name: Let it use sudo without a password
+      ansible.builtin.copy:
+        content: "{{ admin_user }} ALL=(ALL) NOPASSWD: ALL\n"
+        dest: /etc/sudoers.d/90-admin
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s

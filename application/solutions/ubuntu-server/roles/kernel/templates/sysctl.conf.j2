@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+{% for name, value in kernel_settings | dictsort %}
+{{ name }} = {{ value }}
+{% endfor %}

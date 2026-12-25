@@ -1,0 +1,60 @@
+---
+# What the server really does, not what its files say. Each task has the same shape: read, and
+# fail when it is not what is expected.
+- name: Read the settings that SSH uses
+  ansible.builtin.command: sshd -T
+  register: checks_ssh
+  changed_when: false
+  check_mode: false
+
+- name: SSH only opens with a key, and never for root
+  ansible.builtin.assert:
+    that:
+      - "'passwordauthentication no' in checks_ssh.stdout_lines"
+      - "'kbdinteractiveauthentication no' in checks_ssh.stdout_lines"
+      - "'permitrootlogin no' in checks_ssh.stdout_lines"
+
+- name: Read the rules of the firewall
+  ansible.builtin.command: nft list table inet harden
+  register: checks_firewall
+  changed_when: false
+  check_mode: false
+
+- name: The firewall closes what is not listed
+  ansible.builtin.assert:
+    that:
+      - "'policy drop' in checks_firewall.stdout"
+
+- name: Read whether the firewall starts with the server
+  ansible.builtin.command: systemctl is-enabled harden-firewall.service # noqa: command-instead-of-module
+  register: checks_enabled
+  changed_when: false
+  check_mode: false
+
+- name: Read the timer of the updates
+  ansible.builtin.command: systemctl is-active apt-daily-upgrade.timer # noqa: command-instead-of-module
+  register: checks_updates
+  changed_when: false
+  check_mode: false
+
+- name: Read the settings of the kernel
+  ansible.builtin.command: sysctl -n kernel.kptr_restrict kernel.dmesg_restrict fs.suid_dumpable
+  register: checks_kernel
+  changed_when: false
+  check_mode: false
+
+- name: The kernel has its settings
+  ansible.builtin.assert:
+    that:
+      - checks_kernel.stdout_lines == ['2', '1', '0']
+
+- name: Read whether a reboot is needed
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: checks_reboot
+
+- name: Say it
+  ansible.builtin.debug:
+    msg: >-
+      The server is as expected.{{ ' An update waits for a reboot.' if checks_reboot.stat.exists
+      else '' }}

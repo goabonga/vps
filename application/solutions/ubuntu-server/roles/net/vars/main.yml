@@ -1,0 +1,5 @@
+---
+net_firewall_file: /etc/nftables.d/harden.nft
+net_files:
+  - /etc/ssh/sshd_config.d/00-harden.conf
+  - "{{ net_firewall_file }}"

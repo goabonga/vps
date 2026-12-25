@@ -1,0 +1,10 @@
+---
+- name: Check the step
+  ansible.builtin.assert:
+    that: net_step in ['open', 'close']
+    quiet: true
+
+- name: Open or close the safety net
+  ansible.builtin.include_tasks: "{{ net_step }}.yml"
+  # Nothing changes in check mode, so nothing can go wrong.
+  when: not ansible_check_mode

@@ -1,0 +1,6 @@
+---
+# "open" before SSH and the firewall change, "close" after.
+net_step: open
+# How long the server waits for a new connection before it puts the former settings back.
+net_delay: 180
+net_directory: /var/lib/harden
