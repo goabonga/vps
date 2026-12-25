@@ -16,6 +16,10 @@ one of the ssr embeds its build.
 Each service holds its sources (`src/`), its tests (`tests/`), its image (`Dockerfile`) and
 its Helm chart (`charts/`).
 
+The page is Rebours, a crop plan that starts from the weekly baskets of a market gardener:
+[docs/rebours.md](docs/rebours.md) says what it does, what it is worth and where its values
+come from.
+
 ## Development
 
 It needs uv, which installs Python when it is missing, node 22 or 24 (the versions are in
@@ -94,6 +98,13 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `/api/rebours/crops` | the assumptions for each vegetable, with their sources |
+| `/api/rebours/plans` | `POST` opens a crop plan, and gives its secret once |
+| `/api/rebours/plans/example` | `POST` opens the plan of an invented farm |
+| `/api/rebours/plan` | reads, writes and deletes the plan of the secret of the request |
+
+The secret of a plan is a bearer token. The body of a request is limited to 64 KB. The rates are
+limited too, in the memory of each process: with several replicas, the limits add up.
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
@@ -126,6 +137,9 @@ With the three files, the client and the server check each other, without a pass
 are read at each new connection, so a renewed certificate needs no restart. A process opens at
 most 5 connections: the server of the cluster takes 30 in all.
 
+The table `rebours_plan` holds the crop plans, with the hash of their secret. One that nobody
+opened for 400 days is not served any more, and is deleted when somebody opens a new plan.
+
 To add a table, write its model in a new module of `bdd/src/vps_bdd/models/`, then its
 migration, and read what Alembic wrote before keeping it:
 
@@ -152,7 +166,8 @@ adds what they can ignore. What they use is removed by a later release, once not
 | `/assets/` | the files of the web app |
 | `/health` | `{"status": "ok"}`, for the probes of Kubernetes |
 
-The page shows the health and the version of the api, which the browser calls itself.
+At its bottom, the page shows the health and the version of the api, which the browser calls
+itself.
 `API_URL` is where it finds the api, such as `https://api.example.com`: empty, it is the origin
 of the page. The ssr writes it in the page when it answers, so the same image runs everywhere.
 On another origin, `CORS_ORIGINS` of the api must name the one of the page. The

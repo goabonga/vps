@@ -78,6 +78,19 @@ def test_the_migrations_are_done(stack: Any) -> None:
     assert done == [head]
 
 
+def test_a_crop_plan_is_kept_until_it_is_deleted(stack: Any) -> None:
+    plans = f"{stack.api_url}/api/rebours"
+    opened = httpx.post(f"{plans}/plans/example")
+    assert opened.status_code == 201, opened.text
+    owner = {"Authorization": f"Bearer {opened.json()['secret']}"}
+
+    assert httpx.get(f"{plans}/plan").status_code == 401
+    kept = httpx.get(f"{plans}/plan", headers=owner)
+    assert kept.json()["plan"] == opened.json()["plan"]
+    assert httpx.delete(f"{plans}/plan", headers=owner).status_code == 204
+    assert httpx.get(f"{plans}/plan", headers=owner).status_code == 401
+
+
 def test_a_task_of_the_queue_is_done(stack: Any, versions: dict[str, str]) -> None:
     client = create_app({"REDIS_URL": stack.redis_url})
 

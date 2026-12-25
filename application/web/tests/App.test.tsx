@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
 import { render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import pkg from "../package.json";
 import { App } from "../src/App";
@@ -21,6 +21,8 @@ function serve(bodies: Record<string, unknown>) {
 
 const running = { "/api/health": { status: "ok" }, "/api/version": { version: "9.9.9" } };
 
+// jsdom does not scroll.
+beforeEach(() => vi.stubGlobal("scrollTo", vi.fn()));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("App", () => {
