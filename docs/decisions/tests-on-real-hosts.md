@@ -19,6 +19,8 @@ week: a download can disappear, or a vulnerability be published, without any cha
 
 - There is no list to keep: a new test is found by itself.
 - A file that the script does not know runs every test: it may test too much, never too little.
+- These tests use their own values. The ones of `inventories/` are compared with the roles by
+  `tests/environments/`, which needs no host: it cannot see what only the host refuses.
 - Each push to a pull request gets its own result: a newer one does not cancel it, which takes more
   time of the runners.
 - The runner of GitHub has Ubuntu 24.04, and the server 26.04: the VM covers the difference.

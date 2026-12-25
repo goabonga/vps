@@ -55,6 +55,7 @@ uv run ansible-lint
 uv run --only-group ci ruff check .
 uv run --group release pytest tests/ci                   # the scripts of the pipelines
 uv run --only-group release multicz validate --strict
+uv run pytest tests/environments                         # the values of each environment
 uv run pytest --target development                       # everything, in the VM: long
 uv run pytest --target development tests/ssh             # one role
 uv run pytest --target development tests/redis           # one component, and what it waits for
