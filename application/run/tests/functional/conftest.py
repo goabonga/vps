@@ -6,14 +6,18 @@ The worker is the one of the sources, or a container of the image RUN_IMAGE. Red
 the one of this machine, or a container of the image that compose.yaml names.
 """
 
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 import pytest
 import redis
@@ -175,3 +179,72 @@ def stack(tmp_path: Path, free_port: Callable[[], int]) -> Iterator[Stack]:
         yield stack
     finally:
         stack.stop()
+
+
+Answer = tuple[int, dict[str, str], bytes]
+
+
+class Server:
+    """Plays the part of OSV on this machine, and remembers what it was asked.
+
+    It knows the advisories of found, and their text in records. A test may give another
+    answer.
+    """
+
+    def __init__(self) -> None:
+        self.found: dict[str, list[str]] = {}
+        self.records: dict[str, dict[str, Any]] = {}
+        self.asked: list[tuple[str, Any]] = []
+        self.answer: Callable[[str, Any], Answer] = self.know
+        double = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def reply(self) -> None:
+                size = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(size)) if size else None
+                double.asked.append((self.path, body))
+                status, headers, content = double.answer(self.path, body)
+                self.send_response(status)
+                for name, value in headers.items():
+                    self.send_header(name, value)
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+
+            do_GET = do_POST = reply
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        self.http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.http.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.http.server_port}"
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+
+    def know(self, path: str, body: Any) -> Answer:
+        if path != "/v1/querybatch":
+            record = self.records.get(path.rpartition("/")[2])
+            return (200, {}, json.dumps(record).encode()) if record else (404, {}, b"")
+        results = []
+        for query in body["queries"]:
+            names = self.found.get(query["package"]["purl"], [])
+            records = [self.records.get(name, {}) for name in names]
+            results.append(
+                {
+                    "vulns": [
+                        {"id": name, "modified": record.get("modified", "")}
+                        for name, record in zip(names, records, strict=True)
+                    ]
+                }
+            )
+        return 200, {}, json.dumps({"results": results}).encode()
+
+
+@pytest.fixture
+def osv_server() -> Iterator[Server]:
+    server = Server()
+    yield server
+    server.http.shutdown()
+    server.http.server_close()

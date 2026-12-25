@@ -71,10 +71,26 @@ services:
       timeout: 5s
       retries: 60
 
+  # The image of the api without its limits of requests, which `make zap-api` attacks from inside.
+  api-unlimited:
+    <<: *service
+    profiles: [zap]
+    image: vps-api:test
+    command: ["unlimited:app", "--host", "0.0.0.0", "--port", "8000"]
+    volumes: ["./zap/unlimited.py:/app/unlimited.py:ro"]
+    environment:
+      DATABASE_URL: *database
+    ports: ["127.0.0.1:8002:8000"]
+    depends_on:
+      bdd:
+        condition: service_completed_successfully
+
   # Only started by name: `make zap-page zap-api`.
   zap:
     profiles: [zap]
     image: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    # What each of its requests carries, when make gives it.
+    environment: [ZAP_AUTH_HEADER_VALUE]
     # The copy of tests/zap/ that make gives it, where it writes its reports.
     volumes: ["../.zap:/zap/wrk"]
     networks: [scan]

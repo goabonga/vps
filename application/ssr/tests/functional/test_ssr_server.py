@@ -24,7 +24,7 @@ def test_the_page_is_html_with_its_configuration(ssr: httpx.Client) -> None:
 
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
-    assert "<title>vps</title>" in response.text
+    assert "<title>Sillage</title>" in response.text
     found = CONFIG.search(response.text)
     assert found
     config = json.loads(found.group(1))

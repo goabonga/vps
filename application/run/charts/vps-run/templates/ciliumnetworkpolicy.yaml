@@ -22,8 +22,17 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
+          {{- if .Values.osv.enabled }}
+          # Cilium learns the addresses of a name from the answers of the DNS.
+          rules:
+            dns:
+              - matchPattern: "*"
+          {{- end }}
     {{- if .Values.database.enabled }}
     {{- toYaml .Values.database.egress | nindent 4 }}
+    {{- end }}
+    {{- if .Values.osv.enabled }}
+    {{- toYaml .Values.osv.egress | nindent 4 }}
     {{- end }}
     {{- with .Values.ciliumNetworkPolicy.egress }}
     {{- toYaml . | nindent 4 }}
