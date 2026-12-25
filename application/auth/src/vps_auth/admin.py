@@ -9,13 +9,13 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, addresses, applications, groups, personal_tokens
+from vps_auth import accounts, addresses, applications, groups, people
 from vps_auth.keyring import Keyring
 from vps_auth.models import (
     Account,
@@ -98,15 +98,6 @@ def change_groups(service: Service, db: Session, options: argparse.Namespace) ->
     return "done"
 
 
-def invite(service: Service, db: Session, email: str, administrator: bool) -> str:
-    if addresses.account_of(db, email):
-        raise SystemExit("this address already has an account")
-    purpose = accounts.FIRST if administrator else accounts.INVITATION
-    service.record(db, "invited")
-    lasts = accounts.INVITATION_LASTS
-    return accounts.new_link(service, db, purpose, email, lasts=lasts)
-
-
 # What was given to somebody, or is on its way.
 GIVEN = (SignIn, Grant, Code, RefreshToken, PersonalToken, DeviceRequest, Attempt, Link)
 
@@ -138,26 +129,15 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
         content["sessions"] = len(content["sessions"])
         del content["events"], content["actions"], content["consents"]
         return json.dumps(content, indent=2)
-    if command == "enable":
-        account.disabled_at = None
-        service.record(db, "account-enabled", account.id)
-        return "done"
-    if command == "forget-addresses":
-        addresses.forget(service, db, account)
-        return "done"
-    if command == "delete":
-        accounts.remove(service, db, account)
-        return "done"
-    if command == "disable":
-        account.disabled_at = service.now()
-        personal_tokens.remove(service, db, account.id)
-        service.record(db, "account-disabled", account.id)
-    elif command == "reset-factors":
-        accounts.remove_second_factors(service, db, account)
-    elif command == "sign-out":
-        personal_tokens.remove(service, db, account.id)
-    end_all(service, db, account.id)
-    service.record(db, "sessions-ended", account.id)
+    changes: dict[str, Callable[[Service, Session, Account], object]] = {
+        "enable": people.enable,
+        "disable": people.disable,
+        "sign-out": people.end_sessions,
+        "reset-factors": people.reset_factors,
+        "forget-addresses": addresses.forget,
+        "delete": accounts.remove,
+    }
+    changes[command](service, db, account)
     return "done"
 
 
@@ -187,7 +167,7 @@ def run_command(service: Service, options: argparse.Namespace) -> str:
             email = accounts.read_email(options.email)
             if email is None:
                 raise SystemExit("this is not an email address")
-            return invite(service, db, email, options.administrator)
+            return people.invite(service, db, email, options.administrator)
         account = accounts.find(db, options.email)
         done = act(service, db, options.command, account)
         if options.command == "reset-factors":
