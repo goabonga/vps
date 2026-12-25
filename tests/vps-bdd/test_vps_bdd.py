@@ -24,7 +24,9 @@ class Migrations:
         return self.host.run(f"{KUBECTL} {command}").stdout.strip()
 
     def job(self):
-        return next(job for job in self.cluster.get("-n vps jobs") if job["metadata"]["name"] == "vps-bdd")
+        found = (job for job in self.cluster.get("-n vps jobs") if job["metadata"]["name"] == "vps-bdd")
+        # Helm removes the one of the previous release before it makes the next one.
+        return next(found, {"status": {}})
 
     def logs(self):
         return self.cluster.kubectl("-n vps logs job/vps-bdd")
