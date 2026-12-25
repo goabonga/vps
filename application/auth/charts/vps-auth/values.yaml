@@ -40,6 +40,10 @@ limits: {}
 # neither redirect_uris nor a secret.
 clients: []
 
+# Our own hosts, and what is under them ("example.org"). An application that is added in the
+# console signs people in without asking them, and is called at a sign-out, only there.
+ownDomains: []
+
 # Secrets that the service reads when it starts.
 secrets:
   # Its item "keys" encrypts the private keys and the authenticators: 32 bytes in base64 on each
@@ -78,6 +82,21 @@ internal:
   # mtls.forGateway changes nothing here.
   allowedDnsNames: []
   # Who may call it: Cilium ingress rules, restricted to its port. Nobody by default.
+  ingress: []
+
+# The pages of the administrators, on a third port and a third Service. They change who can sign
+# in to what: nothing public must lead there. The gateway of the VPN routes the name of the
+# address to this Service, and no route of the public gateway does: the network policy cannot
+# tell one gateway of Cilium from another.
+console:
+  enabled: false
+  # Where the browsers of the administrators find it, without a path. Another name than the
+  # issuer. The service answers to no other name on this port.
+  address: ""
+  port: 8002
+  # Without mtls.forGateway: the DNS names of the certificates of who may call.
+  allowedDnsNames: []
+  # Without mtls.forGateway: who may call it, Cilium ingress rules restricted to its port.
   ingress: []
 
 # Mutual TLS: a ghostunnel sidecar serves the port of the service in HTTPS, and only accepts the

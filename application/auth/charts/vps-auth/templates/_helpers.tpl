@@ -29,7 +29,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 
 {{- /* The settings of the service, without the secrets. */}}
 {{- define "vps-auth.settings" -}}
-{{- dict "product_name" .Values.productName "sign_up" .Values.signUp "second_factor" .Values.secondFactor "personal_token_days" .Values.personalTokenDays "limits" .Values.limits "clients" .Values.clients | toPrettyJson -}}
+{{- dict "product_name" .Values.productName "sign_up" .Values.signUp "second_factor" .Values.secondFactor "personal_token_days" .Values.personalTokenDays "limits" .Values.limits "clients" .Values.clients "own_domains" .Values.ownDomains | toPrettyJson -}}
 {{- end -}}
 
 {{- define "vps-auth.databaseEnv" -}}
@@ -63,7 +63,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if ne .Values.service.type "ClusterIP" -}}
 {{- fail (printf "service.type opens a port of the nodes; %s" $wanted) -}}
 {{- end -}}
-{{- $lists := dict "ciliumNetworkPolicy.ingress" .Values.ciliumNetworkPolicy.ingress "internal.ingress" .Values.internal.ingress -}}
+{{- $lists := dict "ciliumNetworkPolicy.ingress" .Values.ciliumNetworkPolicy.ingress "internal.ingress" .Values.internal.ingress "console.ingress" .Values.console.ingress -}}
 {{- range $name, $rules := $lists -}}
 {{- range $rule := $rules -}}
 {{- $named := 0 -}}

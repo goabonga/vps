@@ -29,6 +29,15 @@ spec:
               protocol: TCP
     {{- end }}
     {{- end }}
+    {{- if .Values.console.enabled }}
+    {{- range ternary (list (dict "fromEntities" (list "ingress"))) .Values.console.ingress .Values.mtls.forGateway }}
+    - {{ toYaml . | indent 6 | trim }}
+      toPorts:
+        - ports:
+            - port: {{ ternary "8445" "8002" $.Values.mtls.enabled | quote }}
+              protocol: TCP
+    {{- end }}
+    {{- end }}
   egress:
     # Names are resolved by the DNS of the cluster.
     - toEndpoints:

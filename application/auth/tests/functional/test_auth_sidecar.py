@@ -15,7 +15,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +26,9 @@ import yaml
 from auth_world import API, SECRETS, WRITTEN, World
 from sqlalchemy.exc import SQLAlchemyError
 
-from vps_auth.main import make_server
+from vps_auth.keyring import Keyring
+from vps_auth.main import create, make_server
+from vps_auth.settings import CONSOLE, console_of
 from vps_auth.web.connections import MOST_PUBLIC
 
 CHART = Path(__file__).resolve().parents[2] / "charts/vps-auth"
@@ -35,6 +37,8 @@ VALUES = (
     "internal.enabled=true",
     f"internal.allowedDnsNames={{{WHO}}}",
     "internal.ingress[0].fromEndpoints[0].matchLabels.app=api",
+    "console.enabled=true",
+    "console.address=https://console.test",
 )
 
 
@@ -109,7 +113,7 @@ class Pod:
 
 @pytest.fixture
 def pod(world: World, tmp_path: Path, free_port: Callable[[], int]) -> Iterator[Pod]:
-    names = (8000, 8001, 8443, 8444, 6060, 6061)
+    names = (8000, 8001, 8002, 8443, 8444, 8445, 6060, 6061, 6062)
     made = Pod(render(), {name: free_port() for name in names}, tmp_path)
     authority = trustme.CA()
     authority.cert_pem.write_to_path(tmp_path / "ca.crt")
@@ -119,14 +123,21 @@ def pod(world: World, tmp_path: Path, free_port: Callable[[], int]) -> Iterator[
     for name in (WHO, "other.test.svc"):
         pem = authority.issue_cert(name).private_key_and_cert_chain_pem
         pem.write_to_path(tmp_path / f"{name}.pem")
+    address = f"https://localhost:{made.ports[8445]}"
+    known = {**world.service.settings.clients, CONSOLE: console_of(address, "Test")}
+    settings = replace(world.service.settings, console=address, clients=known)
+    service = replace(world.service, settings=settings)
+    console = create(service, Keyring(service), console=True)
     servers = [
         make_server(world.public, "127.0.0.1", made.ports[8000], MOST_PUBLIC),
         make_server(world.internal, "127.0.0.1", made.ports[8001], 100),
+        make_server(console, "127.0.0.1", made.ports[8002], 100),
     ]
     threads = [threading.Thread(target=server.run) for server in servers]
     for thread in threads:
         thread.start()
-    sidecars = {name: made.command(name) for name in ("mtls", "mtls-internal")}
+    sidecars = {name: made.command(name) for name in made.containers if name != "auth"}
+    assert set(sidecars) == {"mtls", "mtls-internal", "mtls-console"}
     processes = [subprocess.Popen(command) for command in sidecars.values()]
     try:
         yield made
@@ -173,6 +184,18 @@ def test_the_pod_is_ready_and_answers_who_it_names(world: World, pod: Pod) -> No
     for who in (None, "other.test.svc"):
         with pytest.raises(httpx.TransportError):
             httpx.get(f"{internal}/metrics", verify=trust(pod, who))
+
+
+def test_the_console_answers_to_its_own_name_only(pod: Pod) -> None:
+    """Even when another name leads to its port."""
+    wait_until_ready(pod)
+    url = f"https://localhost:{pod.ports[8445]}/enter"
+    with httpx.Client(verify=trust(pod)) as client:
+        assert client.get(url, headers=WRITTEN).status_code == 303
+        wrong = {**WRITTEN, "Host": "auth.test"}
+        assert client.get(url, headers=wrong).status_code == 421
+        # Without the address that the gateway writes.
+        assert client.get(url).status_code == 400
 
 
 def test_the_pod_is_not_ready_without_its_database(world: World, pod: Pod) -> None:
