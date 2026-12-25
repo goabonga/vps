@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Known because other applications need it. Nobody read its upgrade notes yet: there is no
+# rule, and no route.
+id = "mysql"
+name = "MySQL"
+role = "database"
+homepage = "https://www.mysql.com/"
+provides = "mysql"
+line_size = 2
+images = [{ name = "docker.io/library/mysql" }]

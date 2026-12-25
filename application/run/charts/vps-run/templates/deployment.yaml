@@ -25,6 +25,13 @@ spec:
         - name: run
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.escales.enabled }}
+          {{- if not .Values.database.enabled }}
+          {{- fail "escales.enabled needs database.enabled" }}
+          {{- end }}
+          # The command of the image, that also starts the daily tasks.
+          args: [worker, --loglevel, INFO, --without-gossip, --without-mingle, --beat, --schedule, /tmp/schedule]
+          {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           env:

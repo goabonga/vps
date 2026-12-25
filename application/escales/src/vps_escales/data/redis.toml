@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Known because other applications need it. Nobody read its upgrade notes yet: there is no
+# rule, and no route.
+id = "redis"
+name = "Redis"
+role = "database"
+homepage = "https://redis.io/"
+provides = "redis"
+line_size = 2
+images = [{ name = "docker.io/library/redis" }]

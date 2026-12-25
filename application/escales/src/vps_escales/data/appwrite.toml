@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+id = "appwrite"
+name = "Appwrite"
+role = "application"
+homepage = "https://appwrite.io/"
+line_size = 2
+images = [{ name = "docker.io/appwrite/appwrite" }]
+hosts = ["appwrite.io", "github.com"]
+documented_from = "1.5"
+reviewed_to = "2.8"
+
+[feed]
+kind = "github-releases"
+project = "appwrite/appwrite"
+
+[releases]
+source = "https://github.com/appwrite/appwrite/releases"
+checked_on = 2026-12-24
+latest = [
+    "1.5.11", "1.6.2", "1.7.5", "1.8.1", "1.9.11",
+    "2.0.0", "2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.2", "2.7.5", "2.8.2",
+]
+
+[backup]
+source = "https://appwrite.io/docs/advanced/self-hosting/production/backups"
+quote = "Self-hosted Appwrite requires manual backup procedures to protect your data."
+verified_on = 2026-12-24
+command = "docker run --rm -v <volume>:/data -v $(pwd)/backup:/backup ubuntu tar czf /backup/<volume>.tar.gz -C /data ."
+text = "Back up the database with its own tool (mariadb-dump, pg_dump or mongodump), every volume of Appwrite, and the .env file: without _APP_OPENSSL_KEY_V1, the encrypted data is lost."
+
+[[constraints]]
+id = "each-minor"
+kind = "sequence"
+unit = "line"
+until = "1.9"
+finish = true
+source = "https://appwrite.io/docs/advanced/self-hosting/production/updates"
+quote = "If you're trying to migrate to a newer minor version, you should upgrade to each minor version's latest patch."
+verified_on = 2026-12-24
+text = "Before 1.9, Appwrite goes through the latest patch of each minor version: each migration only runs its own changes."
+
+[[constraints]]
+id = "stop-1-9-5"
+kind = "minimum"
+to = "1.9.6"
+start = "1.9.5"
+source = "https://appwrite.io/docs/advanced/self-hosting/production/updates"
+quote = "From 1.8.x or earlier, upgrade to 1.9.5 and run the migration before moving to 1.9.10, or the 1.9 migration is skipped."
+verified_on = 2026-12-24
+text = "A stop at 1.9.5: 1.9.6 has a new migration, and the one of 1.9 would be skipped."
+
+[[constraints]]
+id = "from-1-9-6"
+kind = "minimum"
+to = "2.0"
+start = "1.9.6"
+source = "https://appwrite.io/docs/advanced/self-hosting/production/updates"
+quote = "Appwrite 2.8.1 upgrades from 1.9.6 or any later version."
+verified_on = 2026-12-24
+text = "Appwrite 2 starts from 1.9.6 or later."
+
+[[actions]]
+id = "upgrade-command"
+phase = "upgrade"
+every = "line"
+source = "https://appwrite.io/docs/advanced/self-hosting/production/updates"
+quote = "The upgrade command makes these changes to docker-compose.yml and .env for you."
+verified_on = 2026-12-24
+title = "Run the upgrade command of Appwrite"
+text = "From the folder that contains appwrite/. It rewrites docker-compose.yml and .env: keep a copy of your changes. Replace <version> with the one of this step."
+command = "docker run -it --rm --publish 20080:20080 --volume /var/run/docker.sock:/var/run/docker.sock --volume \"$(pwd)\"/appwrite:/usr/src/code/appwrite:rw --entrypoint=\"upgrade\" appwrite/appwrite:<version>"
+
+[[actions]]
+id = "migrate"
+phase = "after"
+every = "step"
+source = "https://appwrite.io/docs/advanced/self-hosting/production/updates"
+quote = "you should use the Appwrite migration tool after you have installed the new version"
+verified_on = 2026-12-24
+title = "Run the data migration"
+text = "Wait for it to end before the next step."
+command = "docker compose exec appwrite migrate"
+
+[[actions]]
+id = "executions-clickhouse"
+phase = "before"
+at = "2.2.0"
+source = "https://github.com/appwrite/appwrite/releases/tag/2.2.0"
+quote = "ClickHouse is now required for function and site executions"
+verified_on = 2026-12-24
+title = "Export the execution history if you need it"
+text = "The executions that are only in the old database are no longer shown. Remove the variables that are gone too."
+variables = [
+    { old = "_APP_EXECUTIONS_DUAL_WRITE" },
+    { old = "_APP_MAINTENANCE_RETENTION_USAGE_HOURLY" },
+    { old = "_APP_CONNECTIONS_DB_LOGS" },
+]
+
+[[actions]]
+id = "network-variables-2-4"
+phase = "before"
+at = "2.4.0"
+source = "https://github.com/appwrite/appwrite/releases/tag/2.4.0"
+quote = "GitHub webhooks now require _APP_VCS_GITHUB_WEBHOOK_SECRET."
+verified_on = 2026-12-24
+title = "Declare your proxies, your private hosts and the GitHub secret"
+text = "_APP_TRUSTED_PROXIES: the public addresses in front of Appwrite (Cloudflare for example). _APP_ALLOWED_INTERNAL_ADDRESSES: the private hosts for OAuth2, webhooks and messaging. _APP_VCS_GITHUB_WEBHOOK_SECRET: the same secret as in your GitHub App."
+condition = "Only if one of these three cases is yours."
+variables = [
+    { new = "_APP_TRUSTED_PROXIES" },
+    { new = "_APP_ALLOWED_INTERNAL_ADDRESSES" },
+    { new = "_APP_VCS_GITHUB_WEBHOOK_SECRET" },
+    { old = "_APP_ASSISTANT_OPENAI_API_KEY" },
+]
+
+[[actions]]
+id = "jobs-secret"
+phase = "before"
+at = "2.8.0"
+source = "https://appwrite.io/docs/advanced/self-hosting/production/updates"
+quote = "Add the appwrite-worker-mails and appwrite-worker-executions containers."
+verified_on = 2026-12-24
+title = "Add the two new containers and _APP_JOBS_SECRET"
+text = "Add the appwrite-videos volumes and the builds network too, as the page says. The orchestrator does not start without _APP_JOBS_SECRET."
+condition = "Only if you write your Compose file yourself: else the upgrade command does it."
+variables = [{ new = "_APP_JOBS_SECRET" }]
+
+[[actions]]
+id = "passwordless-sdk"
+phase = "before"
+at = "2.8.0"
+source = "https://github.com/appwrite/appwrite/releases/tag/2.8.0"
+quote = "Passwordless sign-in no longer reveals whether an account exists."
+verified_on = 2026-12-24
+title = "Update the SDKs of your apps"
+text = "Sign-in by e-mail code, magic link or phone answers differently."
+condition = "Only if your apps use these ways to sign in."

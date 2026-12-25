@@ -10,6 +10,9 @@ workspace of its own, apart from the tools that deploy the server.
 | `run` | `run/` | the background worker (Celery), which takes its tasks from Redis |
 | `bdd` | `bdd/` | the models (SQLAlchemy), the sessions and the migrations (Alembic) of the database |
 
+The application is Escales, the upgrade routes of self-hosted services: see
+[its product page](escales/PRODUCT.md) and [its rules](escales/src/vps_escales/data/README.md).
+
 The page itself is the web app of `web/` (React, TypeScript): it has no image of its own, the
 one of the ssr embeds its build.
 

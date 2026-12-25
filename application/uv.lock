@@ -12,6 +12,7 @@ members = [
     "vps-api",
     "vps-application",
     "vps-bdd",
+    "vps-escales",
     "vps-run",
     "vps-ssr",
 ]
@@ -1207,17 +1208,21 @@ version = "0.2.0"
 source = { editable = "api" }
 dependencies = [
     { name = "fastapi" },
+    { name = "pydantic" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
     { name = "vps-bdd" },
+    { name = "vps-escales" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.168.4" },
+    { name = "pydantic", specifier = ">=2.13.0" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "uvicorn", specifier = ">=0.58.0" },
     { name = "vps-bdd", editable = "bdd" },
+    { name = "vps-escales", editable = "escales" },
 ]
 
 [[package]]
@@ -1265,18 +1270,33 @@ requires-dist = [
 ]
 
 [[package]]
+name = "vps-escales"
+version = "0.0.0"
+source = { editable = "escales" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.13.0" }]
+
+[[package]]
 name = "vps-run"
 version = "0.2.0"
 source = { editable = "run" }
 dependencies = [
     { name = "celery", extra = ["redis"] },
+    { name = "sqlalchemy" },
     { name = "vps-bdd" },
+    { name = "vps-escales" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "celery", extras = ["redis"], specifier = ">=5.7.0" },
+    { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "vps-bdd", editable = "bdd" },
+    { name = "vps-escales", editable = "escales" },
 ]
 
 [[package]]

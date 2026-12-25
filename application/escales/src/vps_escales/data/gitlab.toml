@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+id = "gitlab"
+name = "GitLab"
+role = "application"
+homepage = "https://about.gitlab.com/install/"
+line_size = 2
+images = [{ name = "docker.io/gitlab/gitlab-ce" }, { name = "docker.io/gitlab/gitlab-ee" }]
+hosts = ["docs.gitlab.com"]
+documented_from = "15.0"
+reviewed_to = "19.7"
+
+[feed]
+kind = "gitlab-tags"
+project = "gitlab-org/gitlab"
+
+[releases]
+source = "https://gitlab.com/gitlab-org/gitlab/-/tags"
+checked_on = 2026-12-24
+latest = [
+    "15.0.5", "15.1.6", "15.2.5", "15.3.5", "15.4.6", "15.5.9", "15.6.8", "15.7.9", "15.8.6",
+    "15.9.8", "15.10.8", "15.11.13",
+    "16.0.10", "16.1.8", "16.2.11", "16.3.9", "16.4.7", "16.5.10", "16.6.10", "16.7.10",
+    "16.8.10", "16.9.11", "16.10.10", "16.11.10",
+    "17.0.8", "17.1.8", "17.2.9", "17.3.7", "17.4.6", "17.5.5", "17.6.5", "17.7.7", "17.8.7",
+    "17.9.8", "17.10.8", "17.11.7",
+    "18.0.6", "18.1.6", "18.2.8", "18.3.6", "18.4.6", "18.5.7", "18.6.8", "18.7.7", "18.8.11",
+    "18.9.8", "18.10.8", "18.11.15",
+    "19.0.12", "19.1.11", "19.2.11", "19.3.10", "19.4.13", "19.5.11", "19.6.4", "19.7.0",
+]
+
+[backup]
+source = "https://docs.gitlab.com/install/docker/backup/"
+quote = "Before you upgrade GitLab, create a database-only backup."
+verified_on = 2026-12-24
+command = "docker exec -t <container> gitlab-backup create SKIP=artifacts,repositories,registry,uploads,builds,pages,lfs,packages,terraform_state"
+text = "Back up the database, and copy /etc/gitlab apart: its secrets (gitlab-secrets.json) are not in the backup. Without SKIP, the backup holds the repositories too."
+
+[[constraints]]
+id = "required-stops"
+kind = "stops"
+at = [
+    "15.0", "15.4", "15.11", "16.3", "16.7", "16.11", "17.3", "17.5", "17.8", "17.11",
+    "18.2", "18.5", "18.8", "18.11", "19.2", "19.5", "19.8", "19.11",
+]
+source = "https://docs.gitlab.com/update/upgrade_paths/"
+quote = "Upgrade paths include required upgrade stops, which are versions of GitLab that you must upgrade to before upgrading to later versions."
+verified_on = 2026-12-24
+text = "A stop that GitLab requires: the migrations of later versions start from this one."
+
+[[constraints]]
+id = "conditional-stop-15-1"
+kind = "stops"
+at = ["15.1"]
+source = "https://docs.gitlab.com/update/upgrade_paths/"
+quote = "Required only for GitLab instances with multiple web nodes."
+verified_on = 2026-12-24
+text = "A stop that some installations need."
+condition = "Only if your GitLab has several web nodes."
+
+[[constraints]]
+id = "conditional-stop-16-0"
+kind = "stops"
+at = ["16.0"]
+source = "https://docs.gitlab.com/update/upgrade_paths/"
+quote = "Required only for GitLab instances with lots of users or large pipeline variables history."
+verified_on = 2026-12-24
+text = "A stop that some installations need."
+condition = "Only if you have lots of users or a large history of pipeline variables."
+
+[[constraints]]
+id = "conditional-stop-16-1"
+kind = "stops"
+at = ["16.1"]
+source = "https://docs.gitlab.com/update/upgrade_paths/"
+quote = "Required only for GitLab instances with NPM packages in their package registry."
+verified_on = 2026-12-24
+text = "A stop that some installations need."
+condition = "Only if your registry holds npm packages."
+
+[[constraints]]
+id = "conditional-stop-16-2"
+kind = "stops"
+at = ["16.2"]
+source = "https://docs.gitlab.com/update/upgrade_paths/"
+quote = "Required only for GitLab instances with large pipeline variables history."
+verified_on = 2026-12-24
+text = "A stop that some installations need."
+condition = "Only if you have a large history of pipeline variables."
+
+[[constraints]]
+id = "conditional-stop-17-1"
+kind = "stops"
+at = ["17.1"]
+source = "https://docs.gitlab.com/update/upgrade_paths/"
+quote = "Required only for instances with large ci_pipeline_messages tables."
+verified_on = 2026-12-24
+text = "A stop that some installations need."
+condition = "Only if the table ci_pipeline_messages is large."
+
+[[actions]]
+id = "background-migrations"
+phase = "after"
+every = "step"
+source = "https://docs.gitlab.com/update/upgrade_paths/"
+quote = "Allow the background migrations for the upgrade to finish."
+verified_on = 2026-12-24
+title = "Wait for the background migrations to finish"
+text = "Do not go on before: the next upgrade may fail. Their state is in Admin > Monitoring > Background migrations. It may take hours on a large instance."
+
+[[actions]]
+id = "read-version-notes"
+phase = "before"
+every = "step"
+source = "https://docs.gitlab.com/update/upgrade_paths/"
+quote = "Consult the GitLab upgrade notes."
+verified_on = 2026-12-24
+title = "Read the notes of every version on the way"
+text = "GitLab publishes a long list of special cases (Geo, Elasticsearch, registry…). Only the ones that touch a simple Docker installation are repeated here."
+
+[[actions]]
+id = "bundled-grafana"
+phase = "before"
+at = "17.0"
+source = "https://docs.gitlab.com/update/versions/gitlab_17_changes/"
+quote = "You must remove references to the now deprecated bundled Grafana key from gitlab.rb before upgrading to GitLab 17.0 or later."
+verified_on = 2026-12-24
+title = "Remove Grafana from gitlab.rb"
+text = "Delete the grafana[…] lines of gitlab.rb or GITLAB_OMNIBUS_CONFIG: else the reconfiguration fails."
+
+[[actions]]
+id = "external-postgresql-16"
+phase = "before"
+at = "18.0"
+source = "https://docs.gitlab.com/update/versions/gitlab_18_changes/"
+quote = "Upgrade PostgreSQL to at least version 16.5 before upgrading to GitLab 18.0 or later."
+verified_on = 2026-12-24
+title = "Have PostgreSQL 16.5 at least"
+text = "The image of GitLab holds its PostgreSQL and upgrades it alone when it runs on a single node."
+condition = "Yours to do if GitLab uses an external PostgreSQL."
+
+[[actions]]
+id = "git-data-dirs"
+phase = "before"
+at = "18.0"
+source = "https://docs.gitlab.com/update/versions/gitlab_18_changes/"
+quote = "In GitLab 18.0 and later, you can no longer use the git_data_dirs setting to configure Gitaly storage locations."
+verified_on = 2026-12-24
+title = "Replace git_data_dirs"
+text = "Move to gitaly['configuration'] and its storage before GitLab 18.0."
+condition = "Only if your configuration has git_data_dirs."
+
+[[actions]]
+id = "bundled-postgresql-17"
+phase = "before"
+at = "18.11"
+source = "https://docs.gitlab.com/update/versions/gitlab_18_changes/"
+quote = "Upgrading to GitLab 18.11 triggers an automatic upgrade to PostgreSQL 17.7 for single-node Linux package installations."
+verified_on = 2026-12-24
+title = "Plan the room and the time for PostgreSQL 17"
+text = "The PostgreSQL inside of the image changes its major version at this step, by itself."
+
+[[actions]]
+id = "external-postgresql-17"
+phase = "before"
+at = "19.0"
+source = "https://docs.gitlab.com/update/versions/gitlab_19_changes/"
+quote = "The minimum supported version of PostgreSQL is now version 17."
+verified_on = 2026-12-24
+title = "Have PostgreSQL 17 at least"
+text = "Check the one of the image too: it should have moved to version 17 with GitLab 18.11."
+command = "docker exec -t <container> gitlab-psql --version"
+
+[[actions]]
+id = "custom-nginx"
+phase = "before"
+at = "19.6"
+source = "https://docs.gitlab.com/update/versions/gitlab_19_changes/"
+quote = "NGINX update might break custom NGINX configuration"
+verified_on = 2026-12-24
+title = "Read your NGINX configuration again"
+text = "The NGINX of the image changes its version."
+condition = "Only if you added NGINX configuration to the one of GitLab."

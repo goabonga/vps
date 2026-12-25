@@ -10,11 +10,24 @@ import ssl
 from collections.abc import Mapping
 
 from celery import Celery
+from celery.schedules import crontab
 
 from vps_run.beat import Beat
 
 DEFAULT_URL = "redis://127.0.0.1:6379/0"
 QUEUE = "vps-run"
+INCLUDE = ["vps_run.tasks", "vps_run.escales"]
+# Only read by a worker that runs with --beat, in UTC. Nothing is lost when a day is missed.
+SCHEDULE = {
+    "escales-releases": {
+        "task": "vps-run.escales.releases",
+        "schedule": crontab(hour=4, minute=17),
+    },
+    "escales-forget": {
+        "task": "vps-run.escales.forget",
+        "schedule": crontab(hour=4, minute=47),
+    },
+}
 
 
 def tls_options(url: str, environment: Mapping[str, str]) -> dict[str, object] | None:
@@ -48,7 +61,7 @@ def create_app(environment: Mapping[str, str]) -> Celery:
     """The application for the Redis of REDIS_URL, a local one by default."""
     url = environment.get("REDIS_URL") or DEFAULT_URL
     tls = tls_options(url, environment)
-    app = Celery("vps-run", broker=url, backend=url, include=["vps_run.tasks"])
+    app = Celery("vps-run", broker=url, backend=url, include=INCLUDE)
     app.conf.update(
         task_default_queue=QUEUE,
         accept_content=["json"],
@@ -58,6 +71,7 @@ def create_app(environment: Mapping[str, str]) -> Celery:
         # Redis may be away for longer than the 100 attempts of the default.
         broker_connection_max_retries=None,
         result_expires=3600,
+        beat_schedule=SCHEDULE,
         worker_concurrency=int(environment.get("WORKER_CONCURRENCY") or 1),
     )
     app.steps["consumer"].add(Beat)

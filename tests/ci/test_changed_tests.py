@@ -79,6 +79,8 @@ def expected(*hosts, services=False, charts=False, infra=False):
         ("application/bdd/src/vps_bdd/engine.py", expected(services=True, charts=True)),
         ("application/bdd/alembic.ini", expected(services=True, charts=True)),
         ("application/bdd/charts/vps-bdd/values.yaml", expected(charts=True)),
+        # The upgrade rules have no image: the ones of the api and of the worker embed them.
+        ("application/escales/src/vps_escales/data/nextcloud.toml", expected(services=True, charts=True)),
         # The web app has no image: multicz knows that the one of the ssr embeds it.
         ("application/web/src/App.tsx", expected(services=True, charts=True)),
         # A chart alone.
@@ -128,6 +130,15 @@ def expected(*hosts, services=False, charts=False, infra=False):
 def test_runs_only_what_uses_the_file(decide, path, decision):
     found = decide(path)
     assert {**found, "hosts": found["hosts"] - COMPONENTS} == decision
+
+
+def test_a_change_of_the_rules_releases_what_embeds_them(module):
+    """Without it, the api and the worker would go on with the old rules."""
+    components = module.load_config(ROOT / "multicz.toml").components
+    path = "application/escales/src/vps_escales/data/nextcloud.toml"
+
+    assert module.ComponentMatcher(components).match(path) == "escales"
+    assert {name for name, component in components.items() if "escales" in component.depends_on} == {"api", "run"}
 
 
 @pytest.mark.parametrize("path", [".github/workflows/ci.yml", SCRIPT, "something/new", "plugins/new.py"])

@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+id = "mongodb"
+name = "MongoDB"
+role = "database"
+homepage = "https://www.mongodb.com/docs/manual/"
+provides = "mongodb"
+line_size = 2
+images = [{ name = "docker.io/library/mongo" }]
+hosts = ["www.mongodb.com"]
+documented_from = "5.0"
+reviewed_to = "9.0"
+
+[feed]
+kind = "mongodb"
+
+[releases]
+source = "https://downloads.mongodb.org/current.json"
+checked_on = 2026-12-24
+latest = ["5.0.35", "6.0.30", "7.0.50", "8.0.40", "8.2.12", "8.3.18", "9.0.9"]
+
+[ends]
+"8.2" = 2026-07-31
+
+[backup]
+source = "https://www.mongodb.com/docs/manual/core/backups/"
+quote = "mongodump and mongorestore are tools for backing up and restoring small MongoDB deployments."
+verified_on = 2026-12-24
+command = "docker compose exec -T <service> mongodump --username=<user> --password --authenticationDatabase=admin --archive > dump.archive"
+text = "mongodump is enough for a small database. For a large one, stop MongoDB and copy its volume."
+
+[[constraints]]
+id = "to-7-0"
+kind = "only-from"
+to = "7.0"
+lines = ["6.0"]
+source = "https://www.mongodb.com/docs/manual/release-notes/7.0-upgrade-standalone/"
+quote = "To upgrade an existing MongoDB deployment to 7.0, you must be running a 6.0-series release."
+verified_on = 2026-12-24
+text = "MongoDB 7.0 only follows 6.0."
+
+[[constraints]]
+id = "to-8-0"
+kind = "only-from"
+to = "8.0"
+lines = ["7.0"]
+source = "https://www.mongodb.com/docs/manual/release-notes/8.0-upgrade-standalone/"
+quote = "To upgrade an existing MongoDB deployment to 8.0, you must be running a 7.0-series release."
+verified_on = 2026-12-24
+text = "MongoDB 8.0 only follows 7.0."
+
+[[constraints]]
+id = "to-8-3"
+kind = "only-from"
+to = "8.2"
+lines = ["8.0", "8.2"]
+source = "https://www.mongodb.com/docs/manual/release-notes/8.3-upgrade-standalone/"
+quote = "To upgrade an existing MongoDB deployment to 8.3, you must be running a 8.0-series release."
+verified_on = 2026-12-24
+text = "MongoDB 8.3 only follows 8.0 or 8.2."
+
+[[constraints]]
+id = "to-9-0"
+kind = "only-from"
+to = "9.0"
+lines = ["8.0", "8.3"]
+source = "https://www.mongodb.com/docs/manual/release-notes/9.0-upgrade-standalone/"
+quote = "To upgrade an existing MongoDB deployment to 9.0, you must be running a 8.3 or 8.0 release."
+verified_on = 2026-12-24
+text = "MongoDB 9.0 only follows 8.0 or 8.3."
+
+[[actions]]
+id = "check-feature-version"
+phase = "before"
+every = "line"
+source = "https://www.mongodb.com/docs/manual/release-notes/9.0-upgrade-standalone/"
+quote = "The 8.3 instance must have featureCompatibilityVersion set to 8.3."
+verified_on = 2026-12-24
+title = "Check featureCompatibilityVersion"
+text = "It must be the one of the current version. Else the new version does not start."
+command = "db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 })"
+
+[[actions]]
+id = "raise-feature-version"
+phase = "after"
+every = "line"
+source = "https://www.mongodb.com/docs/manual/release-notes/9.0-upgrade-standalone/"
+quote = "To enable these 9.0 features, set the feature compatibility version (FCV) to 9.0."
+verified_on = 2026-12-24
+title = "Raise featureCompatibilityVersion to the new version"
+text = "Do it once everything works: going back is hard afterwards. The next step needs it. The confirm parameter exists from 7.0 on."
+command = "db.adminCommand({ setFeatureCompatibilityVersion: \"<line>\", confirm: true })"

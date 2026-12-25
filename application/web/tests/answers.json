@@ -1,0 +1,451 @@
+{
+  "catalogue": [
+    {
+      "id": "immich",
+      "name": "Immich",
+      "role": "application",
+      "homepage": "https://immich.app/",
+      "provides": null,
+      "covered": true,
+      "images": [
+        {
+          "name": "ghcr.io/immich-app/immich-server",
+          "pattern": null
+        }
+      ],
+      "line_size": 2,
+      "rules": 17,
+      "documented_from": "1.107.2",
+      "reviewed_to": "4.0",
+      "verified_on": "2026-12-24",
+      "versions": [
+        "1.107.2",
+        "1.108.0",
+        "1.109.2",
+        "1.110.0",
+        "1.111.0",
+        "1.112.1",
+        "1.113.1",
+        "1.114.0",
+        "1.115.0",
+        "1.116.2",
+        "1.117.0",
+        "1.118.2",
+        "1.119.1",
+        "1.120.2",
+        "1.121.0",
+        "1.122.3",
+        "1.123.0",
+        "1.124.2",
+        "1.125.7",
+        "1.126.1",
+        "1.127.0",
+        "1.128.0",
+        "1.129.0",
+        "1.130.3",
+        "1.131.3",
+        "1.132.3",
+        "1.133.1",
+        "1.134.0",
+        "1.135.3",
+        "1.136.0",
+        "1.137.3",
+        "1.138.1",
+        "1.139.4",
+        "1.140.1",
+        "1.141.1",
+        "1.142.1",
+        "1.143.1",
+        "1.144.1",
+        "2.0.1",
+        "2.1.0",
+        "2.2.3",
+        "2.3.1",
+        "2.4.1",
+        "2.5.6",
+        "2.6.3",
+        "2.7.5",
+        "3.0.3",
+        "3.1.0",
+        "3.2.4",
+        "3.3.6",
+        "3.4.3",
+        "4.0.1"
+      ],
+      "checked_on": "2026-12-24",
+      "unread": []
+    },
+    {
+      "id": "nextcloud",
+      "name": "Nextcloud",
+      "role": "application",
+      "homepage": "https://nextcloud.com/",
+      "provides": null,
+      "covered": true,
+      "images": [
+        {
+          "name": "docker.io/library/nextcloud",
+          "pattern": null
+        }
+      ],
+      "line_size": 1,
+      "rules": 11,
+      "documented_from": "26",
+      "reviewed_to": "35",
+      "verified_on": "2026-12-24",
+      "versions": [
+        "26.0.13",
+        "27.1.11",
+        "28.0.14",
+        "29.0.16",
+        "30.0.17",
+        "31.0.14",
+        "32.0.15",
+        "33.0.12",
+        "34.0.7",
+        "35.0.4"
+      ],
+      "checked_on": "2026-12-24",
+      "unread": []
+    },
+    {
+      "id": "postgresql",
+      "name": "PostgreSQL",
+      "role": "database",
+      "homepage": "https://www.postgresql.org/",
+      "provides": "postgresql",
+      "covered": true,
+      "images": [
+        {
+          "name": "docker.io/library/postgres",
+          "pattern": null
+        }
+      ],
+      "line_size": 1,
+      "rules": 3,
+      "documented_from": "10",
+      "reviewed_to": "19",
+      "verified_on": "2026-12-24",
+      "versions": [
+        "10.23",
+        "11.22",
+        "12.22",
+        "13.23",
+        "14.25",
+        "15.20",
+        "16.16",
+        "17.12",
+        "18.7",
+        "19.0"
+      ],
+      "checked_on": "2026-12-24",
+      "unread": []
+    },
+    {
+      "id": "redis",
+      "name": "Redis",
+      "role": "database",
+      "homepage": "https://redis.io/",
+      "provides": "redis",
+      "covered": false,
+      "images": [
+        {
+          "name": "docker.io/library/redis",
+          "pattern": null
+        }
+      ],
+      "line_size": 2,
+      "rules": 0,
+      "documented_from": null,
+      "reviewed_to": null,
+      "verified_on": null,
+      "versions": [],
+      "checked_on": null,
+      "unread": []
+    }
+  ],
+  "plan": {
+    "services": [
+      {
+        "application": "nextcloud",
+        "status": "route",
+        "version": "31.0.2",
+        "target": "35.0.4",
+        "choice": "newest",
+        "choices": ["31.0.14", "32.0.15", "33.0.12", "34.0.7", "35.0.4"],
+        "unread": []
+      },
+      {
+        "application": "immich",
+        "status": "route",
+        "version": "2.7.5",
+        "target": "4.0.1",
+        "choice": "newest",
+        "choices": ["3.0.3", "3.1.0", "3.2.4", "3.3.6", "3.4.3", "4.0.1"],
+        "unread": []
+      },
+      {
+        "application": "redis",
+        "status": "not-covered",
+        "version": null,
+        "target": null,
+        "choice": null,
+        "choices": [],
+        "unread": []
+      }
+    ],
+    "steps": [
+      {
+        "id": "nextcloud:31>31",
+        "service": 0,
+        "start": "31.0.2",
+        "to": "31.0.14",
+        "new_tag": "31.0.14-apache",
+        "new_line": false,
+        "reasons": [
+          {
+            "source": "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html",
+            "quote": "Before you can upgrade to the next major release, you need to upgrade to the latest point release of your current major version.",
+            "verified_on": "2026-12-24",
+            "id": "one-major-at-a-time",
+            "confidence": "documented",
+            "why": null,
+            "kind": "sequence",
+            "text": "Nextcloud skips no major version, and always leaves from the latest point release of the current one.",
+            "unit": "major",
+            "since": null,
+            "until": null,
+            "finish": true
+          }
+        ],
+        "backup": {
+          "source": "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html",
+          "quote": "You should always maintain regular backups and make a fresh backup before every upgrade.",
+          "verified_on": "2026-12-24",
+          "text": "Turn the maintenance mode on, then copy the database, config/, data/, custom_apps/ and themes/. Downgrading is not supported: only the backup brings you back.",
+          "command": null
+        },
+        "before": [],
+        "upgrade": [],
+        "after": [],
+        "needs": [],
+        "conflict": false
+      },
+      {
+        "id": "nextcloud:31>32",
+        "service": 0,
+        "start": "31.0.14",
+        "to": "32.0.15",
+        "new_tag": "32.0.15-apache",
+        "new_line": true,
+        "reasons": [
+          {
+            "source": "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html",
+            "quote": "Before you can upgrade to the next major release, you need to upgrade to the latest point release of your current major version.",
+            "verified_on": "2026-12-24",
+            "id": "one-major-at-a-time",
+            "confidence": "documented",
+            "why": null,
+            "kind": "sequence",
+            "text": "Nextcloud skips no major version, and always leaves from the latest point release of the current one.",
+            "unit": "major",
+            "since": null,
+            "until": null,
+            "finish": true
+          }
+        ],
+        "backup": {
+          "source": "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html",
+          "quote": "You should always maintain regular backups and make a fresh backup before every upgrade.",
+          "verified_on": "2026-12-24",
+          "text": "Turn the maintenance mode on, then copy the database, config/, data/, custom_apps/ and themes/. Downgrading is not supported: only the backup brings you back.",
+          "command": null
+        },
+        "before": [
+          {
+            "source": "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html",
+            "quote": "Then review third-party apps, if you have any, for compatibility with the new Nextcloud release.",
+            "verified_on": "2026-12-24",
+            "id": "third-party-apps",
+            "confidence": "documented",
+            "why": null,
+            "phase": "before",
+            "title": "Check your third-party apps",
+            "text": "An app without a compatible version gets disabled: decide first whether you can live without it.",
+            "at": null,
+            "every": "line",
+            "since": null,
+            "condition": null,
+            "variables": [],
+            "command": null
+          }
+        ],
+        "upgrade": [],
+        "after": [
+          {
+            "source": "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html",
+            "quote": "To do so you should run the cron.php file 2-3 times",
+            "verified_on": "2026-12-24",
+            "id": "background-jobs",
+            "confidence": "documented",
+            "why": null,
+            "phase": "after",
+            "title": "Let the background migrations finish",
+            "text": "Run cron.php two or three times before the next major version.",
+            "at": null,
+            "every": "line",
+            "since": null,
+            "condition": null,
+            "variables": [],
+            "command": "docker compose exec -u www-data <service> php -f /var/www/html/cron.php"
+          },
+          {
+            "source": "https://docs.nextcloud.com/server/35/admin_manual/maintenance/upgrade.html",
+            "quote": "The instance will also work without those changes applied, but performance is improved significantly by them.",
+            "verified_on": "2026-12-24",
+            "id": "missing-indices",
+            "confidence": "documented",
+            "why": null,
+            "phase": "after",
+            "title": "Add the missing indices",
+            "text": "Optional but advised. Do the same with db:add-missing-columns and db:add-missing-primary-keys.",
+            "at": null,
+            "every": "line",
+            "since": null,
+            "condition": null,
+            "variables": [],
+            "command": "docker compose exec -u www-data <service> php occ db:add-missing-indices"
+          },
+          {
+            "source": "https://docs.nextcloud.com/server/35/admin_manual/release_notes/upgrade_to_32.html",
+            "quote": "S3 data integrity protections are disabled by default and are now opt-in.",
+            "verified_on": "2026-12-24",
+            "id": "s3-checksums",
+            "confidence": "documented",
+            "why": null,
+            "phase": "after",
+            "title": "Try to upload files to S3",
+            "text": "A “Checksum Type mismatch” error comes from these checks, which Nextcloud 32.0.0 to 32.0.2 turned on.",
+            "at": "32",
+            "every": null,
+            "since": null,
+            "condition": "Only if your files are on S3 storage.",
+            "variables": [],
+            "command": null
+          }
+        ],
+        "needs": [],
+        "conflict": false
+      },
+      {
+        "id": "immich:2.7>3.4",
+        "service": 1,
+        "start": "2.7.5",
+        "to": "3.4.3",
+        "new_tag": "v3.4.3",
+        "new_line": true,
+        "reasons": [
+          {
+            "source": "https://immich.app/blog/v4-migration",
+            "quote": "How to migrate from Immich v3 to Immich v4, and what breaking changes were introduced as part of Immich v4.",
+            "verified_on": "2026-12-24",
+            "id": "one-major-at-a-time",
+            "confidence": "interpreted",
+            "why": "The migration guides go from one major to the next, and nothing says that one can be skipped. To stop at each of them is the careful choice, not an instruction of Immich.",
+            "kind": "sequence",
+            "text": "One major at a time, as the migration guides.",
+            "unit": "major",
+            "since": null,
+            "until": null,
+            "finish": false
+          }
+        ],
+        "backup": {
+          "source": "https://docs.immich.app/administration/backup-and-restore",
+          "quote": "Database backups do not contain photos or videos — only metadata.",
+          "verified_on": "2026-12-24",
+          "text": "Back up the database AND the UPLOAD_LOCATION folder: one is useless without the other. Going back to an earlier version is not supported.",
+          "command": "docker exec -t immich_postgres pg_dump --clean --if-exists --dbname=<database> --username=<user> | gzip > dump.sql.gz"
+        },
+        "before": [
+          {
+            "source": "https://immich.app/blog/v3-migration",
+            "quote": "Support for pgvecto.rs has been removed in v3.",
+            "verified_on": "2026-12-24",
+            "id": "pgvectors-removed",
+            "confidence": "documented",
+            "why": null,
+            "phase": "before",
+            "title": "Check that the database no longer uses pgvecto.rs",
+            "text": "Immich 3 refuses to start with DB_VECTOR_EXTENSION=pgvecto.rs. Migrate to VectorChord first.",
+            "at": "3.0.0",
+            "every": null,
+            "since": null,
+            "condition": null,
+            "variables": [],
+            "command": null
+          },
+          {
+            "source": "https://immich.app/blog/v3-migration",
+            "quote": "For users, there have only been a few environment variables removed.",
+            "verified_on": "2026-12-24",
+            "id": "machine-learning-variables-3",
+            "confidence": "documented",
+            "why": null,
+            "phase": "before",
+            "title": "Replace the removed variables",
+            "text": "Each preload now has two variables. The ping timeout is set in the administration (machineLearning.availabilityChecks.timeout).",
+            "at": "3.0.0",
+            "every": null,
+            "since": null,
+            "condition": "Only if you use one of these variables.",
+            "variables": [
+              {
+                "old": "IMMICH_MACHINE_LEARNING_PING_TIMEOUT",
+                "new": null
+              },
+              {
+                "old": "MACHINE_LEARNING_PRELOAD__CLIP",
+                "new": "MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL"
+              },
+              {
+                "old": null,
+                "new": "MACHINE_LEARNING_PRELOAD__CLIP__VISUAL"
+              },
+              {
+                "old": "MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION",
+                "new": "MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION__DETECTION"
+              },
+              {
+                "old": null,
+                "new": "MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION__RECOGNITION"
+              }
+            ],
+            "command": null
+          },
+          {
+            "source": "https://immich.app/blog/v3-migration",
+            "quote": "x86 CPUs must now be in the x86-64-v2 microarchitecture level or higher due to a bump in numpy.",
+            "verified_on": "2026-12-24",
+            "id": "cpu-level-3",
+            "confidence": "documented",
+            "why": null,
+            "phase": "before",
+            "title": "Check the age of the processor",
+            "text": "Almost all those from after 2010 fit. If the command prints nothing, the image recognition will not work.",
+            "at": "3.0.0",
+            "every": null,
+            "since": null,
+            "condition": null,
+            "variables": [],
+            "command": "grep -o -m1 sse4_2 /proc/cpuinfo"
+          }
+        ],
+        "upgrade": [],
+        "after": [],
+        "needs": [],
+        "conflict": false
+      }
+    ]
+  }
+}
