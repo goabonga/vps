@@ -718,6 +718,15 @@ wheels = [
 ]
 
 [[package]]
+name = "jmespath"
+version = "1.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/59/322338183ecda247fb5d1763a6cbe46eff7222eaeebafd9fa65d4bf5cb11/jmespath-1.1.0.tar.gz", hash = "sha256:472c87d80f36026ae83c6ddd0f1d05d4e510134ed462851fd5f754c8c3cbb88d", size = 27377, upload-time = "2026-01-22T16:35:26.279Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/14/2f/967ba146e6d58cf6a652da73885f52fc68001525b4197effc174321d70b4/jmespath-1.1.0-py3-none-any.whl", hash = "sha256:a5663118de4908c91729bea0acadca56526eb2698e83de10cd116ae0f4e97c64", size = 20419, upload-time = "2026-01-22T16:35:24.919Z" },
+]
+
+[[package]]
 name = "joserfc"
 version = "1.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1554,6 +1563,15 @@ wheels = [
 ]
 
 [[package]]
+name = "types-jmespath"
+version = "1.1.0.20260724"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/99/e5/1645e22a7aeddc20673cd7899e91a8131fd98e5f4eaaeb96fa666af05efc/types_jmespath-1.1.0.20260724.tar.gz", hash = "sha256:cd429dab3bb2f339a5a546f444f2f96c30cb1f31395590fb1d609ed13624d919", size = 10822, upload-time = "2026-07-24T04:58:24.694Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c1/e4/ed44f19a906c8f249653e1f1befb5f1cc87a7826629375ae7ceb62fcd0cc/types_jmespath-1.1.0.20260724-py3-none-any.whl", hash = "sha256:ad965080d2ef25f4dc95da30819be559597c4301efc0311a9571b2ce8fc62c32", size = 11524, upload-time = "2026-07-24T04:58:23.763Z" },
+]
+
+[[package]]
 name = "types-pyyaml"
 version = "6.0.12.20261223"
 source = { registry = "https://pypi.org/simple" }
@@ -1657,6 +1675,7 @@ dev = [
     { name = "celery-types" },
     { name = "httpx" },
     { name = "hypothesis" },
+    { name = "jmespath" },
     { name = "joserfc" },
     { name = "mrml" },
     { name = "mypy" },
@@ -1665,6 +1684,7 @@ dev = [
     { name = "pyyaml" },
     { name = "ruff" },
     { name = "trustme" },
+    { name = "types-jmespath" },
     { name = "types-pyyaml" },
 ]
 
@@ -1677,6 +1697,7 @@ dev = [
     { name = "celery-types", specifier = ">=0.26.0" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "hypothesis", specifier = ">=6.178.0" },
+    { name = "jmespath", specifier = ">=1.0.1" },
     { name = "joserfc", specifier = ">=1.8.0" },
     { name = "mrml", specifier = ">=0.2.5" },
     { name = "mypy", specifier = ">=2.5.0" },
@@ -1685,6 +1706,7 @@ dev = [
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "ruff", specifier = ">=0.17.8" },
     { name = "trustme", specifier = ">=1.2.1" },
+    { name = "types-jmespath", specifier = ">=1.0.2" },
     { name = "types-pyyaml", specifier = ">=6.0.12" },
 ]
 

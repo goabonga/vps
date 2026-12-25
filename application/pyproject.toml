@@ -23,6 +23,7 @@ dev = [
     "celery-types>=0.26.0",
     "httpx>=0.29.0",
     "hypothesis>=6.178.0",
+    "jmespath>=1.0.1",
     "joserfc>=1.8.0",
     "mrml>=0.2.5",
     "mypy>=2.5.0",
@@ -31,6 +32,7 @@ dev = [
     "pyyaml>=6.0.3",
     "ruff>=0.17.8",
     "trustme>=1.2.1",
+    "types-jmespath>=1.0.2",
     "types-pyyaml>=6.0.12",
 ]
 
