@@ -639,8 +639,9 @@ def remove(service: Service, db: Session, account: Account) -> None:
 def export(db: Session, account: Account) -> dict[str, Any]:
     """Everything that is kept about a person, without the secrets."""
 
-    def rows(model: Any, *names: str) -> list[dict[str, Any]]:
-        found = db.scalars(select(model).where(model.account_id == account.id))
+    def rows(model: Any, *names: str, whose: Any = None) -> list[dict[str, Any]]:
+        owner = model.account_id if whose is None else whose
+        found = db.scalars(select(model).where(owner == account.id))
         return [
             {
                 name: value.isoformat() if hasattr(value, "isoformat") else value
@@ -649,6 +650,12 @@ def export(db: Session, account: Account) -> dict[str, Any]:
             }
             for row in found
         ]
+
+    def happened() -> list[dict[str, Any]]:
+        """Without the address of an administrator: it is not about this person."""
+        names = "at", "kind", "client_id", "address", "detail", "source"
+        found = rows(Event, *names)
+        return [{**row, "address": None} if row["source"] else row for row in found]
 
     return {
         "id": str(account.id),
@@ -666,5 +673,9 @@ def export(db: Session, account: Account) -> dict[str, Any]:
             *("created_at", "expires_at", "used_at"),
         ),
         "consents": rows(Consent, "client_id", "scopes", "audiences", "given_at"),
-        "events": rows(Event, "at", "kind", "client_id", "address", "detail"),
+        "events": happened(),
+        # What an administrator did to others.
+        "actions": rows(
+            Event, "at", "kind", "client_id", "address", "detail", whose=Event.actor_id
+        ),
     }

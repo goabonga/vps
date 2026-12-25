@@ -10,6 +10,7 @@ import json
 import os
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
@@ -27,7 +28,7 @@ from vps_auth.models import (
     RefreshToken,
     SignIn,
 )
-from vps_auth.service import TURN_LASTS, Refusal, Service
+from vps_auth.service import COMMAND, TURN_LASTS, Refusal, Service
 from vps_auth.sign_ins import end_all
 
 COMMANDS = {
@@ -145,7 +146,7 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
         content = accounts.export(db, account)
         content["disabled"] = account.disabled_at is not None
         content["sessions"] = len(content["sessions"])
-        del content["events"], content["consents"]
+        del content["events"], content["actions"], content["consents"]
         return json.dumps(content, indent=2)
     if command == "enable":
         account.disabled_at = None
@@ -171,6 +172,7 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
 
 
 def run(service: Service, arguments: Sequence[str]) -> str:
+    service = replace(service, actor=COMMAND)
     try:
         return run_command(service, read_arguments(arguments))
     except Refusal as refusal:

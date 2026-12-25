@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "ce2de329c362"
 down_revision: str | Sequence[str] | None = None
@@ -81,8 +82,12 @@ def upgrade() -> None:
         sa.Column("client_id", sa.String(length=63), nullable=True),
         sa.Column("address", sa.String(length=45), nullable=True),
         sa.Column("detail", sa.String(length=130), nullable=True),
+        sa.Column("source", sa.String(length=10), nullable=True),
+        sa.Column("actor_id", sa.Uuid(), nullable=True),
+        sa.Column("changes", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_event")),
     )
+    op.create_index(op.f("ix_event_actor_id"), "event", ["actor_id"], unique=False)
     op.create_index(op.f("ix_event_account_id"), "event", ["account_id"], unique=False)
     op.create_index(op.f("ix_event_at"), "event", ["at"], unique=False)
     op.create_table(
@@ -439,6 +444,7 @@ def downgrade() -> None:
     op.drop_table("group")
     op.drop_index(op.f("ix_event_at"), table_name="event")
     op.drop_index(op.f("ix_event_account_id"), table_name="event")
+    op.drop_index(op.f("ix_event_actor_id"), table_name="event")
     op.drop_table("event")
     op.drop_constraint(
         op.f("fk_account_id_email_address"), "account", type_="foreignkey"

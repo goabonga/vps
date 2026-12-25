@@ -116,6 +116,19 @@ def mail_failed(why: str) -> None:
 
 
 @dataclass(frozen=True)
+class Actor:
+    """Who changes something that is not their own account."""
+
+    source: str
+    account: uuid.UUID | None = None
+    address: str | None = None
+
+
+# Whoever runs a command already administers the cluster: it has no account here.
+COMMAND = Actor("command")
+
+
+@dataclass(frozen=True)
 class Service:
     settings: Settings
     sessions: sessionmaker[Session]
@@ -125,6 +138,8 @@ class Service:
     refused: dict[tuple[str, str], float] = field(default_factory=dict)
     watch: Watch = field(default_factory=Watch)
     outbox: Outbox = field(default_factory=lambda: Outbox(mail_failed))
+    # Written in each line of the audit log. None for what people do themselves.
+    actor: Actor | None = None
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> "Service":
@@ -276,21 +291,31 @@ class Service:
         client: str | None = None,
         address: str | None = None,
         detail: str | None = None,
+        changes: Mapping[str, tuple[Any, Any]] | None = None,
     ) -> None:
-        """Adds a line to the audit log, in the transaction of what happened."""
+        """Adds a line to the audit log, in the transaction of what happened.
+
+        changes: the name of each value, with what it was and what it is.
+        """
+        actor = self.actor
         db.add(
             Event(
                 at=self.now(),
                 kind=kind,
                 account_id=account,
                 client_id=client,
-                address=address,
+                address=address or (actor.address if actor else None),
                 detail=detail,
+                source=actor.source if actor else None,
+                actor_id=actor.account if actor else None,
+                changes={k: list(v) for k, v in changes.items()} if changes else None,
             )
         )
         EVENTS.labels(kind).inc()
         line = {"event": kind, "account": account and str(account), "client": client}
         line["detail"] = detail
+        if actor:
+            line |= {"by": actor.source, "actor": actor.account and str(actor.account)}
         logger.info(json.dumps({k: v for k, v in line.items() if v}))
 
 

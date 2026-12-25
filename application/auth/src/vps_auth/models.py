@@ -4,6 +4,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     ARRAY,
@@ -20,6 +21,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from vps_bdd.base import Base as OtherBase
@@ -36,6 +38,7 @@ class Base(DeclarativeBase):
         list[str]: ARRAY(String),
         bytes: LargeBinary,
         int: BigInteger,
+        dict[str, Any]: JSONB,
     }
 
 
@@ -364,5 +367,11 @@ class Event(Base):
     account_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
     client_id: Mapped[str | None] = mapped_column(String(63))
     address: Mapped[str | None] = mapped_column(String(45))
-    # The group, or the role, that a command changed.
+    # The group, or the role, that was changed.
     detail: Mapped[str | None] = mapped_column(String(130))
+    # Who did it, when it is not the account itself: an administrator, or a command, that has
+    # no account. Nothing for what people do on their own account.
+    source: Mapped[str | None] = mapped_column(String(10))
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    # What was changed: its name, then the values before and after. Never a secret.
+    changes: Mapped[dict[str, Any] | None]
