@@ -104,6 +104,12 @@ def value(text):
     return f"`{text}`" if len(text) < 70 else "set"
 
 
+def setting(built, key):
+    if key not in built.get("substitute", {}) and "substituteFrom" in built:
+        return "read in the cluster"
+    return value(built.get("substitute", {}).get(key))
+
+
 def component(name):
     directory = ROOT / "kubernetes" / "components" / name
     production = deployed(name, "production")
@@ -118,10 +124,10 @@ def component(name):
         ],
     ]
     text = table(["", ""], rows)
-    settings = {env: (deployed(name, env) or {}).get("postBuild", {}).get("substitute", {}) for env in CLUSTERS}
-    names = sorted(set().union(*settings.values()))
+    built = {env: (deployed(name, env) or {}).get("postBuild", {}) for env in CLUSTERS}
+    names = sorted(set().union(*(found.get("substitute", {}) for found in built.values())))
     if names:
-        rows = [[f"`{key}`", *(value(settings[env].get(key)) for env in CLUSTERS)] for key in names]
+        rows = [[f"`{key}`", *(setting(built[env], key) for env in CLUSTERS)] for key in names]
         text += "\n\n" + table(["Setting", *CLUSTERS], rows)
     return text
 
