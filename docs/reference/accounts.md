@@ -25,7 +25,7 @@ What decides who enters, in `application/auth/src/vps_auth/`:
 | `protocol/` | which requests, addresses, clients and tokens are right, without HTTP nor database |
 | `grants.py`, `sign_ins.py`, `devices.py`, `personal_tokens.py` | who gets a token, once, and when it stops being worth something |
 | `groups.py`, `factors.py` | the roles of a person, and when a second factor is required |
-| `accounts.py`, `passkeys.py`, `passwords.py`, `totp.py` | how a person proves who they are |
+| `accounts.py`, `addresses.py`, `passkeys.py`, `passwords.py`, `totp.py` | how a person proves who they are |
 | `keyring.py`, `vault.py` | the keys |
 | `service.py`, `watch.py`, `web/context.py`, `web/connections.py`, `web/lines.py` | the limits, the cookies, the forms, the address of who calls, who is answered first, what is an attack |
 | `web/protocol.py`, `web/pages.py` | what each address does with all of it |
@@ -106,7 +106,15 @@ The rest (the pages, the emails, the settings, the migrations) shows or carries.
 | What changes an account is told, without a link that does something | `test_what_changes_an_account_is_told`, `test_a_new_browser_is_told_once` |
 | For 3 days, a recovery gives back an account that somebody took | `test_a_recovery_removes_who_added_a_second_factor`, `test_every_address_that_was_just_left_recovers`, `test_a_thief_cannot_close_the_recovery`, `test_a_recovery_keeps_an_old_second_factor`, `test_a_recovery_removes_the_codes_that_were_just_made` |
 | The owner ends this at once for an address that they lost, and who stole the password cannot | `test_the_owner_ends_the_right_of_a_lost_address`, `test_who_stole_the_password_does_not_end_it`, `test_a_former_address_does_not_go_around_a_second_factor`, `test_a_command_ends_the_right_of_a_lost_address` |
-| Or with the change of address itself, under the same conditions, checked again when it is done | `test_the_former_addresses_can_end_with_the_change`, `test_who_stole_the_password_cannot_end_them_with_the_change`, `test_what_the_box_needs_is_asked_again` |
+| Or when they remove it, under the same conditions, checked again when it is done | `test_an_address_can_end_when_it_is_removed`, `test_who_stole_the_password_cannot_end_an_address`, `test_a_factor_that_went_away_does_not_end_an_address` |
+| An address has one account, also when two ask at the same time, and the default one is always one of the account | `test_an_address_has_one_account`, `test_only_one_of_two_accounts_gets_an_address`, `test_the_default_address_is_one_of_the_account`, `test_changes_at_the_same_time_leave_a_default_address` |
+| The applications receive the default address, and the subject never changes | `test_somebody_changes_their_default_address`, `test_the_default_address_stays` |
+| An address that is not confirmed is worth nothing, and nothing says that one is taken | `test_an_address_that_is_not_confirmed_is_worth_nothing`, `test_nothing_says_that_an_address_is_taken`, `test_a_stranger_does_not_stop_who_adds_their_address` |
+| An account has 5 addresses at most, and they fill no mailbox | `test_an_account_has_some_addresses_only`, `test_a_mailbox_is_not_filled_by_many_accounts` |
+| Each address signs in, with the limits of one account | `test_every_address_signs_in`, `test_more_addresses_give_no_more_guesses`, `test_more_addresses_do_not_open_a_closed_account`, `test_guesses_that_are_spread_over_the_addresses_are_an_attack`, `test_a_try_costs_the_same_without_an_account` |
+| Each address recovers the account, a new one after 3 days | `test_every_address_recovers_the_account`, `test_a_new_address_does_not_go_around_a_new_password`, `test_a_link_of_before_does_not_go_around_it`, `test_an_address_alone_recovers_at_once` |
+| A thief who adds an address and removes the others does not keep the account | `test_a_thief_who_changes_the_address_does_not_keep_the_account`, `test_who_reads_one_mailbox_does_not_push_the_owner_out`, `test_who_reads_one_mailbox_does_not_pass_a_second_factor` |
+| Every address is told, exported and deleted with the account | `test_every_address_is_told_what_changes`, `test_an_account_goes_away_with_its_addresses`, `test_the_commands_take_every_address` |
 | A new factor ends the sessions of a password alone | `test_a_new_factor_ends_the_sessions_of_a_password_alone`, `test_a_session_opened_by_a_password_alone_is_not_enough` |
 | Who guesses does not close the account to its owner | `test_guessing_does_not_close_the_account_to_its_owner`, `test_a_known_browser_cannot_guess_for_ever`, `test_wrong_codes_do_not_close_the_account_to_its_owner`, `test_a_recovery_opens_the_codes_again_once_a_day` |
 | A browser that is known with a password is new again after another one | `test_a_new_password_makes_every_other_browser_new` |
@@ -139,7 +147,7 @@ costly was done.
 | Requests in a second, after 200 together | 50, and 200 for a /48 | `requests_a_second` |
 | The same for the ones that reach the database without the proof of a sign-in or a secret | 10, and 40 for a /48 | `pages_a_second` |
 | Sign-ins with a password | 50 in 15 minutes, 10 of them on one account | `sign_ins_of_one_address` |
-| Emails asked for | 20 in an hour, 3 of them for one address and one reason | `emails_of_one_address` |
+| Emails asked for | 20 in an hour, 3 of them for one address and one reason. From everywhere, 10 to a mailbox that accounts want to add | `emails_of_one_address` |
 | Links opened | 60 in an hour | |
 | Passkeys | 100 in 15 minutes | |
 | Errors of an application, on its secret | 100 in 15 minutes | `client_errors_of_one_address` |
@@ -147,7 +155,7 @@ costly was done.
 | Devices that begin | 20 in 15 minutes | `device_starts_of_one_address` |
 | Codes of a device that are typed | 30 in 15 minutes, 10 for one account | |
 
-From everywhere, an account has 100 tries in an hour of its password in browsers that are not known, 20 in one that
+From everywhere, an account, whichever of its addresses is typed, has 100 tries in an hour of its password in browsers that are not known, 20 in one that
 is known, and 10 codes in 15 minutes, 50 in a day.
 
 ## The signs of an attack
@@ -192,7 +200,8 @@ After 90 days, it is removed. The kinds do not change:
 
 `account-opened`, `account-removed`, `account-exported`, `account-disabled`, `account-enabled`, `invited`,
 `sign-in`, `sign-in-refused`, `second-factor-refused`, `passkey-refused`, `sign-out`, `sessions-ended`,
-`password-changed`, `email-changed`, `former-addresses-removed`, `recovery-asked`, `authenticator-added`, `authenticator-removed`,
+`password-changed`, `email-added`, `email-changed` (another default one), `email-removed`,
+`former-addresses-removed`, `recovery-asked`, `authenticator-added`, `authenticator-removed`,
 `passkey-added`, `passkey-removed`, `second-factors-removed`, `recovery-codes-made`, `recovery-code-used`,
 `consent-given`, `consent-removed`, `personal-token-made`, `personal-token-removed`, `device-accepted`,
 `device-refused`, `group-made`, `group-removed`, `role-given`, `role-taken`, `member-added`,
