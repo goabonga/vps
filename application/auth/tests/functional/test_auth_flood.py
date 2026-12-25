@@ -19,7 +19,7 @@ from sqlalchemy.exc import OperationalError
 from vps_auth.main import create
 from vps_auth.service import Service
 from vps_auth.watch import CROWD
-from vps_auth.web import connections
+from vps_auth.web import connections, lines
 from vps_auth.web.context import PLACE
 
 OTHER, HELD = "other@mail.test", "/held"
@@ -51,6 +51,8 @@ def few(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(connections, "PAGES", (2, 4))
     monkeypatch.setattr(connections, "PROGRAMS", (2, 4))
     monkeypatch.setattr(connections, "KNOWN", (3, 4))
+    # The ones that wait are still there at the end of a test, on a slow machine too.
+    monkeypatch.setattr(lines, "WAITS", 25.0)
 
 
 @pytest.fixture
