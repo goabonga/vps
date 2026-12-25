@@ -42,6 +42,7 @@ class Running:
     internal: str
     page: str
     api: str
+    console: str
     command: list[str]
     environment: dict[str, str]
     process: subprocess.Popen[bytes]
@@ -74,6 +75,10 @@ def serve(app: FastAPI, port: int) -> uvicorn.Server:
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)
     threading.Thread(target=server.run, daemon=True).start()
+    deadline = time.monotonic() + 30
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert server.started
     return server
 
 
@@ -97,7 +102,8 @@ def running(
     free_port: Callable[[], int],
     tmp_path: Path,
 ) -> Iterator[Running]:
-    port, internal, page_port, api_port = (free_port() for _ in range(4))
+    port, internal, page_port, api_port, console_port = (free_port() for _ in range(5))
+    console = f"http://localhost:{console_port}"
     issuer, page = f"http://localhost:{port}", f"http://localhost:{page_port}"
     given = {name: secrets.token_urlsafe(32) for name in ("page", "api")}
     (tmp_path / "clients").mkdir()
@@ -130,6 +136,8 @@ def running(
         "AUTH_ISSUER": issuer,
         "AUTH_PORT": str(port),
         "AUTH_INTERNAL_PORT": str(internal),
+        "AUTH_CONSOLE_PORT": str(console_port),
+        "AUTH_CONSOLE_ADDRESS": console,
         "AUTH_ENCRYPTION_KEYS_FILE": str(tmp_path / "keys"),
         "AUTH_SETTINGS": str(tmp_path / "settings.json"),
         "AUTH_CLIENT_SECRETS": str(tmp_path / "clients"),
@@ -161,6 +169,7 @@ def running(
             f"http://127.0.0.1:{internal}",
             page,
             api,
+            console,
             command,
             environment,
             process,
@@ -330,6 +339,54 @@ def test_a_passkey_and_an_authenticator(running: Running, tab: Tab) -> None:
     expect(tab.get_by_role("heading", name="One more step", exact=True)).to_be_visible()
     tab.get_by_role("button", name="Use a passkey").click()
     expect(tab.get_by_role("heading", name="Your account")).to_be_visible()
+
+
+def test_an_administrator_adds_an_application(
+    running: Running, tab: Tab, free_port: Callable[[], int]
+) -> None:
+    """In the console, that signs them in like any application; then somebody uses it."""
+    tab.goto(running.admin("invite", ME, "--administrator"))
+    tab.get_by_label("Password").fill(PASSWORD)
+    tab.get_by_role("button", name="Continue").click()
+    # Without a second factor, the provider asks for one, then goes on.
+    tab.goto(running.console)
+    sign_in(tab)
+    tab.get_by_role("link", name="Add an authenticator").click()
+    key = base64.b32decode(tab.locator(".key").inner_text())
+    type_code(tab, key, "Add")
+    expect(tab.get_by_role("heading", name="Keep your recovery codes")).to_be_visible()
+    tab.goto(running.console)
+    expect(
+        tab.get_by_role("heading", name="Administration", exact=True)
+    ).to_be_visible()
+
+    tab.get_by_role("link", name="Applications", exact=True).click()
+    tab.get_by_role("link", name="Add an application").click()
+    tab.get_by_role("link", name="A web application").click()
+    port = free_port()
+    address = f"http://localhost:{port}"
+    tab.get_by_label("Identifier").fill("second")
+    tab.get_by_label("Name", exact=True).fill("The second one")
+    tab.get_by_label("Where people come back").fill(f"{address}/back")
+    tab.get_by_label("The API").check()
+    tab.get_by_role("button", name="Add it").click()
+    secret = tab.locator(".key").inner_text()
+
+    second = Page(address, running.address, running.api, "second", secret)
+    server = serve(second.make(), port)
+    try:
+        tab.goto(f"{address}/enter")
+        expect(tab.get_by_text("The second one will know")).to_be_visible()
+        tab.get_by_role("button", name="Accept").click()
+        expect(tab.locator("#api")).to_have_text("200")
+        tab.goto(f"{running.console}/applications/second")
+        tab.get_by_role("button", name="Disable it").click()
+        tab.get_by_role("button", name="Yes, do it").click()
+        expect(tab.get_by_text("Disabled since")).to_be_visible()
+        tab.goto(address)
+        expect(tab.locator("#api")).to_have_text("401")
+    finally:
+        server.should_exit = True
 
 
 def test_the_probes_and_the_measures(running: Running) -> None:
