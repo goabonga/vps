@@ -43,10 +43,12 @@ def test_the_index_leads_to_every_runbook(page):
 def test_every_alert_has_its_runbook():
     rules = yaml.safe_load((ROOT / "kubernetes/components/prometheus/files/rules.yaml").read_text())
     alerts = {rule["alert"]: rule["labels"]["severity"] for group in rules["groups"] for rule in group["rules"]}
+    links = {rule["alert"]: rule["annotations"]["runbook_url"] for group in rules["groups"] for rule in group["rules"]}
     rows = re.findall(r"^\| `(\w+)` \| (\w+) \| \[.+\]\((.+)\) \|$", (RUNBOOKS / "index.md").read_text(), re.M)
     assert {alert: severity for alert, severity, _ in rows} == alerts
     for alert, _, page in rows:
         assert page == f"alert{re.sub('([A-Z])', r'-\1', alert).lower()}.md"
+        assert links[alert] == f"https://github.com/goabonga/vps/blob/main/docs/runbooks/{page}"
         assert f"`{alert}`" in (RUNBOOKS / page).read_text()
 
 
