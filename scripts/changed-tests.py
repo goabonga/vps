@@ -90,7 +90,7 @@ def suites(root):
         uses = found.setdefault(path.parent.name, {path.parent.name})
         uses.update(re.findall(r"""run_role\(\s*["'](\w+)["']""", text))
         uses.update(f"{name}.py" for name in re.findall(r"^(?:from|import) (\w+)", text, re.MULTILINE))
-        uses.update(f"scripts/{script.name}" for script in scripts if script.stem in text)
+        uses.update(f"scripts/{script.name}" for script in scripts if re.search(rf"\b{re.escape(script.stem)}\b", text))
         if "cilium_files" in text:
             uses |= {"component/cilium", "component/gateway-api"}
         if "flux_files" in text:
