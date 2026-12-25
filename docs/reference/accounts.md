@@ -6,15 +6,17 @@ They are in `application/auth/tests/`.
 They are ours, beside the ones with Authlib and joserfc, two client libraries that share no code with the
 provider but `cryptography`.
 
-On 24 December 2026, the conformance suite of the OpenID Foundation (5.3.6) was also run, on a workstation,
+On 25 December 2026, the conformance suite of the OpenID Foundation (5.3.6) was also run, on a workstation,
 against this code: the plans "config", "basic", "RP-initiated logout" and "back-channel logout". No check
 failed. This is a run of ours: nobody else looked at it. What it does not say:
 
 - its "basic" plan sends no PKCE, that the provider requires: a proxy of the test added it;
 - it warns that there is no claim `name`, and that a token in a body is not accepted at `/userinfo`. Neither is
   required (OpenID Connect Core 5.3.2, RFC 6750 2.2): the provider knows no name, and the header is enough;
+- it skips five modules, for what the provider does not offer: the scopes `profile`, `address` and `phone`, all
+  of them at once, and the request in a JWT;
 - some of its modules only take a picture of a page, for somebody to look at;
-- it has nothing for the devices, the personal tokens, the roles nor the introspection. Only our tests do.
+- it has nothing for the devices, the personal tokens, the roles, the introspection nor the console. Only our tests do.
 
 ## The code to read first
 
