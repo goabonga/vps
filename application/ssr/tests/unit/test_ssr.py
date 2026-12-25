@@ -38,7 +38,7 @@ def test_the_page_loads_the_built_assets(web_dist: Path) -> None:
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "<title>vps</title>" in response.text
+    assert "<title>Décalage</title>" in response.text
     assert f'<script type="module" src="/{SCRIPT}"></script>' in response.text
     assert f'<link rel="stylesheet" href="/{STYLE}" />' in response.text
 
@@ -49,6 +49,12 @@ def test_the_page_carries_the_configuration(web_dist: Path) -> None:
     config = config_of(client.get("/").text)
 
     assert config == {"apiUrl": "http://api.test", "ssrVersion": __version__}
+
+
+def test_no_other_site_learns_the_address_of_the_page(web_dist: Path) -> None:
+    client = TestClient(create_app(Settings(web_dist)))
+
+    assert client.get("/").headers["referrer-policy"] == "no-referrer"
 
 
 def test_the_page_may_only_call_its_origin_and_the_api(web_dist: Path) -> None:

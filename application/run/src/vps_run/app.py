@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from celery import Celery
 
 from vps_run.beat import Beat
+from vps_run.decalage.schedule import Schedule
 
 DEFAULT_URL = "redis://127.0.0.1:6379/0"
 QUEUE = "vps-run"
@@ -48,7 +49,12 @@ def create_app(environment: Mapping[str, str]) -> Celery:
     """The application for the Redis of REDIS_URL, a local one by default."""
     url = environment.get("REDIS_URL") or DEFAULT_URL
     tls = tls_options(url, environment)
-    app = Celery("vps-run", broker=url, backend=url, include=["vps_run.tasks"])
+    app = Celery(
+        "vps-run",
+        broker=url,
+        backend=url,
+        include=["vps_run.tasks", "vps_run.decalage.tasks"],
+    )
     app.conf.update(
         task_default_queue=QUEUE,
         accept_content=["json"],
@@ -61,6 +67,9 @@ def create_app(environment: Mapping[str, str]) -> Celery:
         worker_concurrency=int(environment.get("WORKER_CONCURRENCY") or 1),
     )
     app.steps["consumer"].add(Beat)
+    # Without it, the worker never calls an address of the internet.
+    if environment.get("TEMPO_ENABLED") == "true":
+        app.steps["consumer"].add(Schedule)
     return app
 
 

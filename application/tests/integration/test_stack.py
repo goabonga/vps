@@ -84,3 +84,39 @@ def test_a_task_of_the_queue_is_done(stack: Any, versions: dict[str, str]) -> No
     answer = client.send_task(VERSION).get(timeout=30)
 
     assert answer == {"name": "vps-run", "version": versions["run"]}
+
+
+def test_a_summary_is_kept_opened_and_deleted(stack: Any) -> None:
+    api = f"{stack.api_url}/api/decalage"
+    grid = httpx.get(f"{api}/reference").json()["grid"]
+    power = next(one for one in grid["powers"] if one["kva"] == 6)
+    month = {
+        "month": "2026-01",
+        "slots": 1488,
+        "estimated": 0,
+        "peak": 300_000,
+        "off": 100_000,
+        "tempo": [200_000, 80_000, 80_000, 15_000, 20_000, 5_000],
+    }
+    summary = {
+        "version": 1,
+        "grid": grid["applies_from"],
+        "kva": 6,
+        "off_peak": {
+            "winter": [{"from": 1320, "to": 360}],
+            "summer": [{"from": 1320, "to": 360}],
+        },
+        "prices": {option: power[option] for option in ("base", "dual", "tempo")},
+        "edited": False,
+        "habits": [],
+        "before": [month],
+        "after": [month],
+    }
+
+    kept = httpx.post(f"{api}/summaries", json=summary)
+    assert kept.status_code == 201, kept.text
+    key = {"Authorization": f"Bearer {kept.json()['secret']}"}
+
+    assert httpx.get(f"{api}/summary", headers=key).json()["content"] == summary
+    assert httpx.delete(f"{api}/summary", headers=key).status_code == 204
+    assert httpx.get(f"{api}/summary", headers=key).status_code == 404

@@ -7,13 +7,18 @@ import os
 from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
 from vps_api.database import DatabaseSession
+from vps_api.decalage.protection import BodyLimit, Limiter
+from vps_api.decalage.routes import router as decalage
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("uvicorn.error")
@@ -43,6 +48,30 @@ def version() -> dict[str, str]:
     return {"name": "vps-api", "version": __version__}
 
 
+async def invalid(request: Request, error: Exception) -> Response:
+    """Says where the request is wrong, without what was sent: it may not even be text."""
+    errors = error.errors() if isinstance(error, RequestValidationError) else []
+    detail = [
+        {
+            "loc": [part if str(part).isascii() else "?" for part in one["loc"]],
+            "msg": one["type"],
+            "type": one["type"],
+        }
+        for one in errors[:20]
+    ]
+    return JSONResponse({"detail": detail}, status_code=422)
+
+
+async def unavailable(request: Request, error: Exception) -> Response:
+    """The database is away, or too busy: the client may try again."""
+    logger.warning("the database does not answer: %s", type(error).__name__)
+    return JSONResponse(
+        {"detail": "the database does not answer"},
+        status_code=503,
+        headers={"Retry-After": "10"},
+    )
+
+
 def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> FastAPI:
     """Builds the API; cors_origins are the origins of the pages calling it."""
     app = FastAPI(
@@ -54,9 +83,18 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         openapi_url="/api/openapi.json",
     )
     app.state.sessions = sessions
+    # Every summary that is kept, by all the visitors.
+    app.state.summaries = Limiter(count=300, seconds=3600)
+    app.add_middleware(BodyLimit)
+    app.add_exception_handler(RequestValidationError, invalid)
+    for error in (OperationalError, PoolTimeoutError):
+        app.add_exception_handler(error, unavailable)
     if cors_origins:
         app.add_middleware(
-            CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"]
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_methods=["*"],
+            allow_headers=["Authorization", "Content-Type"],
         )
 
     @app.middleware("http")
@@ -69,6 +107,7 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         return response
 
     app.include_router(router)
+    app.include_router(decalage)
     return app
 
 
