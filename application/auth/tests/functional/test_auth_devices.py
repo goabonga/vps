@@ -16,6 +16,7 @@ from auth_world import (
     PASSWORD,
     SECRETS,
     TOOL,
+    WRITTEN,
     Browser,
     World,
     authorize,
@@ -254,7 +255,7 @@ def test_a_client_without_a_secret_has_one_grant_only(world: World) -> None:
     browser = world.signed_in()
     # Neither the browser flow, nor the tokens of the others.
     assert browser.get(authorize("ours", client_id=TOOL)).status_code == 400
-    with TestClient(world.public, base_url=ISSUER) as caller:
+    with TestClient(world.public, base_url=ISSUER, headers=WRITTEN) as caller:
 
         def call(path: str, **values: str) -> tuple[int, str]:
             done = caller.post(path, data={"client_id": TOOL, **values})

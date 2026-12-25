@@ -35,6 +35,8 @@ SESSION_LASTS = 30 * 24 * 3600
 # proves it, and only says it for the addresses that it is asked about.
 KNOWN, KNOWN_LASTS, KNOWN_MOST = "__Host-known", 365 * 24 * 3600, 5
 FORM = "application/x-www-form-urlencoded"
+# The address of who calls, when the proxy in front did not write it.
+UNKNOWN = "unknown"
 
 templates = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "templates"),
@@ -99,7 +101,7 @@ class Context:
         try:
             address = ipaddress.ip_address(text)
         except ValueError:
-            return "unknown"
+            return UNKNOWN
         if isinstance(address, ipaddress.IPv6Address):
             if address.ipv4_mapped:
                 return str(address.ipv4_mapped)

@@ -31,6 +31,7 @@ from auth_world import (
     returned,
 )
 from authlib.integrations.httpx_client import OAuth2Client
+from fastapi.testclient import TestClient
 from joserfc.jwk import KeySet
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import OperationalError
@@ -408,7 +409,10 @@ def test_a_body_that_does_not_come_is_not_waited_for(
         "method": "POST",
         "path": "/token",
         "query_string": b"",
-        "headers": [(b"content-type", b"application/x-www-form-urlencoded")],
+        "headers": [
+            (b"content-type", b"application/x-www-form-urlencoded"),
+            (b"x-forwarded-for", b"192.0.2.1"),
+        ],
         "client": ("192.0.2.1", 1),
         "server": ("auth.test", 443),
         "scheme": "https",
@@ -721,3 +725,20 @@ def test_nothing_that_was_begun_survives_the_command(world: World) -> None:
         db.rollback()
         ending.result()
     assert browser.get("/account").status_code == 303
+
+
+@pytest.mark.parametrize("written", [None, "", "not an address", "192.0.2.1, "])
+def test_a_request_without_the_address_of_who_calls_is_refused(
+    world: World, caplog: pytest.LogCaptureFixture, written: str | None
+) -> None:
+    """The gateway writes it. When it does not, every limit would be wrong."""
+    browser = world.browser()
+    del browser.headers["X-Forwarded-For"]
+    headers = {} if written is None else {"X-Forwarded-For": written}
+    assert browser.get("/sign-in", headers=headers).status_code == 400
+    assert '"event": "no-address"' in caplog.text
+    # What the caller wrote before the address of the gateway changes nothing.
+    headers = {"X-Forwarded-For": "not an address, 192.0.2.1"}
+    assert browser.get("/sign-in", headers=headers).status_code == 200
+    # The applications, on the other port, are not behind the gateway.
+    assert TestClient(world.internal).get("/health").status_code == 200

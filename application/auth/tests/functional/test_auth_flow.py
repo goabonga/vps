@@ -21,6 +21,7 @@ from auth_world import (
     OURS,
     PASSWORD,
     SECRETS,
+    WRITTEN,
     World,
     authorize,
     clients,
@@ -317,7 +318,7 @@ def test_the_database_only_has_hashes(world: World) -> None:
 @pytest.mark.parametrize("path", ["/token", "/revoke", "/introspect"])
 def test_a_client_must_prove_who_it_is(world: World, path: str) -> None:
     app = world.internal if path == "/introspect" else world.public
-    with TestClient(app, base_url=ISSUER) as caller:
+    with TestClient(app, base_url=ISSUER, headers=WRITTEN) as caller:
         for wrong in (None, ("ours", "wrong"), ("unknown", SECRETS["ours"])):
             answer = caller.post(path, data={"token": "a"}, auth=wrong)
             assert (answer.status_code, answer.json()["error"]) == (
@@ -333,7 +334,7 @@ def test_a_client_must_prove_who_it_is(world: World, path: str) -> None:
 
 
 def test_a_secret_cannot_be_guessed(world: World) -> None:
-    with TestClient(world.public, base_url=ISSUER) as caller:
+    with TestClient(world.public, base_url=ISSUER, headers=WRITTEN) as caller:
         for _ in range(100):
             assert (
                 caller.post("/token", data={"a": "b"}, auth=("ours", "a")).status_code
@@ -348,7 +349,7 @@ def test_a_secret_cannot_be_guessed(world: World) -> None:
 
 
 def test_the_parameters_are_only_read_in_the_body(world: World) -> None:
-    with TestClient(world.public, base_url=ISSUER) as caller:
+    with TestClient(world.public, base_url=ISSUER, headers=WRITTEN) as caller:
         auth = ("ours", SECRETS["ours"])
         answer = caller.post("/token?grant_type=refresh_token", data={}, auth=auth)
         assert answer.json()["error"] == "invalid_request"

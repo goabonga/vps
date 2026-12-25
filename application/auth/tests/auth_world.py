@@ -88,6 +88,10 @@ def clients() -> dict[str, Client]:
     }
 
 
+# The gateway writes it for everybody, the servers of the applications too.
+WRITTEN = {"X-Forwarded-For": "203.0.113.50"}
+
+
 class Browser(TestClient):
     """Somebody's browser: its cookies, and the forms of our pages."""
 
@@ -166,7 +170,7 @@ class World:
     def call(self, path: str, client: str = "ours", **values: str) -> Any:
         """What the server of an application calls."""
         app = self.internal if path == "/introspect" else self.public
-        with TestClient(app, base_url=ISSUER) as caller:
+        with TestClient(app, base_url=ISSUER, headers=WRITTEN) as caller:
             if client == TOOL:
                 return caller.post(path, data={"client_id": TOOL, **values})
             return caller.post(path, data=values, auth=(client, SECRETS[client]))

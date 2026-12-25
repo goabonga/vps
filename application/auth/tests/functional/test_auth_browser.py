@@ -91,7 +91,10 @@ def wait(url: str, process: subprocess.Popen[bytes]) -> None:
 
 @pytest.fixture
 def running(
-    auth_database_url: str, free_port: Callable[[], int], tmp_path: Path
+    request: pytest.FixtureRequest,
+    auth_database_url: str,
+    free_port: Callable[[], int],
+    tmp_path: Path,
 ) -> Iterator[Running]:
     port, internal, page_port, api_port = (free_port() for _ in range(4))
     issuer, page = f"http://localhost:{port}", f"http://localhost:{page_port}"
@@ -129,7 +132,8 @@ def running(
         "AUTH_ENCRYPTION_KEYS_FILE": str(tmp_path / "keys"),
         "AUTH_SETTINGS": str(tmp_path / "settings.json"),
         "AUTH_CLIENT_SECRETS": str(tmp_path / "clients"),
-        "AUTH_ADDRESS_HEADER": "X-Forwarded-For",
+        # Nobody is in front, but for the test that says so.
+        **getattr(request, "param", {}),
     }
     command = [sys.executable, "-m"]
     if image := os.environ.get("AUTH_IMAGE"):
@@ -341,10 +345,13 @@ def test_the_service_stops_when_it_is_asked(running: Running) -> None:
     assert time.monotonic() - before < 15
 
 
+@pytest.mark.parametrize(
+    "running", [{"AUTH_ADDRESS_HEADER": "X-Forwarded-For"}], indirect=True
+)
 def test_many_sign_ins_do_not_delay_the_applications(running: Running) -> None:
     """The passwords take the time and the threads of the public port only."""
     with httpx.Client(base_url=running.address) as client:
-        shown = client.get("/sign-in")
+        shown = client.get("/sign-in", headers={"X-Forwarded-For": "192.0.2.1"})
     visit = shown.headers["set-cookie"].partition(";")[0]
     csrf = re.findall(r'name="csrf" value="(\w+)"', shown.text)[0]
     headers = {"Origin": running.address, "Cookie": visit}

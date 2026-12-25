@@ -23,7 +23,7 @@ import httpx
 import pytest
 import trustme
 import yaml
-from auth_world import API, SECRETS, World
+from auth_world import API, SECRETS, WRITTEN, World
 from sqlalchemy.exc import SQLAlchemyError
 
 from vps_auth.main import make_server
@@ -161,7 +161,10 @@ def test_the_pod_is_ready_and_answers_who_it_names(world: World, pod: Pod) -> No
     public = f"https://localhost:{pod.ports[8443]}"
     internal = f"https://localhost:{pod.ports[8444]}"
     # The gateway shows no certificate.
-    assert httpx.get(f"{public}/sign-in", verify=trust(pod)).status_code == 200
+    assert (
+        httpx.get(f"{public}/sign-in", headers=WRITTEN, verify=trust(pod)).status_code
+        == 200
+    )
     token = world.tokens(world.signed_in())["access_token"]
     form = {"token": token, "client_id": API, "client_secret": SECRETS[API]}
     with httpx.Client(verify=trust(pod, WHO)) as client:
@@ -192,8 +195,8 @@ def test_slow_connections_do_not_close_the_sidecar(pod: Pod) -> None:
         opened.sendall(b"GET / HTTP/1.1\r\nHost:")
         slow.append(opened)
         if number % 100 == 0:
-            assert httpx.get(url, verify=context).status_code == 200
-    assert httpx.get(url, verify=context).status_code == 200
+            assert httpx.get(url, headers=WRITTEN, verify=context).status_code == 200
+    assert httpx.get(url, headers=WRITTEN, verify=context).status_code == 200
     for opened in slow:
         with closing(opened):
             pass

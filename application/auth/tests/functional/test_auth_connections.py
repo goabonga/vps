@@ -60,6 +60,7 @@ def rest(opened: socket.socket) -> bytes:
 
 
 def ask(port: int, path: str, more: str = "") -> int:
+    more = more or "X-Forwarded-For: 192.0.2.1\r\n"
     head = f"GET {path} HTTP/1.1\r\nHost: a.test\r\nConnection: close\r\n{more}\r\n"
     content = rest(connect(port, head))
     return int(content.split(b" ")[1]) if content else 0
@@ -114,7 +115,9 @@ def test_a_kept_connection_is_closed(
     world: World, serve: Serve, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(connections, "IDLE_LASTS", 0.3)
-    head = "GET /jwks.json HTTP/1.1\r\nHost: a.test\r\n\r\n"
+    head = (
+        "GET /jwks.json HTTP/1.1\r\nHost: a.test\r\nX-Forwarded-For: 192.0.2.1\r\n\r\n"
+    )
     opened = connect(serve(world.public), head)
     since = time.monotonic()
     assert rest(opened).startswith(b"HTTP/1.1 200")

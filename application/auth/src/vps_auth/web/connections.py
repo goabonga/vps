@@ -8,6 +8,7 @@ h11: each connection has one deadline at any time, whatever it does.
 """
 
 import asyncio
+import json
 from collections import Counter
 from collections.abc import Callable
 from typing import Any
@@ -18,6 +19,9 @@ from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 from uvicorn import Config
 from uvicorn.protocols.http.h11_impl import H11Protocol, RequestResponseCycle
+
+from vps_auth.service import EVENTS, logger
+from vps_auth.web.context import UNKNOWN
 
 # Seconds, from the first byte of a request (or the connection) to its last one. A body has
 # less, in context.body: who sends it slowly gets an answer.
@@ -168,6 +172,13 @@ class Gate:
             return
         # Every connection comes from the proxy: only the head says for whom.
         address = self.address(Request(scope))
+        if address == UNKNOWN:
+            # Whoever is in front must write it: without it, everybody would count for one, or
+            # each caller would choose its own.
+            logger.error(json.dumps({"event": "no-address"}))
+            EVENTS.labels("no-address").inc()
+            await refuse(400, scope, receive, send)
+            return
         if self.counts[address] >= MOST_FOR_ONE:
             await refuse(429, scope, receive, send)
             return
