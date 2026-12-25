@@ -180,20 +180,47 @@ The link of a recovery works for an hour, as long as the count of the emails: 3 
 When a stranger uses them up, each link that is already in the mailbox still works for its owner, and the
 first one that is used ends the others. A browser where the owner signed in before has a count of its own.
 
-Who receives one that they do not expect has 3 days. A recovery with any address that the account had in
-these 3 days gives it back, ends every session, and removes the second factors and the recovery codes that
-were made in them. The older factors stay, and are asked. The address that is replaced is told, and does not
-take the account back.
+A warning goes to every address of the account. Who receives one that they do not expect has 3 days to
+[take the account back](#who-comes-back-after-a-thief).
 
-This also serves who reads an address that its owner lost. The email of the change says it, to both addresses,
-and the page of the account lists the former ones. The owner ends their right at once, after a recent sign-in
-with a second factor, when the account has one that is older than 3 days: who stole the password can add a
-factor, and would close the way back. Without such a factor, who runs the service does it, once they know who
-asks: `vps_auth.admin forget-addresses`.
+## The addresses of an account
 
-The same choice is in the form that changes the address, for who does not want these 3 days. It asks for the
-same second factor, when the link is sent and again when it is used. If the factor went away in the meantime,
-the address changes, the right stays, and the page and the emails say so.
+An account has 1 to 5 email addresses, on a page of their own. One is the default: it is the `email` that the
+applications receive. They know a person by `sub`, which never changes.
+
+An address is added by a link, opened in the browser that asked for it, within an hour. Until then it is worth
+nothing: it opens nothing, receives no warning, and does not keep somebody else from using it. When it
+belongs to another account, the page says the same as for any other, and only its mailbox learns why there is no link.
+The database refuses that two accounts use one address, also when two links are opened at the same time.
+
+To add an address, choose the default one or remove one needs a recent sign-in, with the second factor when there
+is one. The default one is only removed after another one was chosen.
+
+- **Each address signs in.** They all belong to the same person, who does not have to remember which one was used.
+  The password and the second factor are the same, and the guesses are counted for the account: five addresses give
+  no more of them than one. Past the limit of the account, the answer is the one of a wrong password, or two
+  addresses that are refused together would say that they belong to the same person.
+- **Each address chooses a new password.** An address that was just added waits for 3 days, while an older
+  one is still there. Otherwise, who had the password for a moment would add an address, and a new
+  password would not stop them. Its mailbox is told from when it can.
+
+### Who comes back after a thief
+
+The older address wins. For 3 days, each address that was removed can still choose a new password. This gives it
+back to the account, ends every session, and removes the addresses, the second factors and the recovery codes that
+came after it in these 3 days. The default address changes only when it was one of those. The older factors stay,
+and are asked. The addresses that are removed are told, and do not take the account back.
+
+To choose another default address takes no right from the others, so it needs no such delay.
+
+An address that is removed before its own 3 days keeps no right, when an older one is there: the owner who finds
+the address of a thief removes it, and it is over.
+
+These 3 days also serve who reads an address that its owner lost. The form that removes an address has a box to end
+its right at once, and the page lists the former ones, to end it later. Both need a recent sign-in with a second
+factor, when the account has one that is older than 3 days: who stole the password can add a factor, and would
+close the way back. Without such a factor, who runs the service does it, once they know who asks:
+`vps_auth.admin forget-addresses`.
 
 ## What is ours, and what is not
 
