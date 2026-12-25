@@ -1,20 +1,990 @@
+/* The enamel plate of a street number, on the zinc of the roofs. */
 :root {
   color-scheme: light dark;
+  --page: light-dark(#e4e9ec, #0f161c);
+  --sheet: light-dark(#fafbfb, #18222b);
+  --ink: light-dark(#16212b, #e6ecf0);
+  --quiet: light-dark(#4a5864, #a5b3be);
+  --line: light-dark(#b4bfc7, #3a4853);
+  --field: light-dark(#6d7b86, #7f8f9b);
+  --enamel: #123c80;
+  --rim: #3d8a5c;
+  --link: light-dark(#123c80, #9cc0f5);
+  --good: light-dark(#17603b, #7fd3a3);
+  --good-wash: light-dark(#d3e8db, #17382a);
+  --soon: light-dark(#8a4a00, #f0b566);
+  --soon-wash: light-dark(#f7e4c8, #3d2c12);
+  --bad: light-dark(#a3221b, #ff9d94);
+  --contract-wash: light-dark(#d5e0f2, #1c3050);
   font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+}
+
+h1,
+h2,
+h3,
+.plate,
+.brand,
+nav {
+  font-family:
+    "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow",
+    system-ui, sans-serif;
+  line-height: 1.15;
+}
+
+h1 {
+  font-size: clamp(1.9rem, 5vw, 3.2rem);
+  text-wrap: balance;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.6rem;
+  margin: 2.5rem 0 0.75rem;
+}
+
+h3 {
+  font-size: 1.2rem;
+  margin: 1.25rem 0 0.4rem;
+}
+
+p {
+  max-width: 68ch;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.18em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--rim);
+  outline-offset: 2px;
 }
 
 main {
-  max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
 }
 
-dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
+main:focus {
+  outline: none;
+}
+
+.top,
+footer {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
+  justify-content: space-between;
+  align-items: center;
 }
 
-dd {
+footer {
+  color: var(--quiet);
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.brand svg {
+  width: 2rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.skip,
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.skip:focus {
+  width: auto;
+  height: auto;
+  clip-path: none;
+  background: var(--sheet);
+  padding: 0.5rem 1rem;
+  z-index: 1;
+}
+
+.hint,
+small {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.problem {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.nothing {
+  border-left: 4px solid var(--line);
+  padding-left: 0.9rem;
+}
+
+/* The plate. */
+
+.plate {
+  display: inline-block;
   margin: 0;
+  background: var(--enamel);
+  color: #fff;
+  font-weight: 700;
+  border: 3px solid #fff;
+  outline: 5px solid var(--rim);
+  outline-offset: 0;
+  border-radius: 3px;
+}
+
+.building {
+  margin: 1rem 0 1.5rem;
+}
+
+.building .plate {
+  margin: 5px;
+  padding: 0.35rem 1rem;
+  font-size: clamp(1.3rem, 4vw, 1.9rem);
+  overflow-wrap: anywhere;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-top: 1rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.15rem;
+}
+
+nav a {
+  padding: 0.6rem 0;
+  text-decoration: none;
+  color: var(--ink);
+  border-bottom: 4px solid transparent;
+}
+
+nav a[aria-current] {
+  border-color: var(--rim);
+  font-weight: 700;
+}
+
+/* The controls. */
+
+button,
+.button {
+  font: inherit;
+  display: inline-block;
+  min-height: 2.75rem;
+  padding: 0.45rem 1rem;
+  border: 1.5px solid var(--field);
+  border-radius: 4px;
+  background: var(--sheet);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover:enabled,
+.button:hover {
+  border-color: var(--ink);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--enamel);
+  border-color: light-dark(var(--enamel), #7ea6e0);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.danger {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  max-width: none;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+
+.confirm p {
+  margin: 0;
+  width: 100%;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  border: 1.5px solid var(--field);
+  border-radius: 4px;
+  background: light-dark(#fff, #0f161c);
+  color: var(--ink);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.2rem;
+  min-height: 1.2rem;
+  accent-color: light-dark(var(--enamel), #7ea6e0);
+  margin: 0 0.5rem 0 0;
+  vertical-align: -0.2rem;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+.field label,
+.field .label,
+legend {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+
+.field .hint {
+  display: block;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+fieldset label {
+  display: block;
+  padding: 0.3rem 0;
+}
+
+.kinds {
+  margin-bottom: 1.25rem;
+}
+
+.kinds label {
+  display: inline-block;
+  margin-right: 1.5rem;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem 1.5rem;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.sheet {
+  background: var(--sheet);
+  padding: 1rem 1.25rem 1.5rem;
+  border-radius: 4px;
+}
+
+.sheet h2 {
+  margin-top: 0.5rem;
+}
+
+.copy,
+.inline {
+  margin-bottom: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: end;
+}
+
+.copy .field,
+.inline .field {
+  flex: 1 1 20rem;
+  max-width: 40rem;
+}
+
+.keep {
+  background: var(--soon-wash);
+  padding: 1rem;
+  border-radius: 4px;
+  margin-bottom: 1.5rem;
+}
+
+.chips {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.chips button,
+button.remove {
+  min-height: 1.8rem;
+  min-width: 1.8rem;
+  padding: 0;
+}
+
+/* The first page. */
+
+.pitch {
+  padding: 2rem 0 1rem;
+}
+
+.pitch .plate {
+  font-size: 2.6rem;
+  padding: 0.3rem 1.4rem;
+  margin: 5px 5px 1.5rem;
+}
+
+.pitch .house {
+  float: right;
+  width: min(42%, 27rem);
+  margin: 0.5rem 0 1rem 2.5rem;
+  font-size: 0.85rem;
+}
+
+.pitch h1 {
+  max-width: 20ch;
+}
+
+.lead {
+  font-size: 1.15rem;
+}
+
+.home .ways {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem 2.5rem;
+  border-block: 1px solid var(--line);
+  padding: 0.5rem 0 1.75rem;
+  margin-top: 1rem;
+}
+
+.ways .field {
+  margin-bottom: 0.75rem;
+}
+
+/* The house, cut open: each room is a button. */
+
+.today {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0 3rem;
+}
+
+.today h2 {
+  margin-top: 0.5rem;
+}
+
+.house {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1.2fr;
+  grid-template-areas:
+    "roof roof roof roof"
+    "facade stairs lift electricity"
+    "facade stairs lift pipes"
+    "doors stairs lift heating"
+    "cellar cellar structure structure"
+    "outside outside building building";
+  gap: 4px;
+}
+
+.room {
+  min-height: 4.6rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  background: var(--sheet);
+  overflow-wrap: break-word;
+}
+
+.room .name {
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.room .state {
+  font-size: 0.82rem;
+  line-height: 1.25;
+  color: var(--quiet);
+}
+
+.room.guarantee {
+  background: var(--good-wash);
+  box-shadow: inset 0 5px var(--good);
+}
+
+.room.guarantee .state {
+  color: var(--good);
+}
+
+.room.contract {
+  background: var(--contract-wash);
+  box-shadow: inset 0 5px var(--link);
+}
+
+.room.contract .state {
+  color: var(--link);
+}
+
+.room[aria-pressed="true"] {
+  outline: 4px solid var(--ink);
+  outline-offset: -4px;
+}
+
+.room:focus-visible {
+  outline: 4px solid var(--rim);
+  outline-offset: 0;
+  z-index: 1;
+}
+
+.roof {
+  grid-area: roof;
+  align-items: center;
+  min-height: 6rem;
+  clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%);
+}
+
+.room.roof[aria-pressed="true"],
+.room.roof:focus-visible {
+  outline: none;
+  background-image: linear-gradient(to top, var(--ink) 6px, transparent 6px);
+}
+
+.facade {
+  grid-area: facade;
+}
+.stairs {
+  grid-area: stairs;
+}
+.lift {
+  grid-area: lift;
+}
+.electricity {
+  grid-area: electricity;
+}
+.pipes {
+  grid-area: pipes;
+}
+.room.doors {
+  grid-area: doors;
+}
+.heating {
+  grid-area: heating;
+}
+.cellar {
+  grid-area: cellar;
+}
+.structure {
+  grid-area: structure;
+}
+.outside {
+  grid-area: outside;
+}
+.room.building {
+  grid-area: building;
+  margin: 0;
+}
+
+.cellar,
+.structure {
+  border-top: 5px solid var(--ink);
+}
+
+.answer {
+  margin-top: 1rem;
+}
+
+.answer .field {
+  max-width: 14rem;
+}
+
+.covered {
+  padding-left: 0;
+  list-style: none;
+}
+
+.covered > li {
+  border-left: 5px solid var(--link);
+  padding: 0.1rem 0 0.1rem 0.9rem;
+  margin: 1rem 0;
+}
+
+.covered > .is-work {
+  border-color: var(--good);
+}
+
+.covered > li > a {
+  font-weight: 700;
+}
+
+.covered ul {
+  padding-left: 1.1rem;
+  margin: 0.2rem 0;
+}
+
+.due {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.due li {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 2fr) 5fr;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.due .when em,
+.due .what a {
+  display: block;
+  font-style: normal;
+}
+
+.due .what a {
+  font-weight: 600;
+}
+
+.due em {
+  color: var(--quiet);
+}
+
+.due .late em {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.due .soon em {
+  color: var(--soon);
+  font-weight: 700;
+}
+
+summary {
+  cursor: pointer;
+  padding: 0.6rem 0;
+}
+
+/* The timeline. */
+
+.legend {
+  display: flex;
+  max-width: none;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.25rem;
+  font-size: 0.9rem;
+}
+
+.legend span::before {
+  content: "";
+  display: inline-block;
+  width: 1.4rem;
+  height: 0.6rem;
+  margin-right: 0.4rem;
+}
+
+.bar.completion,
+.legend .completion::before {
+  background: light-dark(#17603b, #9be3ba);
+}
+
+.bar.equipment,
+.legend .equipment::before {
+  background: light-dark(#4f9a70, #4c9a6e);
+}
+
+.bar.ten_year,
+.legend .ten_year::before {
+  background: light-dark(#a9cfb8, #28553d);
+}
+
+.bar.contract,
+.legend .contract::before {
+  background: light-dark(#7b9bd0, #48699c);
+}
+
+.legend .mark::before {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.legend .now::before {
+  width: 2px;
+  height: 0.9rem;
+  background: var(--bad);
+  vertical-align: middle;
+}
+
+.axis,
+.lane li {
+  display: grid;
+  grid-template-columns: 19rem 1fr;
+  gap: 1.5rem;
+}
+
+.axis .track {
+  grid-column: 2;
+  height: 1.6rem;
+}
+
+.axis .track span {
+  position: absolute;
+  font-size: 0.85rem;
+  color: var(--quiet);
+  border-left: 1px solid var(--line);
+  padding-left: 0.25rem;
+}
+
+.lane {
+  border-top: 1px solid var(--line);
+}
+
+.lane ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.lane li {
+  padding: 0.4rem 0;
+}
+
+.lane small {
+  display: block;
+}
+
+.about a {
+  font-weight: 600;
+}
+
+.track {
+  position: relative;
+  min-height: 1.6rem;
+  margin-right: 0.5rem;
+}
+
+.track i {
+  position: absolute;
+  top: 0.45rem;
+}
+
+.bar {
+  height: 0.9rem;
+}
+
+.track .mark {
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-left: -0.4rem;
+  border-radius: 50%;
+  background: var(--ink);
+  top: 0.5rem;
+}
+
+.track .mark.next {
+  background: var(--page);
+  border: 2px solid var(--ink);
+}
+
+.track .now {
+  top: -0.4rem;
+  bottom: -0.4rem;
+  width: 2px;
+  background: var(--bad);
+}
+
+/* The sums. */
+
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: 0.5rem;
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+
+th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+
+thead th {
+  vertical-align: bottom;
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+tfoot > :first-child > * {
+  border-top: 3px double var(--ink);
+  font-weight: 700;
+}
+
+.split table {
+  width: 100%;
+  max-width: 52rem;
+}
+
+.split .extra td:nth-of-type(4),
+.split .extra td:nth-of-type(3) {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.split td {
+  white-space: nowrap;
+}
+
+.preview {
+  margin-top: 1rem;
+}
+
+.warning {
+  background: var(--good-wash);
+  border-radius: 4px;
+  padding: 0.25rem 1.25rem 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.matrix td {
+  white-space: nowrap;
+}
+
+.matrix th small {
+  display: block;
+  font-weight: 400;
+}
+
+.shares th input {
+  min-width: 13rem;
+}
+
+.shares td input {
+  width: 8rem;
+  text-align: right;
+}
+
+.shares thead th,
+.shares tbody th {
+  white-space: nowrap;
+}
+
+.shares th input {
+  width: calc(100% - 2.4rem);
+}
+
+.shares .remove {
+  margin-left: 0.4rem;
+}
+
+.gap {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.right {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.year h3 {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 3px double var(--ink);
+  padding-bottom: 0.3rem;
+  margin-top: 2rem;
+}
+
+.expenses {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.expenses li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.expenses small {
+  grid-column: 1;
+}
+
+.expenses strong {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps {
+  padding-left: 1.4rem;
+}
+
+.steps li::marker {
+  font-weight: 700;
+}
+
+@media (max-width: 45rem) {
+  .axis {
+    display: block;
+  }
+
+  .axis .track span:nth-child(even) {
+    display: none;
+  }
+
+  .lane li {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+
+  .house {
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-areas:
+      "roof roof roof"
+      "facade stairs lift"
+      "electricity stairs lift"
+      "pipes heating doors"
+      "cellar structure structure"
+      "outside building building";
+  }
+
+  .pitch .house {
+    display: none;
+  }
+
+  .room {
+    padding: 0.5rem 0.4rem;
+    font-size: 0.85rem;
+  }
+
+  /* Each lot becomes a small sheet: nothing to scroll sideways. */
+  .split table,
+  .split tbody,
+  .split tfoot,
+  .split tr,
+  .split caption {
+    display: block;
+  }
+
+  .split thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .split tr {
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .split th,
+  .split td {
+    display: flex;
+    justify-content: space-between;
+    border: 0 !important;
+    padding: 0.1rem 0;
+  }
+
+  .split td::before {
+    content: attr(data-label);
+    font-weight: 400;
+    color: var(--quiet);
+  }
+
+  .split td:empty {
+    display: none;
+  }
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .screen-only {
+    display: none !important;
+  }
+
+  .scroll {
+    overflow: visible;
+  }
+
+  .matrix {
+    font-size: 0.75rem;
+  }
 }
