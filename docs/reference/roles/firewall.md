@@ -39,6 +39,7 @@ is for the /64 network, because one device can use all of its addresses.
 
 It counts the new connections, and not the open ones: Cilium takes the connections of the public
 gateway out of the tracking of the kernel, so nftables cannot know how many are open.
+[Floods](../../operations/floods.md) says what this protects, and how to change or undo it.
 
 ## Variables
 

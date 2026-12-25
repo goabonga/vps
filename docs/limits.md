@@ -29,6 +29,8 @@ request.
 - The gateway does not show a certificate to the services: Cilium 1.20 cannot. A network policy proves
   who calls.
 - The records of the public DNS are made by hand.
+- **A large distributed attack is not stopped.** One address is limited, many addresses together are
+  not: see [Floods](operations/floods.md#what-is-not-protected).
 
 ## Application
 
