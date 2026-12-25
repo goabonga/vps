@@ -28,6 +28,8 @@ class Sign:
     times: int = 0
     # From how many different networks, or on how many different accounts.
     different: int = 0
+    # How many times are enough, whatever the number of networks. More than one address may do.
+    anyway: int = 0
     # Where the owner of the service chooses the number of times.
     setting: str = ""
     # Whether its changes are written, and it is measured.
@@ -35,11 +37,13 @@ class Sign:
 
 
 QUARTER, HOUR = 900.0, 3600.0
+# One address has 40 tries in an hour on one account, and one /48 has 80.
+ANYWAY = 60
 # Wrong passwords on one account, from many networks. Of an address without an account too:
 # else the limits would say which ones have one.
-ACCOUNT_GUESSED = Sign("account-guessed", HOUR, 20, 5)
+ACCOUNT_GUESSED = Sign("account-guessed", HOUR, 20, 5, ANYWAY)
 # The same for the address that is typed. An account has several: only the first sign says so.
-ADDRESS_GUESSED = Sign("address-guessed", HOUR, 20, 5, written=False)
+ADDRESS_GUESSED = Sign("address-guessed", HOUR, 20, 5, ANYWAY, written=False)
 # Wrong passwords of one network, on many accounts: a list that was stolen elsewhere.
 LIST_TRIED = Sign("list-tried", QUARTER, 10, 10)
 # The same from everywhere.
@@ -96,6 +100,8 @@ class Seen:
         left = max(0.0, 1 - (now - self.since) / sign.lasts)
         others = len(self.others | self.others_before) if left else len(self.others)
         count = self.times + self.before * left
+        if sign.anyway and count >= sign.anyway * part:
+            return True
         return count >= times * part and others >= sign.different * part
 
 

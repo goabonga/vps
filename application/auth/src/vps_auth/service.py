@@ -57,6 +57,8 @@ class Limit:
 
 # How many times a limit of one /64 a whole /48 has.
 WIDE = 10
+# The same on one account, that few people share.
+WIDE_PAIR = 2
 # Of PostgreSQL. The first one is under the time that a request waits for a connection.
 BOUNDS = {
     "lock_timeout": "2s",
@@ -203,6 +205,18 @@ class Service:
             count: int | None = db.scalar(query)
             return count
 
+    def throttle_pair(self, limit: Limit, address: str, account: str) -> None:
+        """What one address does to one account. A /48 has twice as much: its many /64 do not
+        try a password each, and one neighbour does not stop the others."""
+        self.throttle(limit, address, account)
+        if (network := network_of(address)) != address:
+            self.throttle(wider(limit, WIDE_PAIR), network, account)
+
+    def forget_pair(self, limit: Limit, address: str, account: str) -> None:
+        self.forget(limit, address, account)
+        if (network := network_of(address)) != address:
+            self.forget(wider(limit, WIDE_PAIR), network, account)
+
     def throttle_address(self, limit: Limit, address: str) -> None:
         """The same for who calls. A /64 of IPv6 counts for one, and its /48 for ten.
 
@@ -213,8 +227,7 @@ class Service:
             limit = replace(limit, most=getattr(self.settings.limits, limit.setting))
         self.throttle_caller(limit, address)
         if (network := network_of(address)) != address:
-            wide = replace(limit, name=f"{limit.name} /48", most=limit.most * WIDE)
-            self.throttle_caller(wide, network)
+            self.throttle_caller(wider(limit, WIDE), network)
 
     def throttle_caller(self, limit: Limit, caller: str) -> None:
         """Who was refused is refused again for some seconds, without the database."""
@@ -291,6 +304,10 @@ def connect(environment: Mapping[str, str], connections: int) -> sessionmaker[Se
         connection.commit()
 
     return create_sessions(engine)
+
+
+def wider(limit: Limit, times: int) -> Limit:
+    return replace(limit, name=f"{limit.name} /48", most=limit.most * times)
 
 
 def network_of(address: str) -> str:

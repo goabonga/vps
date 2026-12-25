@@ -618,10 +618,10 @@ def test_the_audit_log_has_no_secret_and_ends(world: World) -> None:
 
 def guess(world: World, times: int = 100) -> None:
     """Wrong passwords from many networks: the count of the account is reached."""
-    for number in range(times // 10):
-        browser = world.browser(f"2001:db8:0:{number:x}::1")
+    for number in range(times // 2):
+        browser = world.browser(f"2001:db8:{number:x}::1")
         csrf = browser.get("/sign-in").text.partition('name="csrf" value="')[2][:64]
-        for _ in range(10):
+        for _ in range(2):
             values = {"csrf": csrf, "email": ME, "password": "wrong"}
             browser.send_form("/sign-in", **values)
 

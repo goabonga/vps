@@ -82,6 +82,28 @@ def test_many_places_that_guess_one_account(world: World) -> None:
     assert [try_password(late) for _ in range(5)] == [400] * 5
 
 
+def test_one_large_network_that_guesses_one_account(world: World) -> None:
+    """Many /64 of one /48: twice what one of them has, and somebody knows."""
+    late = [world.browser(f"2001:db8:1:{number:x}::1") for number in range(12)]
+    for _ in range(4):
+        answers = [try_password(late[number // 5]) for number in range(60)]
+        assert answers.count(400) <= 20
+        world.clock.advance(minutes=15, seconds=1)
+    assert written(world) == [("attack-began", ACCOUNT_GUESSED.name)]
+    # While it lasts: 3 tries for one /64, and twice as many for the /48.
+    assert [try_password(late[number // 5]) for number in range(60)].count(400) == 6
+
+
+def test_one_address_that_guesses_is_only_stopped(world: World) -> None:
+    """Behind it, there may be one person who forgot."""
+    late = world.browser("203.0.113.9")
+    for _ in range(8):
+        assert [try_password(late) for _ in range(12)].count(400) == 10
+        world.clock.advance(minutes=15, seconds=1)
+        report(world.service)
+    assert written(world) == []
+
+
 def test_who_is_attacked_still_signs_in(world: World) -> None:
     """In the browser that they know, and in a new one."""
     mine = world.signed_in()

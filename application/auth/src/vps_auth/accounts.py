@@ -138,7 +138,7 @@ def check_password(
     late = False
     try:
         service.throttle_address(SIGN_IN_ADDRESS, address)
-        service.throttle(SIGN_IN_PAIR, address, email)
+        service.throttle_pair(SIGN_IN_PAIR, address, email)
     except TooMany:
         if not proved:
             raise
@@ -149,7 +149,7 @@ def check_password(
     whole = str(account.id) if account else f"nobody {email}"
     if browser := known_browser(account):
         service.throttle(SIGN_IN_BROWSER, browser, email)
-        closed = is_over(service, SIGN_IN_BROWSER, browser, whole)
+        closed = is_over(service.throttle, SIGN_IN_BROWSER, browser, whole)
     elif late:
         raise TooMany
     else:
@@ -172,18 +172,18 @@ def check_password(
             if still_right(db, Checked(account.id, known)):
                 db.get_one(Account, account.id).password = known = renewed
     for name in (email, whole):
-        service.forget(SIGN_IN_PAIR, address, name)
+        service.forget_pair(SIGN_IN_PAIR, address, name)
     return Checked(account.id, known)
 
 
-def is_over(service: Service, limit: Limit, *key: str) -> bool:
+def is_over(count: Callable[..., None], limit: Limit, *key: str) -> bool:
     """Counts one more try on an account, whichever of its addresses was typed.
 
     What it refuses looks like a wrong password: another answer would say that two addresses
     have the same account. An address without an account is counted too: it takes the same time.
     """
     try:
-        service.throttle(limit, *key)
+        count(limit, *key)
     except TooMany:
         return True
     return False
@@ -191,10 +191,10 @@ def is_over(service: Service, limit: Limit, *key: str) -> bool:
 
 def is_closed(service: Service, whole: str, address: str) -> bool:
     """Each one is counted, also when another one already refuses."""
-    closed = is_over(service, SIGN_IN_PAIR, address, whole)
-    closed |= is_over(service, SIGN_IN_ACCOUNT, whole)
+    closed = is_over(service.throttle_pair, SIGN_IN_PAIR, address, whole)
+    closed |= is_over(service.throttle, SIGN_IN_ACCOUNT, whole)
     if service.watch.attacked(ACCOUNT_GUESSED, whole):
-        closed |= is_over(service, ATTACKED_PAIR, address, whole)
+        closed |= is_over(service.throttle_pair, ATTACKED_PAIR, address, whole)
     return closed
 
 
@@ -205,7 +205,7 @@ def tighten(service: Service, email: str, address: str) -> None:
     if attacked(LIST_TRIED, network) or attacked(SIGN_INS):
         service.throttle_address(ATTACKED_SIGN_IN, address)
     if attacked(ADDRESS_GUESSED, digest(email)):
-        service.throttle(ATTACKED_PAIR, address, email)
+        service.throttle_pair(ATTACKED_PAIR, address, email)
 
 
 def watch_guess(
