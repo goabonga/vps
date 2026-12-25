@@ -3,6 +3,7 @@
 """The keys, the work without a request, the emails, the losses, and other libraries."""
 
 import asyncio
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -34,12 +35,20 @@ from joserfc.jwk import KeySet
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import OperationalError
 
-from vps_auth import grants, sign_ins
+from vps_auth import admin, grants, sign_ins
 from vps_auth.background import clean, tell
 from vps_auth.keyring import LOCK, Keyring
 from vps_auth.main import create
-from vps_auth.models import Grant, LogoutNotice, SignIn, StoredKey, Throttle
-from vps_auth.protocol.clients import digest
+from vps_auth.models import (
+    Account,
+    Event,
+    Grant,
+    LogoutNotice,
+    SignIn,
+    StoredKey,
+    Throttle,
+)
+from vps_auth.protocol.clients import DEVICE_GRANT, digest
 from vps_auth.protocol.tokens import LOGOUT_EVENT, SigningKey
 from vps_auth.service import (
     BOUNDS,
@@ -581,3 +590,68 @@ def test_a_change_of_key_that_stops_in_the_middle_changes_nothing(
     clean(world.service, keyring)
     world.clock.advance(minutes=2)
     assert len(published(world)) == 2
+
+
+def test_after_a_leak_one_command_ends_everything(world: World) -> None:
+    world.open_account("friend@mail.test")
+    browser, friend = world.signed_in(), world.signed_in("friend@mail.test")
+    path = browser.get(authorize("app")).headers["location"]
+    browser.submit("/consent", path, answer="accept")
+    tokens = world.tokens(browser, "app")
+    code = world.give_code(friend)
+    form = {"name": "mine", "audience": API, "days": "7", "scope.read": "yes"}
+    made = browser.submit("/account/tokens", **form).text
+    personal = re.search(r"vps_pat_[\w-]+", made)
+    assert personal, made
+    world.browser().submit("/recover", email=ME)
+    link = re.findall(r"/link\?token=\S+", world.mailbox.messages[-1][2])[0]
+    invited = world.admin("invite", "new@mail.test").removeprefix(ISSUER)
+    asked = {"client_id": "tool", "scope": "openid"}
+    device = world.browser().post("/device_authorization", data=asked).json()
+    waiting = world.browser()
+    waiting.submit("/sign-in", email=ME, password="wrong")
+
+    # What a command that stops in the middle leaves: everything.
+    with pytest.MonkeyPatch.context() as patch, pytest.raises(RuntimeError):
+        patch.setattr(Keyring, "replace", stop)
+        world.admin("replace-keys", "--end-everything")
+    assert world.is_active(personal[0]) and world.is_active(tokens["access_token"])
+
+    world.admin("replace-keys", "--end-everything")
+    for who in (browser, friend):
+        assert who.get("/account").headers["location"].startswith("/sign-in")
+    assert not world.is_active(tokens["access_token"])
+    assert not world.is_active(personal[0])
+    assert world.refresh(tokens["refresh_token"], "app").status_code == 400
+    assert world.exchange(code).status_code == 400
+    for path in (link, invited):
+        assert world.browser().get(path).status_code == 400
+    values = {"grant_type": DEVICE_GRANT, "device_code": device["device_code"]}
+    assert world.call("/token", "tool", **values).status_code == 400
+    with world.service.sessions() as db:
+        for model in admin.GIVEN:
+            assert db.scalar(select(func.count()).select_from(model)) == 0, model
+        # The applications are told, and the log has it.
+        assert db.scalars(select(LogoutNotice.client_id)).all() == ["app"]
+        assert "everything-ended" in db.scalars(select(Event.kind)).all()
+    # The accounts and their factors stay.
+    world.clock.advance(minutes=2)
+    assert world.is_active(world.tokens(world.signed_in())["access_token"])
+
+
+def stop(*_: Any) -> None:
+    raise RuntimeError("stopped")
+
+
+def test_nothing_that_was_begun_survives_the_command(world: World) -> None:
+    """A request that already has its account, and gives a token once the command is done."""
+    browser = world.signed_in()
+    with world.service.sessions.begin() as db, ThreadPoolExecutor(1) as pool:
+        db.execute(select(Account.id).with_for_update())
+        db.execute(update(SignIn).values(seen_at=SignIn.seen_at))
+        ending = pool.submit(world.admin, "replace-keys", "--end-everything")
+        time.sleep(0.3)
+        assert not ending.done()
+        db.rollback()
+        ending.result()
+    assert browser.get("/account").status_code == 303

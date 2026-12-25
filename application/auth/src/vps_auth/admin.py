@@ -11,13 +11,23 @@ import os
 import sys
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from vps_auth import accounts, groups, personal_tokens
 from vps_auth.keyring import Keyring
-from vps_auth.models import Account
-from vps_auth.service import Service
+from vps_auth.models import (
+    Account,
+    Attempt,
+    Code,
+    DeviceRequest,
+    Grant,
+    Link,
+    PersonalToken,
+    RefreshToken,
+    SignIn,
+)
+from vps_auth.service import TURN_LASTS, Service
 from vps_auth.sign_ins import end_all
 
 COMMANDS = {
@@ -47,18 +57,23 @@ GROUP_COMMANDS = {
 def read_arguments(arguments: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m vps_auth.admin")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, text in COMMANDS.items():
-        command = commands.add_parser(name, help=text)
+    for name, tells in COMMANDS.items():
+        command = commands.add_parser(name, help=tells)
         command.add_argument("email")
         if name == "invite":
             command.add_argument("--administrator", action="store_true")
-    commands.add_parser(
+    keys = commands.add_parser(
         "replace-keys", help="after a leak: every token signed before is refused"
+    )
+    keys.add_argument(
+        "--end-everything",
+        action="store_true",
+        help="ends every session, token, link and request of everybody too",
     )
     group = commands.add_parser("group", help="changes the groups and their roles")
     actions = group.add_subparsers(dest="action", required=True)
-    for name, (text, needed) in GROUP_COMMANDS.items():
-        action = actions.add_parser(name, help=text)
+    for name, (tells, needed) in GROUP_COMMANDS.items():
+        action = actions.add_parser(name, help=tells)
         for argument in needed:
             action.add_argument(argument)
     return parser.parse_args(arguments)
@@ -100,6 +115,27 @@ def invite(service: Service, db: Session, email: str, administrator: bool) -> st
     return accounts.new_link(service, db, purpose, email, lasts=lasts)
 
 
+# What was given to somebody, or is on its way.
+GIVEN = (SignIn, Grant, Code, RefreshToken, PersonalToken, DeviceRequest, Attempt, Link)
+
+
+def end_everything(service: Service, db: Session) -> None:
+    """All of it or nothing. The applications are told, as after any sign-out.
+
+    The tables are locked first: a request that is being answered is either finished, and what
+    it gave is removed, or it waits and finds nothing.
+    """
+    names = ", ".join(f'"{model.__tablename__}"' for model in (Account, *GIVEN))
+    db.execute(text("SET LOCAL statement_timeout = '5min'"))
+    db.execute(text(f"SET LOCAL lock_timeout = '{TURN_LASTS}'"))
+    db.execute(text(f"LOCK TABLE {names} IN EXCLUSIVE MODE"))
+    for account in db.scalars(select(SignIn.account_id).distinct()).all():
+        end_all(service, db, account)
+    for model in GIVEN[1:]:
+        db.execute(delete(model))
+    service.record(db, "everything-ended")
+
+
 def act(service: Service, db: Session, command: str, account: Account) -> str:
     if command == "export":
         service.record(db, "account-exported", account.id)
@@ -135,8 +171,12 @@ def run(service: Service, arguments: Sequence[str]) -> str:
     message = None
     with service.sessions.begin() as db:
         if options.command == "replace-keys":
+            if options.end_everything:
+                end_everything(service, db)
             Keyring(service).replace(db)
             service.record(db, "keys-replaced")
+            if options.end_everything:
+                return "done: nothing that was given before is accepted any more"
             return "done: the service uses the new key within a minute"
         if options.command == "group":
             return change_groups(service, db, options)
@@ -148,8 +188,8 @@ def run(service: Service, arguments: Sequence[str]) -> str:
         account = find_account(db, options.email)
         done = act(service, db, options.command, account)
         if options.command == "reset-factors":
-            text = "Its second factors were removed by who administers the accounts."
-            message = accounts.notice(service, account.email, text)
+            told = "Its second factors were removed by who administers the accounts."
+            message = accounts.notice(service, account.email, told)
     accounts.send(service, message)
     return done
 
