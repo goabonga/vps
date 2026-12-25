@@ -25,7 +25,7 @@ def recover(world: World, email: str = ME) -> int:
     browser = world.browser("198.51.100.7")
     before = len(world.mailbox.messages)
     browser.submit("/recover", email=email)
-    if len(world.mailbox.messages) == before:
+    if not any("/link?" in text for _, _, text in world.mailbox.messages[before:]):
         return 0
     path = link_in(world.mailbox.messages[-1][2])
     return int(browser.submit("/link", path, password=NEW).status_code)
@@ -150,8 +150,8 @@ def test_the_address_before_the_change_recovers_the_account(world: World) -> Non
     move(world, thief, THIEF)
     move(world, thief, "thief-again@mail.test")
     world.clock.advance(days=2)
-    # The thief can also ask for a new password: it changes nothing for the owner.
-    assert recover(world, "thief-again@mail.test") == 200
+    # The addresses of the thief wait, also the one that was removed.
+    assert recover(world, THIEF) == recover(world, "thief-again@mail.test") == 0
 
     assert recover(world) == 200
     assert world.account().id == identifier
@@ -205,8 +205,14 @@ def with_an_old_factor(world: World) -> tuple[Browser, bytes]:
 
 
 def test_an_address_can_end_when_it_is_removed(world: World) -> None:
-    browser, _ = with_an_old_factor(world)
-    move(world, browser, "second@mail.test")
+    browser, secret = with_an_old_factor(world)
+    world.add_address(browser, "second@mail.test")
+    world.clock.advance(days=3)
+    browser.submit("/sign-in", email=ME, password=PASSWORD)
+    browser.submit("/second-factor", code=world.code(secret))
+    form = {"email": "second@mail.test"}
+    browser.submit(f"{ADDRESSES}/default", ADDRESSES, **form)
+    browser.submit(f"{ADDRESSES}/remove", ADDRESSES, email=ME)
     robber = world.browser("203.0.113.9")
     links = []
     for email in (ME, "second@mail.test"):
@@ -353,21 +359,24 @@ def test_a_thief_cannot_close_the_recovery(world: World) -> None:
     assert thief.get("/account").status_code == 303
 
 
-def test_every_address_that_was_just_left_recovers(world: World) -> None:
-    """The owner moves, then somebody else moves the account away: both addresses work."""
+@pytest.mark.parametrize(("email", "later"), [(ME, 0), ("mine@mail.test", 1)])
+def test_every_address_that_was_just_left_recovers(
+    world: World, email: str, later: int
+) -> None:
+    """The owner moves, then somebody else moves the account away: there is always a way back.
+
+    The older address for its three days, then the other one.
+    """
     browser = world.signed_in()
     move(world, browser, "mine@mail.test")
     world.clock.advance(days=2)
     thief = world.signed_in("mine@mail.test")
     move(world, thief, "thief@mail.test")
-    assert recover(world, "mine@mail.test") == 200
-    assert enter(world, "mine@mail.test") == "/account"
-    # The address of the thief is not a way back.
+    assert recover(world, "mine@mail.test") == recover(world, "thief@mail.test") == 0
+    world.clock.advance(days=later)
+    assert recover(world, email) == 200
+    assert enter(world, email) == "/account"
     assert recover(world, "thief@mail.test") == 0
-    # The one of before still is, until its own three days end.
-    world.clock.advance(hours=23)
-    assert recover(world) == 200
-    assert recover(world, "mine@mail.test") == 0
 
 
 def test_an_address_that_another_account_took_recovers_only_that_one(

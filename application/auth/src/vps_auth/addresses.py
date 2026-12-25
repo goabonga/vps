@@ -8,7 +8,7 @@ ones of its owner.
 
 from datetime import timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from vps_auth.models import Account, Address, Link
@@ -45,16 +45,32 @@ def find(db: Session, account: Account, email: str) -> Address | None:
     return db.scalar(query.where(Address.email == email))
 
 
+def older(
+    service: Service, db: Session, account: Account, address: Address
+) -> list[str]:
+    """The ones that came before this one, and that still recover the account."""
+    left = Address.left_at
+    query = select(Address.email).where(
+        Address.account_id == account.id,
+        Address.id < address.id,
+        or_(left.is_(None), left > service.now() - REGRET),
+    )
+    return list(db.scalars(query))
+
+
 def must_wait(
     service: Service, db: Session, account: Account, address: Address
 ) -> bool:
     """An address that was just added does not take the account back, while an older one can.
 
     Else who had the password for a moment adds one, and a new password does not stop them.
+    Nor does it when they also remove the older one.
     """
-    if address.added_at <= service.now() - REGRET:
-        return False
-    return any(other.id < address.id for other in used(db, account))
+    return is_recent(service, address) and bool(older(service, db, account, address))
+
+
+def is_recent(service: Service, address: Address) -> bool:
+    return address.added_at > service.now() - REGRET
 
 
 def leave(
@@ -65,8 +81,13 @@ def leave(
     at_once: bool,
     caller: str | None,
 ) -> bool:
-    """Whether it still recovers the account for some days: somebody else may remove it."""
-    keeps = not at_once and not must_wait(service, db, account, address)
+    """Whether it still recovers the account for some days: somebody else may remove it.
+
+    Not a recent one while an older one is used: that one is enough. When the older one was
+    removed too, both keep their days, and the recent one still waits.
+    """
+    before = any(other.id < address.id for other in used(db, account))
+    keeps = not at_once and not (is_recent(service, address) and before)
     if keeps:
         address.left_at = service.now()
     else:
@@ -111,10 +132,10 @@ def recovering(
 ) -> Address | None:
     """The address, if who reads its emails can take the account back."""
     address = find(db, account, email)
-    if address is None:
+    if address is None or must_wait(service, db, account, address):
         return None
     if address.left_at is None:
-        return None if must_wait(service, db, account, address) else address
+        return address
     if address.left_at <= service.now() - REGRET or account_of(db, email):
         return None
     return address

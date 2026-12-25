@@ -476,27 +476,53 @@ def test_a_new_address_does_not_go_around_a_new_password(world: World) -> None:
 
 
 def test_a_link_of_before_does_not_go_around_it(world: World) -> None:
-    """Asked while the address was alone, and opened once an older one is back."""
-    thief = world.signed_in()
-    world.add_address(thief, THIEF)
-    choose(thief, THIEF)
-    remove(thief, ME)
+    """Asked by an address that was removed, and opened once its days are over."""
+    world.add_address(world.signed_in(), SECOND)
+    world.clock.advance(days=4)
+    remove(world.signed_in(), SECOND)
+    world.clock.advance(days=2.99)
     late = world.browser("198.51.100.9")
-    late.submit("/recover", email=THIEF)
-    path = world.last_link(THIEF)
-    give(world, ME, to=THIEF)
+    late.submit("/recover", email=SECOND)
+    path = world.last_link(SECOND)
+    world.clock.advance(minutes=20)
     assert late.submit("/link", path, password=NEW).status_code == 400
 
 
-def test_an_address_alone_recovers_at_once(world: World) -> None:
-    """Who just moved to another mailbox, and forgot the password."""
+def test_a_new_address_waits_for_the_one_that_it_replaces(world: World) -> None:
+    """Who removes the older one does not go around it: it can still recover the account."""
     browser = world.signed_in()
     world.add_address(browser, SECOND)
     choose(browser, SECOND)
     remove(browser, ME)
+    assert ask(world, SECOND) == 0
+    assert "cannot choose a new password" in world.mailbox.messages[-1][1]
+    world.clock.advance(days=3)
     assert ask(world, SECOND) == 200
-    # The old one keeps its days: only the account knows who removed it.
-    assert ask(world, ME) == 200
+
+
+def test_a_recovery_does_not_end_the_links_of_an_older_address(world: World) -> None:
+    """A thief whose address is old enough uses up the emails of the owner, then recovers."""
+    world.add_address(world.signed_in(), THIEF)
+    world.clock.advance(days=2)
+    thief = world.signed_in()
+    choose(thief, THIEF)
+    remove(thief, ME)
+    world.clock.advance(days=1)
+    stranger = world.browser("198.51.100.9")
+    links = []
+    for _ in range(3):
+        stranger.submit("/recover", email=ME)
+        links.append(world.last_link(ME))
+    stranger.submit("/recover", email=THIEF)
+    other = world.last_link(THIEF)
+    assert ask(world, THIEF, "one more long sentence") == 200
+    owner = world.browser("198.51.100.8")
+    # It still ends its own links, and the ones of the newer addresses.
+    assert owner.get(other).status_code == 400
+    assert owner.submit("/link", links[0], password=NEW).status_code == 200
+    assert used(world) == {ME}
+    assert owner.get(links[1]).status_code == 400
+    assert try_password(world.browser(), THIEF, NEW).status_code == 400
 
 
 def test_who_reads_one_mailbox_does_not_push_the_owner_out(world: World) -> None:

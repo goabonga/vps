@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -554,7 +554,11 @@ def recover(
     if address is None:
         return None
     gone = addresses.take_back(service, db, account, address)
-    db.execute(delete(Link).where(Link.account_id == account.id))
+    # Not the links on their way to an older address: a thief whose own address is old enough
+    # would end the ones of the owner, each time.
+    kept = addresses.older(service, db, account, address)
+    ended = or_(Link.purpose != RECOVERY, Link.email.not_in(kept))
+    db.execute(delete(Link).where(Link.account_id == account.id, ended))
     set_password(service, db, account, known)
     end_all(service, db, account.id)
     since = service.now() - REGRET

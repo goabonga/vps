@@ -182,7 +182,8 @@ plain text and in HTML. No warning has a link that signs in or changes something
 
 The link of a recovery works for an hour, as long as the count of the emails: 3 in an hour for one address.
 When a stranger uses them up, each link that is already in the mailbox still works for its owner, and the
-first one that is used ends the others. A browser where the owner signed in before has a count of its own.
+first one that is used ends the others, but for the ones of an [older address](#who-comes-back-after-a-thief).
+A browser where the owner signed in before has a count of its own.
 
 A warning goes to every address of the account. Who receives one that they do not expect has 3 days to
 [take the account back](#who-comes-back-after-a-thief).
@@ -205,8 +206,8 @@ is one. The default one is only removed after another one was chosen.
   no more of them than one. Past the limit of the account, the answer is the one of a wrong password, or two
   addresses that are refused together would say that they belong to the same person.
 - **Each address chooses a new password.** An address that was just added waits for 3 days, while an older
-  one is still there. Otherwise, who had the password for a moment would add an address, and a new
-  password would not stop them. Its mailbox is told from when it can.
+  one can still do it, also one that was removed. Otherwise, who had the password for a moment would add an
+  address, and a new password would not stop them. Its mailbox is told from when it can.
 
 ### Who comes back after a thief
 
@@ -219,6 +220,8 @@ To choose another default address takes no right from the others, so it needs no
 
 An address that is removed before its own 3 days keeps no right, when an older one is there: the owner who finds
 the address of a thief removes it, and it is over.
+When the older one was removed too, both keep their days, and the recent one still waits for its own: a thief who
+adds an address and removes the others does not come back before them.
 
 These 3 days also serve who reads an address that its owner lost. The form that removes an address has a box to end
 its right at once, and the page lists the former ones, to end it later. Both need a recent sign-in with a second
