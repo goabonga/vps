@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.10.0] - 2026-12-25
+
+### Added
+
+- **kubernetes**: end sooner the requests that make no progress (`9bcde22`)
+
 ## [0.9.0] - 2026-12-25
 
 ### Added

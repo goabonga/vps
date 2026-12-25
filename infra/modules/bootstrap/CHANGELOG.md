@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] - 2026-12-25
+
+### Added
+
+- **bootstrap**: create the storage of the backups (`3a9dce3`)
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
