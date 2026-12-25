@@ -194,8 +194,14 @@ def test_only_alloy_reads_the_measures_of_cert_manager(monitoring):
     read = f"{KUBECTL} exec writer -- wget -q -T 10 -O /dev/null"
     assert monitoring.host.run(f"{read} http://kube-dns.kube-system.svc.cluster.local:9153/metrics").rc == 0
     assert monitoring.host.run(f"{read} http://{address}:9402/metrics").rc != 0
-    answers = {labels["job"]: value for labels, value in monitoring.query('up{namespace="cert-manager"}')}
-    assert len(answers) == 5 and set(answers.values()) == {1}, answers
+
+    def answers():
+        return {labels["job"]: value for labels, value in monitoring.query('up{namespace="cert-manager"}')}
+
+    # Alloy may not have read all of them yet.
+    eventually(lambda: len(found := answers()) == 5 and set(found.values()) == {1}, 240)
+    found = answers()
+    assert len(found) == 5 and set(found.values()) == {1}, found
 
 
 def test_measures_the_whole_server(monitoring):
