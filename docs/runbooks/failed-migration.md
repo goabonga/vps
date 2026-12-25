@@ -49,4 +49,5 @@ vps-bdd vps-api` are `True`.
 ## If it fails
 
 The migration passed but the data is wrong: write another migration that repairs it. What the first one removed is
-lost, since [there is no backup](../operations/backup.md).
+only in a copy made before it: [restore it next to the live database](../operations/backup.md#restore-postgresql), and take
+what is missing. While the copies are [off](../operations/backup.md#turn-it-on), it is lost.

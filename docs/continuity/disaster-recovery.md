@@ -27,6 +27,16 @@ Each scenario has an identifier, which does not change: use it in a report.
 | `PRA-7` | [A compromise](#7-a-compromise) | one to two days | **missed** | everything since the way in, at least | **missed** |
 | `PRA-8` | [The owner's computer is lost](#8-the-owners-computer-is-lost) | the site does not stop. A day to replace the keys | met for the visitors | none | met |
 
+This table is for today: the repository can copy PostgreSQL and OpenBao out of the server, but **the copies are off in
+production**. [Turned on](../operations/backup.md#turn-it-on), they would change it so, by what the ci measured:
+
+- `PRA-1`, `PRA-2`, and `PRA-3` when only Strasbourg is lost: about 5 minutes of data lost, 10 when one copy failed. The
+  20 minutes would be met for PostgreSQL and OpenBao; the VPN, the logs and the measures would still be lost.
+- `PRA-4`: no change. The buckets are in the same account.
+- `PRA-6`: possible, for what was there at the last copy.
+- `PRA-7`: a copy made before the way in was used, if it is less than 35 days old.
+- The 10 minutes would still be missed: a server is rebuilt by hand, and this was never measured.
+
 The data lost is easy to accept today, since the database has no table and OpenBao no secret. **It stops being so with the
 first real data.** What would close the gap is in [Reach the targets](#reach-the-targets).
 
@@ -79,10 +89,11 @@ No value is here: the repository is public. The [private sheet](private-sheet.md
 | The SSH key `ovh_vps` | the computer, the GitHub environments (which nobody can read back) | the encrypted copy | the rescue mode |
 | The root of step-ca, and its password | the computer, and the password manager | the encrypted copy | a new authority |
 | `seal.key` and `recovery.key` of OpenBao | the computer, not encrypted | the encrypted copy | what OpenBao held is lost |
+| `postgresql.key`, which reads the copies of the database | nowhere yet. The computer, not encrypted, once the [copies are on](../operations/backup.md#turn-it-on) | the encrypted copy | **no copy of the database can be read** |
 | `infra/.env` | the computer | the encrypted copy | new credentials, with the administrator login |
 | The GPG key and its passphrase | the keyring, the GitHub secrets | the encrypted copy | a new key: [Rotate the GPG key](../runbooks/rotate-gpg-key.md) |
 | The authority and the devices of the VPN | **the server only** | [a copy by hand](../operations/backup.md#keep-a-copy-of-these) | each device created again |
-| The database | **the server only** | **none** | lost |
+| The database, and what OpenBao holds | **the server only** | **none** while the copies are off. Then two buckets in Gravelines, in the same OVHcloud account | lost |
 | The code | GitHub | any clone, with all the history | |
 | The images and charts of the application | `ghcr.io` | **none** but the disk of the server | built again from the code |
 
@@ -117,11 +128,11 @@ each one waits for and how long it may take:
 | 4 | Put back the copy of the VPN **before** Ansible, which only makes the keys that are missing. Not verified | 2 | 5 min, estimated |
 | 5 | `gh workflow run ansible-plan`, merge, approve | 3 | 5 min for the plan and 9 for the apply on the server that already runs, measured. Longer on an empty one |
 | 6 | `scripts/step-ca.py init production` | 5: the API of the cluster | 5 min, estimated |
-| 7 | Move `recovery.key` away, then `scripts/openbao.py init production` | 5 | 5 min, estimated |
+| 7 | `scripts/openbao.py init production`. If there is no copy of OpenBao, move `recovery.key` away first | 5 | 5 min, estimated |
 | 8 | Write the new `step_ca_key_id`, and deploy `kubernetes/` | 6 | about 30 min, measured for another change |
 | 9 | Flux starts everything, and downloads every image | 8 | not measured on an empty server |
-| 10 | Restore the database | 9, and a backup: **none today** | |
-| 11 | `scripts/openbao.py init production` again, the secrets, the devices of the VPN | 9 | 20 min, estimated |
+| 10 | [Restore OpenBao](../operations/backup.md#restore-openbao), then [the database](../operations/backup.md#restore-postgresql), with `--replace` | 9, the keys, and a copy: **none while they are off** | under a minute each in the ci, for small copies. Not measured from Gravelines |
+| 11 | Without a copy of OpenBao: `scripts/openbao.py init production` again, and the secrets. In every case, the devices of the VPN | 9 | 20 min, estimated |
 | 12 | [Check](#the-checks-at-the-end) | everything | 20 min, estimated |
 
 The sum is over 2 hours when nothing goes wrong. The first time something will: hence 3 to 4 hours.
@@ -197,9 +208,11 @@ What runs goes on, for as long as nothing must change: Flux keeps what it applie
 **First: stop what writes, and do not restart anything.**
 
 1. Say exactly what was deleted, when, and by what.
-2. **Rows or a table of PostgreSQL**: not possible today. There is no backup.
-3. **The object `Cluster` or its volume**: the data go away with it. Stop the server at once and copy the disk from the
-   rescue mode. A recovery of files is a matter for a specialist, without any promise.
+2. **Rows or a table of PostgreSQL**: with a copy, [restore the last one from before the mistake](../operations/backup.md#restore-postgresql)
+   next to the live database, with `--before`, and take what is missing. While the copies are off, not possible.
+3. **The object `Cluster` or its volume**: the data go away with it. With a copy, restore it with `--replace`. Without one,
+   stop the server at once and copy the disk from the rescue mode. A recovery of files is a matter for a specialist,
+   without any promise.
 4. **A secret of OpenBao**: the engine `kv` keeps previous versions of a value, but the policy of the pod may not read
    them. Ask its provider for a new one: faster and safer.
 5. **A state of Terraform**: the bucket keeps its previous versions. `aws s3api list-object-versions` shows them.
@@ -211,7 +224,9 @@ Three runbooks, by what was touched: [the server](../runbooks/compromised-server
 [GitHub](../runbooks/compromised-github.md), [the computer](../runbooks/compromised-computer.md).
 
 The rebuilding is the one of scenario 1, with two differences: **no old key is used again**, and the data come from a copy
-made before the way in was used. Today there is none.
+made before the way in was used. There is none while the copies are off. Once they are on, choose it with `--before`: a thief
+cannot remove a copy, but can send false ones. `postgresql.key` is the exception to the first rule: only the old one reads
+the old copies.
 
 ## 8. The owner's computer is lost
 
@@ -238,11 +253,13 @@ Everything must pass before the end is announced:
 
 ## Reach the targets
 
-This is a **proposal: nothing of it exists**. The prices are the ones of the
+This is a **proposal**. Of all of it, only the copies of PostgreSQL and OpenBao are written, and they are
+[off in production](../operations/backup.md#turn-it-on). The prices are the ones of the
 [public catalogue of OVHcloud for France](https://eu.api.ovh.com/1.0/order/catalog/public/vps?ovhSubsidiary=FR), per month,
 without tax and without commitment, read on 24 December 2026. The times are estimated.
 
-Two things come first, whatever the choice. **A copy of the data** elsewhere, every 20 minutes at least. And **an alert
+Two things come first, whatever the choice. **A copy of the data** elsewhere, every 20 minutes at least:
+turn on the ones that exist, every 5 minutes. And **an alert
 that wakes somebody**: 10 minutes include the time to know. With one person, who sleeps, no way that needs a human keeps
 the target at night.
 

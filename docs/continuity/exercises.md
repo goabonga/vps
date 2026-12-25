@@ -15,7 +15,7 @@ The rhythm is a proposal. The development VM is made from the same image as the 
 | `EX-5` | Restart a pod while the registries and GitHub cannot be reached | the VM | once, then after a change of k3s | [the degraded modes](business-continuity.md#when-a-provider-does-not-answer) |
 | `EX-6` | Start in rescue mode, read a file, and come back | production, announced: it stops everything | once | [the rescue mode](../runbooks/ssh-lost.md#rescue-mode) |
 | `EX-7` | At the table, without a computer: "GitHub writes that your token was used elsewhere". Say each step aloud | anywhere | each year | [the compromise](../runbooks/compromised-github.md) |
-| `EX-8` | Restore the database elsewhere, and read a row that you know | the VM | each three months, **once a backup exists** | the 20 minutes |
+| `EX-8` | [Restore the database](../operations/backup.md#restore-postgresql) next to the live one, read a row that you know, then remove it | production: the live database is not touched | each three months, **once the copies are on** | the 20 minutes, and that the key is the right one |
 
 For `EX-3`, `scripts/step-ca.py init development` also gives the VM the settings of its new authority, and Flux goes on by
 itself: see [Development](../start/development.md#the-cluster-of-the-vm). Production reads them in Git instead, so step 8 of

@@ -110,9 +110,9 @@ Redis, OpenBao, PostgreSQL and Loki get some data before the upgrade, and must s
 **What it does not test**: your data and its size, an upgrade with the load of the server, and going back. The
 runner has one node. A component that no test starts is named in the pull request.
 
-**PostgreSQL and OpenBao have no backup**, and an older version may refuse the files of a newer one. Their pull
-requests stay drafts, even when the tests pass. Copy their data first: the repository has
-[no procedure for it](backup.md) yet. Then mark them ready.
+An older version of PostgreSQL and OpenBao may refuse the files of a newer one, and their copies are
+[off in production](backup.md#turn-it-on). Their pull requests stay drafts, even when the tests pass. Turn the copies on
+first, and check the last one with `scripts/backup.py restore production <name> --dry-run`. Then mark them ready.
 
 After the merge, `kubernetes/` is released and the pull request of the deployment [opens](deploy.md).
 
