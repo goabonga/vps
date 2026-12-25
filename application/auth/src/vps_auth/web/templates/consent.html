@@ -19,6 +19,7 @@
 </ul>
 <p>Each of them can also read what {{ client.name }} knows about you.</p>
 {% endif %}
+<p>You then go to <strong>{{ host }}</strong>. Refuse if you do not know it.</p>
 <form method="post" action="/consent">
 {{ form.hidden(csrf, request) }}
 <input type="hidden" name="shown" value="{{ shown }}">

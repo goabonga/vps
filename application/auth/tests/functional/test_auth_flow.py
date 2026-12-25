@@ -33,6 +33,7 @@ from sqlalchemy import func, select
 
 from vps_auth.models import Code, Consent, Grant, RefreshToken
 from vps_auth.protocol.clients import digest
+from vps_auth.web import pages
 
 
 def claims_of(world: World, token: str, audience: str) -> dict[str, Any]:
@@ -638,6 +639,7 @@ def test_the_consent_names_what_the_application_can_call(make_world: Any) -> Non
 
     without = shown(scope="openid")
     assert "<strong>The API</strong>, without your roles" in without
+    assert "You then go to <strong>app.test</strong>" in without
     assert "The API</strong>, with the roles that you have there, now editor" in shown()
     old = world.tokens(browser, "app")
 
@@ -651,6 +653,18 @@ def test_the_consent_names_what_the_application_can_call(make_world: Any) -> Non
     assert "<strong>Ours</strong>" in shown()
     token = world.tokens(browser, "app")["access_token"]
     assert world.call("/introspect", "ours", token=token).json()["active"]
+
+
+@pytest.mark.parametrize(
+    ("address", "host"),
+    [
+        ("https://known.test@evil.test/back", "evil.test"),
+        ("https://known.test:secret@evil.test:8443/", "evil.test:8443"),
+        ("http://127.0.0.1:8000/back", "127.0.0.1:8000"),
+    ],
+)
+def test_the_consent_shows_where_people_really_go(address: str, host: str) -> None:
+    assert pages.host_of(address) == host
 
 
 def test_a_consent_is_for_what_its_page_said(world: World) -> None:

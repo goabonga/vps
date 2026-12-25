@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Callable, Collection
 from functools import partial
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import segno
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
@@ -519,6 +519,12 @@ def consent_page(ctx: Ctx) -> Response:
         return show_consent(ctx, db, found[1], request, asked)
 
 
+def host_of(address: str) -> str:
+    """Without what may stand before it: "known.example@" is not where somebody goes."""
+    parts = urlsplit(address)
+    return f"{parts.hostname}:{parts.port}" if parts.port else str(parts.hostname)
+
+
 def show_consent(
     ctx: Context,
     db: Session,
@@ -533,6 +539,7 @@ def show_consent(
         409 if error else 200,
         request=request,
         email=account.email,
+        host=host_of(asked.redirect_uri),
         scopes=asked.scopes,
         services=called(ctx, db, account, asked.client, asked.scopes),
         shown=shown(ctx, asked.client, asked.scopes),
