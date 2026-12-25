@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, groups
+from vps_auth import accounts, groups, people
 from vps_auth.console.access import Con, Console
 from vps_auth.groups import NAME
 from vps_auth.models import Account, Group, GroupRole, Membership
@@ -71,7 +71,7 @@ def show(console: Con, name: str) -> Response:
             for role in sorted(client.roles)
             if (client.id, role) not in given
         ],
-        members=[one.email for one in members[:SHOWN]],
+        members=[(one.id, people.address_of(one)) for one in members[:SHOWN]],
         more=len(members) > SHOWN,
     )
 
@@ -142,7 +142,7 @@ def add(console: Con, name: str) -> Response:
     with console.changing() as (service, db):
         account = accounts.find(db, console.form.get("email", ""))
         groups.add_member(service, db, name, account)
-        console.tell(db, f"{account.email} was added to the group {name}.")
+        console.tell(db, f"{people.address_of(account)} was added to the group {name}.")
     return console.done(f"/groups/{name}")
 
 
@@ -153,7 +153,7 @@ def leave(console: Con, name: str) -> Response:
         lost = only_from(db, account, groups.find(db, name))
         said = [f"They lose these roles at once: {', '.join(lost) or 'none'}."]
         if not console.accepts(said):
-            title = f"Take {account.email} out of {name}?"
+            title = f"Take {people.address_of(account)} out of {name}?"
             return console.confirm(title, said, f"/groups/{name}")
         groups.remove_member(service, db, name, account)
     return console.done(f"/groups/{name}")

@@ -88,5 +88,9 @@ def administration(
     )
 
 
+def invitation(settings: Settings, link: str) -> Email:
+    return render("invitation", product=settings.product_name, link=link)
+
+
 def deleted(settings: Settings) -> Email:
     return render("deleted", product=settings.product_name)

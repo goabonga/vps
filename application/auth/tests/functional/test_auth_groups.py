@@ -118,7 +118,9 @@ def test_the_commands_of_the_groups(world: World) -> None:
 
     with world.service.sessions() as db:
         lines = db.scalars(select(Event).order_by(Event.id)).all()
-    changes = [(row.kind, row.client_id, row.detail) for row in lines if row.detail]
+    # An invitation says to whom.
+    lines = [row for row in lines if row.detail and row.kind != "invited"]
+    changes = [(row.kind, row.client_id, row.detail) for row in lines]
     assert changes == [
         ("group-made", None, "writers"),
         ("role-given", API, "writers: editor"),

@@ -33,9 +33,9 @@
 <h2 id="members">Members</h2>
 {% if members %}
 <ul class="rows">
-{% for email in members %}
-<li><div>{{ email }}</div>
-<form method="post" action="{{ here }}/leave">{{ form.hidden(csrf) }}<button class="small" name="email" value="{{ email }}" aria-label="Take {{ email }} out">Take out</button></form></li>
+{% for id, email in members %}
+<li><div><a href="/people/{{ id }}">{{ email }}</a></div>
+<form method="post" action="{{ here }}/leave">{{ form.hidden(csrf) }}<button class="small" name="email" value="{{ email }}" aria-label="Take out {{ email }}">Take out</button></form></li>
 {% endfor %}
 </ul>
 {% if more %}<p class="help">There are more members: only the first {{ members | length }} are here.</p>

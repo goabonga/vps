@@ -65,6 +65,7 @@ EMAILS: dict[str, Callable[[Settings], Email]] = {
         "24 December 2026 at 10:05 UTC",
         "192.0.2.7",
     ),
+    "invitation": lambda settings: texts.invitation(settings, LINK),
     "deleted": texts.deleted,
 }
 

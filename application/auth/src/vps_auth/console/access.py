@@ -69,8 +69,8 @@ OPEN = {"/enter", "/back"}
 # The pages that only serve to change something: signed in again before they are filled, not
 # after.
 FORMS: set[str] = set()
-# To leave is always possible.
-ANYTIME = {"/leave"}
+# To leave is always possible, and to search changes nothing.
+ANYTIME = {"/leave", "/people"}
 # A page of the console, and no other address.
 LOCAL = re.compile(r"/(?!/)[A-Za-z0-9/_-]*(\?[A-Za-z0-9=&%._+-]*)?")
 

@@ -136,3 +136,4 @@ dd { margin: 0; overflow-wrap: anywhere; }
 textarea { display: block; resize: vertical; }
 li { overflow-wrap: anywhere; }
 .under { padding-left: 2rem; }
+.pages { display: flex; align-items: center; gap: 1rem; }
