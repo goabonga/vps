@@ -453,8 +453,22 @@ def apply_link(
         return True
     accounts.change_address(service, db, found, link.email)
     service.record(db, "email-changed", found.id, address=ctx.address)
-    text = "Its email address was changed: this one is not used any more."
-    warn(ctx, later, previous, text)
+    days = accounts.REGRET.days
+    warn(
+        ctx,
+        later,
+        previous,
+        "Its email address was changed: this one is not used any more. For "
+        f"{days} days, it can still take the account back.",
+    )
+    warn(
+        ctx,
+        later,
+        link.email,
+        f"Its email address was changed to this one. For {days} days, the previous one can "
+        "still take the account back. If somebody else reads it, end that on the page of your "
+        f"account, with a second factor older than {days} days, or ask who runs the service.",
+    )
     return True
 
 
@@ -715,6 +729,9 @@ def show_account(ctx: Context, error: str = "", message: str = "") -> Response:
             groups=groups_of(db, account.id),
             current=sign_in.id,
             recent=ctx.is_recent(sign_in),
+            former=accounts.former_addresses(ctx.service, db, account),
+            regret=accounts.REGRET,
+            can_forget=may_forget(ctx, db, sign_in, account),
             sessions=list(db.scalars(sessions.order_by(SignIn.seen_at.desc()))),
             passkeys=list(db.scalars(keys.order_by(Passkey.created_at))),
             codes=count_codes(db, account),
@@ -817,6 +834,39 @@ def change_email(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         )
     )
     return show_account(ctx, message="Open the link that was sent to this address.")
+
+
+def may_forget(ctx: Context, db: Session, sign_in: SignIn, account: Account) -> bool:
+    """Whether this session can end the right of the former addresses."""
+    old = accounts.has_old_factor(ctx.service, db, account)
+    return old and MULTIPLE in sign_in.methods
+
+
+@router.post("/account/former-addresses/remove")
+def forget_addresses(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    """For who lost the mailbox. Not for who only has the password, nor a new factor: they
+    would close the way back of the owner."""
+    ctx.form(content)
+    service = ctx.service
+    with service.sessions.begin() as db:
+        sign_in, account = recent(ctx, db)
+        if not may_forget(ctx, db, sign_in, account):
+            days = accounts.REGRET.days
+            text = (
+                f"This needs a second factor that was added more than {days} days ago."
+            )
+            return page(ctx, "error.html", 403, message=text)
+        left = accounts.forget_addresses(service, db, account, ctx.address)
+        warn(
+            ctx,
+            later,
+            account.email,
+            "Its former addresses cannot recover it any more.",
+        )
+        for email in left:
+            told = accounts.closed_message(service, email)
+            later.add_task(accounts.send, service, told)
+    return redirect("/account")
 
 
 @router.get("/factor")

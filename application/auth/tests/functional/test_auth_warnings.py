@@ -153,6 +153,72 @@ def test_the_address_before_the_change_ends(world: World) -> None:
     assert recover(world) == 0
 
 
+FORGET = "/account/former-addresses/remove"
+
+
+def test_the_owner_ends_the_right_of_a_lost_address(world: World) -> None:
+    browser = world.signed_in()
+    secret = world.add_totp(browser)
+    world.clock.advance(days=4)
+    browser.submit("/sign-in", email=ME, password=PASSWORD)
+    browser.submit("/second-factor", code=world.code(secret))
+    move(world, browser, "new@mail.test")
+    # Both addresses are told what the former one can do, and until when the page says.
+    said = [text for to, text in told(world) if "take the account back" in text]
+    assert len(said) == 2
+    page = browser.get("/account").text
+    assert "Former addresses" in page and "End it now" in page
+    # Who reads it already has a link.
+    robber = world.browser("203.0.113.9")
+    robber.submit("/recover", email=ME)
+    path = link_in(world.mailbox.messages[-1][2])
+
+    assert browser.submit(FORGET, "/account").status_code == 303
+    assert {to for to, _ in told(world)[-2:]} == {ME, "new@mail.test"}
+    assert robber.get(path).status_code == 400
+    assert recover(world) == 0
+    assert "Former addresses" not in browser.get("/account").text
+    with world.service.sessions() as db:
+        assert "former-addresses-removed" in db.scalars(select(Event.kind)).all()
+
+
+def test_who_stole_the_password_does_not_end_it(world: World) -> None:
+    """They move the account, and add a factor to look like its owner."""
+    thief = world.signed_in()
+    move(world, thief, THIEF)
+    csrf = thief.get("/account").text.partition('name="csrf" value="')[2][:64]
+    assert thief.send_form(FORGET, csrf=csrf).status_code == 403
+    world.add_totp(thief)
+    page = thief.get("/account").text
+    assert "Former addresses" in page and "End it now" not in page
+    assert thief.send_form(FORGET, csrf=csrf).status_code == 403
+    assert recover(world) == 200
+    assert enter(world) == "/account"
+
+
+def test_a_former_address_does_not_go_around_a_second_factor(world: World) -> None:
+    browser = world.signed_in()
+    secret = world.add_totp(browser)
+    world.clock.advance(days=4)
+    browser.submit("/sign-in", email=ME, password=PASSWORD)
+    # Without the code, nothing changes: neither the address nor its right.
+    csrf = browser.get("/sign-in").text.partition('name="csrf" value="')[2][:64]
+    for path in ("/account/email", FORGET):
+        led = browser.send_form(path, csrf=csrf, email="new@mail.test")
+        assert led.headers["location"] == "/sign-in"
+    browser.submit("/second-factor", code=world.code(secret))
+    move(world, browser, "new@mail.test")
+    assert recover(world) == 200
+    assert enter(world) == "/second-factor"
+
+
+def test_a_command_ends_the_right_of_a_lost_address(world: World) -> None:
+    """For who has no second factor, once who runs the service knows who they are."""
+    move(world, world.signed_in(), "new@mail.test")
+    world.admin("forget-addresses", "new@mail.test")
+    assert recover(world) == 0
+
+
 @pytest.mark.parametrize("who", ["nobody", "somebody else"])
 def test_an_address_is_only_given_to_the_account_that_asked(
     world: World, who: str

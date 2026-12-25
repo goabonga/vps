@@ -37,6 +37,7 @@ COMMANDS = {
     "enable": "accepts it again",
     "sign-out": "ends its sessions and removes its personal tokens",
     "reset-factors": "removes its authenticator, its passkeys and its codes",
+    "forget-addresses": "ends the right of its former addresses to recover it",
     "export": "prints everything that is kept about it",
     "delete": "removes it",
 }
@@ -149,6 +150,9 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
     if command == "enable":
         account.disabled_at = None
         service.record(db, "account-enabled", account.id)
+        return "done"
+    if command == "forget-addresses":
+        accounts.forget_addresses(service, db, account)
         return "done"
     if command == "delete":
         accounts.remove(service, db, account)

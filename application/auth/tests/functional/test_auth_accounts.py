@@ -422,7 +422,7 @@ def test_the_address_changes_once_the_new_one_is_proved(world: World) -> None:
     browser.submit("/link", path)
 
     assert world.account(OTHER)
-    assert world.mailbox.messages[-1][0] == ME
+    assert [to for to, _, _ in world.mailbox.messages[-2:]] == [ME, OTHER]
     assert try_password(world.browser(), PASSWORD, OTHER).status_code == 303
 
 

@@ -406,6 +406,50 @@ def change_address(service: Service, db: Session, account: Account, email: str) 
     db.flush()
 
 
+def former_addresses(
+    service: Service, db: Session, account: Account
+) -> list[FormerAddress]:
+    """The ones that still recover the account."""
+    since = service.now() - REGRET
+    query = select(FormerAddress).where(
+        FormerAddress.account_id == account.id, FormerAddress.left_at > since
+    )
+    return list(db.scalars(query.order_by(FormerAddress.left_at)))
+
+
+def has_old_factor(service: Service, db: Session, account: Account) -> bool:
+    """A second factor that a recovery keeps.
+
+    Nobody adds nor removes one without the ones that are there: who signed in to this account
+    with a factor had this one, or was accepted by who had it. A newer factor alone proves
+    nothing: who stole the password can add one.
+    """
+    since = service.now() - REGRET
+    if account.totp_added_at and account.totp_added_at <= since:
+        return True
+    keys = select(func.count()).where(
+        Passkey.account_id == account.id, Passkey.created_at <= since
+    )
+    return bool(db.scalar(keys))
+
+
+def forget_addresses(
+    service: Service, db: Session, account: Account, address: str | None = None
+) -> list[str]:
+    """Ends the right of the former addresses to recover the account, and gives them."""
+    mine = FormerAddress.account_id == account.id
+    known = delete(FormerAddress).where(mine).returning(FormerAddress.email)
+    left = sorted(db.scalars(known))
+    links = delete(Link).where(Link.account_id == account.id, Link.purpose == RECOVERY)
+    db.execute(links.where(Link.email != account.email))
+    service.record(db, "former-addresses-removed", account.id, address=address)
+    return left
+
+
+def closed_message(service: Service, email: str) -> Message:
+    return Message(email, texts.closed_address(service.settings, moment_of(service)))
+
+
 def recover(
     service: Service, db: Session, account: Account, email: str, known: str
 ) -> bool:

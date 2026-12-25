@@ -1,0 +1,11 @@
+{% set subject %}This address does not recover an account at {{ product }} any more{% endset %}
+{% set preview %}Its owner ended it.{% endset %}
+{% set reason %}
+You receive this email because this address was the one of an account.
+If you do not know why, tell who runs {{ product }}: they have a record of it.
+{%- endset %}
+The account that used this address before at {{ product }} cannot be recovered with it any
+more: who is signed in to the account, with a second factor, ended it.
+
+It was on {{ moment }}.
+{% include "layout/footer.txt" %}

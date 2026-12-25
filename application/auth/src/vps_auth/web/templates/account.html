@@ -111,6 +111,22 @@
 </section>
 {% endif %}
 
+{% if former %}
+<section aria-labelledby="former">
+<h2 id="former">Former addresses</h2>
+<p>Each one can still take the account back, with a new password. This protects you if somebody else changed your address.</p>
+<ul class="rows">
+{% for item in former %}
+<li><div><strong>{{ item.email }}</strong> <span class="help">until {{ (item.left_at + regret).strftime("%Y-%m-%d %H:%M") }} UTC</span></div></li>
+{% endfor %}
+</ul>
+{% if recent and can_forget %}
+<form method="post" action="/account/former-addresses/remove">{{ form.hidden(csrf) }}<button class="second">End it now</button></form>
+{% else %}
+<p class="help">If somebody else reads one of them, you can end it at once after a recent sign-in with a second factor. The account needs one that is older than {{ regret.days }} days. Without it, ask who runs the service.</p>
+{% endif %}
+</section>
+{% endif %}
 {% if recent %}
 {% if mail %}
 <section aria-labelledby="address">
