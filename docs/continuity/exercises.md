@@ -17,11 +17,9 @@ The rhythm is a proposal. The development VM is made from the same image as the 
 | `EX-7` | At the table, without a computer: "GitHub writes that your token was used elsewhere". Say each step aloud | anywhere | each year | [the compromise](../runbooks/compromised-github.md) |
 | `EX-8` | Restore the database elsewhere, and read a row that you know | the VM | each three months, **once a backup exists** | the 20 minutes |
 
-For `EX-3`, the VM does not start everything by itself: its settings `step_ca_root` and `step_ca_key_id` are empty, see
-[Development](../start/development.md#the-cluster-of-the-vm). Without them, the exercise covers the system, k3s, Cilium
-and Flux, and stops at step 5 of the plan. To go further, make a branch for the exercise with both values, and give it to
-the playbook with `-e flux_branch=<branch>`. The branch must be on GitHub, and its last commit signed by the key that Flux
-trusts. Never put a key of production in the VM.
+For `EX-3`, `scripts/step-ca.py init development` also gives the VM the settings of its new authority, and Flux goes on by
+itself: see [Development](../start/development.md#the-cluster-of-the-vm). Production reads them in Git instead, so step 8 of
+the plan is not rehearsed. Never put a key of production in the VM.
 
 ## Before, during, after
 
