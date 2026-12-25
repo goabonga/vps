@@ -4,7 +4,8 @@
 
 import json
 import uuid
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from functools import partial
 from typing import Any
 from urllib.parse import urlencode
 
@@ -189,11 +190,27 @@ def warn(
         tell(ctx, later, address.email, what, waits)
 
 
+def write(ctx: Context, later: BackgroundTasks, message: accounts.Message) -> None:
+    """Once the answer has left, and only when nothing failed."""
+    job = partial(accounts.send, ctx.service, message)
+    later.add_task(ctx.service.outbox.put, job)
+
+
+def answer_by_email(
+    ctx: Context, later: BackgroundTasks, make: Callable[[], accounts.Message | None]
+) -> None:
+    """The lookup too is done after the answer: its time says nothing about the address."""
+    service = ctx.service
+    later.add_task(
+        service.outbox.put, lambda: accounts.send(service, make()), asked=True
+    )
+
+
 def tell(
     ctx: Context, later: BackgroundTasks, email: str, what: str, waits: bool = False
 ) -> None:
     message = accounts.notice(ctx.service, email, what, waits)
-    later.add_task(accounts.send, ctx.service, message)
+    write(ctx, later, message)
 
 
 @router.get("/second-factor")
@@ -328,10 +345,7 @@ def sign_up(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     tighten_mail(ctx)
     count_mail(ctx, accounts.SIGN_UP, email)
     service.saw(EMAILS)
-    # After the answer, the lookup too: the time says nothing about the address.
-    later.add_task(
-        lambda: accounts.send(service, accounts.sign_up_message(service, email))
-    )
+    answer_by_email(ctx, later, lambda: accounts.sign_up_message(service, email))
     return page(ctx, "sign-up.html", sent=True, error="")
 
 
@@ -362,9 +376,7 @@ def recover(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     except TooMany:
         return page(ctx, "recover.html", 429, sent=True, most=MAIL_TO.most, error="")
     service.saw(EMAILS)
-    later.add_task(
-        lambda: accounts.send(service, accounts.recovery_message(service, email))
-    )
+    answer_by_email(ctx, later, lambda: accounts.recovery_message(service, email))
     return page(ctx, "recover.html", sent=True, most=0, error="")
 
 
@@ -478,7 +490,7 @@ def apply_link(
             told = texts.removed_address(
                 service.settings, accounts.moment_of(service.now())
             )
-            later.add_task(accounts.send, service, accounts.Message(email, told))
+            write(ctx, later, accounts.Message(email, told))
         return "recovered"
     if not accounts.add_address(service, db, found, link):
         return ""
@@ -898,8 +910,8 @@ def add_address(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
             raise HTTPException(400, error)
         # The same line for an address that another account has: its link is not sent.
         link = accounts.new_link(service, db, accounts.NEW_EMAIL, email, account.id)
-    later.add_task(
-        lambda: accounts.send(service, accounts.new_email_message(service, email, link))
+    answer_by_email(
+        ctx, later, lambda: accounts.new_email_message(service, email, link)
     )
     return show_addresses(
         ctx, message=f"Open the link that was sent to {email}, in this browser."
@@ -956,7 +968,7 @@ def remove_address(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         else:
             text = f"{text}, nor take the account back."
             told = accounts.closed_message(service, email, removed=True)
-            later.add_task(accounts.send, service, told)
+            write(ctx, later, told)
         warn(ctx, later, db, account, f"An email address was removed from it. {text}")
     return redirect("/account/addresses")
 
@@ -973,7 +985,7 @@ def end_former(
     service = ctx.service
     for email in addresses.forget(service, db, account, ctx.address):
         told = accounts.closed_message(service, email)
-        later.add_task(accounts.send, service, told)
+        write(ctx, later, told)
     return True
 
 
@@ -1290,7 +1302,7 @@ def delete_account(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         return show_account(ctx, error="Type the email address of this account.")
     for email in known:
         message = accounts.Message(email, texts.deleted(service.settings))
-        later.add_task(accounts.send, service, message)
+        write(ctx, later, message)
     response = page(ctx, "done.html", purpose="deleted")
     drop_cookie(response, SESSION)
     return response

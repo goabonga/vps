@@ -223,6 +223,7 @@ def main() -> None:
     one = None if alone else MOST_FOR_ONE
     worker = Worker(service, keyring)
     worker.start()
+    service.outbox.start()
     try:
         serve(
             make_server(
@@ -236,6 +237,8 @@ def main() -> None:
             ),
         )
     finally:
+        # The requests are over: nothing more comes.
+        service.outbox.stop()
         worker.stop()
 
 

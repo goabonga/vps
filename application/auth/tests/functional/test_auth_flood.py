@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """Many requests at the same time: who is known here, and the programs, are still answered."""
 
+import re
 import socket
 import threading
 import time
@@ -13,7 +14,7 @@ from typing import Any
 
 import pytest
 from auth_sockets import FORM, Serve, ask, connect, is_open, rest
-from auth_world import ME, PASSWORD, SECRETS, TOOL, Browser, World
+from auth_world import ISSUER, ME, PASSWORD, SECRETS, TOOL, Browser, World
 from sqlalchemy.exc import OperationalError
 
 from vps_auth.main import create
@@ -113,6 +114,35 @@ def test_a_flood_of_strangers_leaves_who_is_known_here(crowd: Crowd) -> None:
     for content, more in ((use, basic), (in_form, from_new)):
         assert b"invalid_grant" in post(crowd.port, "/token", content, more)
     assert crowd.answers() == []
+
+
+def test_a_slow_server_of_emails_keeps_no_page(
+    crowd: Crowd, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The place is free once the answer has left, whatever the email takes."""
+    world = crowd.world
+    sent: list[str] = []
+
+    def send(_: Any, to: str, *__: str) -> None:
+        crowd.free.wait(20)
+        sent.append(to)
+
+    monkeypatch.setattr(type(world.mailbox), "send", send)
+    world.service.outbox.start()
+    browser = world.browser()
+    csrf = re.findall(r'name="csrf" value="(\w+)"', browser.get("/sign-up").text)[0]
+    more = f"Cookie: {cookies(browser)}\r\nOrigin: {ISSUER}\r\n"
+    # Three times more than there are places.
+    for number in range(6):
+        head = f"X-Forwarded-For: 198.51.100.{number}\r\n{more}"
+        content = f"csrf={csrf}&email=a{number}%40mail.test"
+        assert b" 200 " in post(crowd.port, "/sign-up", content, head)[:20]
+    since = time.monotonic()
+    assert ask(crowd.port, "/sign-in", "X-Forwarded-For: 192.0.2.50\r\n") == 200
+    assert time.monotonic() - since < 5 and not sent
+    crowd.free.set()
+    world.service.outbox.stop()
+    assert len(sent) == 6
 
 
 def test_a_flood_of_programs_leaves_the_applications(

@@ -2,7 +2,6 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """The accounts: links by email, passwords and second factors."""
 
-import json
 import re
 import secrets
 import uuid
@@ -36,7 +35,6 @@ from vps_auth.service import (
     ATTACKED_FACTOR,
     ATTACKED_PAIR,
     ATTACKED_SIGN_IN,
-    EVENTS,
     MAIL_TO,
     SECOND_FACTOR,
     SECOND_FACTOR_AGAIN,
@@ -49,7 +47,7 @@ from vps_auth.service import (
     Limit,
     Service,
     TooMany,
-    logger,
+    mail_failed,
     network_of,
     new_secret,
 )
@@ -433,9 +431,7 @@ def send(service: Service, message: Message | None) -> None:
     try:
         service.settings.mail.send(message.to, *message.email)
     except Exception as error:
-        # Neither the address nor the link is in the log.
-        EVENTS.labels("mail-failed").inc()
-        logger.error(json.dumps({"event": "mail-failed", "why": type(error).__name__}))
+        mail_failed(type(error).__name__)
 
 
 def sign_up_message(service: Service, email: str) -> Message:
