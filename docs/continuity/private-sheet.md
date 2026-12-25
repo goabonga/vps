@@ -25,6 +25,8 @@ THE COPIES OF THE KEYS             place 1          place 2          opened and 
   SSH key ovh_vps:
   Root of step-ca, and its password (apart):
   seal.key and recovery.key of OpenBao:
+  postgresql.key, which reads the copies of the database:
+  storage.json, the access that reads their buckets:
   infra/.env:
   GPG key, and its passphrase (apart):
   Copy of the VPN:

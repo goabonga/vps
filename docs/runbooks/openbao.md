@@ -10,7 +10,7 @@
 | Who, access | the owner, with SSH on the server, **and** the directory `~/.local/share/goabonga-vps/openbao/production/` |
 | Impact | none today. Later: a secret that already is in the cluster stays, a new value does not arrive |
 | Duration | 10 minutes, estimated |
-| Last verified | that it unlocks by itself after a restart and keeps its data: `tests/openbao`. Losing its volume is not tested |
+| Last verified | that it unlocks by itself after a restart and keeps its data: `tests/openbao`. That a copy brings back a lost volume: `tests/openbao-backup`. The rest is deduced |
 
 ## Check first
 
@@ -43,8 +43,17 @@ kubectl -n openbao logs openbao-0 -c openbao --tail=50
     kubectl -n openbao get pods --watch              # until it is ready, then Ctrl-C
     ```
 
-4. Its volume is lost, and OpenBao starts empty. Its new recovery key is not the old one: move the old one away,
-   then call the script, which makes another.
+4. Its volume is lost, and OpenBao starts empty. **With a copy**, which only exists once
+   [the copies are on](../operations/backup.md#turn-it-on), restore it. The old recovery key comes back with it, so do not
+   move `recovery.key`:
+
+    ```sh
+    scripts/backup.py restore production openbao --dry-run
+    scripts/backup.py restore production openbao --replace
+    ```
+
+    **Without a copy**, the new recovery key is not the old one: move the old one away, then call the script, which makes
+    another.
 
     ```sh
     cd ~/.local/share/goabonga-vps/openbao/production && mv recovery.key "recovery.key.$(date +%F)"
@@ -64,5 +73,5 @@ The old `recovery.key` keeps its date in its name: put it back if the old data c
 
 ## If it fails
 
-Without `seal.key`, neither the data nor a copy of them can be read, by anybody. Start again with a new key, as in
-[Rotate the seal key](rotate-seal-key.md), and ask the providers of each secret for a new one.
+Without `seal.key`, neither the data nor a copy of them can be read, by anybody: the copies do not replace this key.
+Start again with a new key, as in [Rotate the seal key](rotate-seal-key.md), and ask the providers of each secret for a new one.

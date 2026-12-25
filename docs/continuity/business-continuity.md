@@ -18,8 +18,9 @@ incidents that are not a disaster:
 | PostgreSQL stops, and a restart is enough | 5 to 15 minutes once somebody knows, estimated | **not sure** |
 | Any of them, when nobody looks | until somebody looks: **no alert is sent** | **missed** |
 
-Data are only lost with the disk or by a mistake: today everything is lost then, so the 20 minutes are
-**missed**. See the [PRA](disaster-recovery.md#the-targets-and-what-is-possible-today).
+Data are only lost with the disk or by a mistake. The copies are [off in production](../operations/backup.md#turn-it-on), so
+everything is lost then, and the 20 minutes are **missed**. With them on, about 5 minutes would be lost, 10 when one copy
+failed. See the [PRA](disaster-recovery.md#the-targets-and-what-is-possible-today).
 
 ## What must go on, what can wait
 
@@ -127,12 +128,12 @@ replace the envelope: a pipeline needs GitHub, and a server that answers.
 
 ## What would improve it
 
-Nothing of this exists. The efforts and the costs, per month, are estimated.
+Nothing of this is in service. The efforts and the costs, per month, are estimated.
 
 | Improvement | What it changes | Cost | Effort |
 | --- | --- | --- | --- |
 | Watch from outside, and send the alerts | the interruption is known: **nothing else matters as much** | none to a few euros, by the service | a day |
-| [Copies of the data, off the server](disaster-recovery.md#reach-the-targets) | the 20 minutes | less than 1 € for a few GB | some days |
+| [Turn on the copies of the data](../operations/backup.md#turn-it-on), which are written and tested | the 20 minutes | see [what they cost](../operations/ovhcloud.md#what-the-backups-cost) | an hour or two |
 | Copies of the keys, the envelope | the plans become possible | none | half a day |
 | Rehearse the PRA in the VM | real times instead of estimated ones | none | a day, then a day a year |
 | A page of status elsewhere | the users know | none to a few euros | half a day |

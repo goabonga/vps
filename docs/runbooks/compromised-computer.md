@@ -23,6 +23,7 @@ What this computer held, and what protects each one:
 | --- | --- |
 | `infra/.env`: it reads every state, with the credentials of every pipeline | nothing but the disk |
 | `~/.local/share/goabonga-vps/openbao/`: `seal.key`, `recovery.key` | nothing but the disk |
+| `~/.local/share/goabonga-vps/backup/`, once the copies are on: the key that reads every copy of the database, and an access to the buckets | nothing but the disk |
 | `~/.local/share/goabonga-vps/step-ca/`: the root | its password |
 | `~/.ssh/ovh_vps` | its passphrase, if you gave one |
 | the GPG key | its passphrase |
@@ -36,7 +37,13 @@ What this computer held, and what protects each one:
    [VPN](vpn.md). Without a copy: the [rescue mode](ssh-lost.md#rescue-mode).
 3. Replace [all the credentials of OVHcloud](rotate-ovhcloud-credentials.md), then
    [the GPG key](rotate-gpg-key.md) and [the token](rotate-github-token.md).
-4. [The seal key](rotate-seal-key.md) of OpenBao.
+4. [The seal key](rotate-seal-key.md) of OpenBao. If the directory `backup/production` was there, its key and its access go
+   together, and whoever has both reads the database as it was up to 35 days ago:
+    - [renew the credential `restore` of the backups](../operations/ovhcloud.md#renew-the-credentials) at once: this closes
+      the buckets;
+    - move `postgresql.key` and `postgresql.crt` away, and call `scripts/backup.py init production` as in
+      [Turn it on](../operations/backup.md#turn-it-on): it makes a new key. Keep the old key in the safe place for 35 days:
+      only it reads the copies made before.
 5. The root of step-ca: if its password was strong and not on this computer, it can wait for a planned change.
    Otherwise make a new authority, at the end of [Internal certificates](internal-authority.md#if-it-fails).
 6. If the computer ran something hostile while you used it, look at [the server](compromised-server.md#check-first)
