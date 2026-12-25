@@ -108,7 +108,8 @@ GATEWAY := --set mtls.enabled=true --set mtls.secretName=test --set mtls.forGate
 	--set ciliumNetworkPolicy.enabled=true
 # Everything that such a chart has, with callers that it names.
 NAMED := --set internal.enabled=true --set "internal.allowedDnsNames={client.test.svc}" \
-	--set "internal.ingress[0].fromEndpoints[0].matchLabels.app=client"
+	--set "internal.ingress[0].fromEndpoints[0].matchLabels.app=client" \
+	--set console.enabled=true --set console.address=https://console.test
 # What a chart that is closed by default must refuse, and accept once it is asked for.
 OPEN := mtls.enabled=false ciliumNetworkPolicy.enabled=false database.mtls.enabled=false \
 	service.type=NodePort service.type=LoadBalancer \
@@ -118,7 +119,8 @@ OPEN := mtls.enabled=false ciliumNetworkPolicy.enabled=false database.mtls.enabl
 	ciliumNetworkPolicy.ingress[0].toPorts[0].ports[0].port=1 \
 	internal.ingress[0].fromEntities[0]=cluster \
 	internal.ingress[0].fromEndpoints[0].matchLabels=null \
-	internal.ingress[0].fromEndpoints[0].matchExpressions[0].key=a
+	internal.ingress[0].fromEndpoints[0].matchExpressions[0].key=a \
+	console.enabled=true console.ingress[0].fromEntities[0]=world
 
 .PHONY: chart-lint
 chart-lint: ## Check the charts and what they render.
@@ -140,7 +142,7 @@ chart-lint: ## Check the charts and what they render.
 			done; \
 		fi; \
 		if grep -q '^allowInsecure:' $$chart/values.yaml; then \
-			if $(HELM) template test $$chart $(NAMED) | grep -E '0\.0\.0\.0:(8000|8001)|http://0\.0\.0\.0'; then \
+			if $(HELM) template test $$chart $(NAMED) | grep -E '0\.0\.0\.0:(8000|8001|8002)|http://0\.0\.0\.0'; then \
 				echo "$$chart: something answers in clear"; exit 1; \
 			fi; \
 			$(HELM) lint --strict --quiet $$chart $(NAMED) || exit 1; \
