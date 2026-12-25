@@ -1,0 +1,14 @@
+title = "Qwen3 VL 8B"
+task = "chat"
+engine = "vllm"
+license = "Apache-2.0"
+origin = "Qwen/Qwen3-VL-8B-Instruct, on Hugging Face."
+context = 16384
+abilities = ["stream", "json", "vision"]
+credits = 0.99
+hardware = "l40sx1"
+
+[weights]
+repository = "Qwen/Qwen3-VL-8B-Instruct"
+revision = "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b"
+size = 17534339512

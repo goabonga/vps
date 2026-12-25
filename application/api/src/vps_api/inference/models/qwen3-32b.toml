@@ -1,0 +1,14 @@
+title = "Qwen3 32B"
+task = "chat"
+engine = "vllm"
+license = "Apache-2.0"
+origin = "Qwen/Qwen3-32B-AWQ, on Hugging Face."
+context = 16384
+abilities = ["stream", "json"]
+credits = 1.09
+hardware = "l40sx1"
+
+[weights]
+repository = "Qwen/Qwen3-32B-AWQ"
+revision = "0499c3ac83fdef8810b907a23894ba91e95eddd8"
+size = 19325481744

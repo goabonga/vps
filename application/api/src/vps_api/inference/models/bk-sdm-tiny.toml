@@ -1,0 +1,17 @@
+title = "BK-SDM Tiny"
+task = "generation"
+engine = "torch"
+license = "CreativeML-OpenRAIL-M"
+origin = "nota-ai/bk-sdm-tiny, on Hugging Face."
+credits = 0.05
+hardware = "t4-small"
+tried = "24 December 2026, 2 threads of a computer, without the service: a picture of 512 by 512 in 224 s."
+
+[weights]
+repository = "nota-ai/bk-sdm-tiny"
+revision = "0364108e53b7f7f4d2585e817a0b7a83dc261cfa"
+size = 2120492771
+
+[options.call]
+num_inference_steps = 15
+guidance_scale = 7.5

@@ -1,0 +1,12 @@
+{{- if and .Values.inference.compute.enabled .Values.inference.compute.models }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "vps-api.fullname" . }}-models
+  labels:
+    {{- include "vps-api.labels" . | nindent 4 }}
+data:
+  {{- range $name, $text := .Values.inference.compute.models }}
+  {{ $name }}.toml: {{ $text | quote }}
+  {{- end }}
+{{- end }}

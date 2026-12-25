@@ -14,27 +14,36 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["api", "bdd", "run", "ssr"]
+members = ["api", "bdd", "run", "spaces/photo", "spaces/torch", "ssr"]
+
+[tool.uv.sources]
+# Holds the correction of CVE-2026-137940: spaces/pillow/pyproject.toml tells until when.
+pillow = { path = "spaces/pillow" }
 
 [dependency-groups]
 dev = [
     "celery-types>=0.26.0",
     "httpx>=0.29.0",
+    # Compiles the emails.
+    "mrml>=0.2.5",
     "mypy>=2.5.0",
+    # The tests call the api with the library that its customers have.
+    "openai>=3.76.1",
+    "playwright>=1.66.1",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
     "trustme>=1.2.1",
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["api", "bdd", "run", "ssr"]
+testpaths = ["api", "bdd", "run", "spaces", "ssr"]
 addopts = ["--import-mode=importlib"]
 # Each PostgreSQL of the tests leaves tens of megabytes in /tmp.
 tmp_path_retention_policy = "failed"
 
 [tool.ruff]
 # Where the packages of the workspace are imported from.
-src = ["*/src"]
+src = ["*/src", "spaces/*/src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "S", "UP", "SIM"]
@@ -50,3 +59,16 @@ ignore = ["E501"]
 
 [tool.mypy]
 strict = true
+
+[[tool.mypy.overrides]]
+# Without types, or only installed in the images of the Spaces, where they weigh gigabytes.
+module = [
+    "diffusers",
+    "huggingface_hub",
+    "pocket_tts.*",
+    "soundfile",
+    "torch",
+    "transformers",
+    "yaml",
+]
+ignore_missing_imports = true

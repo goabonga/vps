@@ -1,0 +1,15 @@
+title = "Llama 3.1 8B"
+task = "chat"
+engine = "vllm"
+license = "Llama"
+origin = "meta-llama/Llama-3.1-8B-Instruct, on Hugging Face."
+risk = "gate-llama-3.1-8b"
+context = 16384
+abilities = ["stream", "json"]
+credits = 1.15
+hardware = "l4x1"
+
+[weights]
+repository = "meta-llama/Llama-3.1-8B-Instruct"
+revision = "0e9e39f249a16976918f6564b8830bc894c89659"
+size = 16060556376

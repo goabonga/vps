@@ -12,8 +12,9 @@ define npm-run
 endef
 
 # The sources and the tests of each Python service.
-PYTHON := $(dir $(wildcard */pyproject.toml))
-PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration
+PYTHON := $(dir $(wildcard */pyproject.toml spaces/*/pyproject.toml))
+PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration \
+	spaces/tests $(wildcard spaces/*.py spaces/pillow/*.py)
 
 DOCKER ?= docker
 # The services that have an image, or only some: make images SERVICES=api.
@@ -81,6 +82,10 @@ format: ## Format the sources.
 	$(UV) run --all-packages ruff format .
 	$(call npm-run,format)
 
+.PHONY: emails
+emails: ## Compile the emails from their sources.
+	$(UV) run --all-packages python emails.py
+
 .PHONY: format-check
 format-check: ## Check the format of the sources.
 	$(UV) run --all-packages ruff format --check .
@@ -93,7 +98,7 @@ lint: ## Analyse the sources.
 
 .PHONY: typecheck
 typecheck: ## Check the types of the sources and of the tests.
-	@for folder in conftest.py $(PYTHON_FOLDERS); do \
+	@for folder in conftest.py emails.py $(PYTHON_FOLDERS); do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
 	$(call npm-run,typecheck)
@@ -102,6 +107,22 @@ HELM ?= helm
 # A service that the gateway calls. Without one of these values, a chart must refuse to render.
 GATEWAY := --set mtls.enabled=true --set mtls.secretName=test --set mtls.forGateway=true \
 	--set ciliumNetworkPolicy.enabled=true
+
+# The inference, open: the chart must refuse to render without a secret that it needs.
+INFERENCE := --set ciliumNetworkPolicy.enabled=true \
+	--set "corsOrigins={https://page.test}" --set inference.pageUrl=https://page.test \
+	--set inference.termsVersion=1 --set "inference.plans[0].name=starter" \
+	--set inference.mail.enabled=true --set inference.mail.host=smtp.test \
+	--set inference.mail.from=shop@page.test --set inference.mail.owner=owner@page.test \
+	--set inference.mail.existingSecret=smtp \
+	--set inference.stripe.enabled=true --set inference.stripe.existingSecret=stripe \
+	--set inference.compute.enabled=true --set inference.compute.existingSecret=hf \
+	--set "inference.compute.spaces[0].name=photo" \
+	--set "inference.compute.spaces[0].repository=example/photo" \
+	--set "inference.compute.models.mine=title = 1"
+WATCHDOG := --set ciliumNetworkPolicy.enabled=true --set database.enabled=true \
+	--set watchdog.enabled=true --set watchdog.existingSecret=hf \
+	--set "watchdog.spaces[0].name=photo" --set "watchdog.spaces[0].repository=example/photo"
 
 .PHONY: chart-lint
 chart-lint: ## Check the charts and what they render.
@@ -123,6 +144,19 @@ chart-lint: ## Check the charts and what they render.
 			done; \
 		fi; \
 	done
+	@$(HELM) lint --strict --quiet api/charts/vps-api $(INFERENCE)
+	@$(HELM) lint --strict --quiet run/charts/vps-run $(WATCHDOG)
+	@for refused in "inference.stripe.existingSecret=" "inference.mail.enabled=false" \
+		"inference.pageUrl=https://other.test" "inference.compute.existingSecret="; do \
+		if $(HELM) template test api/charts/vps-api $(INFERENCE) --set "$$refused" > /dev/null 2>&1; then \
+			echo "vps-api: $$refused must be refused"; exit 1; \
+		fi; \
+	done
+	@for refused in "watchdog.existingSecret=" "database.enabled=false"; do \
+		if $(HELM) template test run/charts/vps-run $(WATCHDOG) --set "$$refused" > /dev/null 2>&1; then \
+			echo "vps-run: $$refused must be refused"; exit 1; \
+		fi; \
+	done
 
 .PHONY: images
 images: ## Build the image of each service, vps-<service>:test.
@@ -134,7 +168,7 @@ images: ## Build the image of each service, vps-<service>:test.
 # exposes a port is called on <SERVICE>_BASE_URL. The tests of the others, and the ones that
 # need a database, run the image themselves, <SERVICE>_IMAGE.
 .PHONY: test-images
-test-images: ## Run the functional tests of each service against its image.
+test-images: test-space ## Run the functional tests of each service against its image.
 	@for service in $(SERVICES); do \
 		if ! grep -q '^EXPOSE' $$service/Dockerfile; then \
 			env "$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
@@ -155,13 +189,22 @@ test-images: ## Run the functional tests of each service against its image.
 
 TRIVY ?= trivy
 
+# The packages of the image of a Space, without its models: the example of the advisory runs in it.
+.PHONY: test-space
+test-space: ## Check the Pillow of the image of the Space for photographs.
+	tar --create --directory spaces/photo . --directory .. pillow | \
+		$(DOCKER) build --target packages --tag inference-photo:test -
+	$(DOCKER) run --rm --interactive inference-photo:test python - < spaces/pillow/example.py
+
 # Only what has a fix: a new image is the answer. The others wait for one.
+# pip-audit skips our Pillow: audit.py looks for its other faults.
 .PHONY: scan-images
 scan-images: ## Look for known vulnerabilities and secrets in the image of each service.
 	@for service in $(SERVICES); do \
 		$(TRIVY) image --quiet --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed \
 			--exit-code 1 vps-$$service:test || exit 1; \
 	done
+	$(UV) run --no-project python spaces/pillow/audit.py
 
 # The whole application, on this machine only: the page is on http://127.0.0.1:8001.
 STACK := $(DOCKER) compose --file tests/compose.yaml
@@ -173,6 +216,12 @@ stack: ## Run the images together (make images builds them).
 .PHONY: stop-stack
 stop-stack: ## Stop them.
 	$(STACK) --profile zap down --volumes
+
+.PHONY: demo-emails
+demo-emails: ## Show the last email that the stack wrote instead of sending it.
+	@$(STACK) exec --no-TTY api python3 -c 'import email, email.policy, pathlib; \
+		last = max(pathlib.Path("/tmp/mail").glob("*.eml")); \
+		print(email.message_from_bytes(last.read_bytes(), policy=email.policy.default).get_body(("plain",)).get_content())'
 
 .PHONY: test-stack
 test-stack: ## Run the integration tests against the stack. They need Chrome or Chromium.

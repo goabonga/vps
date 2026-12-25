@@ -1,0 +1,17 @@
+title = "Qwen3 1.7B"
+task = "chat"
+engine = "llama"
+license = "Apache-2.0"
+origin = "Qwen/Qwen3-1.7B-GGUF, on Hugging Face."
+context = 8192
+abilities = ["stream", "json", "tools"]
+credits = 0.05
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, through the service: 30 tokens in 1.4 s, a function called in 6 s, an answer in JSON in 3 s, once with a wrong year. 3.7 GB."
+
+[weights]
+repository = "Qwen/Qwen3-1.7B-GGUF"
+revision = "90862c4b9d2787eaed51d12237eafdfe7c5f6077"
+file = "Qwen3-1.7B-Q8_0.gguf"
+sha256 = "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a"
+size = 1834426016

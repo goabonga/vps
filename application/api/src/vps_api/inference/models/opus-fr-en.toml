@@ -1,0 +1,16 @@
+title = "OPUS, French to English"
+task = "pipeline"
+engine = "torch"
+license = "Apache-2.0"
+origin = "Helsinki-NLP/opus-mt-fr-en, on Hugging Face."
+credits = 0.05
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, through the service: a sentence in 0.4 s, with a wrong word: pier in place of platform. 0.8 GB."
+
+[weights]
+repository = "Helsinki-NLP/opus-mt-fr-en"
+revision = "c4aed37b318c763fd177aa449b44e3b783cc6c02"
+size = 300803608
+
+[options]
+pipeline = "translation"

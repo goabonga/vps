@@ -38,7 +38,7 @@ def test_the_page_loads_the_built_assets(web_dist: Path) -> None:
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "<title>vps</title>" in response.text
+    assert "<title>Open models, one key</title>" in response.text
     assert f'<script type="module" src="/{SCRIPT}"></script>' in response.text
     assert f'<link rel="stylesheet" href="/{STYLE}" />' in response.text
 
@@ -58,6 +58,14 @@ def test_the_page_may_only_call_its_origin_and_the_api(web_dist: Path) -> None:
 
     assert "default-src 'self';" in policy
     assert policy.endswith("connect-src 'self' http://api.test")
+    # The pictures that the visitor chooses, but none of another site.
+    assert "img-src 'self' blob: data:; media-src blob:;" in policy
+
+
+def test_the_page_does_not_say_where_its_visitors_come_from(web_dist: Path) -> None:
+    client = TestClient(create_app(Settings(web_dist)))
+
+    assert client.get("/").headers["referrer-policy"] == "no-referrer"
 
 
 def test_the_configuration_cannot_close_its_script(web_dist: Path) -> None:

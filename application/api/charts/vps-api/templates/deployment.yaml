@@ -13,6 +13,11 @@ spec:
     metadata:
       labels:
         {{- include "vps-api.labels" . | nindent 8 }}
+      {{- if and .Values.inference.compute.enabled .Values.inference.compute.models }}
+      annotations:
+        # The models are read at the start: another list needs other pods.
+        checksum/models: {{ toJson .Values.inference.compute.models | sha256sum }}
+      {{- end }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -37,6 +42,7 @@ spec:
           env:
             - name: CORS_ORIGINS
               value: {{ join "," .Values.corsOrigins | quote }}
+            {{- include "vps-api.inferenceEnv" . | trim | nindent 12 }}
             {{- with .Values.database }}
             - name: DATABASE_URL
               value: {{ printf "postgresql://%s@%s:%v/%s" .user .host .port .name | quote }}
@@ -81,6 +87,11 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- if and .Values.inference.compute.enabled .Values.inference.compute.models }}
+            - name: models
+              mountPath: /models
+              readOnly: true
+            {{- end }}
             {{- if .Values.database.mtls.enabled }}
             - name: database-tls
               mountPath: /database-tls
@@ -155,6 +166,11 @@ spec:
           secret:
             secretName: {{ required "database.mtls.secretName must name the secret of the certificate" .Values.database.mtls.secretName }}
             defaultMode: 0440
+        {{- end }}
+        {{- if and .Values.inference.compute.enabled .Values.inference.compute.models }}
+        - name: models
+          configMap:
+            name: {{ include "vps-api.fullname" . }}-models
         {{- end }}
         # The root filesystem is read-only.
         - name: tmp

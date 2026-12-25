@@ -13,6 +13,9 @@ workspace of its own, apart from the tools that deploy the server.
 The page itself is the web app of `web/` (React, TypeScript): it has no image of its own, the
 one of the ssr embeds its build.
 
+What the page and the api show today is a proposal, many open models behind one API, by
+subscription: [`docs/inference.md`](docs/inference.md). The code of its Spaces is in `spaces/`.
+
 Each service holds its sources (`src/`), its tests (`tests/`), its image (`Dockerfile`) and
 its Helm chart (`charts/`).
 
@@ -93,6 +96,9 @@ make stop-stack
 | `/api/health` | `{"status": "ok"}`: the api is alive |
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
+| `/api/v1/...` | the models, for the holder of a key: [`docs/inference.md`](docs/inference.md) |
+| `/api/inference/...` | the plans, the keys and the consumption, for the page |
+| `/api/chevetre/...` | the sign-in, the account and the subscription |
 | `/api/docs` | its documentation |
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are

@@ -1,0 +1,18 @@
+title = "Pocket TTS, English"
+task = "speech"
+engine = "torch"
+license = "CC-BY-4.0"
+origin = "kyutai/pocket-tts-without-voice-cloning, on Hugging Face: the weights that cannot copy a voice."
+attribution = "Pocket TTS by Kyutai, CC-BY-4.0, not modified. Voices from the VCTK corpus (CSTR, University of Edinburgh), CC-BY-4.0."
+credits = 0.1
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, through the service: 5 s of voice in 1.6 s, that whisper-base wrote down without a mistake. 1.1 GB."
+
+[options]
+language = "english"
+voices = ["charles", "anna", "george", "mary"]
+
+[weights]
+repository = "kyutai/pocket-tts-without-voice-cloning"
+revision = "a7056f505a4a8ca72d8b5fb1440071d6f1a35739"
+size = 219029196

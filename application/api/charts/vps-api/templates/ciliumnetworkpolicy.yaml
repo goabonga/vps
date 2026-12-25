@@ -30,6 +30,43 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
+          {{- $it := .Values.inference }}
+          {{- if or $it.stripe.enabled $it.mail.enabled $it.compute.enabled }}
+          # Cilium reads the answers, to know the addresses of the names below.
+          rules:
+            dns:
+              - matchPattern: "*"
+          {{- end }}
+    {{- if .Values.inference.stripe.enabled }}
+    - toFQDNs:
+        - matchName: api.stripe.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    {{- end }}
+    {{- if .Values.inference.mail.enabled }}
+    - toFQDNs:
+        - matchName: {{ .Values.inference.mail.host | quote }}
+      toPorts:
+        - ports:
+            - port: {{ .Values.inference.mail.port | quote }}
+              protocol: TCP
+    {{- end }}
+    {{- if .Values.inference.compute.enabled }}
+    # What starts the Spaces, then each of them, and nothing else of Hugging Face.
+    - toFQDNs:
+        - matchName: huggingface.co
+        {{- range .Values.inference.compute.spaces }}
+        {{- with .repository }}
+        - matchName: {{ printf "%s.hf.space" (regexReplaceAll "[/._]" (lower .) "-") }}
+        {{- end }}
+        {{- end }}
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    {{- end }}
     {{- with .Values.ciliumNetworkPolicy.egress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

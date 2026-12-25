@@ -1,0 +1,15 @@
+{% set subject %}The payment of your {{ product }} subscription failed{% endset %}
+{% set preview %}Everything stays available until {{ until }}.{% endset %}
+{% set action %}Update your means of payment{% endset %}
+{% set reason %}
+You receive this email because this address has a subscription to {{ product }}.
+{%- endset %}
+Hello,
+
+The payment of your subscription did not succeed. {{ opened }} stay available until {{ until }}.
+
+{{ kept_unpaid }}
+
+{{ action }}:
+{{ link }}
+{% include "layout/footer.txt" %}

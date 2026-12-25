@@ -1,0 +1,122 @@
+{{- if .Values.watchdog.enabled }}
+{{- if not .Values.database.enabled }}
+{{- fail "watchdog needs database.enabled" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vps-run.fullname" . }}-watchdog
+  labels:
+    {{- include "vps-run.watchdogLabels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "vps-run.watchdogSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vps-run.watchdogLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: watchdog
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/usr/bin/python3, -m, vps_run.watchdog]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: INFERENCE_SPACES
+              value: {{ required "watchdog.spaces lists the machines" .Values.watchdog.spaces | toJson | quote }}
+            - name: HF_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "watchdog.existingSecret must name a secret" .Values.watchdog.existingSecret }}
+                  key: admin-token
+            - name: DATABASE_URL
+              value: {{ printf "postgresql://%s@%s:%v/%s" .Values.database.user .Values.database.host .Values.database.port .Values.database.name | quote }}
+            {{- if .Values.mtls.enabled }}
+            - name: DATABASE_TLS_CA_FILE
+              value: /tls/ca.crt
+            - name: DATABASE_TLS_CERT_FILE
+              value: /tls/tls.crt
+            - name: DATABASE_TLS_KEY_FILE
+              value: /tls/tls.key
+            {{- end }}
+          # The age of a file that it touches at each turn.
+          livenessProbe:
+            exec:
+              command: [/usr/bin/python3, -I, -S, /app/site-packages/vps_run/probe.py, alive]
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            exec:
+              command: [/usr/bin/python3, -I, -S, /app/site-packages/vps_run/probe.py, ready]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.watchdog.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.mtls.enabled }}
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+            {{- end }}
+      volumes:
+        # The root filesystem is read-only.
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.mtls.enabled }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.mtls.secretName }}
+            defaultMode: 0440
+        {{- end }}
+{{- if .Values.ciliumNetworkPolicy.enabled }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "vps-run.fullname" . }}-watchdog
+  labels:
+    {{- include "vps-run.watchdogLabels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "vps-run.watchdogSelectorLabels" . | nindent 6 }}
+  ingress:
+    # Nothing calls the watchdog.
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": kube-system
+            "k8s:k8s-app": kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          # Cilium reads the answers, to know the addresses of the name below.
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: huggingface.co
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    {{- toYaml .Values.database.egress | nindent 4 }}
+{{- end }}
+{{- end }}

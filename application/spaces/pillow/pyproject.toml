@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Pillow 13.0.0 with the correction of CVE-2026-137940, until a release holds it (13.1.0). To end
+# it: revert the commit that brought this directory, then `uv lock --upgrade-package pillow`, and
+# compile the requirements of the Spaces again.
+[project]
+name = "pillow"
+version = "13.0.0+cve.2026.137940"
+requires-python = ">=3.13"
+
+[build-system]
+requires = []
+build-backend = "backend"
+backend-path = ["."]
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "backend.py" }, { file = "*.patch" }]

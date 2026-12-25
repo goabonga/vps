@@ -1,0 +1,14 @@
+title = "Qwen3 Coder 30B"
+task = "chat"
+engine = "vllm"
+license = "Apache-2.0"
+origin = "Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8, on Hugging Face."
+context = 16384
+abilities = ["stream", "json"]
+credits = 1.75
+hardware = "l40sx1"
+
+[weights]
+repository = "Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8"
+revision = "dcaee4d4dfc5ee71ad501f01f530e5652438fde0"
+size = 31175618584

@@ -1,0 +1,8 @@
+title = "Enlarge without inventing"
+task = "images"
+engine = "photo"
+space = "photo"
+license = "MIT"
+origin = "No model: a Lanczos filter. It adds no detail."
+tried = "24 December 2026, 2 threads: 0.5 s a picture, twice as large."
+credits = 0.2

@@ -1,0 +1,21 @@
+<mjml lang="en">
+  <mj-head>
+    <mj-title>{{ subject }}</mj-title>
+    <mj-preview>{{ preview }}</mj-preview>
+    <mj-include path="layout/head.mjml" />
+  </mj-head>
+  <mj-body width="600px" background-color="#e4e8e5">
+    <mj-include path="layout/header.mjml" />
+    <mj-section css-class="sheet">
+      <mj-column>
+        <mj-text css-class="ink">
+          <p>Hello,</p>
+          <p>The payment of your subscription did not succeed. {{ opened }} stay available until {{ until }}.</p>
+          <p>{{ kept_unpaid }}</p>
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-include path="layout/button.mjml" />
+    <mj-include path="layout/footer.mjml" />
+  </mj-body>
+</mjml>

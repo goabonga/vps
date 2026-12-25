@@ -1,0 +1,15 @@
+title = "BGE M3"
+task = "embeddings"
+engine = "llama"
+license = "MIT"
+origin = "ggml-org/bge-m3-Q8_0-GGUF, on Hugging Face."
+context = 8192
+credits = 0.05
+hardware = "cpu-upgrade"
+
+[weights]
+repository = "ggml-org/bge-m3-Q8_0-GGUF"
+revision = "9eba04c5d75ba5a1595e45de734d36bef4e5cb98"
+file = "bge-m3-q8_0.gguf"
+sha256 = "aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173"
+size = 634553760

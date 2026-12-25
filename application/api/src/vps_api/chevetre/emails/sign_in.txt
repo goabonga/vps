@@ -1,0 +1,15 @@
+{% set subject %}Your link to sign in to {{ product }}{% endset %}
+{% set preview %}It works only once, for 15 minutes.{% endset %}
+{% set action %}Sign in{% endset %}
+{% set reason %}
+You receive this email because somebody asked to sign in with this address.
+It was not you? Do nothing: without this link, nobody comes in.
+{%- endset %}
+Hello,
+
+Here is your link to sign in. It works only once, for 15 minutes:
+
+{{ link }}
+
+{{ product }} will never ask you for a password.
+{% include "layout/footer.txt" %}

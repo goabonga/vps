@@ -1,0 +1,16 @@
+title = "DistilBERT, sentiment in English"
+task = "pipeline"
+engine = "torch"
+license = "Apache-2.0"
+origin = "distilbert/distilbert-base-uncased-finetuned-sst-2-english, on Hugging Face."
+credits = 0.05
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, through the service: 2 sentences in 0.1 s, both right. 0.6 GB."
+
+[weights]
+repository = "distilbert/distilbert-base-uncased-finetuned-sst-2-english"
+revision = "714eb0fa89d2f80546fda750413ed43d93601a13"
+size = 267832558
+
+[options]
+pipeline = "text-classification"

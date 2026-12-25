@@ -1,0 +1,16 @@
+title = "BERT, names in English"
+task = "pipeline"
+engine = "torch"
+license = "MIT"
+origin = "dslim/bert-base-NER, on Hugging Face."
+credits = 0.05
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, through the service: a sentence in 0.1 s, the person and the town found. 0.8 GB."
+
+[weights]
+repository = "dslim/bert-base-NER"
+revision = "d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc"
+size = 433292294
+
+[options]
+pipeline = "token-classification"

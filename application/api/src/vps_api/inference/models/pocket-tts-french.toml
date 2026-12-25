@@ -1,0 +1,18 @@
+title = "Pocket TTS, French"
+task = "speech"
+engine = "torch"
+license = "CC-BY-4.0"
+origin = "kyutai/pocket-tts-without-voice-cloning, on Hugging Face: the weights that cannot copy a voice."
+attribution = "Pocket TTS by Kyutai, CC-BY-4.0, not modified. Voice given by Kyutai under CC0."
+credits = 0.1
+hardware = "cpu-upgrade"
+tried = "24 December 2026, 2 threads of a computer, without the service: 4 s of voice in 1.9 s. 1.1 GB."
+
+[options]
+language = "french"
+voices = ["estelle"]
+
+[weights]
+repository = "kyutai/pocket-tts-without-voice-cloning"
+revision = "1e08e6a23401048648a9fdcfde2f89348215c2a7"
+size = 219029196
