@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = "scripts/changed-tests.py"
 # The directories of tests/ that change a host.
-HOSTS = {path.parent.name for path in ROOT.glob("tests/*/test_*.py")} - {"ci", "collection"}
+HOSTS = {path.parent.name for path in ROOT.glob("tests/*/test_*.py")} - {"ci", "collection", "environments"}
 # Each one needs a cluster, as tests/kubernetes: the expected results do not name them.
 COMPONENTS = {path.name for path in (ROOT / "kubernetes" / "components").iterdir()} - {"cilium", "flux"}
 ALL = {"hosts": HOSTS, "services": True, "charts": True, "infra": True}
@@ -117,6 +117,7 @@ def expected(*hosts, services=False, charts=False, infra=False):
         ("zensical.toml", expected()),
         ("application/api/multicz.component.toml", expected()),
         ("inventories/production/group_vars/all/main.yml", expected()),
+        ("tests/environments/test_environments.py", expected()),
         (".github/workflows/release.yml", expected()),
         # The audit job, which always runs, reads them.
         (".gitleaks.toml", expected()),

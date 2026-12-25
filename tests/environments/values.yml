@@ -1,0 +1,16 @@
+---
+# Gives the values of an environment to what a role checks before it touches a host:
+# see test_environments.py. It runs on this machine and changes nothing.
+- name: Values
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the types of the variables
+      ansible.builtin.validate_argument_spec:
+        argument_spec: "{{ (lookup('ansible.builtin.file', specs) | from_yaml).argument_specs.main.options }}"
+
+    - name: Check the values
+      ansible.builtin.include_role:
+        name: "goabonga.vps.{{ checked_role }}"
+        tasks_from: validate.yml
+      when: not reads_host
