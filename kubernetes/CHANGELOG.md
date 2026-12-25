@@ -2,6 +2,28 @@
 
 All notable changes to this component are documented here.
 
+## [0.9.0] - 2026-12-25
+
+### Added
+
+- **kubernetes**: measure the dns of the cluster (`a957763`)
+- **kubernetes**: measure postgresql (`18966f5`)
+- **kubernetes**: measure how long the services take to answer (`9b72d99`)
+- **kubernetes**: put the dashboards of grafana in folders (`f48f846`)
+- **kubernetes**: show where the memory of the server goes (`c10bb52`)
+- **kubernetes**: show what flux left suspended (`a6d959a`)
+- **kubernetes**: show when each certificate is renewed (`502af14`)
+- **kubernetes**: count the lines of the logs in bars (`49fc627`)
+- **kubernetes**: show the network of the cluster in grafana (`f45c39a`)
+- **kubernetes**: show what is not collected in grafana (`ef9e8ad`)
+- **kubernetes**: show postgresql in grafana (`c95443a`)
+- **kubernetes**: show openbao in grafana (`5da7877`)
+- **kubernetes**: show the application in grafana (`50fa0ef`)
+- **kubernetes**: show in one page whether everything is well (`2eeef5a`)
+- **kubernetes**: show the containers that are close to their limit (`0e4490d`)
+- **kubernetes**: link the dashboards of grafana to the overview (`15b3e85`)
+- **kubernetes**: open grafana on the overview (`35b07f0`)
+
 ## [0.8.0] - 2026-12-25
 
 ### Added
