@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.8.0] - 2026-12-25
+
+### Added
+
+- **step-ca**: keep the settings of a development VM in its cluster (`132624d`)
+
 ## [0.7.0] - 2026-12-24
 
 ### Added
