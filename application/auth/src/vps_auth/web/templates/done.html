@@ -10,7 +10,11 @@
 {% elif purpose == "recovery" %}
 <p>Every session was ended, and what was added to the account in the last 3 days was taken back: second factors, and a change of address. Sign in with your new password, then look at what your account has.</p>
 {% elif purpose == "email" %}
-<p>Use it the next time that you sign in. For 3 days, the previous one can still take the account back. If you lost it, end that on the page of your account.</p>
+<p>Use it the next time that you sign in.{% if done == "ended" %} Your former addresses cannot recover the account any more.</p>
+{% else %} For 3 days, the previous one can still take the account back. If you lost it, end that on the page of your account.</p>
+{% if done == "not ended" %}<p class="error" role="alert">You asked to end that at once. It was not done: your account has no second factor that is older than 3 days any more, or this browser did not sign in with one.</p>
+{% endif %}
+{% endif %}
 {% else %}
 <p>You can sign in now.</p>
 {% endif %}

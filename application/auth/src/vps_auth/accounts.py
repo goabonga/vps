@@ -297,6 +297,7 @@ def new_link(
     email: str,
     account: uuid.UUID | None = None,
     lasts: timedelta = LINK_LASTS,
+    ends_former: bool = False,
 ) -> str:
     """The address of a new link. The previous ones for the same thing stop working.
 
@@ -315,6 +316,7 @@ def new_link(
             email=email,
             account_id=account,
             expires_at=service.now() + lasts,
+            ends_former=ends_former,
         )
     )
     return f"{service.settings.issuer}/link?token={token}"
@@ -447,8 +449,10 @@ def forget_addresses(
     return left
 
 
-def closed_message(service: Service, email: str) -> Message:
-    return Message(email, texts.closed_address(service.settings, moment_of(service)))
+def closed_message(service: Service, email: str, moved: bool = False) -> Message:
+    """moved: the account left this address at the same moment."""
+    told = texts.closed_address(service.settings, moment_of(service), moved)
+    return Message(email, told)
 
 
 def recover(
@@ -493,11 +497,13 @@ def recover(
     return True
 
 
-def new_email_message(service: Service, account: uuid.UUID, email: str) -> Message:
+def new_email_message(
+    service: Service, account: uuid.UUID, email: str, ends_former: bool = False
+) -> Message:
     with service.sessions.begin() as db:
         if db.scalar(select(Account.id).where(Account.email == email)):
             return Message(email, texts.taken_address(service.settings))
-        link = new_link(service, db, NEW_EMAIL, email, account)
+        link = new_link(service, db, NEW_EMAIL, email, account, ends_former=ends_former)
     return Message(email, texts.new_address(service.settings, link))
 
 

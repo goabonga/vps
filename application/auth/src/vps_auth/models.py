@@ -148,6 +148,8 @@ class Link(Base):
     email: Mapped[str] = mapped_column(String(254))
     account_id: Mapped[uuid.UUID | None] = belongs_to("account.id", nullable=True)
     expires_at: Mapped[datetime]
+    # For a new address: whether the former ones lose their right with the change.
+    ends_former: Mapped[bool] = mapped_column(default=False)
 
 
 class Group(Base):

@@ -81,6 +81,10 @@ NO_EMAIL = "This service sends no email. Ask its administrator."
 OVER = "This link is not valid any more. Ask for another one."
 ELSEWHERE = "Sign in to the account that asked for it in this browser, then open the link again."
 UNREADABLE = "The request cannot be read."
+OLD_FACTOR = (
+    "This needs a sign-in with a second factor, and one that was added more than "
+    f"{accounts.REGRET.days} days ago."
+)
 CHANGED = "This page has changed. Read it again, then answer."
 
 
@@ -364,6 +368,7 @@ def show_link(ctx: Context, link: Link | None, token: str, error: str = "") -> R
         token=token,
         email=link.email,
         purpose=link.purpose,
+        ends_former=link.ends_former,
         error=error,
         shortest=passwords.SHORTEST,
     )
@@ -392,13 +397,13 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     try:
         with service.sessions.begin() as db:
             taken = accounts.take_link(service, db, token)
-            done = taken is not None and apply_link(ctx, db, taken, known, later)
+            done = apply_link(ctx, db, taken, known, later) if taken else ""
     except IntegrityError:
         # Somebody opened an account with this address in the meantime.
-        done = False
+        done = ""
     if not done:
         return page(ctx, "error.html", 400, message=OVER)
-    response = page(ctx, "done.html", purpose=purpose)
+    response = page(ctx, "done.html", purpose=purpose, done=done)
     with service.sessions() as db:
         owner = db.scalar(select(Account).where(Account.email == email))
     # Who reads the emails of an address is its owner: guesses from elsewhere do not count.
@@ -423,8 +428,8 @@ def is_mine(ctx: Context, db: Session, link: Link) -> bool:
 
 def apply_link(
     ctx: Context, db: Session, link: Link, known: str, later: BackgroundTasks
-) -> bool:
-    """What the link was sent for."""
+) -> str:
+    """What the link was sent for. Gives nothing when it was not done."""
     service = ctx.service
     if link.purpose in {accounts.SIGN_UP, accounts.INVITATION, accounts.FIRST}:
         account = Account(
@@ -437,39 +442,50 @@ def apply_link(
         db.add(account)
         db.flush()
         service.record(db, "account-opened", account.id, address=ctx.address)
-        return True
+        return "opened"
     found = accounts.lock_account(db, link.account_id) if link.account_id else None
     if found is None or found.disabled_at is not None:
-        return False
+        return ""
     previous = found.email
     if link.purpose == accounts.RECOVERY:
         if not accounts.recover(service, db, found, link.email, known):
-            return False
+            return ""
         text = "Its password was changed, and every session was ended."
         warn(ctx, later, found.email, text)
         if previous != found.email:
             told = texts.removed_address(service.settings, accounts.moment_of(service))
             later.add_task(accounts.send, service, accounts.Message(previous, told))
-        return True
+        return "recovered"
     accounts.change_address(service, db, found, link.email)
     service.record(db, "email-changed", found.id, address=ctx.address)
+    # Asked again: the factor may have gone since the link was sent.
+    if link.ends_former and end_former(ctx, db, found, later, previous):
+        text = "Its email address was changed to this one. The former ones cannot recover it."
+        warn(ctx, later, link.email, text)
+        return "ended"
     days = accounts.REGRET.days
+    still = f"For {days} days, "
+    if link.ends_former:
+        still = (
+            "It was asked to end at once what the former addresses can do. That was not done: "
+            f"it needs a second factor that is older than {days} days. {still}"
+        )
     warn(
         ctx,
         later,
         previous,
-        "Its email address was changed: this one is not used any more. For "
-        f"{days} days, it can still take the account back.",
+        f"Its email address was changed: this one is not used any more. {still}it can still "
+        "take the account back.",
     )
     warn(
         ctx,
         later,
         link.email,
-        f"Its email address was changed to this one. For {days} days, the previous one can "
+        f"Its email address was changed to this one. {still}the previous one can "
         "still take the account back. If somebody else reads it, end that on the page of your "
         f"account, with a second factor older than {days} days, or ask who runs the service.",
     )
-    return True
+    return "not ended" if link.ends_former else "changed"
 
 
 # Consent.
@@ -821,7 +837,11 @@ def change_email(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     form = ctx.form(content)
     service = ctx.service
     with service.sessions.begin() as db:
-        account_id = recent(ctx, db)[1].id
+        sign_in, account = recent(ctx, db)
+        account_id = account.id
+        ends_former = form.get("ends_former") == "yes"
+        if ends_former and not may_forget(ctx, db, sign_in, account):
+            return page(ctx, "error.html", 403, message=OLD_FACTOR)
     if service.settings.mail is None:
         raise HTTPException(403, NO_EMAIL)
     email = accounts.read_email(form.get("email", ""))
@@ -830,10 +850,34 @@ def change_email(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     count_mail(ctx, accounts.NEW_EMAIL, email)
     later.add_task(
         lambda: accounts.send(
-            service, accounts.new_email_message(service, account_id, email)
+            service,
+            accounts.new_email_message(service, account_id, email, ends_former),
         )
     )
     return show_account(ctx, message="Open the link that was sent to this address.")
+
+
+def end_former(
+    ctx: Context,
+    db: Session,
+    account: Account,
+    later: BackgroundTasks,
+    just_left: str = "",
+) -> bool:
+    """Ends at once what the former addresses can do, and tells them, if this session may.
+
+    just_left: the one that the account leaves in the same transaction.
+    """
+    session = ctx.signed_in(db)
+    if session is None or session[1].id != account.id:
+        return False
+    if not may_forget(ctx, db, session[0], account):
+        return False
+    service = ctx.service
+    for email in accounts.forget_addresses(service, db, account, ctx.address):
+        told = accounts.closed_message(service, email, moved=email == just_left)
+        later.add_task(accounts.send, service, told)
+    return True
 
 
 def may_forget(ctx: Context, db: Session, sign_in: SignIn, account: Account) -> bool:
@@ -847,25 +891,16 @@ def forget_addresses(ctx: Ctx, content: Body, later: BackgroundTasks) -> Respons
     """For who lost the mailbox. Not for who only has the password, nor a new factor: they
     would close the way back of the owner."""
     ctx.form(content)
-    service = ctx.service
-    with service.sessions.begin() as db:
-        sign_in, account = recent(ctx, db)
-        if not may_forget(ctx, db, sign_in, account):
-            days = accounts.REGRET.days
-            text = (
-                f"This needs a second factor that was added more than {days} days ago."
-            )
-            return page(ctx, "error.html", 403, message=text)
-        left = accounts.forget_addresses(service, db, account, ctx.address)
+    with ctx.service.sessions.begin() as db:
+        account = recent(ctx, db)[1]
+        if not end_former(ctx, db, account, later):
+            return page(ctx, "error.html", 403, message=OLD_FACTOR)
         warn(
             ctx,
             later,
             account.email,
             "Its former addresses cannot recover it any more.",
         )
-        for email in left:
-            told = accounts.closed_message(service, email)
-            later.add_task(accounts.send, service, told)
     return redirect("/account")
 
 

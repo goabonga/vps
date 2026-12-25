@@ -134,6 +134,8 @@
 <form method="post" action="/account/email">
 {{ form.hidden(csrf) }}
 {{ form.field("email", "New email address", "email", autocomplete="email", help="A link is sent to it. The address changes when you open the link.") }}
+<label class="choice"><input type="checkbox" name="ends_former" value="yes" aria-describedby="ends-help"{% if not can_forget %} disabled{% endif %}> End at once the right of my former addresses to recover this account</label>
+<p class="help" id="ends-help">Else each of them, with the present one, can take the account back for {{ regret.days }} days. If you tick it, they cannot help you if you lose the new one, or if somebody else changed it.{% if not can_forget %} It needs a second factor that you added more than {{ regret.days }} days ago, and a sign-in with it: add one, then come back after {{ regret.days }} days.{% endif %}</p>
 <button class="second">Change the address</button>
 </form>
 </section>

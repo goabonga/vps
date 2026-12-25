@@ -4,8 +4,13 @@
 You receive this email because this address was the one of an account.
 If you do not know why, tell who runs {{ product }}: they have a record of it.
 {%- endset %}
+{% if moved %}
+The account that used this address at {{ product }} uses another one now. It cannot be
+recovered with this one: who changed it, with a second factor, chose to end that at once.
+{% else %}
 The account that used this address before at {{ product }} cannot be recovered with it any
 more: who is signed in to the account, with a second factor, ended it.
+{% endif %}
 
 It was on {{ moment }}.
 {% include "layout/footer.txt" %}

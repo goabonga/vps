@@ -37,6 +37,9 @@ EMAILS: dict[str, Callable[[Settings], Email]] = {
     "closed_address": lambda settings: texts.closed_address(
         settings, "24 December 2026 at 10:05 UTC"
     ),
+    "closed_address moved": lambda settings: texts.closed_address(
+        settings, "24 December 2026 at 10:05 UTC", moved=True
+    ),
     "notice": lambda settings: texts.notice(
         settings, WHAT, "24 December 2026 at 10:05 UTC", 3
     ),
@@ -101,8 +104,12 @@ def settings() -> Settings:
 def test_every_template_is_tested() -> None:
     folder = Path(emails.__file__).parent
 
-    assert {path.stem for path in folder.glob("*.mjml")} == set(EMAILS)
-    assert {path.stem for path in folder.glob("*.txt")} == set(EMAILS)
+    assert {path.stem for path in folder.glob("*.mjml")} == {
+        name.split()[0] for name in EMAILS
+    }
+    assert {path.stem for path in folder.glob("*.txt")} == {
+        name.split()[0] for name in EMAILS
+    }
 
 
 def test_the_html_is_the_one_of_the_sources() -> None:

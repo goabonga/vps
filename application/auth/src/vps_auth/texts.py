@@ -36,8 +36,9 @@ def removed_address(settings: Settings, moment: str) -> Email:
     return render("removed_address", product=settings.product_name, moment=moment)
 
 
-def closed_address(settings: Settings, moment: str) -> Email:
-    return render("closed_address", product=settings.product_name, moment=moment)
+def closed_address(settings: Settings, moment: str, moved: bool = False) -> Email:
+    product = settings.product_name
+    return render("closed_address", product=product, moment=moment, moved=moved)
 
 
 def notice(settings: Settings, what: str, moment: str, days: int) -> Email:

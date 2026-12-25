@@ -8,7 +8,7 @@ import pytest
 from auth_world import ISSUER, ME, PASSWORD, Browser, World
 from sqlalchemy import select
 
-from vps_auth.models import Event
+from vps_auth.models import Event, SignIn
 
 NEW = "another long sentence"
 THIEF = "thief@mail.test"
@@ -180,6 +180,88 @@ def test_the_owner_ends_the_right_of_a_lost_address(world: World) -> None:
     assert "Former addresses" not in browser.get("/account").text
     with world.service.sessions() as db:
         assert "former-addresses-removed" in db.scalars(select(Event.kind)).all()
+
+
+ENDS = {"ends_former": "yes"}
+
+
+def with_an_old_factor(world: World) -> tuple[Browser, bytes]:
+    """Signed in now with a second factor that the account has for four days."""
+    browser = world.signed_in()
+    secret = world.add_totp(browser)
+    world.clock.advance(days=4)
+    browser.submit("/sign-in", email=ME, password=PASSWORD)
+    browser.submit("/second-factor", code=world.code(secret))
+    return browser, secret
+
+
+def test_the_former_addresses_can_end_with_the_change(world: World) -> None:
+    browser, _ = with_an_old_factor(world)
+    move(world, browser, "second@mail.test")
+    robber = world.browser("203.0.113.9")
+    robber.submit("/recover", email=ME)
+    old_link = link_in(world.mailbox.messages[-1][2])
+
+    page = browser.get("/account").text
+    assert re.search(r'name="ends_former" value="yes"[^>]*>', page)
+    assert " checked" not in page and "disabled" not in page
+    browser.submit("/account/email", "/account", email="third@mail.test", **ENDS)
+    path = link_in(world.mailbox.messages[-1][2])
+    # Nothing ends before the new address is proved.
+    assert robber.get(old_link).status_code == 200
+    assert "will not recover the account" in browser.get(path).text
+    before = len(world.mailbox.messages)
+    done = browser.submit("/link", path)
+    assert done.status_code == 200 and "cannot recover the account" in done.text
+
+    said = {to: text for to, _, text in world.mailbox.messages[before:]}
+    assert set(said) == {ME, "second@mail.test", "third@mail.test"}
+    assert "uses another one now" in said["second@mail.test"]
+    assert "used this address before" in said[ME]
+    assert "former ones cannot recover it" in said["third@mail.test"]
+    assert robber.get(old_link).status_code == 400
+    assert recover(world) == recover(world, "second@mail.test") == 0
+    assert "Former addresses" not in browser.get("/account").text
+
+
+def test_who_stole_the_password_cannot_end_them_with_the_change(world: World) -> None:
+    thief = world.signed_in()
+    for _ in range(2):
+        page = thief.get("/account").text
+        assert re.search(r'name="ends_former"[^>]* disabled>', page)
+        assert "more than 3 days ago" in page
+        before = len(world.mailbox.messages)
+        answer = thief.submit("/account/email", "/account", email=THIEF, **ENDS)
+        assert answer.status_code == 403
+        assert len(world.mailbox.messages) == before
+        # A factor of their own changes nothing.
+        if world.account().totp is None:
+            world.add_totp(thief)
+    move(world, thief, THIEF)
+    assert recover(world) == 200
+
+
+@pytest.mark.parametrize("since", ["the factor is new", "another session"])
+def test_what_the_box_needs_is_asked_again(world: World, since: str) -> None:
+    """The factor went away, or a session with the password only opens the link."""
+    browser, secret = with_an_old_factor(world)
+    browser.submit("/account/email", "/account", email="new@mail.test", **ENDS)
+    path = link_in(world.mailbox.messages[-1][2])
+    if since == "another session":
+        with world.service.sessions.begin() as db:
+            db.scalars(select(SignIn)).one().methods = ["pwd"]
+    else:
+        browser.submit("/account/authenticator/remove", "/account")
+        world.add_totp(browser)
+        world.clock.advance(minutes=1)
+    before = len(world.mailbox.messages)
+    done = browser.submit("/link", path)
+    assert done.status_code == 200 and "It was not done" in done.text
+    said = {to: text for to, _, text in world.mailbox.messages[before:]}
+    assert set(said) == {ME, "new@mail.test"}
+    assert all("That was not done" in text for text in said.values())
+    assert world.account("new@mail.test")
+    assert recover(world) == 200
 
 
 def test_who_stole_the_password_does_not_end_it(world: World) -> None:
