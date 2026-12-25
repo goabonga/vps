@@ -6,7 +6,7 @@ import os
 
 import pytest
 
-from vps_auth.vault import Vault
+from vps_auth.vault import Unreadable, Vault
 
 NEW, OLD = os.urandom(32), os.urandom(32)
 
@@ -18,9 +18,9 @@ def test_what_is_encrypted_only_opens_where_it_belongs() -> None:
     assert vault.seal(b"content", "totp a") != sealed
     changed = bytes([sealed[0] ^ 1]) + sealed[1:]
     for wrong, context in ((sealed, "totp b"), (changed, "totp a"), (b"", "totp a")):
-        with pytest.raises(ValueError, match="no key opens"):
+        with pytest.raises(Unreadable):
             vault.open(wrong, context)
-    with pytest.raises(ValueError, match="no key opens"):
+    with pytest.raises(Unreadable):
         Vault([OLD]).open(sealed, "totp a")
 
 

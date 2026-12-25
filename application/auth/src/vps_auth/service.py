@@ -22,6 +22,7 @@ from vps_auth.models import DEFAULT_DATABASE, Event, Throttle
 from vps_auth.passwords import Passwords
 from vps_auth.protocol.clients import digest
 from vps_auth.settings import Settings
+from vps_auth.vault import Unreadable
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("vps_auth")
@@ -147,6 +148,16 @@ class Service:
             stored = db.get(Throttle, digest("\n".join([limit.name, *key])))
             if stored:
                 db.delete(stored)
+
+    def unseal(self, sealed: bytes, kind: str, name: object) -> bytes:
+        """The content of what the vault sealed. Unreadable is told, and never means "none"."""
+        try:
+            return self.settings.vault.open(sealed, f"{kind} {name}")
+        except Unreadable:
+            EVENTS.labels("unreadable").inc()
+            line = {"event": "unreadable", "what": kind, "of": str(name)}
+            logger.error(json.dumps(line))
+            raise
 
     def record(
         self,

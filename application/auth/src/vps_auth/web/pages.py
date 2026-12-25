@@ -39,6 +39,7 @@ from vps_auth.protocol.clients import digest
 from vps_auth.protocol.tokens import MULTIPLE
 from vps_auth.service import LINK_ADDRESS, MAIL_ADDRESS, MAIL_TO, PASSKEY_ADDRESS
 from vps_auth.sign_ins import end, end_all, start, take_back
+from vps_auth.vault import Unreadable
 from vps_auth.web.context import (
     ATTEMPT,
     SESSION,
@@ -786,7 +787,11 @@ def add_authenticator(ctx: Ctx, content: Body, later: BackgroundTasks) -> Respon
         sealed = attempt.challenge if attempt else None
         if attempt is None or sealed is None or attempt.account_id != account.id:
             return redirect(carry("/account/authenticator", request))
-        secret = service.settings.vault.open(sealed, f"totp {account.id}")
+        try:
+            secret = service.unseal(sealed, "totp", account.id)
+        except Unreadable:
+            # Nothing was added yet: another one is made.
+            return redirect(carry("/account/authenticator", request))
         step = totp.matching_step(secret, form.get("code", ""), service.clock())
         if step is None:
             return show_authenticator(ctx, account, secret, request, WRONG_CODE)

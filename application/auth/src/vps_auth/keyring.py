@@ -95,8 +95,7 @@ class Keyring:
         db.flush()
 
     def open(self, stored: StoredKey) -> SigningKey:
-        vault = self.service.settings.vault
-        content = vault.open(stored.sealed, f"signing key {stored.id}")
+        content = self.service.unseal(stored.sealed, "signing key", stored.id)
         private = serialization.load_der_private_key(content, None)
         if not isinstance(private, RSAPrivateKey):
             raise TypeError(f"{stored.id} is not an RSA key")

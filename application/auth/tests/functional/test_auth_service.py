@@ -41,6 +41,7 @@ from vps_auth.keyring import LOCK, Keyring
 from vps_auth.main import create
 from vps_auth.models import (
     Account,
+    Attempt,
     Event,
     Grant,
     LogoutNotice,
@@ -52,6 +53,7 @@ from vps_auth.protocol.clients import DEVICE_GRANT, digest
 from vps_auth.protocol.tokens import LOGOUT_EVENT, SigningKey
 from vps_auth.service import (
     BOUNDS,
+    EVENTS,
     INTERNAL_CONNECTIONS,
     PUBLIC_CONNECTIONS,
     Limit,
@@ -590,6 +592,70 @@ def test_a_change_of_key_that_stops_in_the_middle_changes_nothing(
     clean(world.service, keyring)
     world.clock.advance(minutes=2)
     assert len(published(world)) == 2
+
+
+def spoil(world: World, table: Any, column: str, how: str) -> None:
+    """What somebody who writes in the database, or a disk, can do to a sealed value."""
+    with world.service.sessions.begin() as db:
+        row = db.scalars(select(table)).first()
+        sealed = getattr(row, column)
+        moved = world.service.settings.vault.seal(b"a" * 20, "totp somebody else")
+        changed = {
+            "damaged": sealed[:-1] + bytes([sealed[-1] ^ 1]),
+            "cut": sealed[:5],
+            "moved": moved,
+        }
+        setattr(row, column, changed[how])
+
+
+@pytest.mark.parametrize("how", ["damaged", "cut", "moved"])
+def test_a_factor_that_cannot_be_read_is_never_passed_over(
+    world: World, caplog: pytest.LogCaptureFixture, how: str
+) -> None:
+    secret = world.add_totp(world.signed_in())
+    world.clock.advance(minutes=1)
+    spoil(world, Account, "totp", how)
+    before = EVENTS.labels("unreadable")._value.get()
+    browser = world.browser()
+    entered = browser.submit("/sign-in", email=ME, password=PASSWORD)
+    assert entered.headers["location"] == "/second-factor"
+    answer = browser.submit("/second-factor", code=world.code(secret))
+    assert answer.status_code == 400
+    assert browser.get("/account").status_code == 303
+    assert '"event": "unreadable", "what": "totp"' in caplog.text
+    assert EVENTS.labels("unreadable")._value.get() == before + 1
+    # The codes that replace it still do.
+    answer = browser.submit("/second-factor", code=world.codes[0])
+    assert answer.headers["location"] == "/account"
+
+
+def test_a_new_factor_that_cannot_be_read_is_made_again(world: World) -> None:
+    browser = world.signed_in()
+    shown = browser.get("/account/authenticator").text
+    spoil(world, Attempt, "challenge", "damaged")
+    csrf = shown.partition('name="csrf" value="')[2][:64]
+    code = world.code(world.read_secret(shown))
+    answer = browser.send_form("/account/authenticator", csrf=csrf, code=code)
+    assert answer.headers["location"] == "/account/authenticator"
+    assert world.account().totp is None
+
+
+def test_without_a_key_that_can_be_read_no_token_is_worth_anything(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    browser = world.signed_in()
+    token = world.tokens(browser)["access_token"]
+    code = world.give_code(browser)
+    spoil(world, StoredKey, "sealed", "damaged")
+    world.clock.advance(minutes=2)
+    assert world.browser().get("/jwks.json").status_code == 503
+    assert world.call("/introspect", API, token=token).status_code == 503
+    assert world.exchange(code).status_code == 503
+    assert '"event": "unreadable", "what": "signing key"' in caplog.text
+    # The command does not need the key that is lost.
+    world.admin("replace-keys")
+    world.clock.advance(minutes=2)
+    assert world.is_active(world.tokens(browser)["access_token"])
 
 
 def test_after_a_leak_one_command_ends_everything(world: World) -> None:

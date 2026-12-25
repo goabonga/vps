@@ -47,6 +47,7 @@ from vps_auth.service import (
 )
 from vps_auth.sign_ins import end_all
 from vps_auth.totp import matching_step
+from vps_auth.vault import Unreadable
 
 ATTEMPT_LASTS = timedelta(minutes=10)
 LINK_LASTS = timedelta(minutes=30)
@@ -200,8 +201,12 @@ def use_second_factor(
 ) -> str | None:
     """What the code was: "authenticator" or "recovery-code". Each one works once."""
     if account.totp is not None:
-        secret = service.settings.vault.open(account.totp, f"totp {account.id}")
-        step = matching_step(secret, typed, service.clock())
+        try:
+            secret = service.unseal(account.totp, "totp", account.id)
+            step = matching_step(secret, typed, service.clock())
+        except Unreadable:
+            # The factor stays asked. A recovery code still answers for it.
+            step = None
         # The condition is in the update: one of two requests at the same time gets it.
         if step is not None and db.scalar(
             update(Account)

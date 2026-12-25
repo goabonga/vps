@@ -15,6 +15,10 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 NONCE = 12
 
 
+class Unreadable(Exception):
+    """What was encrypted was damaged, moved, or its key is gone."""
+
+
 class Vault:
     """AES-256-GCM. The first key encrypts, the others still read what they encrypted."""
 
@@ -45,7 +49,7 @@ class Vault:
                 return key.decrypt(sealed[:NONCE], sealed[NONCE:], context.encode())
             except (InvalidTag, ValueError):
                 continue
-        raise ValueError(f"no key opens {context}")
+        raise Unreadable(context)
 
     def mac(self, content: str) -> str:
         """For a secret that a person types: too short for a hash that anybody can compute."""

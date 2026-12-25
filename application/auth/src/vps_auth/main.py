@@ -26,6 +26,7 @@ from vps_auth.background import Worker
 from vps_auth.keyring import Keyring
 from vps_auth.passwords import Busy
 from vps_auth.service import Service, TooMany, logger
+from vps_auth.vault import Unreadable
 from vps_auth.web import pages, protocol
 from vps_auth.web.connections import (
     MOST_FOR_ONE,
@@ -108,6 +109,12 @@ def create(service: Service, keyring: Keyring, internal: bool = False) -> FastAP
         """
         logger.error(json.dumps({"event": "unavailable", "why": type(error).__name__}))
         return explain(request, 503, "The service does not answer now. Try again soon.")
+
+    @app.exception_handler(Unreadable)
+    def unreadable(request: Request, _: Unreadable) -> Response:
+        """Already told in the log. What cannot be read is refused, never passed over."""
+        text = "Your account cannot be checked now. Tell who runs the service."
+        return explain(request, 503, text)
 
     @app.exception_handler(pages.SignInFirst)
     def sign_in_first(_: Request, error: pages.SignInFirst) -> Response:
