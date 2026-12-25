@@ -167,7 +167,7 @@ Ansible, created once, and the downloaded image, so neither is recreated
 when the VM is. The disks are volumes of the libvirt storage pool below.
 
 Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
-  up       create the VM if needed, start it and wait for SSH
+  up       create the VM if needed, start it with 8 GB of memory and wait for SSH
   down     shut the VM down (its disk is kept)
   destroy  delete the VM and its disks (the key and the image are kept)
   status   state of the VM
