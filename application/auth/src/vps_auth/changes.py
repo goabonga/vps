@@ -8,6 +8,7 @@ decided by Client. Here are only the rules between applications, and the ones th
 an administrator who was robbed can do.
 """
 
+import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
@@ -122,6 +123,27 @@ def check_called(db: Session, service: Service, client: Client) -> None:
             raise Refusal(f"{name} does not declare the scope {wanted}.")
 
 
+def as_read(name: str) -> str:
+    """The same for two names that a person takes for one: not the case, the width, nor the
+    marks on the letters. Look-alike letters of other alphabets are not known here.
+    """
+    letters = unicodedata.normalize("NFKD", name.casefold())
+    shown = (one for one in letters if not unicodedata.category(one).startswith("M"))
+    return " ".join("".join(shown).casefold().split())
+
+
+def check_name(db: Session, service: Service, client: Client) -> None:
+    """People read the name of an application before they accept: it is the one of nobody else."""
+    added = {
+        row.id: row.declaration["name"] for row in db.scalars(select(Application)).all()
+    }
+    known = {**added, **{one.id: one.name for one in declared(service).values()}}
+    known.pop(client.id, None)
+    taken = {as_read(name) for name in (*known.values(), service.settings.product_name)}
+    if as_read(client.name) in taken:
+        raise Refusal("Another application has this name.")
+
+
 def find(db: Session, name: str, version: int | None = None) -> Application:
     found = None
     if IDENTIFIER.fullmatch(name):
@@ -149,6 +171,7 @@ def add(service: Service, db: Session, declaration: Mapping[str, Any]) -> str:
     if (db.scalar(select(func.count()).select_from(Application)) or 0) >= MOST:
         raise Refusal(f"There are {MOST} applications already.")
     check_called(db, service, client)
+    check_name(db, service, client)
     # One of the settings may have had this name before: nobody accepted this one.
     forget(db, client.id)
     now = service.now()
@@ -183,6 +206,8 @@ def change(
     if after.id != row.id or kind_of(after) != kind_of(before):
         raise Refusal("An application keeps its identifier and its kind.")
     check_called(db, service, after)
+    if after.name != before.name:
+        check_name(db, service, after)
     kept = {name: value for name, value in declaration.items() if name != "id"}
     changes = {
         name: (row.declaration.get(name), kept.get(name))

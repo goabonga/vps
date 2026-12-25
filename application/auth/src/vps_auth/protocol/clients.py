@@ -16,6 +16,14 @@ from vps_auth.protocol.redirects import check_registered
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 SHORTEST_SECRET = 32
 LONGEST_NAME = 60
+# Letters, signs and marks for Unicode, that show nothing (Default_Ignorable_Code_Point, and the
+# empty Braille cell). isprintable() refuses the others.
+BLANKS = {
+    *map(ord, "\u034f\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0"),
+    *range(0x180B, 0x1810),
+    *range(0xFE00, 0xFE10),
+    *range(0xE0100, 0xE01F0),
+}
 LONGEST_TEXT = 120
 # openid asks for an ID token (OpenID Connect Core, 3.1.2.1). The others give claims.
 SCOPES = ("openid", "email", "roles")
@@ -71,6 +79,10 @@ class Client:
         # A person reads it before they accept: nothing in it is invisible.
         if not 0 < len(self.name) <= LONGEST_NAME or not self.name.isprintable():
             raise ValueError(f"{self.id}: a name has {LONGEST_NAME} characters at most")
+        if BLANKS & set(map(ord, self.name)) or not any(
+            one.isalnum() for one in self.name
+        ):
+            raise ValueError(f"{self.id}: a name has a letter or a digit that is seen")
         if self.device and (
             self.secret_digest or self.redirect_uris or self.backchannel_logout_uri
         ):
