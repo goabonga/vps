@@ -62,6 +62,9 @@ VISIT_LASTS = 15 * 60
 MAX_AGE = int(RECENT.total_seconds()) - 60
 # Somebody who took a session does not change everything before the emails are read.
 CHANGES = Limit("console change", 100, HOUR)
+# For each session, and not for the account: one that somebody found does not use up the ones
+# of the administrator.
+SEARCHES = Limit("console search", 300, HOUR)
 # One for each service that an application may call.
 MOST = 200
 # What answers without a session: the way in.
@@ -69,8 +72,8 @@ OPEN = {"/enter", "/back"}
 # The pages that only serve to change something: signed in again before they are filled, not
 # after.
 FORMS: set[str] = set()
-# To leave is always possible, and to search changes nothing.
-ANYTIME = {"/leave", "/people", "/log"}
+# They change nothing, and to leave is always possible: it is not counted.
+SEARCHED, LEAVE = {"/people", "/log"}, "/leave"
 # A page of the console, and no other address.
 LOCAL = re.compile(r"/(?!/)[A-Za-z0-9/_-]*(\?[A-Za-z0-9=&%._+-]*)?")
 
@@ -284,9 +287,13 @@ def guard(ctx: Ctx, content: Body, later: BackgroundTasks) -> Console | None:
     with ctx.service.sessions.begin() as db:
         who = check(ctx, db, change=False)
     form = read_form(ctx, content) if change else {}
-    if not who.recent and (path in FORMS or (change and path not in ANYTIME)):
+    searched = change and path in SEARCHED
+    changes = change and not searched and path != LEAVE
+    if not who.recent and (path in FORMS or changes):
         raise SignInFirst(back_to(ctx))
-    if change:
+    if searched:
+        ctx.service.throttle(SEARCHES, digest(ctx.cookie(SESSION) or ""))
+    elif changes:
         ctx.service.throttle(CHANGES, str(who.id))
     return Console(ctx, who, later, form)
 

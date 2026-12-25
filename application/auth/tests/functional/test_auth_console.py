@@ -5,6 +5,7 @@
 import ast
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -130,8 +131,10 @@ def test_every_change_asks_for_a_recent_sign_in(desk: Desk) -> None:
     asked = {route for route in routes(desk.app) if route[0] != "GET"}
     asked |= {("GET", fill(path)) for path in access.FORMS}
     # Neither of them changes anything.
-    assert {"/leave", "/people", "/log"} == access.ANYTIME
-    for method, path in asked - {("POST", path) for path in access.ANYTIME}:
+    assert {"/leave", "/people", "/log"} == {*access.SEARCHED, access.LEAVE}
+    for method, path in asked - {
+        ("POST", path) for path in {*access.SEARCHED, access.LEAVE}
+    }:
         answer = call(desk, method, path, form if method != "GET" else None)
         assert answer.status_code == 303, (method, path)
         assert answer.headers["location"].startswith("/enter?"), (method, path)
@@ -282,7 +285,27 @@ def test_who_leaves_is_out(desk: Desk) -> None:
 def test_what_is_changed_is_counted(desk: Desk) -> None:
     for _ in range(access.CHANGES.most):
         desk.world.service.throttle(access.CHANGES, str(desk.world.account(BOSS).id))
-    assert desk.send("/leave").status_code == 429
+    assert desk.send("/groups", "/groups", name="editors").status_code == 429
+    # What changes nothing is not stopped.
+    assert desk.send("/people", "/people", typed="boss").status_code == 200
+    assert desk.send("/leave").status_code == 303
+
+
+def test_a_session_that_was_found_does_not_stop_the_administrator(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Too old to change something, it can only search: its own searches are counted."""
+    monkeypatch.setattr(access, "SEARCHES", replace(access.SEARCHES, most=2))
+    found = Desk(desk.world, desk.app, address="203.0.113.9")
+    found.console.cookies.update(desk.console.cookies)
+    desk.world.clock.advance(minutes=11)
+    for path in ("/people", "/log"):
+        assert found.send(path, path).status_code == 200
+    assert found.send("/people", "/people").status_code == 429
+    desk.sign_in()
+    desk.enter()
+    assert desk.send("/people", "/people").status_code == 200
+    assert desk.send("/groups", "/groups", name="editors").status_code == 303
 
 
 def test_no_change_of_the_console_is_silent() -> None:
