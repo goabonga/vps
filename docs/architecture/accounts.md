@@ -14,15 +14,16 @@ flowchart LR
   internal --> postgresql
 ```
 
-## Two ports
+## Two ports, and a third one
 
 | Port | Who reaches it | What answers |
 | --- | --- | --- |
 | 8000, public | the browsers, the servers of the applications, and the programs without a browser | the pages, `/authorize`, `/device_authorization`, `/token`, `/userinfo`, `/revoke`, `/logout`, `/jwks.json` and `/.well-known/openid-configuration` |
 | 8001, internal | our own services, with a certificate that the chart lists | `/introspect`, `/health`, `/ready`, `/metrics` |
+| 8002, off by default | the administrators, through the VPN only | [the console](accounts-console.md) |
 
-Each port has its own threads and its own connections to PostgreSQL: many passwords to check on the first
-one do not delay the second one.
+Each port has its own threads and its own connections to PostgreSQL: neither many passwords to check on the
+public one, nor a change that waits in the console, delay the internal one.
 
 **The chart is closed by default**: mutual TLS in front of both ports and to PostgreSQL, a network policy,
 and only the callers that it names. It refuses to render anything less, unless `allowInsecure` is set, for a
@@ -67,13 +68,13 @@ emails, devices or errors. While one lasts, who shows nothing that proves they w
 It ends by itself, locks no account and bans nobody. The beginning and the end are in the audit log and in the
 [metrics](../operations/accounts-attacks.md). The person whose account it is gets an email, once a day at most.
 
-There is no page of administration. The commands of `vps_auth.admin` run in the container: whoever may
-run them already administers the cluster.
+The commands of `vps_auth.admin` run in the container: whoever may run them already administers the cluster.
+They do what the console does for the groups and the people, and what it never does, such as making an administrator.
 
 ## How an application uses it
 
-An application is declared in the settings, with its exact addresses and a secret. It cannot register
-itself.
+An application is declared in the settings, or added in [the console](accounts-console.md), with its exact
+addresses and a secret. It cannot register itself.
 
 **The page keeps the tokens on its server.** The browser only has a session cookie of the application,
 `HttpOnly`. A token in the browser would be read by any script of the page, and could not be taken back
@@ -108,7 +109,7 @@ they refuse everybody**. So:
 - a new version starts, and is ready, before the previous one stops;
 - the readiness follows PostgreSQL, the liveness does not: a restart would not bring it back;
 - one process uses 5 connections of the 30 of PostgreSQL, 3 for the public port, with one for who is known here, and 2 for the internal
-  one, and twice that during a release;
+  one. The console adds one. It is twice that during a release;
 - without PostgreSQL, nothing is accepted.
 
 Measured on a workstation, with the database on the same machine:
@@ -125,7 +126,7 @@ The process takes 104 MiB at rest and went up to 175 MiB while it checked passwo
 ## Groups and roles
 
 An application declares the names of its roles. A group gives some of them, in one or several applications,
-and a person has the roles of their groups. Only the commands change them:
+and a person has the roles of their groups. The console and the commands change them:
 
 ```sh
 python -m vps_auth.admin group create editors
@@ -241,5 +242,5 @@ commands. Not ours, because a mistake there is easy and does not show:
 The code of an authenticator application is an HMAC and a modulo: it is ours, tested with the vectors of
 RFC 4226 and RFC 6238.
 
-[Why it is made this way](../decisions/own-openid-provider.md), [what it protects
+[The console](accounts-console.md), [why it is made this way](../decisions/own-openid-provider.md), [what it protects
 from](accounts-threats.md), and [which test proves which rule](../reference/accounts.md).

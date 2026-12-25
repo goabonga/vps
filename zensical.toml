@@ -26,6 +26,7 @@ nav = [
     "architecture/data.md",
     "architecture/application.md",
     "architecture/accounts.md",
+    "architecture/accounts-console.md",
     "architecture/accounts-threats.md",
   ] },
   { "Getting started" = [
