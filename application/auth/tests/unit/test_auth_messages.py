@@ -55,6 +55,13 @@ EMAILS: dict[str, Callable[[Settings], Email]] = {
     "attacked known": lambda settings: texts.attacked(
         settings, "24 December 2026 at 10:05 UTC", known=True
     ),
+    "administration": lambda settings: texts.administration(
+        settings,
+        "The application Links (links) was added.",
+        "boss@mail.test",
+        "24 December 2026 at 10:05 UTC",
+        "192.0.2.7",
+    ),
     "deleted": texts.deleted,
 }
 

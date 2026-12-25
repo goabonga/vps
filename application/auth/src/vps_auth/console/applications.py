@@ -70,6 +70,10 @@ def written(row: Application) -> Client:
     return read_declaration({**row.declaration, "id": row.id})
 
 
+def named(row: Application) -> str:
+    return f"{row.declaration['name']} ({row.id})"
+
+
 def look(db: Session, name: str) -> Application:
     row = db.get(Application, name) if IDENTIFIER.fullmatch(name) else None
     if row is None:
@@ -151,6 +155,8 @@ def add(console: Con) -> Response:
             if kind == "web" and "redirect_uris" not in declaration:
                 raise Refusal("A web application needs an address to come back to.")
             secret = changes.add(service, db, {**declaration, "id": name})
+            told = f"The application {declaration['name']} ({name}) was added."
+            console.tell(db, told)
     except Refusal as error:
         with console.reading() as db:
             return show_form(
@@ -210,7 +216,15 @@ def change(console: Con, name: str) -> Response:
                 return console.confirm(
                     f"Change {row.declaration['name']}?", said, f"/applications/{name}"
                 )
-            changes.change(service, db, row, {**declaration, "id": name})
+            before = row.declaration
+            if changes.change(service, db, row, {**declaration, "id": name}):
+                changed = sorted(
+                    key
+                    for key in {*before, *declaration}
+                    if before.get(key) != declaration.get(key)
+                )
+                told = f"changed: {', '.join(changed)}."
+                console.tell(db, f"The application {named(row)} was {told}")
     except changes.Stale:
         raise
     except Refusal as error:
@@ -236,6 +250,7 @@ def replace_secret(console: Con, name: str) -> Response:
             title = f"Replace the secret of {row.declaration['name']}?"
             return console.confirm(title, said, f"/applications/{name}")
         secret = changes.replace_secret(service, db, row, overlap)
+        console.tell(db, f"The secret of the application {named(row)} was replaced.")
     console.refresh()
     return console.page("secret.html", name=name, secret=secret, added=False)
 
@@ -259,6 +274,7 @@ def disable(console: Con, name: str) -> Response:
             title = f"Disable {row.declaration['name']}?"
             return console.confirm(title, said, f"/applications/{name}")
         changes.disable(service, db, row)
+        console.tell(db, f"The application {named(row)} was disabled.")
     console.refresh()
     return console.done(f"/applications/{name}")
 
@@ -266,7 +282,9 @@ def disable(console: Con, name: str) -> Response:
 @router.post("/applications/{name}/enable")
 def enable(console: Con, name: str) -> Response:
     with console.changing() as (service, db):
-        changes.enable(service, db, changes.find(db, name, console.version))
+        row = changes.find(db, name, console.version)
+        changes.enable(service, db, row)
+        console.tell(db, f"The application {named(row)} was enabled again.")
     console.refresh()
     return console.done(f"/applications/{name}")
 
@@ -280,6 +298,7 @@ def remove(console: Con, name: str) -> Response:
         if not console.accepts(said):
             title = f"Remove {row.declaration['name']}?"
             return console.confirm(title, said, f"/applications/{name}")
+        console.tell(db, f"The application {named(row)} was removed.")
         changes.remove(service, db, row)
     console.refresh()
     return console.done("/applications")

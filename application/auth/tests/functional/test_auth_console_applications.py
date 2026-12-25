@@ -9,9 +9,10 @@ from typing import Any
 
 import pytest
 from auth_console import BOSS, Desk, open_console
-from auth_world import API, ME, SECRETS, VERIFIER, World, authorize, returned
+from auth_world import API, ME, PASSWORD, SECRETS, VERIFIER, World, authorize, returned
 from sqlalchemy import func, select
 
+from vps_auth import addresses
 from vps_auth.models import (
     Application,
     ApplicationSecret,
@@ -422,3 +423,48 @@ def test_a_service_is_not_removed_while_another_one_starts_to_call_it(
         rows = {row.id: row.declaration for row in db.scalars(select(Application))}
     if "store" not in rows and "links" in rows:
         assert "store" not in rows["links"]["audiences"]
+
+
+def test_every_administrator_is_told(desk: Desk) -> None:
+    desk.world.open_account("second@mail.test", PASSWORD, "--administrator")
+    with desk.world.service.sessions.begin() as db:
+        second = addresses.account_of(db, "second@mail.test")
+        assert second
+        addresses.give(desk.world.service, db, second, "second@other.test")
+    desk.world.open_account("gone@mail.test", PASSWORD, "--administrator")
+    desk.world.admin("disable", "gone@mail.test")
+    desk.world.open_account()
+    box = desk.world.mailbox.messages
+
+    def told() -> list[str]:
+        found = [(to, text) for to, _, text in box]
+        box.clear()
+        everywhere = [BOSS, "second@mail.test", "second@other.test"]
+        assert sorted(to for to, _ in found) == everywhere
+        assert "boss@mail.test did it in the console" in found[0][1]
+        assert "192.0.2.7" in found[0][1]
+        return [text.splitlines()[0] for _, text in found]
+
+    box.clear()
+    add(desk, WEB)
+    assert "The application Links (links) was added." in told()
+    asked = desk.send("/applications/links/secret", "/applications/links", overlap="1")
+    # Nothing is told before it is done, nor for what is refused.
+    assert add(desk, WEB).status_code == 400
+    assert not box
+    secret = accept(desk, asked)
+    said = " ".join(text for _, _, text in box)
+    found = re.search(r'class="key">([\w-]+)<', secret.text)
+    assert found
+    assert found[1] not in said
+    assert "The secret of the application Links (links) was replaced." in told()
+    change(desk, "links", WEB, roles="reader")
+    assert "The application Links (links) was changed: roles." in told()
+    for act, word in (("disable", "disabled"), ("enable", "enabled again")):
+        do(desk, "links", act)
+        assert f"The application Links (links) was {word}." in told()
+    do(desk, "links", "disable")
+    box.clear()
+    desk.world.clock.advance(seconds=60)
+    do(desk, "links", "remove")
+    assert "The application Links (links) was removed." in told()

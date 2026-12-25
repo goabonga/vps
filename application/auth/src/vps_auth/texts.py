@@ -66,5 +66,19 @@ def attacked(settings: Settings, moment: str, known: bool) -> Email:
     return render("attacked", product=product, moment=moment, known=known)
 
 
+def administration(
+    settings: Settings, what: str, who: str, moment: str, address: str
+) -> Email:
+    return render(
+        "administration",
+        product=settings.product_name,
+        link=f"{settings.issuer}/account",
+        what=what,
+        who=who,
+        moment=moment,
+        address=address,
+    )
+
+
 def deleted(settings: Settings) -> Email:
     return render("deleted", product=settings.product_name)
