@@ -303,7 +303,8 @@ def start_device(ctx: Ctx, content: Body) -> JSONResponse:
         client, parameters = read_client_call(ctx, content)
         if not client.device:
             raise ProtocolError("unauthorized_client", "not for this client")
-        scopes = read_scopes(parameters.get("scope", ""), client)
+        clients = ctx.service.settings.clients
+        scopes = read_scopes(parameters.get("scope", ""), client, clients)
         if not scopes:
             raise ProtocolError("invalid_scope", "scope has nothing for this client")
         ctx.service.throttle_address(devices.START_ADDRESS, ctx.address)

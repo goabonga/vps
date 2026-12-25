@@ -22,3 +22,12 @@
 {% macro rights(roles) -%}
 {% if roles is none %}without your roles{% else %}with the roles that you have there, now {{ roles | join(", ") or "none" }}{% endif %}
 {%- endmacro %}
+
+{% macro allowed(texts) %}
+{% if texts %}
+<ul>
+{% for text in texts %}<li>{{ text }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}

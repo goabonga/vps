@@ -6,7 +6,7 @@ import base64
 import hashlib
 import hmac
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from urllib.parse import unquote_plus
 
@@ -16,6 +16,7 @@ from vps_auth.protocol.redirects import check_registered
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 SHORTEST_SECRET = 32
 LONGEST_NAME = 60
+LONGEST_TEXT = 120
 # openid asks for an ID token (OpenID Connect Core, 3.1.2.1). The others give claims.
 SCOPES = ("openid", "email", "roles")
 
@@ -57,6 +58,10 @@ class Client:
     personal_tokens: bool = False
     token_scopes: frozenset[str] = frozenset()
     device: bool = False
+    # A service that receives tokens: what an application can be allowed to do there, each with
+    # the words that a person reads before they accept. An application that calls it has
+    # "<service>:<name>" in its own scopes, then asks for it.
+    service_scopes: tuple[tuple[str, str], ...] = ()
     # While a secret is replaced, the one of before: the application has the time to change.
     previous_digest: str = field(default="", repr=False)
 
@@ -81,8 +86,54 @@ class Client:
                 raise ValueError(f"{self.id}: {name!r} is not the name of a right")
         if self.token_scopes and not self.personal_tokens:
             raise ValueError(f"{self.id}: token_scopes needs personal_tokens")
-        if unknown := self.scopes - set(SCOPES):
-            raise ValueError(f"{self.id}: unknown scopes {sorted(unknown)}")
+        for name, words in self.service_scopes:
+            if not IDENTIFIER.fullmatch(name):
+                raise ValueError(f"{self.id}: {name!r} is not the name of a scope")
+            if not 0 < len(words) <= LONGEST_TEXT or not words.isprintable():
+                raise ValueError(
+                    f"{self.id}: {name} needs a text of {LONGEST_TEXT} characters at most"
+                )
+        if self.service_scopes and (self.device or self.redirect_uris):
+            raise ValueError(
+                f"{self.id}: only a service that receives tokens has scopes"
+            )
+        for scope in self.scopes - set(SCOPES):
+            service, found, name = scope.partition(":")
+            if (
+                not found
+                or service not in self.audiences
+                or not IDENTIFIER.fullmatch(name)
+            ):
+                raise ValueError(f"{self.id}: {scope!r} is not the scope of a service")
+
+    def words(self, name: str) -> str:
+        """What one of its scopes lets an application do. Nothing for an unknown one."""
+        return dict(self.service_scopes).get(name, "")
+
+
+def allowed(
+    client: Client,
+    clients: Mapping[str, Client],
+    scopes: Collection[str],
+    audiences: Collection[str] | None = None,
+) -> list[str]:
+    """The scopes that a client can have now, among these ones.
+
+    The ones of a service are written with its name: a token for two services says which one
+    each scope is for (RFC 9068, 5). They are worth something as long as the service declares
+    them, the client may ask for them, and the token is for this service.
+    """
+    kept = []
+    for scope in sorted(set(scopes) & client.scopes):
+        service, found, name = scope.partition(":")
+        if found:
+            known = clients.get(service) if service in client.audiences else None
+            if known is None or not known.words(name):
+                continue
+            if audiences is not None and service not in audiences:
+                continue
+        kept.append(scope)
+    return kept
 
 
 def read_basic(header: str) -> tuple[str, str] | None:

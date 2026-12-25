@@ -110,7 +110,12 @@ def find(service: Service, db: Session, code: str) -> Asked | None:
 
 
 def accept(
-    service: Service, db: Session, asked: Asked, account: Account, sign_in: SignIn
+    service: Service,
+    db: Session,
+    asked: Asked,
+    account: Account,
+    sign_in: SignIn,
+    scopes: list[str],
 ) -> None:
     """Opens the session of the device. It is worth what the sign-in of the person is."""
     now, request = service.now(), asked.request
@@ -131,7 +136,7 @@ def accept(
     grant = Grant(
         sign_in_id=opened.id,
         client_id=asked.client.id,
-        scopes=request.scopes,
+        scopes=scopes,
         audiences=list(asked.client.audiences),
         authenticated_at=opened.authenticated_at,
         methods=opened.methods,

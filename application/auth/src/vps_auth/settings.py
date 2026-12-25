@@ -29,6 +29,7 @@ CLIENT_SETTINGS = {
     *("id", "name", "redirect_uris", "post_logout_redirect_uris"),
     *("backchannel_logout_uri", "audiences", "scopes", "roles", "first_party"),
     *("second_factor", "personal_tokens", "token_scopes", "device"),
+    "service_scopes",
 }
 
 
@@ -65,6 +66,11 @@ def read_declaration(content: object) -> Client:
         if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
             raise ValueError(f"{name}: {key} is a list of texts")
         lists[key] = items
+    offered = values.get("service_scopes", {})
+    if not isinstance(offered, dict) or not all(
+        isinstance(words, str) for words in offered.values()
+    ):
+        raise ValueError(f"{name}: service_scopes has a text for each name")
     return Client(
         id=name,
         name=str(values.get("name") or name),
@@ -80,6 +86,7 @@ def read_declaration(content: object) -> Client:
         token_scopes=frozenset(lists["token_scopes"]),
         device=read_choice(name, values, "device"),
         scopes=frozenset(lists["scopes"] or SCOPES),
+        service_scopes=tuple(sorted(offered.items())),
     )
 
 

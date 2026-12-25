@@ -9,7 +9,11 @@
 <dt>Asked on</dt><dd>{{ since.strftime("%Y-%m-%d %H:%M") }} UTC</dd>
 <dt>From</dt><dd>{{ address }}, {% if same %}the same address as this browser{% else %}<strong>not the address of this browser</strong>{% endif %}</dd>
 </dl>
-<p>It will know{% if "email" in scopes %} your email address,{% endif %}{% if "roles" in scopes %} the roles that you have in it,{% endif %} and act for you until you end its session{% if services %}, in {% for name, roles in services %}<strong>{{ name }}</strong> ({{ form.rights(roles) }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.{% if services %} What it knows about you can also be read there.{% endif %}</p>
+<p>It will know{% if "email" in scopes %} your email address,{% endif %}{% if "roles" in scopes %} the roles that you have in it,{% endif %} and act for you until you end its session{% if services %}, in {% for name, roles, _ in services %}<strong>{{ name }}</strong> ({{ form.rights(roles) }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.{% if services %} What it knows about you can also be read there.{% endif %}</p>
+{% for name, _, allowed in services if allowed %}
+<p>In <strong>{{ name }}</strong>, it is allowed to:</p>
+{{ form.allowed(allowed) }}
+{% endfor %}
 <p class="message">Refuse if you did not start it yourself just now, whoever asks you to accept.</p>
 <form method="post" action="/device/answer">
 {{ form.hidden(csrf) }}

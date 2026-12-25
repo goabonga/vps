@@ -14,7 +14,7 @@
 {% if services %}
 <p>It can also call these services in your name:</p>
 <ul>
-{% for name, roles in services %}<li><strong>{{ name }}</strong>, {{ form.rights(roles) }}</li>
+{% for name, roles, allowed in services %}<li><strong>{{ name }}</strong>, {{ form.rights(roles) }}{{ form.allowed(allowed) }}</li>
 {% endfor %}
 </ul>
 <p>Each of them can also read what {{ client.name }} knows about you.</p>

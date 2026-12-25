@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from vps_auth.protocol.clients import Client
+from vps_auth.protocol.clients import Client, allowed
 from vps_auth.protocol.errors import ProtocolError, Untrusted
 from vps_auth.protocol.pkce import check_challenge
 from vps_auth.protocol.redirects import is_registered
@@ -54,13 +54,14 @@ class Returned(ProtocolError):
         self.state = state
 
 
-def read_scopes(text: str, client: Client) -> tuple[str, ...]:
+def read_scopes(
+    text: str, client: Client, clients: Mapping[str, Client]
+) -> tuple[str, ...]:
     """RFC 6749, 3.3. A scope that is unknown, or not for this client, is ignored.
 
     The token response then says which ones were given (OpenID Connect Core, 3.1.2.1).
     """
-    asked = text.split(" ")
-    return tuple(sorted(set(asked) & client.scopes))
+    return tuple(allowed(client, clients, text.split(" ")))
 
 
 def read_max_age(text: str | None) -> int | None:
@@ -105,7 +106,7 @@ def check(
         raise Untrusted("The application gave an address that it did not declare.")
     state = parameters.get("state")
     try:
-        return check_trusted(parameters, client, redirect_uri)
+        return check_trusted(parameters, client, redirect_uri, clients)
     except ProtocolError as error:
         # What cannot be sent back as it came is not sent back.
         kept = state if state and PRINTABLE.fullmatch(state) else None
@@ -113,7 +114,10 @@ def check(
 
 
 def check_trusted(
-    parameters: Mapping[str, str], client: Client, redirect_uri: str
+    parameters: Mapping[str, str],
+    client: Client,
+    redirect_uri: str,
+    clients: Mapping[str, Client],
 ) -> AuthorizationRequest:
     # OpenID Connect Core, 6: both would replace the parameters that were read.
     if "request" in parameters:
@@ -135,7 +139,7 @@ def check_trusted(
         value = parameters.get(name, "")
         if not PRINTABLE.fullmatch(value) or len(value) > LONGEST:
             raise ProtocolError("invalid_request", f"{name} is malformed")
-    scopes = read_scopes(parameters.get("scope", ""), client)
+    scopes = read_scopes(parameters.get("scope", ""), client, clients)
     if "openid" not in scopes:
         raise ProtocolError("invalid_scope", "scope must have openid")
     return AuthorizationRequest(

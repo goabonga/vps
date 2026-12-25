@@ -39,7 +39,7 @@ from vps_auth.models import (
     SignIn,
 )
 from vps_auth.protocol.authorization import AuthorizationRequest, needs_sign_in
-from vps_auth.protocol.clients import Client, digest
+from vps_auth.protocol.clients import Client, allowed, digest
 from vps_auth.protocol.tokens import MULTIPLE
 from vps_auth.service import (
     ATTACKED_MAIL,
@@ -535,7 +535,7 @@ def show_consent(
         email=account.email,
         scopes=asked.scopes,
         services=called(ctx, db, account, asked.client, asked.scopes),
-        shown=shown(asked.client, asked.scopes),
+        shown=shown(ctx, asked.client, asked.scopes),
         error=error,
     )
 
@@ -556,7 +556,7 @@ def consent(ctx: Ctx, content: Body) -> Response:
         if needs_sign_in(asked, seen(found), now, hinted(ctx, asked)):
             # The application wants a new sign-in, that this page does not replace.
             return redirect(after(request))
-        if form.get("shown") != shown(asked.client, asked.scopes):
+        if form.get("shown") != shown(ctx, asked.client, asked.scopes):
             return show_consent(ctx, db, found[1], request, asked, CHANGED)
         keep_consent(ctx, db, found[1], asked)
         if needs_factor(ctx, db, found[1], asked, found[0].methods):
@@ -565,12 +565,24 @@ def consent(ctx: Ctx, content: Body) -> Response:
         return accept(ctx, db, asked, found[0])
 
 
-def shown(client: Client, scopes: Collection[str]) -> str:
+def shown(ctx: Context, client: Client, scopes: Collection[str]) -> str:
     """What a page tells that a client gets, for its form: an answer is only for that.
 
     Compared, not trusted: the settings may change while somebody reads the page.
     """
-    return digest(json.dumps([client.id, sorted(scopes), sorted(client.audiences)]))
+    told = [words_of(ctx, name, scopes) for name in sorted(client.audiences)]
+    names = [client.id, client.name, sorted(scopes), sorted(client.audiences)]
+    return digest(json.dumps([names, told]))
+
+
+def words_of(ctx: Context, name: str, scopes: Collection[str]) -> list[str]:
+    """What these scopes let an application do in a service, as the service says it."""
+    service = ctx.service.settings.clients.get(name)
+    given = sorted(scope for scope in scopes if scope.startswith(f"{name}:"))
+    found = (
+        [service.words(scope.partition(":")[2]) for scope in given] if service else []
+    )
+    return [words for words in found if words]
 
 
 def called(
@@ -579,9 +591,12 @@ def called(
     account: Account,
     client: Client,
     scopes: Collection[str],
-) -> list[tuple[str, list[str] | None]]:
-    """The services that accept the tokens of an application, and the roles of the person in
-    each one. None when the application did not ask for them: its tokens then have no role."""
+) -> list[tuple[str, list[str] | None, list[str]]]:
+    """The services that accept the tokens of an application, the roles of the person in each
+    one, and what the scopes let the application do there.
+
+    No list of roles when the application did not ask for them: its tokens then have none.
+    """
     known = [
         (name, ctx.service.settings.clients.get(name)) for name in client.audiences
     ]
@@ -589,6 +604,7 @@ def called(
         (
             service.name if service else name,
             roles_of(ctx.service, db, account.id, name) if "roles" in scopes else None,
+            words_of(ctx, name, scopes),
         )
         for name, service in known
     ]
@@ -673,8 +689,9 @@ def decide(
         if not factors.enough(service, db, account, asked.client, methods):
             has_one = accounts.has_second_factor(db, account)
             return redirect(carry("/sign-in" if has_one else "/factor", request))
-        waiting = asked.request
-        now_there = shown(asked.client, waiting.scopes)
+        waiting, clients = asked.request, service.settings.clients
+        scopes = allowed(asked.client, clients, asked.request.scopes)
+        now_there = shown(ctx, asked.client, scopes)
         if answer is None or seen_there != now_there:
             return page(
                 ctx,
@@ -687,11 +704,12 @@ def decide(
                 address=waiting.address,
                 same=waiting.address == ctx.address,
                 since=waiting.created_at,
-                scopes=waiting.scopes,
-                services=called(ctx, db, account, asked.client, waiting.scopes),
+                scopes=scopes,
+                services=called(ctx, db, account, asked.client, scopes),
                 email=account.email,
             )
-        devices.accept(service, db, asked, account, sign_in)
+        # What the page showed, and nothing more.
+        devices.accept(service, db, asked, account, sign_in, scopes)
         text = f"{asked.client.name} was accepted on a device, from {waiting.address}."
         if later:
             warn(ctx, later, db, account, text)

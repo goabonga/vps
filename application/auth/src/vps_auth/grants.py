@@ -15,7 +15,7 @@ from vps_auth import factors
 from vps_auth.groups import roles_of
 from vps_auth.models import Account, Code, Grant, RefreshToken, SignIn
 from vps_auth.protocol.authorization import AuthorizationRequest
-from vps_auth.protocol.clients import Client, digest
+from vps_auth.protocol.clients import Client, allowed, digest
 from vps_auth.protocol.errors import ProtocolError
 from vps_auth.protocol.pkce import check_verifier
 from vps_auth.protocol.redirects import is_registered
@@ -170,8 +170,8 @@ def tokens(
     if not factors.enough(service, db, account, client, grant.methods):
         raise invalid_grant()
     scopes = grant.scopes if scopes is None else scopes
-    # A client may have lost a scope since.
-    scopes = sorted(set(scopes) & client.scopes)
+    # A client may have lost a scope since, or a service may not declare it any more.
+    scopes = allowed(client, service.settings.clients, scopes, grant.audiences)
     refresh = new_secret()
     db.add(
         RefreshToken(
@@ -237,6 +237,7 @@ class Access:
     claims: dict[str, Any]
     account: Account
     grant: Grant
+    client: Client
 
 
 def read_access(
@@ -258,7 +259,7 @@ def read_access(
     account = db.get_one(Account, sign_in.account_id)
     if not factors.enough(service, db, account, client, grant.methods):
         return None
-    return Access(claims, account, grant)
+    return Access(claims, account, grant, client)
 
 
 def introspect(
@@ -272,7 +273,20 @@ def introspect(
         return {"active": False}
     names = ("iss", "sub", "aud", "client_id", "scope", "exp", "iat", "jti")
     claims = {name: access.claims[name] for name in names}
-    if "roles" in access.claims["scope"].split(" "):
+    # What the token still gives, and to this service: the scopes of another one are not its
+    # business. The application itself sees them all.
+    own = caller.id == access.client.id
+    given = access.claims["scope"].split(" ")
+    scopes = allowed(
+        access.client, service.settings.clients, given, access.grant.audiences
+    )
+    scopes = [
+        name
+        for name in scopes
+        if own or ":" not in name or name.partition(":")[0] == caller.id
+    ]
+    claims["scope"] = " ".join(scopes)
+    if "roles" in scopes:
         # The ones of now, and of the caller: a role that was taken away stops at the next
         # request, and nobody learns the roles of somebody in another application.
         claims["roles"] = roles_of(service, db, access.account.id, caller.id)
