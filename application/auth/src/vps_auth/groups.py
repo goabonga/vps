@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """The groups: who belongs to them, and the roles that they give in each application.
 
-The roles are declared with the application, in the settings. The groups are data: commands
+The roles are declared with the application. The groups are data: commands and the console
 change them, and each change is in the audit log.
 """
 
@@ -14,6 +14,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from vps_auth.changes import roles_declared
 from vps_auth.models import Account, Group, GroupRole, Membership
 from vps_auth.service import Refusal, Service
 
@@ -45,7 +46,8 @@ def groups_of(db: Session, account: uuid.UUID) -> list[str]:
 
 
 def find(db: Session, name: str) -> Group:
-    group = db.scalar(select(Group).where(Group.name == name).with_for_update())
+    query = select(Group).where(Group.name == name).with_for_update()
+    group = db.scalar(query) if NAME.fullmatch(name) else None
     if group is None:
         raise Refusal("this group does not exist")
     return group
@@ -60,6 +62,17 @@ def create(service: Service, db: Session, name: str) -> None:
     service.record(db, "group-made", detail=name)
 
 
+def rename(service: Service, db: Session, name: str, new: str) -> None:
+    """What it gives, and to whom, stays."""
+    group = find(db, name)
+    if not NAME.fullmatch(new):
+        raise Refusal("a group has lowercase letters, digits and dashes")
+    if db.scalar(select(Group.id).where(Group.name == new)):
+        raise Refusal("this group exists already")
+    group.name = new
+    service.record(db, "group-renamed", detail=new, changes={"name": (name, new)})
+
+
 def remove(service: Service, db: Session, name: str) -> None:
     db.delete(find(db, name))
     service.record(db, "group-removed", detail=name)
@@ -68,8 +81,7 @@ def remove(service: Service, db: Session, name: str) -> None:
 def give_role(
     service: Service, db: Session, name: str, application: str, role: str
 ) -> None:
-    client = service.settings.clients.get(application)
-    if client is None or role not in client.roles:
+    if role not in roles_declared(service, db, application):
         raise Refusal("this application does not declare this role")
     values = {"group_id": find(db, name).id, "client_id": application, "role": role}
     db.execute(insert(GroupRole).values(values).on_conflict_do_nothing())

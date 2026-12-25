@@ -418,5 +418,10 @@ def leave(console: Con) -> Response:
     return response
 
 
+def sentence(text: str) -> str:
+    """The commands say the same without a capital letter."""
+    return text[:1].upper() + text[1:].removesuffix(".") + "."
+
+
 def problem(ctx: Context, status: int, message: str) -> Response:
-    return render(ctx, "error.html", status, message=message)
+    return render(ctx, "error.html", status, message=sentence(message))

@@ -225,6 +225,16 @@ def without(
         )
 
 
+def roles_declared(service: Service, db: Session, name: str) -> frozenset[str]:
+    """The roles of an application now, and until the end of the transaction: none is given
+    while it is being removed."""
+    if name in declared(service):
+        return declared(service)[name].roles
+    query = select(Application).where(Application.id == name).with_for_update(read=True)
+    row = db.scalar(query.execution_options(populate_existing=True))
+    return frozenset(row.declaration.get("roles", [])) if row else frozenset()
+
+
 def new_origins(before: Client, after: Client) -> set[str]:
     return {origin(uri) for uri in after.redirect_uris} - {
         origin(uri) for uri in before.redirect_uris
