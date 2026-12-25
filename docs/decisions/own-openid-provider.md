@@ -31,7 +31,10 @@ Then, one by one:
 | A key is published two days before it signs, and seven days after | The applications have the time to read it |
 | Two passwords at the same time, with 32 MiB each | More memory makes guessing dearer, and more of them at once would end the process |
 | uvicorn, with deadlines of ours for the connections | It does not end a request that never comes whole. Hypercorn does, but lets one with two lengths go on, like uvicorn. Granian does not end a connection that says nothing. None of them lets the slowest one leave when there are too many. The rest is about 200 lines, tested on real sockets |
-| Commands instead of pages for the administration | A page would be one more thing to protect on the Internet |
+| The pages of the administration are on a port of their own, off by default | They are worth more than anything else here: the Internet must not reach them |
+| The console signs in with the provider itself, and makes nobody an administrator | One page of sign-in to protect, and a robbed console does not give itself other hands |
+| The applications of the settings and the ones of the console live side by side, and the settings win | What is in Git is reviewed and comes back after a loss. The rest is added without a deployment |
+| The changes are read from the database every 2 seconds, not at each request | A request waits for nothing more, and a database that fails does not change who is known in the middle of one |
 | A reset of the password does not sign in, and keeps the second factors of more than 3 days | Who reads the emails must not get the account, and who had the password for a moment must not keep it |
 | The roles are in the answer of `/introspect` only | In a token, they would be the ones of before, and every application would read those of the others |
 | A personal token is not a signed token | It is worth nothing without a question to the provider, so it can be removed at once |
