@@ -27,6 +27,7 @@ from auth_world import API, SECRETS, WRITTEN, World
 from sqlalchemy.exc import SQLAlchemyError
 
 from vps_auth.main import make_server
+from vps_auth.web.connections import MOST_PUBLIC
 
 CHART = Path(__file__).resolve().parents[2] / "charts/vps-auth"
 WHO = "api.test.svc"
@@ -119,7 +120,7 @@ def pod(world: World, tmp_path: Path, free_port: Callable[[], int]) -> Iterator[
         pem = authority.issue_cert(name).private_key_and_cert_chain_pem
         pem.write_to_path(tmp_path / f"{name}.pem")
     servers = [
-        make_server(world.public, "127.0.0.1", made.ports[8000], 400),
+        make_server(world.public, "127.0.0.1", made.ports[8000], MOST_PUBLIC),
         make_server(world.internal, "127.0.0.1", made.ports[8001], 100),
     ]
     threads = [threading.Thread(target=server.run) for server in servers]
@@ -189,7 +190,7 @@ def test_slow_connections_do_not_close_the_sidecar(pod: Pod) -> None:
     wait_until_ready(pod)
     context, url = trust(pod), f"https://localhost:{pod.ports[8443]}/jwks.json"
     slow = []
-    for number in range(700):
+    for number in range(1000):
         plain = socket.create_connection(("127.0.0.1", pod.ports[8443]), timeout=10)
         opened = context.wrap_socket(plain, server_hostname="localhost")
         opened.sendall(b"GET / HTTP/1.1\r\nHost:")

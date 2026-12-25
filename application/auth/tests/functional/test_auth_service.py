@@ -33,7 +33,7 @@ from auth_world import (
 from authlib.integrations.httpx_client import OAuth2Client
 from fastapi.testclient import TestClient
 from joserfc.jwk import KeySet
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, event, func, select, text, update
 from sqlalchemy.exc import OperationalError
 
 from vps_auth import accounts, admin, grants, sign_ins
@@ -770,3 +770,33 @@ def test_a_request_without_the_address_of_who_calls_is_refused(
     assert browser.get("/sign-in", headers=headers).status_code == 200
     # The applications, on the other port, are not behind the gateway.
     assert TestClient(world.internal).get("/health").status_code == 200
+
+
+def test_who_was_refused_is_refused_again_without_the_database(world: World) -> None:
+    """The limits of one address. They count again a little later."""
+    asked: list[str] = []
+
+    def ask_link() -> int:
+        asked.clear()
+        return int(world.browser().get("/link?token=wrong").status_code)
+
+    engine = world.service.sessions.kw["bind"]
+    event.listen(engine, "before_cursor_execute", lambda *a: asked.append(a[2]))
+    first = [ask_link() for _ in range(60)]
+    assert 429 not in first and asked
+    assert ask_link() == 429 and asked
+    assert ask_link() == 429 and asked == []
+    world.clock.advance(seconds=11)
+    assert ask_link() == 429 and asked
+    world.clock.advance(hours=1)
+    assert ask_link() == first[0]
+
+
+def test_a_count_does_not_wait_for_the_disk(world: World) -> None:
+    said: list[str] = []
+    engine = world.service.sessions.kw["bind"]
+    event.listen(engine, "before_cursor_execute", lambda *a: said.append(a[2]))
+    world.call("/introspect", API, token="unknown")
+    assert not any("synchronous_commit" in item for item in said)
+    world.browser().get("/link?token=wrong")
+    assert any("synchronous_commit = off" in item for item in said)

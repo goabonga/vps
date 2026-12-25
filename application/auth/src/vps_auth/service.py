@@ -27,8 +27,9 @@ from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("vps_auth")
 # The applications ask about a token at each request: they never wait for a connection that a
-# page holds. Together, no more than another service.
-PUBLIC_CONNECTIONS, INTERNAL_CONNECTIONS = 3, 2
+# page holds. Nor does who is known here behind strangers. Together, no more than another
+# service.
+PUBLIC_CONNECTIONS, KEPT_CONNECTIONS, INTERNAL_CONNECTIONS = 2, 1, 2
 EVENTS = Counter("vps_auth_events", "Events of the audit log", ["kind"])
 
 
@@ -53,6 +54,8 @@ BOUNDS = {
 }
 # For what one program does at a time: a key takes some seconds to be made.
 TURN_LASTS = "10s"
+# Seconds.
+REFUSED_LASTS = 10
 QUARTER, HOUR, DAY = timedelta(minutes=15), timedelta(hours=1), timedelta(days=1)
 # From one address, on one account: guessing stops here first, and only for who guesses.
 SIGN_IN_PAIR = Limit("sign-in pair", 10, QUARTER)
@@ -81,6 +84,8 @@ class Service:
     sessions: sessionmaker[Session]
     clock: Callable[[], float] = time.time
     passwords: Passwords = field(default_factory=Passwords)
+    # Until when each caller that was just refused is refused again.
+    refused: dict[tuple[str, str], float] = field(default_factory=dict)
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> "Service":
@@ -89,9 +94,11 @@ class Service:
             sessions=connect(environment, PUBLIC_CONNECTIONS),
         )
 
-    def for_applications(self, environment: Mapping[str, str]) -> "Service":
+    def with_connections(
+        self, environment: Mapping[str, str], connections: int
+    ) -> "Service":
         """The same service, with connections of its own."""
-        return replace(self, sessions=connect(environment, INTERNAL_CONNECTIONS))
+        return replace(self, sessions=connect(environment, connections))
 
     def now(self) -> datetime:
         return datetime.fromtimestamp(self.clock(), UTC)
@@ -124,7 +131,12 @@ class Service:
         )
         with self.sessions.begin() as db:
             # Every request of one caller waits for the same line, each with a connection.
-            db.execute(text("SET LOCAL lock_timeout = '500ms'"))
+            # And none waits for the disk: a crash of PostgreSQL loses the counts of the last
+            # second, nothing else.
+            quick = (
+                "SET LOCAL lock_timeout = '500ms'; SET LOCAL synchronous_commit = off"
+            )
+            db.execute(text(quick))
             count = db.scalar(query)
         if count is None or count > limit.most:
             EVENTS.labels("throttled").inc()
@@ -136,11 +148,24 @@ class Service:
         Who has a /48, as many hosts give, has 65536 of the first. But some providers give one
         to many people: they must not be cut for a single one.
         """
-        self.throttle(limit, address)
+        self.throttle_caller(limit, address)
         if ":" in address:
             network = ipaddress.IPv6Network(address).supernet(new_prefix=48)
             wide = replace(limit, name=f"{limit.name} /48", most=limit.most * WIDE)
-            self.throttle(wide, str(network))
+            self.throttle_caller(wide, str(network))
+
+    def throttle_caller(self, limit: Limit, caller: str) -> None:
+        """Who was refused is refused again for some seconds, without the database."""
+        key, now = (limit.name, caller), self.clock()
+        if self.refused.get(key, 0) > now:
+            raise TooMany
+        try:
+            self.throttle(limit, caller)
+        except TooMany:
+            if len(self.refused) >= 5000:
+                self.refused.clear()
+            self.refused[key] = now + REFUSED_LASTS
+            raise
 
     def forget(self, limit: Limit, *key: str) -> None:
         """After a success: the next errors start from zero.

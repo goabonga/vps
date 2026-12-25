@@ -25,43 +25,50 @@ from vps_auth import __version__
 from vps_auth.background import Worker
 from vps_auth.keyring import Keyring
 from vps_auth.passwords import Busy
-from vps_auth.service import Service, TooMany, logger
+from vps_auth.service import (
+    INTERNAL_CONNECTIONS,
+    KEPT_CONNECTIONS,
+    Service,
+    TooMany,
+    logger,
+)
 from vps_auth.vault import Unreadable
 from vps_auth.web import pages, protocol
 from vps_auth.web.connections import (
+    AGAIN,
+    FOR_PROGRAMS,
     MOST_FOR_ONE,
     MOST_INTERNAL,
     MOST_PUBLIC,
     Gate,
     Limits,
 )
-from vps_auth.web.context import context, page, policy, redirect
+from vps_auth.web.context import HEADERS, context, page, redirect
 
 # What programs call, and not people: their errors are in JSON.
-FOR_PROGRAMS = {
-    *("/token", "/revoke", "/userinfo"),
-    *("/device_authorization", "/passkey/options"),
-}
-HEADERS = {
-    "Content-Security-Policy": policy(),
-    "Cross-Origin-Opener-Policy": "same-origin",
-    # Not "no-referrer": the browser would hide the origin of our own forms.
-    "Referrer-Policy": "same-origin",
-    "Strict-Transport-Security": "max-age=31536000",
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-}
+IN_JSON = {*FOR_PROGRAMS, "/passkey/options"}
 
 
 def explain(request: Request, status: int, message: str) -> Response:
-    if request.app.state.internal or request.url.path in FOR_PROGRAMS:
+    if request.app.state.internal or request.url.path in IN_JSON:
         code = "temporarily_unavailable" if status >= 429 else "invalid_request"
         content = {"error": code, "error_description": message}
-        return JSONResponse(content, status, headers={"Cache-Control": "no-store"})
-    return page(context(request), "error.html", status, message=message)
+        headers = {"Cache-Control": "no-store"}
+        response: Response = JSONResponse(content, status, headers)
+    else:
+        response = page(context(request), "error.html", status, message=message)
+    if status in {429, 503}:
+        response.headers["Retry-After"] = str(AGAIN if status == 503 else 60)
+    return response
 
 
-def create(service: Service, keyring: Keyring, internal: bool = False) -> FastAPI:
+def create(
+    service: Service,
+    keyring: Keyring,
+    internal: bool = False,
+    kept: Service | None = None,
+) -> FastAPI:
+    """kept: the same service, with connections for who is known here."""
     app = FastAPI(
         title="vps-auth",
         version=__version__,
@@ -72,11 +79,9 @@ def create(service: Service, keyring: Keyring, internal: bool = False) -> FastAP
         redirect_slashes=False,
     )
     app.state.service, app.state.keyring = service, keyring
+    app.state.kept = kept or service
     app.state.internal = internal
     behind_proxy = bool(service.settings.address_header) and not internal
-    app.add_middleware(
-        Gate, address=(lambda call: context(call).address) if behind_proxy else None
-    )
 
     @app.middleware("http")
     async def protect(
@@ -86,6 +91,9 @@ def create(service: Service, keyring: Keyring, internal: bool = False) -> FastAP
         for name, value in HEADERS.items():
             response.headers.setdefault(name, value)
         return response
+
+    # The last one that is added is the first one that runs: a refusal costs little.
+    app.add_middleware(Gate, limited=behind_proxy)
 
     @app.exception_handler(AnyHTTPException)
     def refused(request: Request, error: AnyHTTPException) -> Response:
@@ -202,7 +210,10 @@ def main() -> None:
     service = Service.from_environment(os.environ)
     if service.settings.mail is None:
         logger.warning("no email is sent: sign-up and recovery are closed")
-    keyring, asked = Keyring(service), service.for_applications(os.environ)
+    asked = service.with_connections(os.environ, INTERNAL_CONNECTIONS)
+    kept = service.with_connections(os.environ, KEPT_CONNECTIONS)
+    # The keys that everybody reads do not wait behind the pages.
+    keyring = Keyring(kept)
     host = os.environ.get("AUTH_HOST", "127.0.0.1")
     port = int(os.environ.get("AUTH_PORT", "8000"))
     internal_host = os.environ.get("AUTH_INTERNAL_HOST", "127.0.0.1")
@@ -214,7 +225,9 @@ def main() -> None:
     worker.start()
     try:
         serve(
-            make_server(create(service, keyring), host, port, MOST_PUBLIC, one),
+            make_server(
+                create(service, keyring, kept=kept), host, port, MOST_PUBLIC, one
+            ),
             make_server(
                 create(asked, Keyring(asked), True),
                 internal_host,

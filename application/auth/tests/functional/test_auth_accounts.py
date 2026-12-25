@@ -128,7 +128,8 @@ def test_the_tries_at_the_same_time_are_all_counted(world: World) -> None:
         answer = mine.send_form("/sign-in", csrf=csrf, email=ME, password="wrong")
         return int(answer.status_code)
 
-    with ThreadPoolExecutor(10) as pool:
+    # As many as one address has at the same time.
+    with ThreadPoolExecutor(8) as pool:
         found = list(pool.map(guess, range(30)))
     assert sorted(found) == [400] * 10 + [429] * 20
 

@@ -21,6 +21,7 @@ from starlette.requests import ClientDisconnect
 from vps_auth.keyring import Keyring
 from vps_auth.models import Account, SignIn
 from vps_auth.protocol.authorization import AuthorizationRequest, Returned, check
+from vps_auth.protocol.clients import authenticate
 from vps_auth.protocol.errors import ProtocolError, Untrusted
 from vps_auth.protocol.parameters import LONGEST, decode
 from vps_auth.protocol.redirects import add_parameters, origin
@@ -35,6 +36,10 @@ SESSION_LASTS = 30 * 24 * 3600
 # proves it, and only says it for the addresses that it is asked about.
 KNOWN, KNOWN_LASTS, KNOWN_MOST = "__Host-known", 365 * 24 * 3600, 5
 FORM = "application/x-www-form-urlencoded"
+# Who has it is answered first when many ask: it opens nothing else.
+PLACE, PLACE_LASTS = "__Host-place", 90 * 24 * 3600
+# In the scope of a request that has such a place: it uses connections that the others do not.
+KEPT = "vps_auth.kept"
 # The address of who calls, when the proxy in front did not write it.
 UNKNOWN = "unknown"
 
@@ -50,7 +55,7 @@ templates = Environment(
 
 
 # Seconds, for a form of some kilobytes.
-BODY_LASTS = 10.0
+BODY_LASTS = 5.0
 
 
 async def body(request: Request) -> bytes:
@@ -149,6 +154,7 @@ class Context:
     def remember_browser(
         self, response: Response, account: Account, strong: bool = False
     ) -> None:
+        self.give_place(response, account)
         browser, *proofs = (self.cookie(KNOWN) or "").split(".")
         if not self.known_browser(account, strong):
             if not proofs:
@@ -158,6 +164,41 @@ class Context:
             proofs = [proof, *proofs][:KNOWN_MOST]
         value = ".".join([browser, *proofs])
         set_cookie(response, KNOWN, value, KNOWN_LASTS)
+
+    @property
+    def place(self) -> str | None:
+        """The account that signed in here, for the lines only. Read without the database.
+
+        Only a sign-in gives one, or a link of the account. What counts is the account, not
+        the cookie: a copy, or many sign-ins, give no more places than one.
+        """
+        if not (written := self.cookie(PLACE)):
+            return None
+        name, until, proof = [*written.split("-"), "", ""][:3]
+        macs = self.service.settings.vault.all_macs(f"place {name} {until}")
+        given = proof.encode("utf-8", "replace")
+        right = any(hmac.compare_digest(mac.encode(), given) for mac in macs)
+        return f"account {name}" if right and int(until) > self.moment else None
+
+    @property
+    def moment(self) -> int:
+        return int(self.service.now().timestamp())
+
+    def give_place(self, response: Response, account: Account) -> None:
+        mac = self.service.settings.vault.mac
+        name, until = mac(f"holder {account.id}")[:32], self.moment + PLACE_LASTS
+        value = f"{name}-{until}-{mac(f'place {name} {until}')}"
+        set_cookie(response, PLACE, value, PLACE_LASTS)
+
+    def calling(self, content: bytes) -> str | None:
+        """The application whose server calls, with its secret."""
+        header = self.request.headers.get("authorization")
+        try:
+            values = decode(content.decode("ascii"))
+            client = authenticate(self.service.settings.clients, header, values)
+        except (ProtocolError, UnicodeDecodeError):
+            return None
+        return None if client.device else f"client {client.id}"
 
     def is_recent(self, sign_in: SignIn) -> bool:
         return self.service.now() - sign_in.authenticated_at < RECENT
@@ -220,7 +261,9 @@ def describe(agent: str) -> str:
 
 
 def context(request: Request) -> Context:
-    return Context(request, request.app.state.service, request.app.state.keyring)
+    state = request.app.state
+    service = state.kept if request.scope.get(KEPT) else state.service
+    return Context(request, service, state.keyring)
 
 
 Ctx = Annotated[Context, Depends(context)]
@@ -302,6 +345,18 @@ def policy(targets: str = "") -> str:
         f" connect-src 'self'; form-action 'self'{targets}; base-uri 'none';"
         " frame-ancestors 'none'"
     )
+
+
+# For every answer, the ones of the gate too.
+HEADERS = {
+    "Content-Security-Policy": policy(),
+    "Cross-Origin-Opener-Policy": "same-origin",
+    # Not "no-referrer": the browser would hide the origin of our own forms.
+    "Referrer-Policy": "same-origin",
+    "Strict-Transport-Security": "max-age=31536000",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+}
 
 
 def answer_error(ctx: Context, error: Returned) -> RedirectResponse:

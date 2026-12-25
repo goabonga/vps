@@ -17,7 +17,7 @@ SERIES = "abcdefghijklmnopqrstuvwxyz 01234567890123456789"
 WAIT = 10
 # How many wait for their turn. The others are told to come back: each one that waits holds a
 # thread, and the applications need the threads too.
-LINE = 16
+LINE = 20
 
 
 class Busy(Exception):

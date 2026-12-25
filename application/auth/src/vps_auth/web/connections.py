@@ -8,40 +8,59 @@ h11: each connection has one deadline at any time, whatever it does.
 """
 
 import asyncio
+import ipaddress
 import json
 import time
 from collections import Counter
-from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 from typing import Any
 
 import h11
+from fastapi import HTTPException
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from uvicorn import Config
 from uvicorn.protocols.http.h11_impl import H11Protocol, RequestResponseCycle
 
 from vps_auth.service import EVENTS, logger
-from vps_auth.web.context import UNKNOWN
+from vps_auth.web.context import HEADERS, KEPT, UNKNOWN, body, context
+from vps_auth.web.lines import Full, Line
 
 # Seconds, from the first byte of a request (or the connection) to its last one. A body has
 # less, in context.body: who sends it slowly gets an answer.
 REQUEST_LASTS = 15.0
 # From the last byte of a request to the last one of its answer: longer than what waits for a
 # password or for PostgreSQL.
-ANSWER_LASTS = 60.0
+ANSWER_LASTS = 30.0
 # Between two requests.
 IDLE_LASTS = 5
 # The address, the names and the values. A cookie of ours has a few hundred bytes.
 LONGEST_HEAD = 32 * 1024
 # At the same time, on one port.
-MOST_PUBLIC, MOST_INTERNAL = 400, 100
+MOST_PUBLIC, MOST_INTERNAL = 700, 100
 # Of them, for one address, when it is known.
 MOST_FOR_ONE = 40
 # Requests in a second for one address, behind a proxy, and how many may come together. One
 # process answers about 700 simple requests in a second: a single caller does not take them all,
 # and the ones that are over wait for their turn.
 RATE, TOGETHER = 50.0, 200
+# How many wait for that turn. The others are refused: they would fill the port.
+MOST_LATE = 40
+# The places, then how many wait for one. Together they fill neither the port, nor the 40
+# threads, nor what the proxy in front lets wait for one service: for Envoy, 1024 requests.
+PAGES, PROGRAMS, KNOWN, LIGHT = (16, 180), (4, 80), (6, 60), (10, 80)
+# In a line, for one address, and for one /48 of IPv6. The pages of a person are asked for one
+# after the other; the server of an application calls for everybody.
+PAGES_FOR_ONE, PROGRAMS_FOR_ONE, LIGHT_FOR_ONE, WIDER = 8, 20, 20, 4
+# For one account that proves itself, and for one application.
+KNOWN_FOR_ACCOUNT, KNOWN_FOR_CLIENT = 4, 40
+# Bodies that are on their way, and for one caller. A real one comes with its head.
+MOST_SENDING, SENDING_FOR_ONE = 80, 8
+# What programs call. The answer to an error of theirs is in JSON.
+FOR_PROGRAMS = {"/token", "/revoke", "/userinfo", "/device_authorization"}
+# Seconds, said to who is refused.
+AGAIN = 2
 
 
 class Limits(Config):
@@ -73,6 +92,8 @@ class Connection(H11Protocol):
     def connection_made(self, transport: asyncio.Transport) -> None:  # type: ignore[override]
         super().connection_made(transport)
         self.begin()
+        if self.config.one is None and len(self.connections) <= self.config.most:
+            return
         others = [
             item
             for item in self.connections
@@ -159,11 +180,14 @@ class Connection(H11Protocol):
 class Gate:
     """What is refused by the head of a request, whatever its path, before it is read."""
 
-    def __init__(
-        self, app: ASGIApp, address: Callable[[Request], str] | None = None
-    ) -> None:
-        self.app, self.address = app, address
+    def __init__(self, app: ASGIApp, limited: bool = False) -> None:
+        """limited: behind the proxy that says who calls."""
+        self.app, self.limited = app, limited
         self.counts: Counter[str] = Counter()
+        self.late = 0
+        self.pages, self.programs = Line(*PAGES), Line(*PROGRAMS)
+        self.known, self.light = Line(*KNOWN), Line(*LIGHT)
+        self.sending: dict[object, tuple[str, asyncio.Timeout]] = {}
         # When each address has used nothing any more. The ones of the past say nothing.
         self.used_until: dict[str, float] = {}
 
@@ -174,11 +198,11 @@ class Gate:
         if refused := check_head(scope):
             await refuse(refused, scope, receive, send)
             return
-        if self.address is None:
+        if not self.limited:
             await self.app(scope, receive, send)
             return
         # Every connection comes from the proxy: only the head says for whom.
-        address = self.address(Request(scope))
+        address = context(Request(scope)).address
         if address == UNKNOWN:
             # Whoever is in front must write it: without it, everybody would count for one, or
             # each caller would choose its own.
@@ -192,12 +216,81 @@ class Gate:
         self.counts[address] += 1
         try:
             if wait := self.turn(address):
-                await asyncio.sleep(wait)
-            await self.app(scope, receive, send)
+                await self.sleep(wait)
+            await self.answer(address, scope, receive, send)
+        except Full as full:
+            # Before the database and the passwords: it costs little.
+            EVENTS.labels("crowded").inc()
+            await refuse(429 if full.own else 503, scope, receive, send)
         finally:
             self.counts[address] -= 1
             if not self.counts[address]:
                 del self.counts[address]
+
+    async def sleep(self, seconds: float) -> None:
+        if self.late >= MOST_LATE:
+            raise Full(own=True)
+        self.late += 1
+        try:
+            await asyncio.sleep(seconds)
+        finally:
+            self.late -= 1
+
+    async def answer(
+        self, address: str, scope: Scope, receive: Receive, send: Send
+    ) -> None:
+        content = b""
+        if scope["method"] not in {"GET", "HEAD"}:
+            # Before the place: who sends it slowly keeps none.
+            try:
+                content = await self.read(caller_of(address), Request(scope, receive))
+            except HTTPException as error:
+                await refuse(error.status_code, scope, receive, send)
+                return
+        async with self.place(address, scope, content):
+            await self.app(scope, again(content, receive), send)
+
+    async def read(self, caller: str, request: Request) -> bytes:
+        """The body. When too many are on their way, the oldest one of the caller that has the
+        most ends: the slow ones keep nobody out."""
+        counts = Counter(name for name, _ in self.sending.values())
+        if counts[caller] >= SENDING_FOR_ONE:
+            raise Full(own=True)
+        if len(self.sending) >= MOST_SENDING:
+            most = max(counts.values())
+            oldest = next(k for k, v in self.sending.items() if counts[v[0]] == most)
+            self.sending.pop(oldest)[1].reschedule(0)
+        key = object()
+        try:
+            async with asyncio.timeout(None) as limit:
+                self.sending[key] = (caller, limit)
+                return await body(request)
+        except TimeoutError as error:
+            raise Full(own=False) from error
+        finally:
+            self.sending.pop(key, None)
+
+    def place(
+        self, address: str, scope: Scope, content: bytes
+    ) -> AbstractAsyncContextManager[None]:
+        """In the line of who proves that they are known here, or in the one of everybody."""
+        ctx, path = context(Request(scope)), scope["path"]
+        name: str | None
+        if is_light(path) and scope["method"] in {"GET", "HEAD"}:
+            # Neither the database nor a secret: it does not wait behind the others.
+            line, one, name, most = self.light, LIGHT_FOR_ONE, None, 0
+        elif path in FOR_PROGRAMS:
+            line, one = self.programs, PROGRAMS_FOR_ONE
+            name, most = ctx.calling(content), KNOWN_FOR_CLIENT
+        else:
+            line, one = self.pages, PAGES_FOR_ONE
+            name, most = ctx.place, KNOWN_FOR_ACCOUNT
+        if name and self.known.counts[name] < most:
+            scope[KEPT] = True
+            return self.known.place((name, most))
+        if (wide := caller_of(address)) == address:
+            return line.place((address, one))
+        return line.place((address, one), (wide, one * WIDER))
 
     def turn(self, address: str) -> float:
         """How long this request waits for its turn, in seconds: under a second, since few of
@@ -209,6 +302,31 @@ class Gate:
             kept = {name: at for name, at in self.used_until.items() if at > now}
             self.used_until = kept
         return max(0, until - now - TOGETHER / RATE)
+
+
+def caller_of(address: str) -> str:
+    """The /48 of an IPv6: who has it can choose any address in it."""
+    if ":" not in address:
+        return address
+    return str(ipaddress.IPv6Network(address).supernet(new_prefix=48))
+
+
+def is_light(path: str) -> bool:
+    return path == "/jwks.json" or path.startswith(("/.well-known/", "/assets/"))
+
+
+def again(content: bytes, receive: Receive) -> Receive:
+    """The body that was read already, then what comes after it."""
+    given = False
+
+    async def next_one() -> Message:
+        nonlocal given
+        if given:
+            return await receive()
+        given = True
+        return {"type": "http.request", "body": content, "more_body": False}
+
+    return next_one
 
 
 def check_head(scope: Scope) -> int | None:
@@ -225,6 +343,10 @@ def check_head(scope: Scope) -> int | None:
 
 async def refuse(status: int, scope: Scope, receive: Receive, send: Send) -> None:
     """The connection ends with it: what follows on it is not read as a request."""
-    headers = {"Connection": "close", "Cache-Control": "no-store"}
+    headers = {**HEADERS, "Connection": "close", "Cache-Control": "no-store"}
+    if status in {429, 503}:
+        headers["Retry-After"] = str(AGAIN)
     text = "The request is refused."
+    if status in {429, 503}:
+        text = "Too many requests now. Try again in some seconds."
     await PlainTextResponse(text, status, headers)(scope, receive, send)
