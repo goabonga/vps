@@ -139,6 +139,22 @@ def test_the_caller_cannot_choose_its_address(world: World) -> None:
         browser = world.browser(f"203.0.113.{number}, 192.0.2.1")
         assert try_password(browser, "wrong").status_code == 400
     assert try_password(world.browser(), PASSWORD).status_code == 429
+    # The header may also come several times: only the last value of the last one counts.
+    limited, free = "192.0.2.1", "192.0.2.77"
+    for written, status in (
+        ([free, f"{free}, {limited}"], 429),
+        ([limited, f"{limited}, {free}"], 303),
+    ):
+        browser = world.browser(free)
+        form = {"email": ME, "password": PASSWORD}
+        page = browser.get("/sign-in").text
+        form["csrf"] = re.findall(r'name="csrf" value="(\w+)"', page)[0]
+        del browser.headers["X-Forwarded-For"]
+        headers = [("X-Forwarded-For", value) for value in written]
+        answer = browser.post(
+            "/sign-in", data=form, headers=[*headers, ("Origin", ISSUER)]
+        )
+        assert answer.status_code == status
 
 
 @pytest.mark.parametrize(
