@@ -5,6 +5,7 @@
 import csv
 import io
 import json
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -154,9 +155,13 @@ def words(value: Any) -> str:
     return ", ".join(map(str, value)) if isinstance(value, list) else str(value)
 
 
+# Some spreadsheets also begin a cell after one of these, whatever separates the ones here.
+FORMULA = re.compile(r"(^|[;\t\r\n])(?=[\s\"']*[=+\-@])|^(?=[\t\r])")
+
+
 def cell(text: str) -> str:
     """A spreadsheet runs what begins like a formula: here, it is only text."""
-    return f"'{text}" if text[:1] in tuple("=+-@\t\r") else text
+    return FORMULA.sub(r"\1'", text)
 
 
 def as_csv(lines: Iterable[Line]) -> str:
@@ -172,7 +177,7 @@ def as_csv(lines: Iterable[Line]) -> str:
                 line.at.isoformat(),
                 *map(cell, (line.kind, line.by, line.person, line.client)),
                 *map(cell, (line.address, line.detail)),
-                changes if line.changes else "",
+                cell(changes) if line.changes else "",
             ]
         )
     return content.getvalue()

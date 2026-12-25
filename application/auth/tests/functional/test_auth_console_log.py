@@ -6,6 +6,7 @@ import csv
 import io
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -144,6 +145,22 @@ def test_the_log_is_exported(desk: Desk) -> None:
     assert event.actor_id == desk.world.account(BOSS).id
     to, _, text = desk.world.mailbox.messages[-1]
     assert to == BOSS and f"The audit log was exported: {len(rows)} lines." in text
+
+
+@pytest.mark.parametrize(
+    "typed",
+    ['=HYPERLINK("a")', 'x;=HYPERLINK("a")', 'x;"=1', "x; @a", "x\n+1", "\tx", " -1"],
+)
+def test_no_cell_is_a_formula(typed: str) -> None:
+    """Also for a program that begins a cell after a semicolon, as in French."""
+    at = datetime(2026, 12, 25, tzinfo=UTC)
+    changes = [("name", "", typed)]
+    line = journal.Line(1, at, "invited", typed, typed, typed, typed, typed, changes)
+    row = list(csv.reader(io.StringIO(journal.as_csv([line]))))[1]
+    for text in row:
+        for part in re.split(r"[;\t\r\n]", text):
+            assert part.lstrip(' "')[:1] not in tuple("=+-@"), text
+    assert journal.cell("a - b, c=d") == "a - b, c=d"
 
 
 def test_an_export_is_bounded(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
