@@ -582,13 +582,15 @@ def called(
 ) -> list[tuple[str, list[str] | None]]:
     """The services that accept the tokens of an application, and the roles of the person in
     each one. None when the application did not ask for them: its tokens then have no role."""
-    clients = ctx.service.settings.clients
+    known = [
+        (name, ctx.service.settings.clients.get(name)) for name in client.audiences
+    ]
     return [
         (
-            clients[name].name if name in clients else name,
+            service.name if service else name,
             roles_of(ctx.service, db, account.id, name) if "roles" in scopes else None,
         )
-        for name in client.audiences
+        for name, service in known
     ]
 
 
@@ -768,9 +770,9 @@ def show_account(ctx: Context, error: str = "", message: str = "") -> Response:
             passkeys=list(db.scalars(keys.order_by(Passkey.created_at))),
             codes=count_codes(db, account),
             consents=[
-                (item, clients[item.client_id].name)
+                (item, known.name)
                 for item in db.scalars(given)
-                if item.client_id in clients
+                if (known := clients.get(item.client_id))
             ],
             shortest=passwords.SHORTEST,
             tokens=personal_tokens.list_of(db, account.id, ctx.service.now()),
@@ -1240,7 +1242,8 @@ def make_token(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         if error := personal_tokens.refusal(service, db, account, wanted):
             return show_new_token(ctx, db, account, error)
         token = personal_tokens.create(service, db, account, wanted)
-        name = service.settings.clients[wanted.audience].name
+        known = service.settings.clients.get(wanted.audience)
+        name = known.name if known else wanted.audience
         text = f"A personal token was made for {name}, for {wanted.days} days."
         warn(ctx, later, db, account, text)
     return page(ctx, "token.html", token=token, name=name, days=wanted.days)

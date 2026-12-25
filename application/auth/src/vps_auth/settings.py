@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Self
 
 from vps_auth.mail import MailServer
-from vps_auth.protocol.clients import SHORTEST_SECRET, Client, digest
+from vps_auth.protocol.clients import SCOPES, SHORTEST_SECRET, Client, digest
 from vps_auth.protocol.redirects import check_registered
 from vps_auth.vault import Vault
 
@@ -36,7 +36,11 @@ def read_choice(name: str, values: dict[str, Any], key: str) -> bool:
     return chosen
 
 
-def read_client(content: object, secrets: Path | None) -> Client:
+def read_declaration(content: object) -> Client:
+    """What an application declares, without its secret: in the settings, or in the database.
+
+    The rules are the ones of Client, wherever it comes from.
+    """
     values = read_object("clients", content, CLIENT_SETTINGS)
     name = values.get("id")
     if not isinstance(name, str):
@@ -50,8 +54,7 @@ def read_client(content: object, secrets: Path | None) -> Client:
         if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
             raise ValueError(f"{name}: {key} is a list of texts")
         lists[key] = items
-    # The name is checked before it becomes the one of a file.
-    client = Client(
+    return Client(
         id=name,
         name=str(values.get("name") or name),
         secret_digest="",
@@ -65,8 +68,14 @@ def read_client(content: object, secrets: Path | None) -> Client:
         personal_tokens=read_choice(name, values, "personal_tokens"),
         token_scopes=frozenset(lists["token_scopes"]),
         device=read_choice(name, values, "device"),
-        **({"scopes": frozenset(lists["scopes"])} if lists["scopes"] else {}),
+        scopes=frozenset(lists["scopes"] or SCOPES),
     )
+
+
+def read_client(content: object, secrets: Path | None) -> Client:
+    # The name is checked before it becomes the one of a file.
+    client = read_declaration(content)
+    name = client.id
     secret = read_file(secrets / name) if secrets else ""
     if client.device:
         if secret:

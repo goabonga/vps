@@ -22,6 +22,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as AnyHTTPException
 
 from vps_auth import __version__
+from vps_auth.applications import Reader, with_applications
 from vps_auth.background import Worker
 from vps_auth.keyring import Keyring
 from vps_auth.passwords import Busy
@@ -207,7 +208,7 @@ def serve(public: uvicorn.Server, internal: uvicorn.Server) -> None:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    service = Service.from_environment(os.environ)
+    service = with_applications(Service.from_environment(os.environ))
     if service.settings.mail is None:
         logger.warning("no email is sent: sign-up and recovery are closed")
     asked = service.with_connections(os.environ, INTERNAL_CONNECTIONS)
@@ -222,7 +223,11 @@ def main() -> None:
     alone = bool(service.settings.address_header) or host == "127.0.0.1"
     one = None if alone else MOST_FOR_ONE
     worker = Worker(service, keyring)
-    worker.start()
+    # With the connections that the pages never hold.
+    reader = Reader(asked)
+    reader.turn()
+    for thread in (worker, reader):
+        thread.start()
     service.outbox.start()
     try:
         serve(
@@ -240,6 +245,7 @@ def main() -> None:
         # The requests are over: nothing more comes.
         service.outbox.stop()
         worker.stop()
+        reader.stop()
 
 
 if __name__ == "__main__":

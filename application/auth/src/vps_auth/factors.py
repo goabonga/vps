@@ -25,10 +25,9 @@ def by_account(service: Service, account: Account) -> bool:
 
 def by_client(service: Service, client: Client) -> bool:
     """An application asks it for itself, and for those that send it their tokens."""
-    known = service.settings.clients
-    return client.second_factor or any(
-        known[name].second_factor for name in client.audiences if name in known
-    )
+    # Each one is looked for once: it can be disabled in between.
+    called = [service.settings.clients.get(name) for name in client.audiences]
+    return client.second_factor or any(one.second_factor for one in called if one)
 
 
 def proved(db: Session, account: Account, methods: Collection[str]) -> bool:

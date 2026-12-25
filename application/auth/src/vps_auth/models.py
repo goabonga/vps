@@ -180,6 +180,36 @@ class Link(Base):
     expires_at: Mapped[datetime]
 
 
+class Application(Base):
+    """An application that an administrator added. The ones of the settings are not here."""
+
+    __tablename__ = "application"
+
+    id: Mapped[str] = mapped_column(String(63), primary_key=True)
+    # Written and checked as in the settings.
+    declaration: Mapped[dict[str, Any]]
+    # One more at each change: a page that shows an older one changes nothing.
+    version: Mapped[int]
+    created_at: Mapped[datetime]
+    changed_at: Mapped[datetime]
+    disabled_at: Mapped[datetime | None]
+
+
+class ApplicationSecret(Base):
+    """What proves an application. There are two of them only while one replaces the other."""
+
+    __tablename__ = "application_secret"
+
+    id: Mapped[uuid.UUID] = identifier()
+    application_id: Mapped[str] = mapped_column(
+        ForeignKey("application.id", ondelete="CASCADE"), index=True
+    )
+    digest: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+    # For the one that is replaced.
+    ends_at: Mapped[datetime | None]
+
+
 class Group(Base):
     """People who have the same roles."""
 

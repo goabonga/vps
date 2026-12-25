@@ -57,6 +57,8 @@ class Client:
     personal_tokens: bool = False
     token_scopes: frozenset[str] = frozenset()
     device: bool = False
+    # While a secret is replaced, the one of before: the application has the time to change.
+    previous_digest: str = field(default="", repr=False)
 
     def __post_init__(self) -> None:
         if not IDENTIFIER.fullmatch(self.id):
@@ -131,9 +133,11 @@ def authenticate(
         name = parameters.get("client_id", "")
         secret = parameters.get("client_secret", "")
     client = clients.get(name)
-    expected = client.secret_digest if client else digest("")
-    # Always compared, an unknown client taking as long as a known one.
-    same = hmac.compare_digest(digest(secret), expected)
+    given = digest(secret)
+    # Always compared, an unknown client taking as long as a known one. An application without
+    # a secret has nothing that a digest is equal to.
+    kept = (client.secret_digest, client.previous_digest) if client else ("", "")
+    same = any([hmac.compare_digest(given, one) for one in kept])
     if client is None or client.device or not secret or not same:
         raise refused
     return client

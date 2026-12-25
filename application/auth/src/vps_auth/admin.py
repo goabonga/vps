@@ -15,7 +15,7 @@ from dataclasses import replace
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, addresses, groups, personal_tokens
+from vps_auth import accounts, addresses, applications, groups, personal_tokens
 from vps_auth.keyring import Keyring
 from vps_auth.models import (
     Account,
@@ -173,6 +173,7 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
 
 def run(service: Service, arguments: Sequence[str]) -> str:
     service = replace(service, actor=COMMAND)
+    applications.refresh(service)
     try:
         return run_command(service, read_arguments(arguments))
     except Refusal as refusal:
@@ -209,4 +210,5 @@ def run_command(service: Service, options: argparse.Namespace) -> str:
 
 
 if __name__ == "__main__":
-    print(run(Service.from_environment(os.environ), sys.argv[1:]))
+    found = applications.with_applications(Service.from_environment(os.environ))
+    print(run(found, sys.argv[1:]))
