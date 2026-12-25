@@ -43,6 +43,16 @@ def test_the_page_says_that_the_api_is_away(stack: Any, tmp_path: Path) -> None:
     assert shown(page, "api-version") == "unknown"
 
 
+def test_the_example_is_shown_to_who_has_its_link(stack: Any, tmp_path: Path) -> None:
+    answer = httpx.post(f"{stack.api_url}/api/reprise/example")
+    assert answer.status_code == 201, answer.text
+
+    page = stack.shown(tmp_path, answer.json()["secret"])
+
+    assert "Example Stationery" in page
+    assert "Link without a name" in page
+
+
 def test_the_page_may_only_call_the_api(stack: Any) -> None:
     policy = httpx.get(stack.page_url).headers["content-security-policy"]
 

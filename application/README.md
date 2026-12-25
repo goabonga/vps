@@ -11,7 +11,8 @@ workspace of its own, apart from the tools that deploy the server.
 | `bdd` | `bdd/` | the models (SQLAlchemy), the sessions and the migrations (Alembic) of the database |
 
 The page itself is the web app of `web/` (React, TypeScript): it has no image of its own, the
-one of the ssr embeds its build.
+one of the ssr embeds its build. It shows [Reprise](docs/reprise.md), which follows the
+accessibility faults of a site from one report to the next.
 
 Each service holds its sources (`src/`), its tests (`tests/`), its image (`Dockerfile`) and
 its Helm chart (`charts/`).
@@ -77,8 +78,8 @@ make scan-images    # needs trivy
 make stop-stack
 ```
 
-- The integration tests open the page in a real browser, with and without the api, check which
-  origins the api accepts, and send a task to the worker through Redis.
+- The integration tests open the page in a real browser, with and without the api, open the example
+  of Reprise, check which origins the api accepts, and send a task to the worker through Redis.
 - [OWASP ZAP](https://www.zaproxy.org) looks at the page and its files (`zap-page`), then attacks
   every route that the OpenAPI schema of the api describes (`zap-api`). A warning is a failure,
   unless `tests/zap/` gives a reason to ignore its rule. A new route is attacked without any
@@ -94,6 +95,7 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `/api/reprise` | the sites, their reports and their faults, for who has the secret of a site |
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
@@ -111,6 +113,26 @@ Its chart, `api/charts/vps-api`, deploys the image of its `appVersion`. With
 namespace, and only reaches the DNS of the cluster and PostgreSQL. `database.mtls.enabled`
 connects to it with the certificate of the secret `database.mtls.secretName`. It can also have
 the mutual TLS described below.
+
+## Reprise
+
+Its tables are in the database, so it needs `make migrate`. **Open the example**, on the page, opens
+four reports of an invented shop. To send a report from a pipeline, make a key under "Links
+and deletion":
+
+```sh
+curl --fail --header "Authorization: Bearer $REPRISE_KEY" \
+  --header "Content-Type: application/json" \
+  --data-binary @pages.json http://127.0.0.1:8000/api/reprise/reports
+```
+
+`pages.json` is the JSON of axe-core, of Lighthouse or of pa11y, or a list of them: one for each
+page. Always look at the same pages, because what was not looked at is never called corrected.
+
+The code is in `vps_api.reprise`: `documents.py` reads the files, `traits.py` describes and compares
+the elements, `matching.py` finds the known faults in a report and `history.py` says where each one
+stands. These four know nothing of the database. The thresholds of the comparison are in
+`traits.py`.
 
 ## The database
 

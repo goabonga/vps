@@ -47,14 +47,14 @@ class Stack:
         except httpx.TransportError:
             return False
 
-    def shown(self, tmp_path: Path) -> str:
+    def shown(self, tmp_path: Path, anchor: str = "") -> str:
         """The page once its script ran, in a real browser."""
         browser = next(filter(None, map(shutil.which, BROWSERS)), None)
         assert browser, f"one of {', '.join(BROWSERS)} is needed"
         options = ["--headless", "--disable-gpu", f"--user-data-dir={tmp_path}"]
         # The time that the page has to call the api, in its own clock.
         options += ["--virtual-time-budget=10000", "--dump-dom"]
-        command = [browser, *options, self.page_url]
+        command = [browser, *options, f"{self.page_url}#{anchor}"]
         done = subprocess.run(command, capture_output=True, text=True, timeout=60)
         assert done.returncode == 0, done.stderr
         return done.stdout
