@@ -12,6 +12,7 @@ is closed unless it is in OPEN: a new one is protected without a word.
 """
 
 import hmac
+import json
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -24,9 +25,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import HTMLResponse
 from sqlalchemy import delete, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, factors
+from vps_auth import accounts, applications, factors
 from vps_auth.grants import Refused, use_code
 from vps_auth.models import Account, ConsoleSession, Grant, SignIn
 from vps_auth.protocol.clients import digest
@@ -34,7 +36,7 @@ from vps_auth.protocol.errors import ProtocolError
 from vps_auth.protocol.parameters import decode
 from vps_auth.protocol.pkce import challenge_of
 from vps_auth.protocol.tokens import ACCESS, MULTIPLE
-from vps_auth.service import HOUR, Actor, Limit, Service, lock, new_secret
+from vps_auth.service import HOUR, Actor, Limit, Service, lock, logger, new_secret
 from vps_auth.settings import CONSOLE
 from vps_auth.sign_ins import RECENT, alive
 from vps_auth.web.context import (
@@ -59,6 +61,8 @@ VISIT_LASTS = 15 * 60
 MAX_AGE = int(RECENT.total_seconds()) - 60
 # Somebody who took a session does not change everything before the emails are read.
 CHANGES = Limit("console change", 100, HOUR)
+# One for each service that an application may call.
+MOST = 200
 # What answers without a session: the way in.
 OPEN = {"/enter", "/back"}
 # The pages that only serve to change something: signed in again before they are filled, not
@@ -153,7 +157,7 @@ class Console:
 
     @contextmanager
     def reading(self) -> Iterator[Session]:
-        with self.ctx.service.sessions.begin() as db:
+        with self.ctx.service.sessions() as db:
             yield db
 
     @contextmanager
@@ -169,13 +173,50 @@ class Console:
             check(self.ctx, db, change=True)
             yield service, db
 
-    def page(self, name: str, status: int = 200, **values: Any) -> HTMLResponse:
-        return render(self.ctx, name, status, who=self.who, **values)
+    @property
+    def version(self) -> int:
+        """Of what the page showed."""
+        given = self.form.get("version", "")
+        if not (given.isascii() and given.isdigit() and len(given) < 10):
+            raise HTTPException(400, "The form does not say what it changes.")
+        return int(given)
+
+    def accepts(self, said: list[str]) -> bool:
+        """Whether the page showed exactly this before the answer."""
+        given = self.form.get("confirmed", "").encode("utf-8", "replace")
+        return not said or hmac.compare_digest(digest(json.dumps(said)).encode(), given)
+
+    def confirm(self, title: str, said: list[str], back: str) -> HTMLResponse:
+        """The same form again, with what it breaks."""
+        kept = {name: value for name, value in self.form.items() if name != "confirmed"}
+        return self.page(
+            "confirm.html",
+            title=title,
+            said=said,
+            back=back,
+            kept={**kept, "confirmed": digest(json.dumps(said))},
+        )
+
+    def refresh(self) -> None:
+        """This process sees the change at once, the others within a few seconds."""
+        try:
+            applications.refresh(self.ctx.service)
+        except SQLAlchemyError:
+            # It is made: the thread that reads them will see it.
+            logger.warning(json.dumps({"event": "applications-not-read"}))
+
+    def done(self, path: str) -> Response:
+        return redirect(path)
+
+    def page(self, template: str, status: int = 200, /, **values: Any) -> HTMLResponse:
+        return render(self.ctx, template, status, who=self.who, **values)
 
 
-def render(ctx: Context, name: str, status: int = 200, **values: Any) -> HTMLResponse:
+def render(
+    ctx: Context, template: str, status: int = 200, /, **values: Any
+) -> HTMLResponse:
     settings = ctx.service.settings
-    content = templates.get_template(f"console/{name}").render(
+    content = templates.get_template(f"console/{template}").render(
         product=f"{settings.product_name} administration",
         csrf=csrf_of(ctx),
         path=ctx.request.url.path,
@@ -199,7 +240,7 @@ def read_form(ctx: Context, content: bytes) -> dict[str, str]:
     if headers.get("content-type", "").split(";")[0].strip() != FORM:
         raise HTTPException(415, "a form is expected")
     try:
-        values = decode(content.decode("ascii"))
+        values = decode(content.decode("ascii"), MOST)
     except (ProtocolError, UnicodeDecodeError) as error:
         raise HTTPException(
             400, "The form cannot be read, or it is too long."

@@ -3,6 +3,7 @@
 """What the owner decides. A setting that is unknown, or unsafe, keeps the service from starting."""
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
@@ -20,6 +21,8 @@ from vps_auth.protocol.redirects import check_registered
 from vps_auth.vault import Vault
 
 DEFAULT_ISSUER = "http://localhost:8000"
+# Two labels at least: "org" would be everybody.
+DOMAIN = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
 # The name of the console of the administrators among the applications.
 CONSOLE = "console"
 CLIENT_SETTINGS = {
@@ -160,6 +163,9 @@ class Settings:
     vault: Vault = field(repr=False)
     issuer: str = DEFAULT_ISSUER
     product_name: str = "Accounts"
+    # Our own hosts, and what is under them. An application that is added in the console signs
+    # in without asking, and is called at a sign-out, only there.
+    own_domains: tuple[str, ...] = ()
     # Where the administrators find the console. Without an address, there is none.
     console: str = ""
     sign_up: bool = False
@@ -197,12 +203,17 @@ class Settings:
             content,
             {
                 *("product_name", "sign_up", "second_factor"),
-                *("personal_token_days", "clients", "limits"),
+                *("personal_token_days", "clients", "limits", "own_domains"),
             },
         )
         days = values.get("personal_token_days", cls.personal_token_days)
         if type(days) is not int or not 0 < days <= 366:
             raise ValueError("settings: personal_token_days is from 1 to 366")
+        domains = values.get("own_domains", [])
+        if not isinstance(domains, list) or not all(
+            isinstance(one, str) and DOMAIN.fullmatch(one) for one in domains
+        ):
+            raise ValueError("settings: own_domains is a list of names of hosts")
         listed = values.get("clients", [])
         if not isinstance(listed, list):
             raise ValueError("settings: clients is a list")
@@ -225,6 +236,7 @@ class Settings:
             issuer=issuer,
             product_name=product,
             console=console,
+            own_domains=tuple(domains),
             sign_up=read_choice("settings", values, "sign_up"),
             second_factor=read_choice("settings", values, "second_factor"),
             personal_token_days=days,

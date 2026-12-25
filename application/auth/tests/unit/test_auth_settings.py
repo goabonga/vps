@@ -114,3 +114,13 @@ def test_no_application_takes_the_name_of_the_console(tmp_path: Path) -> None:
     (tmp_path / "a/clients/console").write_text("s" * 32)
     with pytest.raises(ValueError, match="console"):
         Settings.from_environment(environment)
+
+
+def test_our_hosts_are_whole_names(tmp_path: Path) -> None:
+    environment = write(tmp_path, own_domains=["test.example"])
+    assert Settings.from_environment(environment).own_domains == ("test.example",)
+    path = Path(environment["AUTH_SETTINGS"])
+    for wrong in ("test.example", ["org"], [""], [".example"], ["*.example"], [1]):
+        path.write_text(json.dumps({"own_domains": wrong}))
+        with pytest.raises(ValueError, match="own_domains"):
+            Settings.from_environment(environment)

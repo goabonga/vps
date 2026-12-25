@@ -4,7 +4,7 @@
 {% block menu %}
 {% if who %}
 <nav class="menu" aria-label="Administration">
-{% for address, name in [] %}
+{% for address, name in [("/applications", "Applications")] %}
 <a href="{{ address }}"{% if path.startswith(address) %} aria-current="{{ "page" if path == address else "true" }}"{% endif %}>{{ name }}</a>
 {% endfor %}
 <form method="post" action="/leave">{{ form.hidden(csrf) }}<button class="small">Leave</button></form>

@@ -25,12 +25,14 @@ from vps_auth import __version__
 from vps_auth.applications import Reader, with_applications
 from vps_auth.background import Worker
 from vps_auth.console import access
+from vps_auth.console import applications as console_applications
 from vps_auth.keyring import Keyring
 from vps_auth.passwords import Busy
 from vps_auth.service import (
     CONSOLE_CONNECTIONS,
     INTERNAL_CONNECTIONS,
     KEPT_CONNECTIONS,
+    Refusal,
     Service,
     TooMany,
     logger,
@@ -136,6 +138,10 @@ def create(
     def sign_in_first(_: Request, error: pages.SignInFirst) -> Response:
         return redirect(error.path)
 
+    @app.exception_handler(Refusal)
+    def refused_change(request: Request, error: Refusal) -> Response:
+        return explain(request, 409, str(error))
+
     @app.exception_handler(access.SignInFirst)
     def enter_first(_: Request, error: access.SignInFirst) -> Response:
         return redirect(error.path)
@@ -144,7 +150,8 @@ def create(
         app.include_router(protocol.internal)
         add_probes(app, service)
     else:
-        for router in [access.router] if console else [protocol.router, pages.router]:
+        ours = [access.router, console_applications.router]
+        for router in ours if console else [protocol.router, pages.router]:
             app.include_router(router)
         assets = Path(pages.__file__).parent / "assets"
         app.mount("/assets", StaticFiles(directory=assets))

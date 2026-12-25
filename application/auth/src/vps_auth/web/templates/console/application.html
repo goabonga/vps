@@ -1,0 +1,65 @@
+{% extends "console/base.html" %}
+{% import "console/fields.html" as fields %}
+{% block title %}{{ client.name }}{% endblock %}
+{% macro listed(values) %}{% if values %}{% for value in values | sort %}{{ value }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}None{% endif %}{% endmacro %}
+{% block content %}
+{% if not row %}<p class="message">Declared in the settings, in Git. It is changed there, not here.</p>
+{% elif row.disabled_at %}<p class="message">Disabled since {{ row.disabled_at.strftime("%Y-%m-%d %H:%M") }} UTC. Nobody signs in to it, and its tokens are refused.</p>
+{% endif %}
+<dl>
+<dt>Identifier</dt><dd>{{ client.id }}</dd>
+<dt>Kind</dt><dd>{{ kind }}</dd>
+{% if client.redirect_uris %}
+<dt>Comes back to</dt><dd>{{ listed(client.redirect_uris) }}</dd>
+<dt>After a sign-out</dt><dd>{{ listed(client.post_logout_redirect_uris) }}</dd>
+<dt>Called at a sign-out</dt><dd>{{ client.backchannel_logout_uri or "No" }}</dd>
+<dt>Asks people</dt><dd>{{ "No, it is ours" if client.first_party else "Yes" }}</dd>
+{% endif %}
+{% if client.redirect_uris or client.device %}
+<dt>Scopes</dt><dd>{{ listed(client.scopes) }}</dd>
+<dt>Calls</dt><dd>{{ listed(client.audiences) }}</dd>
+{% endif %}
+<dt>Roles</dt><dd>{{ listed(client.roles) }}</dd>
+<dt>Second factor</dt><dd>{{ "Always" if client.second_factor else "Not asked for it" }}</dd>
+{% if client.personal_tokens %}<dt>Personal tokens</dt><dd>Yes, with the rights: {{ listed(client.token_scopes) }}</dd>
+{% endif %}
+</dl>
+{% if row %}
+{% set here = "/applications/" ~ row.id %}
+<p><a class="button second" href="{{ here }}/change">Change it</a></p>
+{% if not client.device %}
+<section aria-labelledby="secret">
+<h2 id="secret">Secret</h2>
+{% if previous %}
+<p>The previous secret still works until {{ previous.ends_at.strftime("%Y-%m-%d %H:%M") }} UTC.</p>
+{{ fields.act(here ~ "/previous-secret", "End the previous secret now", csrf, row.version) }}
+{% endif %}
+<form method="post" action="{{ here }}/secret">
+{{ form.hidden(csrf) }}
+<input type="hidden" name="version" value="{{ row.version }}">
+<div class="field">
+<label for="overlap">When the current secret stops</label>
+<select id="overlap" name="overlap">
+{% for hours in overlaps %}<option value="{{ hours }}"{% if hours == "1" %} selected{% endif %}>{{ {"0": "Now: somebody else may know it", "1": "In one hour", "24": "In one day"}[hours] }}</option>
+{% endfor %}
+</select>
+</div>
+<button class="second">Replace the secret</button>
+</form>
+</section>
+{% endif %}
+<section aria-labelledby="stop">
+<h2 id="stop">{{ "Enable or remove" if row.disabled_at else "Disable" }}</h2>
+{% if row.disabled_at %}
+<div class="buttons">
+{{ fields.act(here ~ "/enable", "Enable it", csrf, row.version) }}
+{{ fields.act(here ~ "/remove", "Remove it", csrf, row.version, "danger") }}
+</div>
+{% else %}
+<p>It can be enabled again. To remove it, disable it first.</p>
+{{ fields.act(here ~ "/disable", "Disable it", csrf, row.version, "danger") }}
+{% endif %}
+</section>
+{% endif %}
+<nav aria-label="Other choices"><a href="/applications">Back to the applications</a></nav>
+{% endblock %}

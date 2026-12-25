@@ -71,7 +71,7 @@ class Desk:
         assert answer.status_code == 200, (answer.status_code, answer.headers, path)
         return str(answer.text)
 
-    def send(self, path: str, page: str = "/", **values: str) -> Any:
+    def send(self, path: str, page: str = "/", /, **values: str) -> Any:
         """A form, with the hidden fields that the page has for it."""
         text = self.get(page)
         found = re.search(
@@ -83,7 +83,7 @@ class Desk:
         assert "csrf" in form, text
         return self.post(path, **{**form, **values})
 
-    def post(self, path: str, origin: str = ADDRESS, **values: str) -> Any:
+    def post(self, path: str, origin: str = ADDRESS, /, **values: str) -> Any:
         return self.console.post(path, data=values, headers={"Origin": origin})
 
 

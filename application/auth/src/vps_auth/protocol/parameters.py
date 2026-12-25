@@ -12,7 +12,7 @@ LONGEST = 8192
 MOST = 40
 
 
-def read(pairs: Iterable[tuple[str, str]]) -> dict[str, str]:
+def read(pairs: Iterable[tuple[str, str]], most: int = MOST) -> dict[str, str]:
     """The parameters, each given once.
 
     RFC 6749, 3.1 and 3.2: one without a value is as if it was absent, and one that is
@@ -24,7 +24,7 @@ def read(pairs: Iterable[tuple[str, str]]) -> dict[str, str]:
         if name in seen:
             raise ProtocolError("invalid_request", "a parameter is repeated")
         seen.add(name)
-        if len(seen) > MOST:
+        if len(seen) > most:
             raise ProtocolError("invalid_request", "too many parameters")
         if "\x00" in name or "\x00" in value:
             raise ProtocolError("invalid_request", "a parameter holds a null character")
@@ -33,7 +33,7 @@ def read(pairs: Iterable[tuple[str, str]]) -> dict[str, str]:
     return found
 
 
-def decode(content: str) -> dict[str, str]:
+def decode(content: str, most: int = MOST) -> dict[str, str]:
     """The parameters of a query, or of a body in application/x-www-form-urlencoded."""
     if len(content) > LONGEST:
         raise ProtocolError("invalid_request", "the request is too long")
@@ -41,4 +41,4 @@ def decode(content: str) -> dict[str, str]:
         pairs = parse_qsl(content, keep_blank_values=True, errors="strict")
     except ValueError as error:
         raise ProtocolError("invalid_request", "the request cannot be read") from error
-    return read(pairs)
+    return read(pairs, most)

@@ -1,0 +1,53 @@
+{% extends "console/base.html" %}
+{% import "console/fields.html" as fields %}
+{% block title %}{% if row %}Change {{ row.declaration.name }}{% else %}Add an application{% endif %}{% endblock %}
+{% block content %}
+{{ form.problem(error) }}
+<p>{{ kinds[kind] }}.</p>
+<form method="post" action="{% if row %}/applications/{{ row.id }}/change{% else %}/applications{% endif %}">
+{{ form.hidden(csrf) }}
+{% if row %}<input type="hidden" name="version" value="{{ row.version }}">
+{% else %}<input type="hidden" name="kind" value="{{ kind }}">
+{{ form.field("id", "Identifier", value=name, help="Its client_id. Lowercase letters, digits and dashes. It does not change later.") }}
+{% endif %}
+{{ form.field("name", "Name", value=values.name, help="People read it when they sign in.") }}
+{% if "redirect_uris" in lines %}
+{{ fields.lines("redirect_uris", "Where people come back", values.redirect_uris, "One address on each line, complete and exact. https, or http on this computer.") }}
+{{ fields.lines("post_logout_redirect_uris", "Where people go after a sign-out", values.post_logout_redirect_uris, "One address on each line. None is fine.") }}
+<div class="field">
+<label for="backchannel_logout_uri">Address called when a session ends</label>
+<p class="help" id="backchannel-help">This server calls it. {% if domains %}Only on {{ domains | join(", ") }}.{% else %}The settings name no host of ours (own_domains): leave it empty.{% endif %}</p>
+<input id="backchannel_logout_uri" name="backchannel_logout_uri" value="{{ values.backchannel_logout_uri }}" autocomplete="off" aria-describedby="backchannel-help" autocapitalize="none" spellcheck="false">
+</div>
+{% endif %}
+{% if kind != "service" %}
+<fieldset>
+<legend>What it can know of a person</legend>
+{{ fields.choice("scope.email", "Their email address", "email" in values.scopes) }}
+{{ fields.choice("scope.roles", "Their roles in it, and in the services that it calls", "roles" in values.scopes) }}
+</fieldset>
+{% if services %}
+<fieldset>
+<legend>The services that it calls in the name of a person</legend>
+{% for id, label in services %}{{ fields.choice("audience." ~ id, label, id in values.audiences) }}
+{% endfor %}
+</fieldset>
+{% endif %}
+{% endif %}
+{{ fields.lines("roles", "Roles", values.roles, "What the groups can give in it. One on each line: lowercase letters, digits and dashes.") }}
+{% if "token_scopes" in lines %}
+{{ fields.lines("token_scopes", "Rights of the personal tokens", values.token_scopes, "What a person can choose for a token of their own. One on each line.") }}
+{% endif %}
+<fieldset>
+<legend>Rules</legend>
+{{ fields.choice("second_factor", "Nobody uses it without a second factor", values.second_factor) }}
+{% if "personal_tokens" in choices %}{{ fields.choice("personal_tokens", "People can make personal tokens for it", values.personal_tokens) }}
+{% endif %}
+{% if "first_party" in choices %}{{ fields.choice("first_party", "It is ours: nobody is asked whether it may know them", values.first_party) }}
+<p class="help">{% if domains %}Only when people come back to {{ domains | join(", ") }}.{% else %}Not possible: the settings name no host of ours (own_domains).{% endif %}</p>
+{% endif %}
+</fieldset>
+<button>{% if row %}Change it{% else %}Add it{% endif %}</button>
+</form>
+<nav aria-label="Other choices"><a href="/applications{% if row %}/{{ row.id }}{% endif %}">Back without a change</a></nav>
+{% endblock %}

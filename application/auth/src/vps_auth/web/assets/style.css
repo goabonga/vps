@@ -42,7 +42,7 @@ a { color: var(--main); }
 .field { margin-bottom: 1rem; }
 label { display: block; margin-bottom: 0.25rem; font-weight: 600; }
 .help { margin: 0 0 0.25rem; color: var(--soft); font-size: 0.875rem; }
-input:not([type="hidden"]) {
+input:not([type="hidden"]), select, textarea {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
@@ -133,3 +133,5 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .menu a { padding: 0.5rem 0; }
 .menu a[aria-current] { font-weight: 600; text-decoration-thickness: 3px; }
 .menu form { margin-left: auto; }
+textarea { display: block; resize: vertical; }
+li { overflow-wrap: anywhere; }
