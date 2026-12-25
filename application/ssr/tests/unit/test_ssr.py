@@ -38,7 +38,7 @@ def test_the_page_loads_the_built_assets(web_dist: Path) -> None:
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "<title>vps</title>" in response.text
+    assert "<title>Recto Verso</title>" in response.text
     assert f'<script type="module" src="/{SCRIPT}"></script>' in response.text
     assert f'<link rel="stylesheet" href="/{STYLE}" />' in response.text
 
@@ -57,6 +57,7 @@ def test_the_page_may_only_call_its_origin_and_the_api(web_dist: Path) -> None:
     policy = client.get("/").headers["content-security-policy"]
 
     assert "default-src 'self';" in policy
+    assert "img-src 'self' data:;" in policy
     assert policy.endswith("connect-src 'self' http://api.test")
 
 
