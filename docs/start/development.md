@@ -6,7 +6,7 @@ as the server, with the same user `ubuntu`.
 ## The virtual machine
 
 It needs libvirt with its system connection, your user in the group `libvirt`, a network named `default`
-and a storage pool named `images`.
+and a storage pool named `images`. The VM has 8 GB of memory, as the server, and 2 processors.
 
 ```sh
 scripts/dev-vm.sh up        # create it the first time, start it, wait for SSH
@@ -15,6 +15,8 @@ uv run ansible-playbook -i inventories/development goabonga.vps.site
 scripts/dev-vm.sh ssh       # a shell on it
 scripts/dev-vm.sh down      # shut it down ("destroy" deletes it)
 ```
+
+A VM made before with less memory gets the 8 GB when it starts again: `down`, then `up` once it is off.
 
 It always answers at `192.168.122.61`. Its SSH key and the image it comes from are made once in `.dev/`,
 which Git ignores.
