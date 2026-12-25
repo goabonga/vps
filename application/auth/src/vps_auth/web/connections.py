@@ -272,12 +272,13 @@ class Gate:
             except HTTPException as error:
                 await refuse(error.status_code, scope, receive, send)
                 return
+            receive = again(content, receive)
         place = self.place(ctx, scope, content)
         if KEPT not in scope and not is_quick(scope["path"]):
             rate = ctx.service.settings.limits.pages_a_second
             await self.wait("pages", address, rate)
         async with place:
-            await self.app(scope, again(content, receive), send)
+            await self.app(scope, receive, send)
 
     async def read(self, caller: str, request: Request) -> bytes:
         """The body. When too many are on their way, the oldest one of the caller that has the
@@ -356,7 +357,11 @@ def is_light(path: str) -> bool:
 
 
 def again(content: bytes, receive: Receive) -> Receive:
-    """The body that was read already, then what comes after it."""
+    """The body that was read already, then what comes after it.
+
+    Only for a body that was read: who sends a file listens for the end of the connection, and
+    stops when a second body comes.
+    """
     given = False
 
     async def next_one() -> Message:

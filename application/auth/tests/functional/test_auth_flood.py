@@ -10,8 +10,10 @@ from base64 import b64encode
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from auth_sockets import FORM, Serve, ask, connect, is_open, rest
 from auth_world import ISSUER, ME, PASSWORD, SECRETS, TOOL, Browser, World
@@ -90,6 +92,22 @@ def waits(opened: Any) -> bool:
 
 def strangers(count: int) -> list[str]:
     return [f"198.51.100.{number}" for number in range(count)]
+
+
+def test_the_files_of_the_pages_come_whole(
+    make_world: Callable[..., World], serve: Serve
+) -> None:
+    """Behind the gateway, from a real server: it listens to the caller while it sends a file."""
+    folder = Path(connections.__file__).parent / "assets"
+    files = {path.name: path.read_bytes() for path in folder.iterdir()}
+    assert {"style.css", "passkeys.js"} <= files.keys()
+    address = f"http://127.0.0.1:{serve(make_world().public, 200)}"
+    headers = {"X-Forwarded-For": "192.0.2.9"}
+    with httpx.Client(base_url=address, headers=headers) as client:
+        for name, content in list(files.items()) * 10:
+            assert client.get(f"/assets/{name}").content == content
+            size = client.head(f"/assets/{name}").headers["content-length"]
+            assert int(size) == len(content)
 
 
 def test_a_flood_of_strangers_leaves_who_is_known_here(crowd: Crowd) -> None:

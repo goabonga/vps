@@ -300,8 +300,12 @@ def test_without_the_provider_the_api_refuses(running: Running, tab: Tab) -> Non
     expect(tab.locator("#api")).to_have_text("503")
 
 
+@pytest.mark.parametrize(
+    "running", [{}, {"AUTH_ADDRESS_HEADER": "X-Forwarded-For"}], indirect=True
+)
 def test_a_passkey_and_an_authenticator(running: Running, tab: Tab) -> None:
-    """With the authenticator that the browser simulates."""
+    """With the authenticator that the browser simulates, also as it is behind the gateway."""
+    tab.context.set_extra_http_headers({"X-Forwarded-For": "192.0.2.1"})
     open_account(running, tab)
     tools = tab.context.new_cdp_session(tab)
     tools.send("WebAuthn.enable")
