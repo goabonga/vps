@@ -2,6 +2,18 @@
 
 All notable changes to this component are documented here.
 
+## [0.11.0] - 2026-12-25
+
+### Added
+
+- **kubernetes**: let a certificate read the whole database (`5be4e2b`)
+- **kubernetes**: let certificates take and put back snapshots of openbao (`54cb85e`)
+- **kubernetes**: copy the database to a bucket every 5 minutes (`bd32a9a`)
+- **kubernetes**: copy openbao to a bucket every 5 minutes (`c6f86c6`)
+- **kubernetes**: measure the scheduled jobs (`8cae425`)
+- **kubernetes**: measure the size of the backups (`8b7ac14`)
+- **kubernetes**: warn when a backup is late, slow or large (`25c913e`)
+
 ## [0.10.0] - 2026-12-25
 
 ### Added
