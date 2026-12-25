@@ -94,8 +94,7 @@ the database can: the output of the service has the same lines, without the addr
 | The address of the browser, and the masked address of who was invited, in these lines | 90 days, then erased from the line | the rest is enough after that |
 | An export | outside of the service | who exports it answers for it |
 
-Every administrator gets an email when an application or its secret changes, when a group gets a role or a
-member, and when an account is disabled, enabled, or loses its sessions, its factors or its former addresses.
+Every administrator gets an email of each change that the console makes, and of each invitation and export.
 Who loses their factors is told too, and so is who reads a former address that is forgotten.
 
 ## What the cluster needs
