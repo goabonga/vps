@@ -31,7 +31,8 @@ describe("App", () => {
     expect(await screen.findByText("healthy")).toBe(screen.getByTestId("api-health"));
     expect(screen.getByTestId("api-version")).toHaveTextContent("9.9.9");
     const urls = fetchMock.mock.calls.map(([url]) => url);
-    expect(urls).toEqual(["http://api.test/api/health", "http://api.test/api/version"]);
+    expect(urls).toContain("http://api.test/api/health");
+    expect(urls).toContain("http://api.test/api/version");
   });
 
   it("says when the api does not answer", async () => {

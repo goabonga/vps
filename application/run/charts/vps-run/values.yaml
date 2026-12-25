@@ -41,6 +41,20 @@ database:
             - port: "5432"
               protocol: TCP
 
+# Veillée reads the open data of the BOAMP (https://www.data.gouv.fr/datasets/api-boamp), the
+# official bulletin of public contracts: it is the only service of the internet that the worker
+# calls. Without it, the page only has its example. It needs the database.
+boamp:
+  enabled: false
+  # What ciliumNetworkPolicy lets through for it, once enabled.
+  egress:
+    - toFQDNs:
+        - matchName: boamp-datadila.opendatasoft.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+
 # Mutual TLS with Redis and PostgreSQL. The secret holds tls.crt, tls.key and ca.crt, the
 # authority of both. The worker is only a client: it accepts no connection, so it has no list of
 # allowed names. A renewed secret is used at the next connection, without a restart: the

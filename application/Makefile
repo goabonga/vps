@@ -113,6 +113,13 @@ chart-lint: ## Check the charts and what they render.
 			--set mtls.enabled=true --set mtls.secretName=test \
 			--set "mtls.allowedDnsNames={client.test.svc}" \
 			--set database.enabled=true --set database.mtls.enabled=true --set database.mtls.secretName=test || exit 1; \
+		if grep -q '^boamp:' $$chart/values.yaml; then \
+			$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true \
+				--set boamp.enabled=true --set database.enabled=true || exit 1; \
+			if $(HELM) template test $$chart --set boamp.enabled=true > /dev/null 2>&1; then \
+				echo "$$chart: boamp.enabled without the database must be refused"; exit 1; \
+			fi; \
+		fi; \
 		if grep -q '^  forGateway:' $$chart/values.yaml; then \
 			$(HELM) lint --strict --quiet $$chart $(GATEWAY) || exit 1; \
 			for refused in "mtls.forGateway=false" "ciliumNetworkPolicy.enabled=false" \

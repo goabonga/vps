@@ -13,6 +13,10 @@ workspace of its own, apart from the tools that deploy the server.
 The page itself is the web app of `web/` (React, TypeScript): it has no image of its own, the
 one of the ssr embeds its build.
 
+The page is Veillée: the public contracts that are worth an evening of work, for craftspeople.
+[docs/veillee.md](docs/veillee.md) says what it does, for whom, and what is missing. It is a
+proposal.
+
 Each service holds its sources (`src/`), its tests (`tests/`), its image (`Dockerfile`) and
 its Helm chart (`charts/`).
 
@@ -35,6 +39,13 @@ The worker needs a Redis, which `compose.yaml` runs too:
 ```sh
 make run-redis
 make run-run    # in another terminal
+```
+
+The worker reads no notice unless it is told to, and the page then only has its example. To fill
+it with the real notices, which takes about two minutes:
+
+```sh
+BOAMP_ENABLED=true make run-run
 ```
 
 `make help` lists the other targets. Before proposing a change:
@@ -78,7 +89,7 @@ make stop-stack
 ```
 
 - The integration tests open the page in a real browser, with and without the api, check which
-  origins the api accepts, and send a task to the worker through Redis.
+  origins the api accepts, sort the example, and send a task to the worker through Redis.
 - [OWASP ZAP](https://www.zaproxy.org) looks at the page and its files (`zap-page`), then attacks
   every route that the OpenAPI schema of the api describes (`zap-api`). A warning is a failure,
   unless `tests/zap/` gives a reason to ignore its rule. A new route is attacked without any
@@ -94,6 +105,13 @@ make stop-stack
 | `/api/ready` | the same when the database answers, else a status 503 |
 | `/api/version` | the name and the version of the api |
 | `/api/docs` | its documentation |
+| `/api/veillee/understand` | what is understood of the description of a firm |
+| `/api/veillee/sort` | the open notices, sorted for a firm |
+| `/api/veillee/example` | the same with invented notices, without the database |
+| `/api/veillee/spaces`, `/api/veillee/space` | the private links: a description and choices |
+
+The body of a request is limited to 16 KB. Each address can only sort, open links and try secrets
+so many times (`vps_api.veillee.routes`): over that, the answer is a status 429.
 
 `CORS_ORIGINS` lists the origins, separated by commas, whose pages may call it. There are
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
@@ -180,8 +198,13 @@ The probes of the kubelet, which has no certificate, use another port, in clear.
 
 ## The worker
 
-It has one task, `vps-run.version`, which gives the name and the version of the worker:
-enough to know that the queue works. No service sends it yet.
+`vps-run.version` gives the name and the version of the worker: enough to know that the queue
+works. No service sends it yet.
+
+`vps-run.veillee.update` reads the notices of the [BOAMP](https://www.data.gouv.fr/datasets/api-boamp).
+With `BOAMP_ENABLED`, each worker sends it every hour, and one reading is done every six hours,
+whatever the number of workers. It then forgets the old notices and the unused links. It is the
+only task that calls a service of the internet.
 
 | Variable | Value |
 | --- | --- |
@@ -189,6 +212,7 @@ enough to know that the queue works. No service sends it yet.
 | `REDIS_TLS_CA_FILE` | the authority that signed the certificate of Redis |
 | `REDIS_TLS_CERT_FILE`, `REDIS_TLS_KEY_FILE` | the certificate of the worker and its key |
 | `WORKER_CONCURRENCY` | how many tasks at the same time, 1 by default |
+| `BOAMP_ENABLED` | `true` to read the notices of the BOAMP, which needs the database |
 
 With an address in `rediss://`, the worker checks the certificate and the name of Redis. It
 reads the files again at each new connection, so a renewed certificate needs no restart. TLS
@@ -207,7 +231,8 @@ Its functional tests use the `redis-server` of the machine, or Docker when there
 Its chart, `run/charts/vps-run`, deploys the image of its `appVersion`. `mtls.enabled` mounts
 the secret `mtls.secretName` (`tls.crt`, `tls.key`, `ca.crt`) and connects to Redis with it.
 With `ciliumNetworkPolicy.enabled`, nothing reaches a pod, and it only reaches the DNS of the
-cluster and Redis, and PostgreSQL with `database.enabled`.
+cluster and Redis, and PostgreSQL with `database.enabled`. `boamp.enabled`, false by default,
+sets `BOAMP_ENABLED` and opens the network policy to the only host of the BOAMP.
 
 ## Versions
 
