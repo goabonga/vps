@@ -128,7 +128,7 @@ def test_every_change_asks_for_a_recent_sign_in(desk: Desk) -> None:
     asked = {route for route in routes(desk.app) if route[0] != "GET"}
     asked |= {("GET", fill(path)) for path in access.FORMS}
     # Neither of them changes anything.
-    assert {"/leave", "/people"} == access.ANYTIME
+    assert {"/leave", "/people", "/log"} == access.ANYTIME
     for method, path in asked - {("POST", path) for path in access.ANYTIME}:
         answer = call(desk, method, path, form if method != "GET" else None)
         assert answer.status_code == 303, (method, path)

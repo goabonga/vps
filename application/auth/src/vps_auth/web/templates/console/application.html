@@ -63,5 +63,9 @@
 {% endif %}
 </section>
 {% endif %}
+<section aria-labelledby="log">
+<h2 id="log">Log</h2>
+<form method="post" action="/log">{{ form.hidden(csrf) }}<input type="hidden" name="client" value="{{ client.id }}"><button class="second">See who changed it</button></form>
+</section>
 <nav aria-label="Other choices"><a href="/applications">Back to the applications</a></nav>
 {% endblock %}

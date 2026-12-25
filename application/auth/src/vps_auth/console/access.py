@@ -70,7 +70,7 @@ OPEN = {"/enter", "/back"}
 # after.
 FORMS: set[str] = set()
 # To leave is always possible, and to search changes nothing.
-ANYTIME = {"/leave", "/people"}
+ANYTIME = {"/leave", "/people", "/log"}
 # A page of the console, and no other address.
 LOCAL = re.compile(r"/(?!/)[A-Za-z0-9/_-]*(\?[A-Za-z0-9=&%._+-]*)?")
 

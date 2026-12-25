@@ -27,6 +27,7 @@ from vps_auth.background import Worker
 from vps_auth.console import access
 from vps_auth.console import applications as console_applications
 from vps_auth.console import groups as console_groups
+from vps_auth.console import log as console_log
 from vps_auth.console import people as console_people
 from vps_auth.keyring import Keyring
 from vps_auth.passwords import Busy
@@ -157,6 +158,7 @@ def create(
             console_applications.router,
             console_groups.router,
             console_people.router,
+            console_log.router,
         ]
         for router in ours if console else [protocol.router, pages.router]:
             app.include_router(router)

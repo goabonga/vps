@@ -42,5 +42,6 @@
 {% endif %}
 </div>
 </section>
+<form method="post" action="/log">{{ form.hidden(csrf) }}<input type="hidden" name="person" value="{{ person.id }}"><input type="hidden" name="what" value="everything"><button class="second">See the log of this account</button></form>
 <nav aria-label="Other choices"><a href="/people">Back to the people</a></nav>
 {% endblock %}
