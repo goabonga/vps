@@ -6,7 +6,7 @@ import logging
 import os
 from collections.abc import Awaitable, Callable
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
 from vps_api.database import DatabaseSession
+from vps_api.greffier.limits import CALLS, RateLimit
+from vps_api.greffier.routes import router as greffier
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("uvicorn.error")
@@ -54,6 +56,8 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         openapi_url="/api/openapi.json",
     )
     app.state.sessions = sessions
+    # Where the feeds send their readers.
+    app.state.page = cors_origins[0] if cors_origins else ""
     if cors_origins:
         app.add_middleware(
             CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"]
@@ -69,6 +73,7 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         return response
 
     app.include_router(router)
+    app.include_router(greffier, dependencies=[Depends(RateLimit(CALLS))])
     return app
 
 

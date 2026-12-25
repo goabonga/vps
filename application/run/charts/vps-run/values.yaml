@@ -41,6 +41,24 @@ database:
             - port: "5432"
               protocol: TCP
 
+# Reads the tags of popular GitHub Actions every hour, and writes them in the signed register of
+# Greffier. It needs the database.
+greffier:
+  enabled: false
+  # The secret that holds the private key of the register, made by
+  # `python -m vps_run.greffier.note <name>`. Every reader trusts this key: keep a copy of it.
+  signingKey:
+    name: ""
+    key: signing-key
+  # What ciliumNetworkPolicy lets through for it, once enabled: github.com and nothing else.
+  egress:
+    - toFQDNs:
+        - matchName: github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+
 # Mutual TLS with Redis and PostgreSQL. The secret holds tls.crt, tls.key and ca.crt, the
 # authority of both. The worker is only a client: it accepts no connection, so it has no list of
 # allowed names. A renewed secret is used at the next connection, without a restart: the

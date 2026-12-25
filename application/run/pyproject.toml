@@ -10,6 +10,7 @@ license = "MIT"
 authors = [{ name = "Chris", email = "goabonga@pm.me" }]
 dependencies = [
     "celery[redis]>=5.7.0",
+    "cryptography>=46",
     "vps-bdd",
 ]
 

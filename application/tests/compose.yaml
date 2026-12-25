@@ -24,6 +24,8 @@ services:
     environment:
       CORS_ORIGINS: http://127.0.0.1:8001
       DATABASE_URL: &database postgresql://vps@postgresql:5432/vps
+      # ZAP must reach the routes, not their limit.
+      GREFFIER_CALLS_PER_MINUTE: "1000000"
     ports: ["127.0.0.1:8000:8000"]
     # As in the cluster, the migrations come first.
     depends_on:
