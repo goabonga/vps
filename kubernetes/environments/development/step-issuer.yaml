@@ -24,8 +24,8 @@ spec:
       kind: Bundle
       current: "status.conditions.exists(c, c.type == 'Synced' && c.status == 'True')"
   postBuild:
-    substitute:
-      # Both as "scripts/step-ca.py init development" prints them. The root is the one of
-      # step-ca.yaml. Nothing is signed before.
-      step_ca_root: ""
-      step_ca_key_id: ""
+    # step_ca_root and step_ca_key_id, that "scripts/step-ca.py init development" puts there.
+    # Nothing is signed before.
+    substituteFrom:
+      - kind: ConfigMap
+        name: step-ca-settings

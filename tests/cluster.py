@@ -81,6 +81,11 @@ def write(host, directory, names, settings):
         host.check_output(f"mkdir -p {Path(target).parent} && cat > {target} <<'FILE'\n{content}\nFILE")
 
 
+def missing(directory, made):
+    """The settings of the authority that Flux does not read in the cluster, as in an older kubernetes/."""
+    return {} if "substituteFrom" in (directory / ENVIRONMENT / "step-ca.yaml").read_text() else made
+
+
 @contextmanager
 def follow(
     cluster, run_role, flux_files, authority, *names, settings=None, seconds=420, started=None, shell="", upgrade_from=None
@@ -96,10 +101,10 @@ def follow(
     asked, directory = names, upgrade_from or DIRECTORY
     names = with_needs(*asked, directory=directory)
     made = authority.settings() if "step-ca" in names else {}
-    settings = {"cilium": {"cilium_devices": json.dumps([cluster.main])}, **made, **(settings or {})}
+    settings = {"cilium": {"cilium_devices": json.dumps([cluster.main])}, **(settings or {})}
     host = cluster.host
     with serve(host) as repository:
-        write(host, directory, names, settings)
+        write(host, directory, names, {**missing(directory, made), **settings})
         key = repository.key("trusted")
         repository.commit_all()
         jsonpath = "jsonpath='{.items[0].status.addresses[?(@.type==\"InternalIP\")].address}'"
@@ -126,7 +131,7 @@ def follow(
         if started:
             started()
         if upgrade_from:
-            write(host, DIRECTORY, with_needs(*asked), settings)
+            write(host, DIRECTORY, with_needs(*asked), {**missing(DIRECTORY, made), **settings})
             repository.commit_all()
             # What the pipeline runs: ready is not enough, it must be with the new files.
             command = [WAIT, host.check_output(f"{GIT} rev-parse HEAD"), str(seconds)]
