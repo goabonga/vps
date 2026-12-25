@@ -4,80 +4,16 @@
 
 import asyncio
 import re
-import socket
-import threading
 import time
-from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
 from typing import Any
 
 import pytest
+from auth_sockets import FORM, Serve, ask, connect, is_open, rest
 from auth_world import API, SECRETS, World
 from fastapi import FastAPI
 
-from vps_auth.main import make_server
 from vps_auth.web import connections
-
-Serve = Callable[..., int]
-FORM = "Content-Type: application/x-www-form-urlencoded\r\n"
-
-
-@pytest.fixture
-def serve() -> Iterator[Serve]:
-    running = []
-
-    def start(app: Any, most: int = 50, one: int | None = None) -> int:
-        listening = socket.create_server(("127.0.0.1", 0))
-        server = make_server(app, "127.0.0.1", 0, most, one)
-        thread = threading.Thread(target=server.run, args=([listening],))
-        thread.start()
-        running.append((server, thread))
-        while not server.started:
-            time.sleep(0.01)
-        return int(listening.getsockname()[1])
-
-    yield start
-    for server, thread in running:
-        server.should_exit = True
-        thread.join()
-
-
-def connect(port: int, content: str = "") -> socket.socket:
-    opened = socket.create_connection(("127.0.0.1", port), timeout=10)
-    opened.sendall(content.encode())
-    return opened
-
-
-def rest(opened: socket.socket) -> bytes:
-    """What comes until the other side closes. A TimeoutError when it does not."""
-    content = b""
-    with closing(opened):
-        try:
-            while part := opened.recv(65536):
-                content += part
-        except ConnectionError:
-            pass
-    return content
-
-
-def ask(port: int, path: str, more: str = "") -> int:
-    more = more or "X-Forwarded-For: 192.0.2.1\r\n"
-    head = f"GET {path} HTTP/1.1\r\nHost: a.test\r\nConnection: close\r\n{more}\r\n"
-    content = rest(connect(port, head))
-    return int(content.split(b" ")[1]) if content else 0
-
-
-def is_open(opened: socket.socket) -> bool:
-    opened.setblocking(False)
-    try:
-        while opened.recv(65536):
-            pass
-        return False
-    except BlockingIOError:
-        return True
-    except ConnectionError:
-        return False
 
 
 @pytest.mark.parametrize("port", ["public", "internal"])

@@ -4,20 +4,23 @@
 
 import os
 import secrets
+import socket
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
+from auth_sockets import Serve
 from auth_world import ISSUER, Clock, Mailbox, World, clients
 from sqlalchemy import Engine, event
 
 from vps_auth.keyring import Keyring
-from vps_auth.main import create
+from vps_auth.main import create, make_server
 from vps_auth.service import Service
 from vps_auth.settings import Settings
 from vps_auth.vault import Vault
@@ -95,3 +98,23 @@ def world(make_world: Callable[..., World]) -> World:
     made = make_world()
     made.open_account()
     return made
+
+
+@pytest.fixture
+def serve() -> Iterator[Serve]:
+    running = []
+
+    def start(app: Any, most: int = 50, one: int | None = None) -> int:
+        listening = socket.create_server(("127.0.0.1", 0))
+        server = make_server(app, "127.0.0.1", 0, most, one)
+        thread = threading.Thread(target=server.run, args=([listening],))
+        thread.start()
+        running.append((server, thread))
+        while not server.started:
+            time.sleep(0.01)
+        return int(listening.getsockname()[1])
+
+    yield start
+    for server, thread in running:
+        server.should_exit = True
+        thread.join()
