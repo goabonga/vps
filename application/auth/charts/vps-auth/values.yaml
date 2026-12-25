@@ -30,6 +30,10 @@ secondFactor: false
 # The longest life of a token that somebody makes for a program of theirs.
 personalTokenDays: 90
 
+# What one address may do, for a small service. The names and the values that are used when one
+# is not given are in application/README.md: requests_a_second, pages_a_second and others.
+limits: {}
+
 # The applications, each one with its id, its name, its redirect_uris, and if needed its
 # post_logout_redirect_uris, backchannel_logout_uri, audiences, scopes, first_party, roles,
 # second_factor, personal_tokens and token_scopes. A program without a browser has device, and
