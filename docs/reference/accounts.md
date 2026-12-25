@@ -25,6 +25,8 @@ What decides who enters, in `application/auth/src/vps_auth/`:
 | `protocol/` | which requests, addresses, clients and tokens are right, without HTTP nor database |
 | `grants.py`, `sign_ins.py`, `devices.py`, `personal_tokens.py` | who gets a token, once, and when it stops being worth something |
 | `groups.py`, `factors.py` | the roles of a person, and when a second factor is required |
+| `console/access.py` | who enters the console, and what each change needs |
+| `applications.py`, `changes.py` | which applications exist, and what a change does to them |
 | `accounts.py`, `addresses.py`, `passkeys.py`, `passwords.py`, `totp.py` | how a person proves who they are |
 | `keyring.py`, `vault.py` | the keys |
 | `service.py`, `watch.py`, `outbox.py`, `web/context.py`, `web/connections.py`, `web/lines.py` | the limits, the cookies, the forms, the address of who calls, who is answered first, what is an attack |
@@ -193,11 +195,44 @@ in the same way: the limits do not say which ones have one.
 | Nor to fill the memory | `test_the_memory_is_bounded`, `test_what_waits_to_be_written_is_bounded` |
 | The metrics name nobody | `test_what_is_measured_names_nobody` |
 
+## The console
+
+| Rule | Test |
+| --- | --- |
+| An administrator only, with a factor that they still have, on every route: also the next one | `test_every_route_asks_for_an_administrator`, `test_every_route_refuses_who_administers_no_more`, `test_a_session_without_the_factor_opens_nothing`, `test_nothing_else_than_routes_and_the_style_is_served` |
+| It answers to its own name, on its own port, with limits of its own | `test_the_console_has_limits_of_its_own`, `test_the_console_answers_to_its_own_name_only`, `test_every_route_only_answers_to_its_name`, `test_the_other_ports_have_no_route_of_the_console`, `test_there_is_no_console_unless_it_has_an_address`, `test_the_address_of_the_console_is_its_own` |
+| A change needs a form of ours and a recent sign-in, and is counted | `test_every_change_asks_for_a_form_of_ours`, `test_every_change_asks_for_a_recent_sign_in`, `test_an_export_asks_for_a_recent_sign_in`, `test_what_is_changed_is_counted` |
+| The sign-in is the one of the provider, for the browser that started it | `test_a_new_sign_in_is_asked_with_the_factor`, `test_a_code_is_only_for_the_browser_that_started`, `test_the_codes_of_the_console_are_for_nobody_else`, `test_no_other_session_opens_the_console`, `test_the_console_comes_back_to_its_own_pages` |
+| Its session ends with what opened it, and by itself | `test_a_session_ends_with_what_opened_it`, `test_a_sign_out_of_the_accounts_ends_the_console`, `test_a_session_ends_by_itself`, `test_a_new_sign_in_replaces_the_session`, `test_who_leaves_is_out` |
+| An application that was added signs people in, in every process | `test_an_added_application_signs_people_in`, `test_an_application_is_added_and_signs_people_in`, `test_another_process_sees_a_change_within_seconds`, `test_an_administrator_adds_an_application` |
+| The rules are the ones of the settings, and an address of ours is on our hosts | `test_what_is_not_accepted`, `test_the_hosts_of_the_settings_are_ours`, `test_our_hosts_are_whole_names` |
+| The settings win, and are only read | `test_the_settings_win`, `test_the_applications_of_the_settings_are_only_read`, `test_no_application_takes_the_name_of_the_console` |
+| An identifier exists once | `test_an_identifier_is_taken_once`, `test_two_administrators_add_the_same_one` |
+| What was read too long ago, or is wrong, is not trusted, and nobody waits for it | `test_what_was_read_too_long_ago_is_not_trusted`, `test_one_that_is_wrong_does_not_stop_the_others`, `test_who_reads_never_waits`, `test_a_database_that_fails_does_not_stop_the_reader` |
+| A secret is replaced with or without an overlap | `test_the_secret_is_replaced`, `test_two_secrets_work_until_the_first_one_ends`, `test_an_application_without_a_secret_is_never_proved` |
+| What a change breaks is said, then done, and only this | `test_a_change_says_what_it_breaks_then_does_it`, `test_what_was_not_shown_is_not_accepted`, `test_an_older_page_changes_nothing`, `test_what_is_lost_is_said_before`, `test_a_new_address_asks_people_again` |
+| An application that is disabled or removed has nothing left | `test_a_disabled_application_has_nothing`, `test_an_application_is_removed_with_all_that_it_had`, `test_a_service_that_is_not_called_any_more`, `test_a_service_is_not_removed_while_another_one_starts_to_call_it`, `test_a_removed_service_takes_its_scopes_with_it` |
+| A scope of a service is read before it is accepted, and never more is given (RFC 6749 3.3) | `test_who_accepts_reads_what_it_allows`, `test_only_what_is_asked_and_accepted_is_given`, `test_an_unknown_scope_is_not_given`, `test_a_page_that_changed_accepts_nothing`, `test_a_device_gets_what_the_page_showed` |
+| A service learns its own scopes only, as they are now (RFC 7662 2.2) | `test_a_service_only_sees_its_own_scopes`, `test_what_is_not_declared_any_more_stops`, `test_a_scope_goes_with_its_service`, `test_a_service_that_is_gone_allows_nothing` |
+| A group gives roles that exist | `test_a_group_gives_a_role_to_its_members`, `test_a_role_that_was_removed_is_not_given` |
+| The page of a person has no secret | `test_the_page_of_a_person_has_no_secret` |
+| What waits in the console does not delay the applications | `test_the_console_does_not_delay_the_applications` |
+| A slow server of emails keeps no page of the console waiting | `test_a_slow_server_of_emails_keeps_no_page_waiting` |
+| Somebody is found, and told, at each of their addresses | `test_somebody_with_several_addresses`, `test_the_former_addresses_are_forgotten` |
+| An administrator is always left, and some actions are for a command only | `test_an_administrator_is_always_left`, `test_what_only_a_command_does`, `test_who_cannot_be_invited` |
+| What administrators did is told to all of them, is in the log for a year, and no page changes it | `test_every_administrator_is_told`, `test_who_did_it_is_in_the_log`, `test_who_enters_and_who_is_refused_is_in_the_log`, `test_a_command_is_told_from_what_people_do`, `test_what_administrators_did_is_kept_for_a_year`, `test_nothing_in_the_console_changes_a_line` |
+| The log is searched and exported, within bounds | `test_the_log_is_searched`, `test_the_log_is_exported`, `test_an_export_is_bounded` |
+| A person who exports their data does not learn the address of an administrator | `test_nobody_learns_the_address_of_an_administrator` |
+| What is typed is never HTML | `test_what_is_written_is_escaped` |
+| The example of Grafana gives the roles of the groups, and none to the others | `test_the_addresses_are_the_ones_of_the_provider`, `test_grafana_gives_the_role_of_the_groups` |
+
 ## The audit log
 
-Each line has a date, a kind, and if there is one the account, the application and the address. It never
-has an email address or a secret. The same line goes to the output of the service, without the address.
-After 90 days, it is removed. The kinds do not change:
+Each line has a date, a kind, and if there is one the account, the application and the address. What the console
+or a command did also has who did it, and what changed. A line never has a secret, nor an email address but the
+masked one of who was invited. The same line goes to the output of the service, without the address.
+After 90 days, it is removed. The ones of the console and of the commands stay for a year, without the address
+after 90 days. The kinds do not change:
 
 `account-opened`, `account-removed`, `account-exported`, `account-disabled`, `account-enabled`, `invited`,
 `sign-in`, `sign-in-refused`, `second-factor-refused`, `passkey-refused`, `sign-out`, `sessions-ended`,
@@ -206,7 +241,9 @@ After 90 days, it is removed. The kinds do not change:
 `passkey-added`, `passkey-removed`, `second-factors-removed`, `recovery-codes-made`, `recovery-code-used`,
 `consent-given`, `consent-removed`, `personal-token-made`, `personal-token-removed`, `device-accepted`,
 `device-refused`, `group-made`, `group-removed`, `role-given`, `role-taken`, `member-added`,
-`member-removed`, `token-reused`, `token-revoked`, `keys-replaced`,
+`member-removed`, `group-renamed`, `application-added`, `application-changed`, `application-disabled`,
+`application-enabled`, `application-removed`, `secret-replaced`, `secret-ended`, `console-entered`,
+`console-refused`, `log-exported`, `token-reused`, `token-revoked`, `keys-replaced`,
 `everything-ended`, `attack-began`, `attack-ended`.
 
 The metric `vps_auth_events` counts them by kind, with `throttled`, `mail-failed`, `unreadable`
