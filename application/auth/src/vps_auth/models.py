@@ -273,6 +273,17 @@ class Grant(Base):
     created_at: Mapped[datetime]
 
 
+class ConsoleSession(Base):
+    """A browser in the console. It ends with the sign-in that opened it, whatever ends that."""
+
+    __tablename__ = "console_session"
+
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    grant_id: Mapped[uuid.UUID] = belongs_to("grant.id")
+    created_at: Mapped[datetime]
+    seen_at: Mapped[datetime]
+
+
 class Code(Base):
     """An authorization code. It stays once used, so that a second use is seen."""
 

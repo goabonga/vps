@@ -9,11 +9,19 @@ from pathlib import Path
 from typing import Any, Self
 
 from vps_auth.mail import MailServer
-from vps_auth.protocol.clients import SCOPES, SHORTEST_SECRET, Client, digest
+from vps_auth.protocol.clients import (
+    LONGEST_NAME,
+    SCOPES,
+    SHORTEST_SECRET,
+    Client,
+    digest,
+)
 from vps_auth.protocol.redirects import check_registered
 from vps_auth.vault import Vault
 
 DEFAULT_ISSUER = "http://localhost:8000"
+# The name of the console of the administrators among the applications.
+CONSOLE = "console"
 CLIENT_SETTINGS = {
     *("id", "name", "redirect_uris", "post_logout_redirect_uris"),
     *("backchannel_logout_uri", "audiences", "scopes", "roles", "first_party"),
@@ -86,6 +94,31 @@ def read_client(content: object, secrets: Path | None) -> Client:
     return replace(client, secret_digest=digest(secret))
 
 
+def console_of(address: str, product: str) -> Client:
+    """The console signs its administrators in like any application, by a code.
+
+    It has no secret: it runs in this process, and nobody else can use its codes.
+    """
+    return Client(
+        id=CONSOLE,
+        name=f"Administration of {product}"[:LONGEST_NAME],
+        secret_digest="",
+        redirect_uris=frozenset({f"{address}/back"}),
+        post_logout_redirect_uris=frozenset({f"{address}/enter"}),
+        scopes=frozenset({"openid"}),
+        first_party=True,
+        second_factor=True,
+    )
+
+
+def read_address(name: str, address: str) -> str:
+    """The address of one of our ports."""
+    # OpenID Connect Discovery, 3: neither a query nor a fragment. Here, no path either.
+    if check_registered(address).count("/") != 2 or "?" in address:
+        raise ValueError(f"{name} must be an address without a path")
+    return address
+
+
 def read_file(path: Path) -> str:
     try:
         return path.read_text().strip()
@@ -127,6 +160,8 @@ class Settings:
     vault: Vault = field(repr=False)
     issuer: str = DEFAULT_ISSUER
     product_name: str = "Accounts"
+    # Where the administrators find the console. Without an address, there is none.
+    console: str = ""
     sign_up: bool = False
     # For everybody. The administrators need one in any case.
     second_factor: bool = False
@@ -145,10 +180,13 @@ class Settings:
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> Self:
-        issuer = environment.get("AUTH_ISSUER") or DEFAULT_ISSUER
-        # OpenID Connect Discovery, 3: neither a query nor a fragment. Here, no path either.
-        if check_registered(issuer).count("/") != 2 or "?" in issuer:
-            raise ValueError("AUTH_ISSUER must be an address without a path")
+        issuer = read_address(
+            "AUTH_ISSUER", environment.get("AUTH_ISSUER") or DEFAULT_ISSUER
+        )
+        if console := environment.get("AUTH_CONSOLE_ADDRESS", ""):
+            read_address("AUTH_CONSOLE_ADDRESS", console)
+            if console == issuer:
+                raise ValueError("the console does not share the address of the pages")
         if not (keys := environment.get("AUTH_ENCRYPTION_KEYS_FILE")):
             raise ValueError("AUTH_ENCRYPTION_KEYS_FILE is required")
         content: object = {}
@@ -176,11 +214,17 @@ class Settings:
         clients = [read_client(item, secrets) for item in listed]
         if len({client.id for client in clients}) != len(clients):
             raise ValueError("settings: two clients have the same id")
+        if any(client.id == CONSOLE for client in clients):
+            raise ValueError(f"settings: no application has the id {CONSOLE}")
+        product = str(values.get("product_name") or cls.product_name)
+        if console:
+            clients.append(console_of(console, product))
         mail = directory("SMTP_DIRECTORY")
         return cls(
             vault=Vault.read(Path(keys).read_text()),
             issuer=issuer,
-            product_name=str(values.get("product_name") or cls.product_name),
+            product_name=product,
+            console=console,
             sign_up=read_choice("settings", values, "sign_up"),
             second_factor=read_choice("settings", values, "second_factor"),
             personal_token_days=days,

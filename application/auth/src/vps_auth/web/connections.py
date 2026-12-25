@@ -185,8 +185,13 @@ class Connection(H11Protocol):
 class Gate:
     """What is refused by the head of a request, whatever its path, before it is read."""
 
-    def __init__(self, app: ASGIApp, limited: bool = False) -> None:
-        """limited: behind the proxy that says who calls."""
+    def __init__(
+        self, app: ASGIApp, limited: bool = False, measured: bool = True
+    ) -> None:
+        """limited: behind the proxy that says who calls.
+
+        measured: the lines of this port are the ones of the metrics.
+        """
         self.app, self.limited = app, limited
         self.counts: Counter[str] = Counter()
         self.networks: Counter[str] = Counter()
@@ -194,7 +199,7 @@ class Gate:
         self.pages, self.programs = Line(*PAGES), Line(*PROGRAMS)
         self.known, self.light = Line(*KNOWN), Line(*LIGHT)
         self.sending: dict[object, tuple[str, asyncio.Timeout]] = {}
-        if limited:
+        if limited and measured:
             measure("pages", self.pages)
             measure("programs", self.programs)
             measure("known", self.known)

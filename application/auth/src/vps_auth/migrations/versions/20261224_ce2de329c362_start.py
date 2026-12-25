@@ -373,6 +373,26 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("sign_in_id", "client_id", name=op.f("pk_signed_into")),
     )
     op.create_table(
+        "console_session",
+        sa.Column("digest", sa.String(length=64), nullable=False),
+        sa.Column("grant_id", sa.Uuid(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("seen_at", sa.DateTime(timezone=True), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["grant_id"],
+            ["grant.id"],
+            name=op.f("fk_console_session_grant_id_grant"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("digest", name=op.f("pk_console_session")),
+    )
+    op.create_index(
+        op.f("ix_console_session_grant_id"),
+        "console_session",
+        ["grant_id"],
+        unique=False,
+    )
+    op.create_table(
         "code",
         sa.Column("digest", sa.String(length=64), nullable=False),
         sa.Column("grant_id", sa.Uuid(), nullable=False),
@@ -450,6 +470,8 @@ def downgrade() -> None:
     op.drop_table("device_request")
     op.drop_index(op.f("ix_code_grant_id"), table_name="code")
     op.drop_table("code")
+    op.drop_index(op.f("ix_console_session_grant_id"), table_name="console_session")
+    op.drop_table("console_session")
     op.drop_index(op.f("ix_grant_sign_in_id"), table_name="grant")
     op.drop_table("grant")
     op.drop_table("signed_into")

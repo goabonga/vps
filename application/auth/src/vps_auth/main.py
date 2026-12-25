@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -24,9 +24,11 @@ from starlette.exceptions import HTTPException as AnyHTTPException
 from vps_auth import __version__
 from vps_auth.applications import Reader, with_applications
 from vps_auth.background import Worker
+from vps_auth.console import access
 from vps_auth.keyring import Keyring
 from vps_auth.passwords import Busy
 from vps_auth.service import (
+    CONSOLE_CONNECTIONS,
     INTERNAL_CONNECTIONS,
     KEPT_CONNECTIONS,
     Service,
@@ -56,6 +58,8 @@ def explain(request: Request, status: int, message: str) -> Response:
         content = {"error": code, "error_description": message}
         headers = {"Cache-Control": "no-store"}
         response: Response = JSONResponse(content, status, headers)
+    elif request.app.state.console:
+        response = access.problem(context(request), status, message)
     else:
         response = page(context(request), "error.html", status, message=message)
     if status in {429, 503}:
@@ -68,6 +72,7 @@ def create(
     keyring: Keyring,
     internal: bool = False,
     kept: Service | None = None,
+    console: bool = False,
 ) -> FastAPI:
     """kept: the same service, with connections for who is known here."""
     app = FastAPI(
@@ -78,10 +83,12 @@ def create(
         openapi_url=None,
         # It would send the browser to the name that the request gives.
         redirect_slashes=False,
+        # Each route of the console, the next ones too.
+        dependencies=[Depends(access.guard)] if console else None,
     )
     app.state.service, app.state.keyring = service, keyring
     app.state.kept = kept or service
-    app.state.internal = internal
+    app.state.internal, app.state.console = internal, console
     behind_proxy = bool(service.settings.address_header) and not internal
 
     @app.middleware("http")
@@ -94,7 +101,7 @@ def create(
         return response
 
     # The last one that is added is the first one that runs: a refusal costs little.
-    app.add_middleware(Gate, limited=behind_proxy)
+    app.add_middleware(Gate, limited=behind_proxy, measured=not console)
 
     @app.exception_handler(AnyHTTPException)
     def refused(request: Request, error: AnyHTTPException) -> Response:
@@ -129,12 +136,16 @@ def create(
     def sign_in_first(_: Request, error: pages.SignInFirst) -> Response:
         return redirect(error.path)
 
+    @app.exception_handler(access.SignInFirst)
+    def enter_first(_: Request, error: access.SignInFirst) -> Response:
+        return redirect(error.path)
+
     if internal:
         app.include_router(protocol.internal)
         add_probes(app, service)
     else:
-        app.include_router(protocol.router)
-        app.include_router(pages.router)
+        for router in [access.router] if console else [protocol.router, pages.router]:
+            app.include_router(router)
         assets = Path(pages.__file__).parent / "assets"
         app.mount("/assets", StaticFiles(directory=assets))
     return app
@@ -179,30 +190,33 @@ def make_server(
     return uvicorn.Server(config)
 
 
-def serve(public: uvicorn.Server, internal: uvicorn.Server) -> None:
+def serve(public: uvicorn.Server, *others: uvicorn.Server) -> None:
     """Each one with its own threads.
 
     The applications ask about a token at each request: they must not wait behind the
     passwords that the public port checks.
     """
 
-    def run_internal() -> None:
+    def run(server: uvicorn.Server) -> None:
         try:
-            internal.run()
+            server.run()
         finally:
-            # One without the other is of no use.
+            # One without the others is of no use.
             public.should_exit = True
 
-    other = threading.Thread(target=run_internal, name="internal")
+    threads = [threading.Thread(target=run, args=(server,)) for server in others]
     # uvicorn stops on a signal, then sends it again to who was there before: us.
     for number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(number, lambda *_: None)
-    other.start()
+    for thread in threads:
+        thread.start()
     try:
         public.run()
     finally:
-        internal.should_exit = True
-        other.join()
+        for server in others:
+            server.should_exit = True
+        for thread in threads:
+            thread.join()
 
 
 def main() -> None:
@@ -229,17 +243,26 @@ def main() -> None:
     for thread in (worker, reader):
         thread.start()
     service.outbox.start()
+    internal_keyring = Keyring(asked)
+    others = [
+        make_server(
+            create(asked, internal_keyring, True),
+            internal_host,
+            internal_port,
+            MOST_INTERNAL,
+        )
+    ]
+    if service.settings.console:
+        administered = service.with_connections(os.environ, CONSOLE_CONNECTIONS)
+        app = create(administered, internal_keyring, console=True)
+        console_port = int(os.environ.get("AUTH_CONSOLE_PORT", "8002"))
+        others.append(make_server(app, host, console_port, MOST_INTERNAL, one))
     try:
         serve(
             make_server(
                 create(service, keyring, kept=kept), host, port, MOST_PUBLIC, one
             ),
-            make_server(
-                create(asked, Keyring(asked), True),
-                internal_host,
-                internal_port,
-                MOST_INTERNAL,
-            ),
+            *others,
         )
     finally:
         # The requests are over: nothing more comes.

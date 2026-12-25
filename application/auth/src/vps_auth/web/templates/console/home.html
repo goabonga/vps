@@ -1,0 +1,11 @@
+{% extends "console/base.html" %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+<p>Signed in as <strong>{{ who.email }}</strong>.</p>
+{% if who.recent %}
+<p>You signed in a few minutes ago: you can change things. Later, the console asks you to sign in again.</p>
+{% else %}
+<p>To change something, <a href="/enter">sign in again</a>. The console asks for it by itself too.</p>
+{% endif %}
+<p class="help">Each change is in the audit log, with your account, the address of your browser, and the values before and after.</p>
+{% endblock %}

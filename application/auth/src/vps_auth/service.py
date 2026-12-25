@@ -32,6 +32,9 @@ logger = logging.getLogger("vps_auth")
 # page holds. Nor does who is known here behind strangers. Together, no more than another
 # service.
 PUBLIC_CONNECTIONS, KEPT_CONNECTIONS, INTERNAL_CONNECTIONS = 2, 1, 2
+# One more, only when there is a console: a change that waits delays the other pages of the
+# administrators, and nobody else.
+CONSOLE_CONNECTIONS = 1
 EVENTS = Counter("vps_auth_events", "Events of the audit log", ["kind"])
 COUNTED = Histogram(
     "vps_auth_count_seconds",

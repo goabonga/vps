@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block width %} class="wide"{% endblock %}
+{% block menu %}
+{% if who %}
+<nav class="menu" aria-label="Administration">
+{% for address, name in [] %}
+<a href="{{ address }}"{% if path.startswith(address) %} aria-current="{{ "page" if path == address else "true" }}"{% endif %}>{{ name }}</a>
+{% endfor %}
+<form method="post" action="/leave">{{ form.hidden(csrf) }}<button class="small">Leave</button></form>
+</nav>
+{% endif %}
+{% endblock %}

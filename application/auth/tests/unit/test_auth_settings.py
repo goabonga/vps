@@ -83,3 +83,34 @@ def test_nothing_runs_without_a_key_nor_with_a_weak_secret(tmp_path: Path) -> No
     (tmp_path / "clients/app").write_text("short")
     with pytest.raises(ValueError, match="secret"):
         Settings.from_environment(environment)
+
+
+def test_there_is_no_console_unless_it_has_an_address(tmp_path: Path) -> None:
+    environment = write(tmp_path)
+    assert "console" not in Settings.from_environment(environment).clients
+    found = Settings.from_environment(
+        {**environment, "AUTH_CONSOLE_ADDRESS": "https://admin.test"}
+    )
+    console = found.clients["console"]
+    assert console.redirect_uris == {"https://admin.test/back"}
+    assert console.second_factor
+    # Nothing proves it from outside.
+    assert not console.secret_digest
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["http://admin.test", "https://admin.test/", "https://auth.test", "admin.test"],
+)
+def test_the_address_of_the_console_is_its_own(tmp_path: Path, address: str) -> None:
+    environment = {**write(tmp_path), "AUTH_CONSOLE_ADDRESS": address}
+    with pytest.raises(ValueError, match="."):
+        Settings.from_environment(environment)
+
+
+def test_no_application_takes_the_name_of_the_console(tmp_path: Path) -> None:
+    (tmp_path / "a").mkdir()
+    environment = write(tmp_path / "a", clients=[{**APP, "id": "console"}])
+    (tmp_path / "a/clients/console").write_text("s" * 32)
+    with pytest.raises(ValueError, match="console"):
+        Settings.from_environment(environment)
