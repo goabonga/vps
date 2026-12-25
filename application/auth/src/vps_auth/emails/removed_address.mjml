@@ -9,7 +9,7 @@
     <mj-section css-class="sheet" padding="0 8px 8px">
       <mj-column>
         <mj-text css-class="ink">
-          <p>The account that used this address at {{ product }} was recovered with the address that it had before. This one does not open it any more.</p>
+          <p>The account that used this address at {{ product }} was taken back with an older one. This one does not open it any more.</p>
           <p>It was on {{ moment }}.</p>
         </mj-text>
       </mj-column>

@@ -11,7 +11,7 @@
         <mj-text css-class="ink">
           <p>{{ what }}</p>
           <p>It was on {{ moment }}.</p>
-          <p>If it was not you, choose a new password within {{ days }} days, with this address. It ends every session, removes the personal tokens, and takes back the second factors and the change of address of the last {{ days }} days.</p>
+          <p>If it was not you, choose a new password within {{ days }} days, {% if waits %}with an older address of the account: this one was just added.{% else %}with this address.{% endif %} It ends every session, removes the personal tokens, and takes back the second factors and the addresses that were added in the last {{ days }} days.</p>
         </mj-text>
       </mj-column>
     </mj-section>

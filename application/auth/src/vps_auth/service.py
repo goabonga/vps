@@ -84,6 +84,8 @@ SECOND_FACTOR_AGAIN = Limit("second factor again", 1, DAY)
 WARNED = Limit("warned of an attack", 1, DAY)
 # For each reason to write: asking for one email does not stop another one.
 MAIL_TO = Limit("mail to", 3, HOUR)
+# For an address that somebody adds to an account, whichever account it is.
+MAILBOX = Limit("mailbox", 10, HOUR)
 MAIL_ADDRESS = Limit("mail address", 20, HOUR, "emails_of_one_address")
 LINK_ADDRESS = Limit("link address", 60, HOUR)
 PASSKEY_ADDRESS = Limit("passkey address", 100, QUARTER)

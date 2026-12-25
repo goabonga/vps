@@ -38,10 +38,19 @@ def enter(world: World, email: str = ME, password: str = NEW) -> str:
     return str(answer.headers.get("location"))
 
 
-def move(world: World, browser: Browser, email: str) -> None:
-    browser.submit("/account/email", "/account", email=email)
-    path = link_in(world.mailbox.messages[-1][2])
-    assert browser.submit("/link", path).status_code == 200
+ADDRESSES = "/account/addresses"
+AT_ONCE = {"at_once": "yes"}
+
+
+def move(world: World, browser: Browser, email: str, **more: str) -> None:
+    """Another address in the place of the default one."""
+    found = re.search(r"<li>\s*<div><strong>([^<]+)<", browser.get(ADDRESSES).text)
+    assert found
+    world.add_address(browser, email)
+    for path, chosen in (("default", email), ("remove", found[1])):
+        form = {"email": chosen, **(more if path == "remove" else {})}
+        done = browser.submit(f"{ADDRESSES}/{path}", ADDRESSES, **form)
+        assert done.status_code == 303, done.text
 
 
 def told(world: World) -> list[tuple[str, str]]:
@@ -83,12 +92,15 @@ def test_what_changes_an_account_is_told(world: World) -> None:
         "new recovery codes",
         "password was changed",
         "authenticator was removed",
-        "address was changed",
+        "address was added",
+        "another of its email addresses is the default",
+        "address was removed",
         "second factors were removed by who administers",
     ):
-        assert any(part in text for text in sentences), (part, sentences)
-    # The change of address is told to the one that is left.
-    assert next(to for to, text in told(world) if "address was" in text) == ME
+        assert any(part in text.lower() for text in sentences), (part, sentences)
+    # The change of address is told to the one that is left too.
+    for part in ("address was added", "is the default", "address was removed"):
+        assert {ME, "new@mail.test"} <= {to for to, text in told(world) if part in text}
     for to, subject, text in world.mailbox.messages:
         for secret in (PASSWORD, NEW, code, *world.codes):
             assert secret not in subject + text
@@ -166,23 +178,20 @@ def test_the_owner_ends_the_right_of_a_lost_address(world: World) -> None:
     # Both addresses are told what the former one can do, and until when the page says.
     said = [text for to, text in told(world) if "take the account back" in text]
     assert len(said) == 2
-    page = browser.get("/account").text
+    page = browser.get(ADDRESSES).text
     assert "Former addresses" in page and "End it now" in page
     # Who reads it already has a link.
     robber = world.browser("203.0.113.9")
     robber.submit("/recover", email=ME)
     path = link_in(world.mailbox.messages[-1][2])
 
-    assert browser.submit(FORGET, "/account").status_code == 303
+    assert browser.submit(FORGET, ADDRESSES).status_code == 303
     assert {to for to, _ in told(world)[-2:]} == {ME, "new@mail.test"}
     assert robber.get(path).status_code == 400
     assert recover(world) == 0
-    assert "Former addresses" not in browser.get("/account").text
+    assert "Former addresses" not in browser.get(ADDRESSES).text
     with world.service.sessions() as db:
         assert "former-addresses-removed" in db.scalars(select(Event.kind)).all()
-
-
-ENDS = {"ends_former": "yes"}
 
 
 def with_an_old_factor(world: World) -> tuple[Browser, bytes]:
@@ -195,72 +204,74 @@ def with_an_old_factor(world: World) -> tuple[Browser, bytes]:
     return browser, secret
 
 
-def test_the_former_addresses_can_end_with_the_change(world: World) -> None:
+def test_an_address_can_end_when_it_is_removed(world: World) -> None:
     browser, _ = with_an_old_factor(world)
     move(world, browser, "second@mail.test")
     robber = world.browser("203.0.113.9")
-    robber.submit("/recover", email=ME)
-    old_link = link_in(world.mailbox.messages[-1][2])
-
-    page = browser.get("/account").text
-    assert re.search(r'name="ends_former" value="yes"[^>]*>', page)
+    links = []
+    for email in (ME, "second@mail.test"):
+        robber.submit("/recover", email=email)
+        links.append(link_in(world.mailbox.messages[-1][2]))
+    # The box is empty, and says what it does.
+    world.add_address(browser, "third@mail.test")
+    page = browser.get(ADDRESSES).text
+    assert re.search(r'name="at_once" value="yes"[^>]*>', page) is None
+    form = {"email": "third@mail.test"}
+    browser.submit(f"{ADDRESSES}/default", ADDRESSES, **form)
+    page = browser.get(ADDRESSES).text
+    assert re.search(r'name="at_once" value="yes"[^>]*>', page)
     assert " checked" not in page and "disabled" not in page
-    browser.submit("/account/email", "/account", email="third@mail.test", **ENDS)
-    path = link_in(world.mailbox.messages[-1][2])
-    # Nothing ends before the new address is proved.
-    assert robber.get(old_link).status_code == 200
-    assert "will not recover the account" in browser.get(path).text
     before = len(world.mailbox.messages)
-    done = browser.submit("/link", path)
-    assert done.status_code == 200 and "cannot recover the account" in done.text
+    form = {"email": "second@mail.test", **AT_ONCE}
+    browser.submit(f"{ADDRESSES}/remove", ADDRESSES, **form)
 
     said = {to: text for to, _, text in world.mailbox.messages[before:]}
-    assert set(said) == {ME, "second@mail.test", "third@mail.test"}
-    assert "uses another one now" in said["second@mail.test"]
-    assert "used this address before" in said[ME]
-    assert "former ones cannot recover it" in said["third@mail.test"]
-    assert robber.get(old_link).status_code == 400
-    assert recover(world) == recover(world, "second@mail.test") == 0
-    assert "Former addresses" not in browser.get("/account").text
-
-
-def test_who_stole_the_password_cannot_end_them_with_the_change(world: World) -> None:
-    thief = world.signed_in()
-    for _ in range(2):
-        page = thief.get("/account").text
-        assert re.search(r'name="ends_former"[^>]* disabled>', page)
-        assert "more than 3 days ago" in page
-        before = len(world.mailbox.messages)
-        answer = thief.submit("/account/email", "/account", email=THIEF, **ENDS)
-        assert answer.status_code == 403
-        assert len(world.mailbox.messages) == before
-        # A factor of their own changes nothing.
-        if world.account().totp is None:
-            world.add_totp(thief)
-    move(world, thief, THIEF)
+    assert set(said) == {"second@mail.test", "third@mail.test"}
+    assert "cannot take it back" in " ".join(said["second@mail.test"].split())
+    assert "nor take the account back" in said["third@mail.test"]
+    # Only this one: the other former address has its own days.
+    assert [robber.get(link).status_code for link in links] == [200, 400]
+    assert recover(world, "second@mail.test") == 0
     assert recover(world) == 200
 
 
-@pytest.mark.parametrize("since", ["the factor is new", "another session"])
-def test_what_the_box_needs_is_asked_again(world: World, since: str) -> None:
-    """The factor went away, or a session with the password only opens the link."""
-    browser, secret = with_an_old_factor(world)
-    browser.submit("/account/email", "/account", email="new@mail.test", **ENDS)
-    path = link_in(world.mailbox.messages[-1][2])
-    if since == "another session":
+@pytest.mark.parametrize("how", ["password", "new factor", "without the factor"])
+def test_who_stole_the_password_cannot_end_an_address(world: World, how: str) -> None:
+    """Nor a factor that they add, nor a session that did not show the old one."""
+    if how == "without the factor":
+        thief, _ = with_an_old_factor(world)
+        world.add_address(thief, THIEF)
         with world.service.sessions.begin() as db:
             db.scalars(select(SignIn)).one().methods = ["pwd"]
     else:
-        browser.submit("/account/authenticator/remove", "/account")
-        world.add_totp(browser)
-        world.clock.advance(minutes=1)
+        thief = world.signed_in()
+        if how == "new factor":
+            world.add_totp(thief)
+        world.add_address(thief, THIEF)
+        page = thief.submit(f"{ADDRESSES}/default", ADDRESSES, email=THIEF)
+        page = thief.get(ADDRESSES).text
+        assert re.search(r'name="at_once"[^>]* disabled>', page)
+        assert "more than 3 days ago" in page
     before = len(world.mailbox.messages)
-    done = browser.submit("/link", path)
-    assert done.status_code == 200 and "It was not done" in done.text
-    said = {to: text for to, _, text in world.mailbox.messages[before:]}
-    assert set(said) == {ME, "new@mail.test"}
-    assert all("That was not done" in text for text in said.values())
-    assert world.account("new@mail.test")
+    form = {"email": ME, **AT_ONCE}
+    answer = thief.submit(f"{ADDRESSES}/remove", ADDRESSES, **form)
+    refused = answer.headers.get("location") == "/sign-in"
+    assert refused if how == "without the factor" else answer.status_code == 403
+    assert len(world.mailbox.messages) == before
+    assert recover(world) == 200
+
+
+def test_a_factor_that_went_away_does_not_end_an_address(world: World) -> None:
+    """The page was shown with the old factor, that somebody replaced since."""
+    browser, _ = with_an_old_factor(world)
+    world.add_address(browser, "new@mail.test")
+    browser.submit(f"{ADDRESSES}/default", ADDRESSES, email="new@mail.test")
+    page = browser.get(ADDRESSES).text
+    csrf = page.partition('name="csrf" value="')[2][:64]
+    browser.submit("/account/authenticator/remove", "/account")
+    world.add_totp(browser)
+    form = {"csrf": csrf, "email": ME, **AT_ONCE}
+    assert browser.send_form(f"{ADDRESSES}/remove", **form).status_code == 403
     assert recover(world) == 200
 
 
@@ -268,10 +279,10 @@ def test_who_stole_the_password_does_not_end_it(world: World) -> None:
     """They move the account, and add a factor to look like its owner."""
     thief = world.signed_in()
     move(world, thief, THIEF)
-    csrf = thief.get("/account").text.partition('name="csrf" value="')[2][:64]
+    csrf = thief.get(ADDRESSES).text.partition('name="csrf" value="')[2][:64]
     assert thief.send_form(FORGET, csrf=csrf).status_code == 403
     world.add_totp(thief)
-    page = thief.get("/account").text
+    page = thief.get(ADDRESSES).text
     assert "Former addresses" in page and "End it now" not in page
     assert thief.send_form(FORGET, csrf=csrf).status_code == 403
     assert recover(world) == 200
@@ -285,7 +296,7 @@ def test_a_former_address_does_not_go_around_a_second_factor(world: World) -> No
     browser.submit("/sign-in", email=ME, password=PASSWORD)
     # Without the code, nothing changes: neither the address nor its right.
     csrf = browser.get("/sign-in").text.partition('name="csrf" value="')[2][:64]
-    for path in ("/account/email", FORGET):
+    for path in (ADDRESSES, f"{ADDRESSES}/default", f"{ADDRESSES}/remove", FORGET):
         led = browser.send_form(path, csrf=csrf, email="new@mail.test")
         assert led.headers["location"] == "/sign-in"
     browser.submit("/second-factor", code=world.code(secret))
@@ -308,13 +319,13 @@ def test_an_address_is_only_given_to_the_account_that_asked(
     """The person who receives the link opens it: the account of a thief gets nothing."""
     world.open_account(THIEF)
     thief = world.signed_in(THIEF)
-    thief.submit("/account/email", "/account", email="victim@mail.test")
+    thief.submit(ADDRESSES, email="victim@mail.test")
     path = link_in(world.mailbox.messages[-1][2])
     victim = world.browser() if who == "nobody" else world.signed_in()
     csrf = victim.get("/sign-in").text.partition('name="csrf" value="')[2][:64]
     answer = victim.send_form("/link", csrf=csrf, token=path.partition("=")[2])
     assert answer.status_code == 403
-    assert world.account(THIEF).email == THIEF
+    assert "Not confirmed" in thief.get(ADDRESSES).text
     assert thief.submit("/link", path).status_code == 200
 
 

@@ -9,7 +9,7 @@
     <mj-section css-class="sheet" padding="0 8px 8px">
       <mj-column>
         <mj-text css-class="ink">
-          <p>To use this address for your account at {{ product }}, open this link in the browser where you asked for it.</p>
+          <p>To add this address to your account at {{ product }}, open this link in the browser where you asked for it.</p>
           <p>The link works once, for one hour.</p>
         </mj-text>
       </mj-column>

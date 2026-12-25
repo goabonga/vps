@@ -36,12 +36,19 @@ def removed_address(settings: Settings, moment: str) -> Email:
     return render("removed_address", product=settings.product_name, moment=moment)
 
 
-def closed_address(settings: Settings, moment: str, moved: bool = False) -> Email:
+def closed_address(settings: Settings, moment: str, removed: bool = False) -> Email:
     product = settings.product_name
-    return render("closed_address", product=product, moment=moment, moved=moved)
+    return render("closed_address", product=product, moment=moment, removed=removed)
 
 
-def notice(settings: Settings, what: str, moment: str, days: int) -> Email:
+def waiting_address(settings: Settings, moment: str) -> Email:
+    product = settings.product_name
+    return render("waiting_address", product=product, moment=moment)
+
+
+def notice(
+    settings: Settings, what: str, moment: str, days: int, waits: bool = False
+) -> Email:
     return render(
         "notice",
         product=settings.product_name,
@@ -49,6 +56,7 @@ def notice(settings: Settings, what: str, moment: str, days: int) -> Email:
         what=what,
         moment=moment,
         days=days,
+        waits=waits,
     )
 
 

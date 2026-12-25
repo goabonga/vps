@@ -11,5 +11,5 @@ hour.
 {{ link }}
 
 It ends every session, removes the personal tokens, and takes back the second factors
-that were added in the last {{ days }} days. An older one is asked at the next sign-in.
+and the addresses that were added in the last {{ days }} days. An older one is asked at the next sign-in.
 {% include "layout/footer.txt" %}

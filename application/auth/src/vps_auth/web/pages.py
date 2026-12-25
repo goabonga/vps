@@ -30,6 +30,7 @@ from vps_auth import (
 from vps_auth.groups import groups_of, roles_of
 from vps_auth.models import (
     Account,
+    Address,
     Consent,
     Link,
     Passkey,
@@ -44,6 +45,7 @@ from vps_auth.service import (
     LINK_ADDRESS,
     MAIL_ADDRESS,
     MAIL_TO,
+    MAILBOX,
     PASSKEY_ADDRESS,
     TooMany,
 )
@@ -182,12 +184,15 @@ def warn(
     ctx: Context, later: BackgroundTasks, db: Session, account: Account, what: str
 ) -> None:
     """At every address: who added one does not hide from the owner."""
-    for email in addresses.emails(db, account):
-        tell(ctx, later, email, what)
+    for address in addresses.used(db, account):
+        waits = addresses.must_wait(ctx.service, db, account, address)
+        tell(ctx, later, address.email, what, waits)
 
 
-def tell(ctx: Context, later: BackgroundTasks, email: str, what: str) -> None:
-    message = accounts.notice(ctx.service, email, what)
+def tell(
+    ctx: Context, later: BackgroundTasks, email: str, what: str, waits: bool = False
+) -> None:
+    message = accounts.notice(ctx.service, email, what, waits)
     later.add_task(accounts.send, ctx.service, message)
 
 
@@ -393,7 +398,6 @@ def show_link(ctx: Context, link: Link | None, token: str, error: str = "") -> R
         token=token,
         email=link.email,
         purpose=link.purpose,
-        ends_former=link.ends_former,
         error=error,
         shortest=passwords.SHORTEST,
     )
@@ -464,7 +468,6 @@ def apply_link(
     found = accounts.lock_account(db, link.account_id) if link.account_id else None
     if found is None or found.disabled_at is not None:
         return ""
-    previous = found.email
     if link.purpose == accounts.RECOVERY:
         gone = accounts.recover(service, db, found, link.email, known)
         if gone is None:
@@ -472,40 +475,21 @@ def apply_link(
         text = "Its password was changed, and every session was ended."
         warn(ctx, later, db, found, text)
         for email in gone:
-            told = texts.removed_address(service.settings, accounts.moment_of(service))
+            told = texts.removed_address(
+                service.settings, accounts.moment_of(service.now())
+            )
             later.add_task(accounts.send, service, accounts.Message(email, told))
         return "recovered"
-    accounts.change_address(service, db, found, link.email)
-    service.record(db, "email-changed", found.id, address=ctx.address)
-    # Asked again: the factor may have gone since the link was sent.
-    if link.ends_former and end_former(ctx, db, found, later, previous):
-        text = "Its email address was changed to this one. The former ones cannot recover it."
-        warn(ctx, later, db, found, text)
-        return "ended"
+    if not accounts.add_address(service, db, found, link):
+        return ""
+    service.record(db, "email-added", found.id, address=ctx.address)
     days = addresses.REGRET.days
-    still = f"For {days} days, "
-    if link.ends_former:
-        still = (
-            "It was asked to end at once what the former addresses can do. That was not done: "
-            f"it needs a second factor that is older than {days} days. {still}"
-        )
-    tell(
-        ctx,
-        later,
-        previous,
-        f"Its email address was changed: this one is not used any more. {still}it can still "
-        "take the account back.",
+    text = (
+        "An email address was added to it. It signs in at once, and in "
+        f"{days} days it can also choose a new password."
     )
-    warn(
-        ctx,
-        later,
-        db,
-        found,
-        f"Its email address was changed to this one. {still}the previous one can "
-        "still take the account back. If somebody else reads it, end that on the page of your "
-        f"account, with a second factor older than {days} days, or ask who runs the service.",
-    )
-    return "not ended" if link.ends_former else "changed"
+    warn(ctx, later, db, found, text)
+    return "added"
 
 
 # Consent.
@@ -766,9 +750,8 @@ def show_account(ctx: Context, error: str = "", message: str = "") -> Response:
             groups=groups_of(db, account.id),
             current=sign_in.id,
             recent=ctx.is_recent(sign_in),
+            emails=addresses.emails(db, account),
             former=addresses.former(ctx.service, db, account),
-            regret=addresses.REGRET,
-            can_forget=may_forget(ctx, db, sign_in, account),
             sessions=list(db.scalars(sessions.order_by(SignIn.seen_at.desc()))),
             passkeys=list(db.scalars(keys.order_by(Passkey.created_at))),
             codes=count_codes(db, account),
@@ -825,10 +808,11 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
     with service.sessions.begin() as db:
         found = mine(ctx, db)
         check_factor(db, found)
-        email = found[1].email
+        email, *others = addresses.emails(db, found[1])
     chosen = form.get("password", "")
-    if error := passwords.refusal(chosen, email):
-        return show_account(ctx, error=error)
+    for known in (email, *others):
+        if error := passwords.refusal(chosen, known):
+            return show_account(ctx, error=error)
     current = form.get("current", "")
     checked = accounts.check_password(
         *(service, email, current, ctx.address),
@@ -854,42 +838,133 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
     return response
 
 
-@router.post("/account/email")
-def change_email(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+@router.get("/account/addresses")
+def addresses_page(ctx: Ctx) -> Response:
+    return show_addresses(ctx)
+
+
+def show_addresses(ctx: Context, error: str = "", message: str = "") -> Response:
+    service = ctx.service
+    with service.sessions.begin() as db:
+        sign_in, account = mine(ctx, db)
+        used = addresses.used(db, account)
+        asked = accounts.waiting(service, db, account)
+        return page(
+            ctx,
+            "addresses.html",
+            400 if error else 200,
+            error=error,
+            message=message,
+            default=account.email,
+            used=sorted(used, key=lambda item: item.email != account.email),
+            new={
+                item.email
+                for item in used
+                if addresses.must_wait(service, db, account, item)
+            },
+            asked=asked,
+            room=len(used) + len(asked) < addresses.MOST,
+            most=addresses.MOST,
+            former=addresses.former(service, db, account),
+            regret=addresses.REGRET,
+            recent=ctx.is_recent(sign_in),
+            can_forget=may_forget(ctx, db, sign_in, account),
+        )
+
+
+@router.post("/account/addresses")
+def add_address(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    """Also sends the link again."""
+    form = ctx.form(content)
+    service = ctx.service
+    email = accounts.read_email(form.get("email", ""))
+    with service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        identifier = account.id
+        error = accounts.refusal(service, db, account, email) if email else WRONG_EMAIL
+    if service.settings.mail is None:
+        raise HTTPException(403, NO_EMAIL)
+    if error or not email:
+        return show_addresses(ctx, error=error or WRONG_EMAIL)
+    tighten_mail(ctx)
+    service.throttle_address(MAIL_ADDRESS, ctx.address)
+    # Another account that asks for this address does not use up the emails of this one.
+    service.throttle(MAIL_TO, accounts.NEW_EMAIL, email, str(identifier))
+    service.throttle(MAILBOX, email)
+    service.saw(EMAILS)
+    with service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        if error := accounts.refusal(service, db, account, email):
+            raise HTTPException(400, error)
+        # The same line for an address that another account has: its link is not sent.
+        link = accounts.new_link(service, db, accounts.NEW_EMAIL, email, account.id)
+    later.add_task(
+        lambda: accounts.send(service, accounts.new_email_message(service, email, link))
+    )
+    return show_addresses(
+        ctx, message=f"Open the link that was sent to {email}, in this browser."
+    )
+
+
+def chosen_address(
+    ctx: Context, db: Session, account: Account, form: dict[str, str]
+) -> Address:
+    """One that the account uses. A page that is too old changes nothing."""
+    address = addresses.find(db, account, form.get("email", ""))
+    if address is None or address.left_at is not None:
+        raise HTTPException(409, CHANGED)
+    return address
+
+
+@router.post("/account/addresses/default")
+def choose_address(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
+    form = ctx.form(content)
+    with ctx.service.sessions.begin() as db:
+        _, account = recent(ctx, db)
+        address = chosen_address(ctx, db, account, form)
+        if address.email != account.email:
+            account.email = address.email
+            db.flush()
+            ctx.service.record(db, "email-changed", account.id, address=ctx.address)
+            text = "Another of its email addresses is the default one now."
+            warn(ctx, later, db, account, text)
+    return redirect("/account/addresses")
+
+
+@router.post("/account/addresses/remove")
+def remove_address(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     form = ctx.form(content)
     service = ctx.service
     with service.sessions.begin() as db:
         sign_in, account = recent(ctx, db)
-        account_id = account.id
-        ends_former = form.get("ends_former") == "yes"
-        if ends_former and not may_forget(ctx, db, sign_in, account):
+        for link in accounts.waiting(service, db, account):
+            if link.email == form.get("email"):
+                db.delete(link)
+                return redirect("/account/addresses")
+        address = chosen_address(ctx, db, account, form)
+        if address.email == account.email:
+            raise HTTPException(400, "Make another address the default one first.")
+        at_once = form.get("at_once") == "yes"
+        if at_once and not may_forget(ctx, db, sign_in, account):
             return page(ctx, "error.html", 403, message=OLD_FACTOR)
-    if service.settings.mail is None:
-        raise HTTPException(403, NO_EMAIL)
-    email = accounts.read_email(form.get("email", ""))
-    if email is None:
-        return show_account(ctx, error=WRONG_EMAIL)
-    count_mail(ctx, accounts.NEW_EMAIL, email)
-    later.add_task(
-        lambda: accounts.send(
-            service,
-            accounts.new_email_message(service, account_id, email, ends_former),
-        )
-    )
-    return show_account(ctx, message="Open the link that was sent to this address.")
+        email, days = address.email, addresses.REGRET.days
+        text = "It cannot sign in any more"
+        if addresses.leave(service, db, account, address, at_once, ctx.address):
+            still = f"For {days} days, it can still take the account back."
+            text = f"{text}. {still}"
+            tell(ctx, later, email, f"This email address was removed from it. {text}")
+        else:
+            text = f"{text}, nor take the account back."
+            told = accounts.closed_message(service, email, removed=True)
+            later.add_task(accounts.send, service, told)
+        warn(ctx, later, db, account, f"An email address was removed from it. {text}")
+    return redirect("/account/addresses")
 
 
 def end_former(
-    ctx: Context,
-    db: Session,
-    account: Account,
-    later: BackgroundTasks,
-    just_left: str = "",
+    ctx: Context, db: Session, account: Account, later: BackgroundTasks
 ) -> bool:
-    """Ends at once what the former addresses can do, and tells them, if this session may.
-
-    just_left: the one that the account leaves in the same transaction.
-    """
+    """Ends at once what the former addresses can do, and tells them, if this session may."""
     session = ctx.signed_in(db)
     if session is None or session[1].id != account.id:
         return False
@@ -897,7 +972,7 @@ def end_former(
         return False
     service = ctx.service
     for email in addresses.forget(service, db, account, ctx.address):
-        told = accounts.closed_message(service, email, moved=email == just_left)
+        told = accounts.closed_message(service, email)
         later.add_task(accounts.send, service, told)
     return True
 
@@ -924,7 +999,7 @@ def forget_addresses(ctx: Ctx, content: Body, later: BackgroundTasks) -> Respons
             account,
             "Its former addresses cannot recover it any more.",
         )
-    return redirect("/account")
+    return redirect("/account/addresses")
 
 
 @router.get("/factor")

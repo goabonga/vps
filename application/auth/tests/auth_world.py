@@ -154,6 +154,21 @@ class World:
         assert answer.headers["location"] == "/account", answer.text
         return browser
 
+    def last_link(self, to: str) -> str:
+        """The path of the last link that this address received."""
+        links = [
+            found[1]
+            for email, _, text in self.mailbox.messages
+            if email == to and (found := re.search(r"(/link\?token=\S+)", text))
+        ]
+        assert links, self.mailbox.messages
+        return links[-1]
+
+    def add_address(self, browser: Browser, email: str) -> None:
+        browser.submit("/account/addresses", email=email)
+        answer = browser.submit("/link", self.last_link(email))
+        assert "was added" in answer.text, answer.text
+
     def add_totp(self, browser: Browser) -> bytes:
         shown = browser.get("/account/authenticator")
         secret = self.read_secret(shown.text)

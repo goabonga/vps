@@ -1,15 +1,15 @@
-{% set subject %}Your account at {{ product }} changed its address{% endset %}
+{% set subject %}An account at {{ product }} left this address{% endset %}
 {% set preview %}You can take it back within {{ days }} days.{% endset %}
 {% set action %}Take the account back{% endset %}
 {% set reason %}
 You receive this email because somebody asked to open an account with this address.
-If it was not you, and you changed the address of your account, there is nothing to do.
+If it was not you, and you removed this address yourself, there is nothing to do.
 {%- endset %}
-Somebody, probably you, asked to open an account at {{ product }} with this address. It had
-one a few days ago, that uses another address now.
+Somebody, probably you, asked to open an account at {{ product }} with this address. An
+account left it a few days ago.
 
-If you did not change it, do not open another account. Choose a new password with this
-address, within {{ days }} days of the change: it gives you the account back.
+If you did not remove it, do not open another account. Choose a new password with this
+address, within {{ days }} days: it gives you the account back.
 
 {{ link }}
 {% include "layout/footer.txt" %}

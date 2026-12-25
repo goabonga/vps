@@ -2,8 +2,12 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """The email addresses of an account."""
 
+import json
+import re
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from typing import Any
 
 import pytest
@@ -13,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 
 from vps_auth import accounts, addresses
 from vps_auth.background import report
-from vps_auth.models import Account, Throttle
+from vps_auth.models import Account, Address, Event, Throttle
 from vps_auth.vault import Vault
 from vps_auth.watch import ACCOUNT_GUESSED
 
@@ -193,3 +197,385 @@ def test_every_address_is_told_what_changes(world: World) -> None:
     for to, subject, text in world.mailbox.messages:
         for email in {ME, SECOND} - {to}:
             assert email not in subject + text
+
+
+PAGE = "/account/addresses"
+NEW, THIEF = "another long sentence", "thief@mail.test"
+
+
+def choose(browser: Browser, email: str) -> Any:
+    return browser.submit(f"{PAGE}/default", PAGE, email=email)
+
+
+def remove(browser: Browser, email: str) -> Any:
+    return browser.submit(f"{PAGE}/remove", PAGE, email=email)
+
+
+def used(world: World, email: str = ME) -> set[str]:
+    """The addresses of the account that uses this one."""
+    with world.service.sessions() as db:
+        account = addresses.account_of(db, email)
+        return set(addresses.emails(db, account)) if account else set()
+
+
+def ask(world: World, email: str, password: str = NEW) -> int:
+    """A recovery from another place. 0 when no link was sent."""
+    browser = world.browser("198.51.100.7")
+    since = len(world.mailbox.messages)
+    browser.submit("/recover", email=email)
+    if not any("/link?" in text for _, _, text in world.mailbox.messages[since:]):
+        return 0
+    answer = browser.submit("/link", world.last_link(email), password=password)
+    return int(answer.status_code)
+
+
+def test_somebody_changes_their_default_address(world: World) -> None:
+    browser, subject = world.signed_in(), world.account().id
+    asked = browser.submit(PAGE, email=" Second@Mail.test ")
+    assert f"Open the link that was sent to {SECOND}" in asked.text
+    assert "Not confirmed" in browser.get(PAGE).text
+    # A program that reads the emails opens the link too: nothing changes.
+    path = world.last_link(SECOND)
+    assert browser.get(path).status_code == 200
+    assert used(world) == {ME}
+    since = len(world.mailbox.messages)
+    assert "was added" in browser.submit("/link", path).text
+    assert told(world, since) == {ME, SECOND}
+    assert "Not confirmed" not in browser.get(PAGE).text
+    assert world.account().id == subject
+
+    tokens = world.tokens(browser)
+
+    def learned() -> Any:
+        header = {"Authorization": f"Bearer {tokens['access_token']}"}
+        return world.browser().get("/userinfo", headers=header).json()
+
+    assert (learned()["email"], learned()["sub"]) == (ME, str(subject))
+    assert choose(browser, SECOND).status_code == 303
+    # The applications learn it at once, and it is still the same person.
+    assert (learned()["email"], learned()["sub"]) == (SECOND, str(subject))
+    since = len(world.mailbox.messages)
+    assert remove(browser, ME).status_code == 303
+    assert told(world, since) == {ME, SECOND}
+    assert used(world, SECOND) == {SECOND}
+    assert try_password(world.browser(), ME, PASSWORD).status_code == 400
+    assert try_password(world.browser(), SECOND, PASSWORD).status_code == 303
+    with world.service.sessions() as db:
+        kinds = db.scalars(select(Event.kind).order_by(Event.id)).all()
+    assert [kind for kind in kinds if kind.startswith("email-")] == [
+        *("email-added", "email-changed", "email-removed")
+    ]
+
+
+def test_the_default_address_stays(world: World) -> None:
+    browser = world.signed_in()
+    world.add_address(browser, SECOND)
+    assert remove(browser, ME).status_code == 400
+    # A page that is too old: the address is not there any more.
+    csrf = browser.get(PAGE).text.partition('name="csrf" value="')[2][:64]
+    remove(browser, SECOND)
+    for path in ("default", "remove"):
+        answer = browser.send_form(f"{PAGE}/{path}", csrf=csrf, email=SECOND)
+        assert answer.status_code == 409
+    assert (used(world), world.account().email) == ({ME}, ME)
+
+
+def test_an_address_that_is_not_confirmed_is_worth_nothing(world: World) -> None:
+    """It opens nothing, and keeps nobody from using it."""
+    browser = world.signed_in()
+    browser.submit(PAGE, email=OTHER)
+    path = world.last_link(OTHER)
+    assert try_password(world.browser(), OTHER, PASSWORD).status_code == 400
+    assert ask(world, OTHER) == 0
+    assert choose(browser, OTHER).status_code == 409
+    since = len(world.mailbox.messages)
+    world.add_totp(browser)
+    assert told(world, since) == {ME}
+    # Its owner opens an account meanwhile: the first link does nothing.
+    world.browser().submit("/sign-up", email=OTHER)
+    world.browser().submit("/link", world.last_link(OTHER), password=NEW)
+    assert browser.submit("/link", path).status_code == 400
+    assert (used(world), used(world, OTHER)) == ({ME}, {OTHER})
+
+
+def test_nothing_says_that_an_address_is_taken(world: World) -> None:
+    """Neither the answer, nor the list, nor a second try. Only its mailbox."""
+    world.open_account(OTHER)
+    with world.service.sessions.begin() as db:
+        account = addresses.account_of(db, OTHER)
+        assert account
+        addresses.give(world.service, db, account, "second-of-other@mail.test")
+    names = (OTHER, "second-of-other@mail.test", "nobody@mail.test")
+    seen = []
+    for email in names:
+        browser = world.signed_in()
+        shown = []
+        for _ in range(4):
+            answer = browser.submit(PAGE, email=email)
+            shown.append((answer.status_code, answer.text, browser.get(PAGE).text))
+        remove(browser, email)
+        shown.append((0, "", browser.get(PAGE).text))
+        seen.append(
+            [
+                (status, *(clean_page(text, email) for text in texts))
+                for status, *texts in shown
+            ]
+        )
+    assert seen[0] == seen[1] == seen[2]
+    assert [status for status, *_ in seen[0]] == [200, 200, 200, 429, 0]
+    last = {to: text for to, _, text in world.mailbox.messages}
+    assert ["/link?" in last[email] for email in names] == [False, False, True]
+
+
+def clean_page(text: str, email: str) -> str:
+    text = re.sub(r'name="csrf" value="\w+"|before \d\d:\d\d', "", text)
+    return text.replace(email, "the address")
+
+
+def test_a_stranger_does_not_stop_who_adds_their_address(world: World) -> None:
+    world.open_account(OTHER)
+    stranger, owner = world.signed_in(OTHER), world.signed_in()
+    owner.submit(PAGE, email=SECOND)
+    path = world.last_link(SECOND)
+    answers = [stranger.submit(PAGE, email=SECOND).status_code for _ in range(4)]
+    assert answers == [200, 200, 200, 429]
+    # Neither the link that is on its way, nor the next one.
+    assert owner.get(path).status_code == 200
+    assert owner.submit(PAGE, email=SECOND).status_code == 200
+    assert owner.get(path).status_code == 400
+    assert owner.submit("/link", world.last_link(SECOND)).status_code == 200
+
+
+def test_a_mailbox_is_not_filled_by_many_accounts(world: World) -> None:
+    answers = []
+    for number in range(4):
+        world.open_account(f"a{number}@mail.test")
+        browser = world.signed_in(f"a{number}@mail.test")
+        answers += [browser.submit(PAGE, email=SECOND).status_code for _ in range(3)]
+    assert answers == [200] * 10 + [429] * 2
+
+
+def test_an_account_has_some_addresses_only(world: World) -> None:
+    browser = world.signed_in()
+    for number in range(3):
+        world.add_address(browser, f"a{number}@mail.test")
+    # One that waits counts too, and it can be asked again or cancelled.
+    assert browser.submit(PAGE, email=SECOND).status_code == 200
+    page = browser.get(PAGE)
+    assert "5 addresses at most" in page.text and 'type="email"' not in page.text
+    assert browser.submit(PAGE, email=OTHER).status_code == 400
+    assert browser.submit(PAGE, email=ME).status_code == 400
+    assert browser.submit(PAGE, email=SECOND).status_code == 200
+    remove(browser, SECOND)
+    assert browser.submit(PAGE, email=OTHER).status_code == 200
+
+
+def test_only_one_of_two_accounts_gets_an_address(world: World) -> None:
+    """Both links are opened at the same time."""
+    world.open_account(OTHER)
+    owners = {email: world.signed_in(email) for email in (ME, OTHER)}
+    links = {}
+    for email, browser in owners.items():
+        browser.submit(PAGE, email=SECOND)
+        links[email] = world.last_link(SECOND)
+        browser.get(links[email])
+    together = Barrier(2)
+
+    def confirm(email: str) -> int:
+        browser = owners[email]
+        page = browser.get(links[email]).text
+        csrf = page.partition('name="csrf" value="')[2][:64]
+        together.wait()
+        token = links[email].partition("=")[2]
+        return int(browser.send_form("/link", csrf=csrf, token=token).status_code)
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(confirm, owners)) == [200, 400]
+    assert len(used(world) | used(world, OTHER)) == 3
+
+
+def test_changes_at_the_same_time_leave_a_default_address(world: World) -> None:
+    """The address that becomes the default one is being removed."""
+    browser, together = world.signed_in(), Barrier(2)
+
+    def act(path: str) -> int:
+        mine = world.browser()
+        mine.cookies = browser.cookies
+        csrf = mine.get(PAGE).text.partition('name="csrf" value="')[2][:64]
+        together.wait()
+        answer = mine.send_form(f"{PAGE}/{path}", csrf=csrf, email=SECOND)
+        return int(answer.status_code)
+
+    for _ in range(5):
+        give(world, SECOND)
+        with ThreadPoolExecutor(2) as pool:
+            found = sorted(pool.map(act, ("default", "remove")))
+        assert found in ([303, 400], [303, 409])
+        with world.service.sessions() as db:
+            account = db.scalars(select(Account)).one()
+            assert account.email in addresses.emails(db, account)
+        if account.email == SECOND:
+            choose(browser, ME)
+            remove(browser, SECOND)
+
+
+@pytest.mark.parametrize("email", [ME, SECOND])
+def test_every_address_recovers_the_account(world: World, email: str) -> None:
+    world.add_address(world.signed_in(), SECOND)
+    world.clock.advance(days=3)
+    assert ask(world, email) == 200
+    # Nothing is taken from the owner, and the default address stays.
+    assert (used(world), world.account().email) == ({ME, SECOND}, ME)
+    assert try_password(world.browser(), SECOND, NEW).status_code == 303
+
+
+def test_a_thief_who_changes_the_address_does_not_keep_the_account(
+    world: World,
+) -> None:
+    """With the password only. They add several, and wait as long as they can."""
+    thief, subject = world.signed_in(), world.account().id
+    world.add_address(thief, THIEF)
+    world.add_address(thief, "thief-again@mail.test")
+    choose(thief, THIEF)
+    world.clock.advance(days=2)
+    thief = world.signed_in(THIEF)
+    remove(thief, ME)
+    since = len(world.mailbox.messages)
+    world.clock.advance(days=2.9)
+    # The addresses of the thief are older than three days now.
+    assert ask(world, ME) == 200
+    assert (used(world), world.account().email) == ({ME}, ME)
+    assert world.account().id == subject
+    assert thief.get("/account").status_code == 303
+    assert {ME, THIEF, "thief-again@mail.test"} <= told(world, since)
+    assert ask(world, THIEF) == ask(world, "thief-again@mail.test") == 0
+    assert try_password(world.browser(), THIEF, NEW).status_code == 400
+
+
+def test_a_new_address_does_not_go_around_a_new_password(world: World) -> None:
+    """Somebody had the password for a moment. Its owner only changes it."""
+    world.add_address(world.signed_in(), THIEF)
+    owner = world.signed_in()
+    form = {"current": PASSWORD, "password": NEW}
+    owner.submit("/account/password", "/account", **form)
+    assert ask(world, THIEF, "the sentence of a thief") == 0
+    # Its mailbox is told why, and when: an owner is not left without an answer.
+    to, subject, text = world.mailbox.messages[-1]
+    assert to == THIEF and "cannot choose a new password" in subject
+    # The warnings that it got did not promise it.
+    warned = [text for to, _, text in world.mailbox.messages if to == THIEF]
+    assert not any("with this\naddress" in text for text in warned)
+    # And the owner sees it. Removed, it has no days left either.
+    assert "It can choose a new password from" in owner.get(PAGE).text
+    since = len(world.mailbox.messages)
+    remove(owner, THIEF)
+    assert told(world, since) == {ME, THIEF}
+    assert "Former addresses" not in owner.get(PAGE).text
+    assert ask(world, THIEF) == 0
+    assert used(world) == {ME}
+
+
+def test_a_link_of_before_does_not_go_around_it(world: World) -> None:
+    """Asked while the address was alone, and opened once an older one is back."""
+    thief = world.signed_in()
+    world.add_address(thief, THIEF)
+    choose(thief, THIEF)
+    remove(thief, ME)
+    late = world.browser("198.51.100.9")
+    late.submit("/recover", email=THIEF)
+    path = world.last_link(THIEF)
+    give(world, ME, to=THIEF)
+    assert late.submit("/link", path, password=NEW).status_code == 400
+
+
+def test_an_address_alone_recovers_at_once(world: World) -> None:
+    """Who just moved to another mailbox, and forgot the password."""
+    browser = world.signed_in()
+    world.add_address(browser, SECOND)
+    choose(browser, SECOND)
+    remove(browser, ME)
+    assert ask(world, SECOND) == 200
+    # The old one keeps its days: only the account knows who removed it.
+    assert ask(world, ME) == 200
+
+
+def test_who_reads_one_mailbox_does_not_push_the_owner_out(world: World) -> None:
+    """Without a second factor: each address of the owner still takes the account back."""
+    give(world, SECOND)
+    world.clock.advance(days=10)
+    assert ask(world, SECOND) == 200
+    thief = world.signed_in(SECOND, NEW)
+    world.add_address(thief, THIEF)
+    choose(thief, THIEF)
+    remove(thief, ME)
+    world.clock.advance(days=2)
+    assert ask(world, ME, PASSWORD) == 200
+    # The thief's own address is gone. The mailbox that they read is one of the owner's: it
+    # is up to them to remove it.
+    assert used(world) == {ME, SECOND}
+    owner = world.signed_in()
+    remove(owner, SECOND)
+    assert used(world) == {ME}
+
+
+def test_who_reads_one_mailbox_does_not_pass_a_second_factor(world: World) -> None:
+    owner = world.signed_in()
+    world.add_totp(owner)
+    give(world, SECOND)
+    world.clock.advance(days=4)
+    assert ask(world, SECOND) == 200
+    thief = world.browser()
+    answer = try_password(thief, SECOND, NEW)
+    assert answer.headers["location"] == "/second-factor"
+    assert thief.get(PAGE).headers["location"] == "/sign-in"
+    assert used(world) == {ME, SECOND}
+
+
+def test_an_address_that_another_account_took_is_theirs(world: World) -> None:
+    browser = world.signed_in()
+    give(world, SECOND)
+    world.clock.advance(days=4)
+    browser = world.signed_in()
+    remove(browser, SECOND)
+    world.open_account(OTHER)
+    world.add_address(world.signed_in(OTHER), SECOND)
+    assert ask(world, SECOND) == 0
+    assert used(world, OTHER) == {OTHER, SECOND}
+    assert used(world) == {ME}
+
+
+def test_an_account_goes_away_with_its_addresses(world: World) -> None:
+    browser = world.signed_in()
+    world.add_address(browser, SECOND)
+    world.add_address(browser, "third@mail.test")
+    remove(browser, "third@mail.test")
+    found = browser.submit("/account/export", "/account").json()
+    assert found["email"] == ME
+    assert {item["email"] for item in found["addresses"]} == {ME, SECOND}
+    assert all(item["added_at"] for item in found["addresses"])
+    wrong = browser.submit("/account/delete", "/account", email=SECOND)
+    assert wrong.status_code == 400
+    since = len(world.mailbox.messages)
+    browser.submit("/account/delete", "/account", email=ME)
+    assert told(world, since) == {ME, SECOND}
+    with world.service.sessions() as db:
+        assert db.scalar(select(func.count()).select_from(Address)) == 0
+    # Somebody else can use them.
+    world.open_account(SECOND)
+
+
+def test_the_commands_take_every_address(world: World) -> None:
+    give(world, SECOND)
+    shown = json.loads(world.admin("show", SECOND))
+    assert shown["email"] == ME
+    assert {item["email"] for item in shown["addresses"]} == {ME, SECOND}
+    with pytest.raises(SystemExit, match="already has an account"):
+        world.admin("invite", SECOND)
+
+
+def test_a_password_is_none_of_the_addresses(world: World) -> None:
+    browser = world.signed_in()
+    world.add_address(browser, "a.long.name@mail.test")
+    form = {"current": PASSWORD, "password": "a.long.name@mail.test"}
+    answer = browser.submit("/account/password", "/account", **form)
+    assert "Do not use your email address" in answer.text

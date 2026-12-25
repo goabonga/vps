@@ -7,10 +7,8 @@
 {{ form.hidden(csrf) }}
 <input type="hidden" name="token" value="{{ token }}">
 {% if purpose == "email" %}
-<p>Your account will use <strong>{{ email }}</strong>. Do it in the browser where you asked for it.</p>
-{% if ends_former %}<p>Your former addresses, with the present one, will not recover the account any more. If you lose the new one, they do not bring the account back.</p>
-{% endif %}
-<button>Use this address</button>
+<p><strong>{{ email }}</strong> will be an address of your account: whoever reads its emails can choose a new password. Do it in the browser where you asked for it.</p>
+<button>Add this address</button>
 {% else %}
 {{ form.field("username", "Email address", "email", email, "username") | replace(" required", " readonly") }}
 {{ form.field("password", "Password", "password", "", "new-password", "At least " ~ shortest ~ " characters. A few words that nobody else would choose are easy to keep.") }}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if purpose == "deleted" %}Your account was deleted{% elif purpose == "device" %}Your device is connected{% elif purpose == "refused" %}Nothing was connected{% elif purpose == "email" %}Your address was changed{% elif purpose == "recovery" %}Your password was changed{% else %}Your account is open{% endif %}{% endblock %}
+{% block title %}{% if purpose == "deleted" %}Your account was deleted{% elif purpose == "device" %}Your device is connected{% elif purpose == "refused" %}Nothing was connected{% elif purpose == "email" %}Your address was added{% elif purpose == "recovery" %}Your password was changed{% else %}Your account is open{% endif %}{% endblock %}
 {% block content %}
 {% if purpose == "deleted" %}
 <p>What it held was removed. Close this page.</p>
@@ -8,16 +8,13 @@
 {% elif purpose == "refused" %}
 <p>The program was told. If somebody else gave you this code, they tried to enter your account: do not answer them.</p>
 {% elif purpose == "recovery" %}
-<p>Every session was ended, and what was added to the account in the last 3 days was taken back: second factors, and a change of address. Sign in with your new password, then look at what your account has.</p>
+<p>Every session was ended, and what was added to the account in the last 3 days was taken back: second factors, and the addresses that came after this one. Sign in with your new password, then look at what your account has, its addresses first.</p>
 {% elif purpose == "email" %}
-<p>Use it the next time that you sign in.{% if done == "ended" %} Your former addresses cannot recover the account any more.</p>
-{% else %} For 3 days, the previous one can still take the account back. If you lost it, end that on the page of your account.</p>
-{% if done == "not ended" %}<p class="error" role="alert">You asked to end that at once. It was not done: your account has no second factor that is older than 3 days any more, or this browser did not sign in with one.</p>
-{% endif %}
-{% endif %}
+<p>You can sign in with it now. In 3 days, it can also choose a new password. To make it the default one, go to your addresses.</p>
 {% else %}
 <p>You can sign in now.</p>
 {% endif %}
-{% if purpose not in ["deleted", "device", "refused"] %}<p><a class="button" href="/sign-in">Sign in</a></p>
+{% if purpose == "email" %}<p><a class="button" href="/account/addresses">Your addresses</a></p>
+{% elif purpose not in ["deleted", "device", "refused"] %}<p><a class="button" href="/sign-in">Sign in</a></p>
 {% endif %}
 {% endblock %}

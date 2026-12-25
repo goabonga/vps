@@ -266,7 +266,15 @@ def test_nobody_ends_the_session_of_another(world: World) -> None:
 def test_what_is_sensitive_needs_a_recent_sign_in(world: World) -> None:
     browser = world.signed_in()
     world.clock.advance(minutes=10)
-    paths = ("email", "delete", "export", "authenticator/remove", "recovery-codes")
+    paths = (
+        "addresses",
+        "addresses/default",
+        "addresses/remove",
+        "delete",
+        "export",
+        "authenticator/remove",
+        "recovery-codes",
+    )
     for path in (*paths, "passkeys", "passkeys/remove", "authenticator"):
         answer = browser.submit(f"/account/{path}", "/account", email=ME)
         assert answer.headers["location"] == "/sign-in", path
@@ -429,26 +437,6 @@ def test_a_known_browser_has_its_own_emails(world: World) -> None:
     assert [owner.submit("/recover", email=ME).status_code for _ in range(3)][-1] == 429
     found = [owner.submit("/recover", email=OTHER).status_code for _ in range(4)]
     assert found == [200, 200, 200, 429]
-
-
-def test_the_address_changes_once_the_new_one_is_proved(world: World) -> None:
-    browser = world.signed_in()
-    browser.submit("/account/email", "/account", email=OTHER)
-    assert world.account().email == ME
-    path = link_in(world.mailbox.messages[-1][2])
-    browser.submit("/link", path)
-
-    assert world.account(OTHER)
-    assert [to for to, _, _ in world.mailbox.messages[-2:]] == [ME, OTHER]
-    assert try_password(world.browser(), PASSWORD, OTHER).status_code == 303
-
-
-def test_the_address_of_another_account_cannot_be_taken(world: World) -> None:
-    world.open_account(OTHER)
-    browser = world.signed_in()
-    answer = browser.submit("/account/email", "/account", email=OTHER)
-    assert "Open the link" in answer.text
-    assert "/link?" not in world.mailbox.messages[-1][2]
 
 
 def test_an_account_goes_away_with_what_it_held(world: World) -> None:
@@ -758,7 +746,8 @@ def test_a_large_network_does_not_guess_without_end(world: World) -> None:
 
 FORMS = {
     "/account/tokens": {"name": "n", "audience": API, "days": "3", "scope.read": "yes"},
-    "/account/email": {"email": "new@mail.test"},
+    "/account/addresses": {"email": "new@mail.test"},
+    "/account/addresses/remove": {"email": ME},
     "/account/authenticator/remove": {},
     "/account/recovery-codes": {},
     "/account/export": {},

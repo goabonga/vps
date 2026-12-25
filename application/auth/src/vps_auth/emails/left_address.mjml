@@ -9,8 +9,8 @@
     <mj-section css-class="sheet" padding="0 8px 8px">
       <mj-column>
         <mj-text css-class="ink">
-          <p>Somebody, probably you, asked to open an account at {{ product }} with this address. It had one a few days ago, that uses another address now.</p>
-          <p>If you did not change it, do not open another account. Choose a new password with this address, within {{ days }} days of the change: it gives you the account back.</p>
+          <p>Somebody, probably you, asked to open an account at {{ product }} with this address. An account left it a few days ago.</p>
+          <p>If you did not remove it, do not open another account. Choose a new password with this address, within {{ days }} days: it gives you the account back.</p>
         </mj-text>
       </mj-column>
     </mj-section>

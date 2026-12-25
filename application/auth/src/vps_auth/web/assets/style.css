@@ -91,6 +91,23 @@ nav a { padding: 0.25rem 0; }
 }
 .rows li > div { min-width: 0; overflow-wrap: anywhere; }
 .rows .help { display: block; }
+.rows li > div:has(~ details), .rows li > div:has(~ form ~ form) { flex: 1 1 12rem; }
+.rows li:has(details), .rows li:has(form ~ form) { flex-wrap: wrap; justify-content: flex-start; }
+.rows details[open] { flex: 1 0 100%; padding: 0 1rem 1rem; border: 1px solid var(--faint); border-radius: 0.5rem; }
+.rows details[open] summary { margin: 0.75rem 0; }
+.rows details .help { margin-bottom: 0.75rem; }
+summary {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding: 0.5625rem 1rem;
+  border: 1px solid var(--main);
+  border-radius: 0.5rem;
+  color: var(--main);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+summary::-webkit-details-marker { display: none; }
 .tag { flex: none; color: var(--soft); }
 ol { padding-left: 1.25rem; }
 ol li { margin-bottom: 0.75rem; }

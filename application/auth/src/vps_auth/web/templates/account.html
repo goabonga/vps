@@ -12,7 +12,7 @@
 <button class="second">Sign out</button>
 </form>
 {% if not recent %}
-<p class="message">To change your address, your second factors, or to export or delete the account, <a href="/sign-in">sign in again</a>.</p>
+<p class="message">To change your addresses, your second factors, or to export or delete the account, <a href="/sign-in">sign in again</a>.</p>
 {% endif %}
 
 <section aria-labelledby="sessions">
@@ -31,6 +31,18 @@
 {% if sessions | length > 1 %}
 <form method="post" action="/account/sessions">{{ form.hidden(csrf) }}<button class="second" name="session" value="others">End every other session</button></form>
 {% endif %}
+</section>
+
+<section aria-labelledby="addresses">
+<h2 id="addresses">Email addresses</h2>
+<ul class="rows">
+{% for email in emails %}
+<li><div><strong>{{ email }}</strong></div>{% if loop.first %}<span class="tag">Default</span>{% endif %}</li>
+{% endfor %}
+</ul>
+{% if former %}<p>An address that you removed can still take the account back.</p>
+{% endif %}
+<p><a class="button second" href="/account/addresses">Change the addresses</a></p>
 </section>
 
 <section aria-labelledby="password-title">
@@ -111,42 +123,14 @@
 </section>
 {% endif %}
 
-{% if former %}
-<section aria-labelledby="former">
-<h2 id="former">Former addresses</h2>
-<p>Each one can still take the account back, with a new password. This protects you if somebody else changed your address.</p>
-<ul class="rows">
-{% for item in former %}
-<li><div><strong>{{ item.email }}</strong> <span class="help">until {{ (item.left_at + regret).strftime("%Y-%m-%d %H:%M") }} UTC</span></div></li>
-{% endfor %}
-</ul>
-{% if recent and can_forget %}
-<form method="post" action="/account/former-addresses/remove">{{ form.hidden(csrf) }}<button class="second">End it now</button></form>
-{% else %}
-<p class="help">If somebody else reads one of them, you can end it at once after a recent sign-in with a second factor. The account needs one that is older than {{ regret.days }} days. Without it, ask who runs the service.</p>
-{% endif %}
-</section>
-{% endif %}
 {% if recent %}
-{% if mail %}
-<section aria-labelledby="address">
-<h2 id="address">Email address</h2>
-<form method="post" action="/account/email">
-{{ form.hidden(csrf) }}
-{{ form.field("email", "New email address", "email", autocomplete="email", help="A link is sent to it. The address changes when you open the link.") }}
-<label class="choice"><input type="checkbox" name="ends_former" value="yes" aria-describedby="ends-help"{% if not can_forget %} disabled{% endif %}> End at once the right of my former addresses to recover this account</label>
-<p class="help" id="ends-help">Else each of them, with the present one, can take the account back for {{ regret.days }} days. If you tick it, they cannot help you if you lose the new one, or if somebody else changed it.{% if not can_forget %} It needs a second factor that you added more than {{ regret.days }} days ago, and a sign-in with it: add one, then come back after {{ regret.days }} days.{% endif %}</p>
-<button class="second">Change the address</button>
-</form>
-</section>
-{% endif %}
 <section aria-labelledby="data">
 <h2 id="data">Your data</h2>
 <form method="post" action="/account/export">{{ form.hidden(csrf) }}<button class="second">Download everything</button></form>
 <h3>Delete the account</h3>
 <form method="post" action="/account/delete">
 {{ form.hidden(csrf) }}
-{{ form.field("email", "Type your email address to confirm", "email", id="confirm", help="The account cannot be brought back.") }}
+{{ form.field("email", "Type your default email address to confirm", "email", id="confirm", help="The account cannot be brought back.") }}
 <button class="danger">Delete the account</button>
 </form>
 </section>

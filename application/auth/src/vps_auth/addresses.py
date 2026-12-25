@@ -17,6 +17,8 @@ from vps_auth.service import Service
 # How long a recovery takes back what somebody else may have added: the emails that warn say
 # it. A second factor only protects from who reads the emails once it is older than that.
 REGRET = timedelta(days=3)
+# Each one is one more mailbox that opens the account.
+MOST = 5
 
 
 def account_of(db: Session, email: str) -> Account | None:
@@ -41,6 +43,39 @@ def emails(db: Session, account: Account) -> list[str]:
 def find(db: Session, account: Account, email: str) -> Address | None:
     query = select(Address).where(Address.account_id == account.id)
     return db.scalar(query.where(Address.email == email))
+
+
+def must_wait(
+    service: Service, db: Session, account: Account, address: Address
+) -> bool:
+    """An address that was just added does not take the account back, while an older one can.
+
+    Else who had the password for a moment adds one, and a new password does not stop them.
+    """
+    if address.added_at <= service.now() - REGRET:
+        return False
+    return any(other.id < address.id for other in used(db, account))
+
+
+def leave(
+    service: Service,
+    db: Session,
+    account: Account,
+    address: Address,
+    at_once: bool,
+    caller: str | None,
+) -> bool:
+    """Whether it still recovers the account for some days: somebody else may remove it."""
+    keeps = not at_once and not must_wait(service, db, account, address)
+    if keeps:
+        address.left_at = service.now()
+    else:
+        ended = Link.account_id == account.id, Link.email == address.email
+        db.execute(delete(Link).where(*ended))
+        db.delete(address)
+    db.flush()
+    service.record(db, "email-removed", account.id, address=caller)
+    return keeps
 
 
 def give(service: Service, db: Session, account: Account, email: str) -> None:
@@ -76,8 +111,10 @@ def recovering(
 ) -> Address | None:
     """The address, if who reads its emails can take the account back."""
     address = find(db, account, email)
-    if address is None or address.left_at is None:
-        return address
+    if address is None:
+        return None
+    if address.left_at is None:
+        return None if must_wait(service, db, account, address) else address
     if address.left_at <= service.now() - REGRET or account_of(db, email):
         return None
     return address
@@ -101,7 +138,10 @@ def take_back(
     if account.email in {email for email, _ in gone}:
         account.email = address.email
     db.flush()
-    return sorted(email for email, left_at in gone if left_at is None)
+    left = sorted(email for email, left_at in gone if left_at is None)
+    for _ in left:
+        service.record(db, "email-removed", account.id)
+    return left
 
 
 def forget(

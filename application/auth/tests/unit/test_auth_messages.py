@@ -37,8 +37,14 @@ EMAILS: dict[str, Callable[[Settings], Email]] = {
     "closed_address": lambda settings: texts.closed_address(
         settings, "24 December 2026 at 10:05 UTC"
     ),
-    "closed_address moved": lambda settings: texts.closed_address(
-        settings, "24 December 2026 at 10:05 UTC", moved=True
+    "closed_address removed": lambda settings: texts.closed_address(
+        settings, "24 December 2026 at 10:05 UTC", removed=True
+    ),
+    "waiting_address": lambda settings: texts.waiting_address(
+        settings, "27 December 2026 at 10:05 UTC"
+    ),
+    "notice waits": lambda settings: texts.notice(
+        settings, WHAT, "24 December 2026 at 10:05 UTC", 3, waits=True
     ),
     "notice": lambda settings: texts.notice(
         settings, WHAT, "24 December 2026 at 10:05 UTC", 3

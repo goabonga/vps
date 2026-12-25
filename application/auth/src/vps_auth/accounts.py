@@ -8,7 +8,7 @@ import secrets
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select, update
@@ -374,7 +374,6 @@ def new_link(
     email: str,
     account: uuid.UUID | None = None,
     lasts: timedelta = LINK_LASTS,
-    ends_former: bool = False,
 ) -> str:
     """The address of a new link. The previous ones for the same thing stop working.
 
@@ -384,7 +383,11 @@ def new_link(
     # An invitation replaces one that would have opened an account of an administrator.
     same = (INVITATION, FIRST) if purpose in (INVITATION, FIRST) else (purpose,)
     if purpose != RECOVERY:
-        db.execute(delete(Link).where(Link.purpose.in_(same), Link.email == email))
+        ended = delete(Link).where(Link.purpose.in_(same), Link.email == email)
+        if purpose == NEW_EMAIL:
+            # Another account that asks for the same address does not close this one's link.
+            ended = ended.where(Link.account_id == account)
+        db.execute(ended)
     token = new_secret()
     db.add(
         Link(
@@ -393,7 +396,6 @@ def new_link(
             email=email,
             account_id=account,
             expires_at=service.now() + lasts,
-            ends_former=ends_former,
         )
     )
     return f"{service.settings.issuer}/link?token={token}"
@@ -456,21 +458,39 @@ def recovery_message(service: Service, email: str) -> Message | None:
             account = addresses.formerly(service, db, email)
         if account is None or account.disabled_at is not None:
             return None
+        known = addresses.find(db, account, email)
+        if known and not addresses.recovering(service, db, account, email):
+            until = moment_of(known.added_at + REGRET)
+            return Message(email, texts.waiting_address(service.settings, until))
         link = new_link(service, db, RECOVERY, email, account.id)
         service.record(db, "recovery-asked", account.id)
     return Message(email, texts.recovery(service.settings, link, REGRET.days))
 
 
-def change_address(service: Service, db: Session, account: Account, email: str) -> None:
-    """Every address that was left lately still recovers the account, not only the last one:
-    its owner may have changed it just before somebody else does."""
-    if left := addresses.find(db, account, account.email):
-        left.left_at = service.now()
-    addresses.give(service, db, account, email)
-    account.email = email
-    other = Link.purpose != RECOVERY
-    db.execute(delete(Link).where(Link.account_id == account.id, other))
-    db.flush()
+def waiting(service: Service, db: Session, account: Account) -> list[Link]:
+    """The links to the addresses that are not confirmed. An hour later, nothing is left."""
+    query = select(Link).where(Link.account_id == account.id, Link.purpose == NEW_EMAIL)
+    query = query.where(Link.expires_at > service.now())
+    return list(db.scalars(query.order_by(Link.expires_at)))
+
+
+def refusal(service: Service, db: Session, account: Account, email: str) -> str | None:
+    """Why this account cannot ask for an address. It never says that another one has it."""
+    known = {address.email for address in addresses.used(db, account)}
+    if email in known:
+        return "This address is already one of yours."
+    asked = {link.email for link in waiting(service, db, account)}
+    if len(known | asked | {email}) > addresses.MOST:
+        return f"An account has {addresses.MOST} addresses at most: remove one first."
+    return None
+
+
+def add_address(service: Service, db: Session, account: Account, link: Link) -> bool:
+    """Once its link is opened. The database refuses an address that another account uses."""
+    if refusal(service, db, account, link.email):
+        return False
+    addresses.give(service, db, account, link.email)
+    return True
 
 
 def has_old_factor(service: Service, db: Session, account: Account) -> bool:
@@ -506,9 +526,9 @@ def open_account(
     return account
 
 
-def closed_message(service: Service, email: str, moved: bool = False) -> Message:
-    """moved: the account left this address at the same moment."""
-    told = texts.closed_address(service.settings, moment_of(service), moved)
+def closed_message(service: Service, email: str, removed: bool = False) -> Message:
+    """removed: it was an address of the account until then."""
+    told = texts.closed_address(service.settings, moment_of(service.now()), removed)
     return Message(email, told)
 
 
@@ -546,18 +566,17 @@ def recover(
     return gone
 
 
-def new_email_message(
-    service: Service, account: uuid.UUID, email: str, ends_former: bool = False
-) -> Message:
-    with service.sessions.begin() as db:
-        if addresses.account_of(db, email):
-            return Message(email, texts.taken_address(service.settings))
-        link = new_link(service, db, NEW_EMAIL, email, account, ends_former=ends_former)
+def new_email_message(service: Service, email: str, link: str) -> Message:
+    """The page says the same for an address that another account has: only its mailbox tells."""
+    with service.sessions() as db:
+        taken = addresses.account_of(db, email)
+    if taken:
+        return Message(email, texts.taken_address(service.settings))
     return Message(email, texts.new_address(service.settings, link))
 
 
-def moment_of(service: Service) -> str:
-    return service.now().strftime("%d %B %Y at %H:%M UTC").lstrip("0")
+def moment_of(moment: datetime) -> str:
+    return moment.strftime("%d %B %Y at %H:%M UTC").lstrip("0")
 
 
 def warn_attacked(service: Service, account: uuid.UUID, known: bool) -> None:
@@ -572,18 +591,21 @@ def warn_attacked(service: Service, account: uuid.UUID, known: bool) -> None:
         owner = db.get(Account, account)
         there = owner is not None and owner.disabled_at is None
         emails = addresses.emails(db, owner) if owner and there else []
-    told = texts.attacked(service.settings, moment_of(service), known)
+    told = texts.attacked(service.settings, moment_of(service.now()), known)
     for email in emails:
         send(service, Message(email, told))
 
 
-def notice(service: Service, email: str, what: str) -> Message:
+def notice(service: Service, email: str, what: str, waits: bool = False) -> Message:
     """Tells the person what happened, in case it was not them.
 
     No link in it opens or changes anything: whoever finds this email later gets nothing.
+    waits: this address does not recover the account yet.
     """
-    moment = moment_of(service)
-    return Message(email, texts.notice(service.settings, what, moment, REGRET.days))
+    moment = moment_of(service.now())
+    return Message(
+        email, texts.notice(service.settings, what, moment, REGRET.days, waits)
+    )
 
 
 def set_password(service: Service, db: Session, account: Account, known: str) -> None:

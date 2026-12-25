@@ -1,12 +1,12 @@
 {% set subject %}This address does not recover an account at {{ product }} any more{% endset %}
-{% set preview %}Its owner ended it.{% endset %}
+{% set preview %}Who is signed in to the account ended it.{% endset %}
 {% set reason %}
 You receive this email because this address was the one of an account.
 If you do not know why, tell who runs {{ product }}: they have a record of it.
 {%- endset %}
-{% if moved %}
-The account that used this address at {{ product }} uses another one now. It cannot be
-recovered with this one: who changed it, with a second factor, chose to end that at once.
+{% if removed %}
+This address was removed from its account at {{ product }}. It does not open the account any
+more, and cannot take it back.
 {% else %}
 The account that used this address before at {{ product }} cannot be recovered with it any
 more: who is signed in to the account, with a second factor, ended it.
