@@ -60,6 +60,21 @@ def test_a_group_gives_a_role_to_its_members(desk: Desk) -> None:
 
     assert do(desk, "leave", "writers", email=ME).status_code == 303
     assert roles(desk) == []
+    do(desk, "take", "writers", role=f"{API}:editor")
+    do(desk, "remove", "writers")
+    said = " ".join(
+        " ".join(text.split())
+        for to, _, text in desk.world.mailbox.messages
+        if to == BOSS
+    )
+    for told in (
+        "The group editors was created.",
+        "The group editors is now called writers.",
+        f"{ME} was taken out of the group writers.",
+        f"The group writers does not give the role editor in {API} any more.",
+        "The group writers was removed.",
+    ):
+        assert told in said
 
 
 def test_what_is_lost_is_said_before(desk: Desk) -> None:

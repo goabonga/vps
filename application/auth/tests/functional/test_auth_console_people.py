@@ -166,7 +166,10 @@ def test_a_slow_server_of_emails_keeps_no_page_waiting(
     assert not world.mailbox.messages
     for job in waiting:
         job()
-    assert [to for to, _, _ in world.mailbox.messages] == ["new@mail.test", BOSS, ME]
+    assert [to for to, _, _ in world.mailbox.messages] == [
+        *(BOSS, "new@mail.test"),
+        *(BOSS, ME),
+    ]
 
 
 def test_the_former_addresses_are_forgotten(desk: Desk) -> None:

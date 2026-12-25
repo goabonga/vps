@@ -106,6 +106,7 @@ def export(console: Con) -> Response:
         lines, more = journal.read(db, wanted, most=journal.MOST)
         told = f"{len(lines)} lines{', and there are older ones' if more else ''}"
         service.record(db, "log-exported", wanted.person, detail=told)
+        console.tell(db, f"The audit log was exported: {told}.")
         content = journal.as_csv(lines)
     return Response(
         content,

@@ -142,6 +142,8 @@ def test_the_log_is_exported(desk: Desk) -> None:
         event = db.scalars(query).one()
     assert event.detail == f"{len(rows)} lines"
     assert event.actor_id == desk.world.account(BOSS).id
+    to, _, text = desk.world.mailbox.messages[-1]
+    assert to == BOSS and f"The audit log was exported: {len(rows)} lines." in text
 
 
 def test_an_export_is_bounded(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:

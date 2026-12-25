@@ -2,8 +2,10 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """Who enters the console, and what every route of it asks."""
 
+import ast
 import re
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -281,6 +283,24 @@ def test_what_is_changed_is_counted(desk: Desk) -> None:
     for _ in range(access.CHANGES.most):
         desk.world.service.throttle(access.CHANGES, str(desk.world.account(BOSS).id))
     assert desk.send("/leave").status_code == 429
+
+
+def test_no_change_of_the_console_is_silent() -> None:
+    """Every administrator gets an email of each one, also of the ones that come later."""
+    changing = 0
+    for path in Path(access.__file__).parent.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not isinstance(node, ast.FunctionDef):
+                continue
+            called = {
+                one.func.attr
+                for one in ast.walk(node)
+                if isinstance(one, ast.Call) and isinstance(one.func, ast.Attribute)
+            }
+            if "changing" in called:
+                changing += 1
+                assert "tell" in called, f"{path.name}: {node.name}"
+    assert changing > 10
 
 
 def test_the_cookies_and_the_pages_are_protected(desk: Desk) -> None:

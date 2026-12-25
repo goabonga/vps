@@ -277,9 +277,10 @@ def replace_secret(console: Con, name: str) -> Response:
 @router.post("/applications/{name}/previous-secret")
 def end_previous_secret(console: Con, name: str) -> Response:
     with console.changing() as (service, db):
-        changes.end_previous_secret(
-            service, db, changes.find(db, name, console.version)
-        )
+        row = changes.find(db, name, console.version)
+        changes.end_previous_secret(service, db, row)
+        told = f"The previous secret of the application {named(row)} was ended."
+        console.tell(db, told)
     console.refresh()
     return console.done(f"/applications/{name}")
 

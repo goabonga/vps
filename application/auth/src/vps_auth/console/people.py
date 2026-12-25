@@ -105,6 +105,7 @@ def invite(console: Con) -> Response:
     console.ctx.service.throttle(MAIL_TO, accounts.INVITATION, email)
     with console.changing() as (service, db):
         link = people.invite(service, db, email)
+        console.tell(db, f"{email} was invited to open an account.")
         message = accounts.Message(email, texts.invitation(settings, link))
         write(console.ctx, console.later, message)
     return show_list(console, "", 1, f"An invitation was sent to {email}.")

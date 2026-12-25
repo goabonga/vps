@@ -43,6 +43,7 @@ def create(console: Con) -> Response:
     name = console.form.get("name", "").strip()
     with console.changing() as (service, db):
         groups.create(service, db, name)
+        console.tell(db, f"The group {name} was created.")
     return console.done(f"/groups/{name}")
 
 
@@ -81,6 +82,7 @@ def rename(console: Con, name: str) -> Response:
     new = console.form.get("name", "").strip()
     with console.changing() as (service, db):
         groups.rename(service, db, name, new)
+        console.tell(db, f"The group {name} is now called {new}.")
     return console.done(f"/groups/{new}")
 
 
@@ -103,6 +105,7 @@ def remove(console: Con, name: str) -> Response:
         if not console.accepts(said):
             return console.confirm(f"Remove the group {name}?", said, f"/groups/{name}")
         groups.remove(service, db, name)
+        console.tell(db, f"The group {name} was removed.")
     return console.done("/groups")
 
 
@@ -134,6 +137,8 @@ def take(console: Con, name: str) -> Response:
             title = f"Take the role {role} from {name}?"
             return console.confirm(title, said, f"/groups/{name}")
         groups.take_role(service, db, name, client, role)
+        told = f"The group {name} does not give the role {role} in {client} any more."
+        console.tell(db, told)
     return console.done(f"/groups/{name}")
 
 
@@ -156,6 +161,8 @@ def leave(console: Con, name: str) -> Response:
             title = f"Take {people.address_of(account)} out of {name}?"
             return console.confirm(title, said, f"/groups/{name}")
         groups.remove_member(service, db, name, account)
+        told = f"{people.address_of(account)} was taken out of the group {name}."
+        console.tell(db, told)
     return console.done(f"/groups/{name}")
 
 
