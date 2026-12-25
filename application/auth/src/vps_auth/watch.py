@@ -30,12 +30,16 @@ class Sign:
     different: int = 0
     # Where the owner of the service chooses the number of times.
     setting: str = ""
+    # Whether its changes are written, and it is measured.
+    written: bool = True
 
 
 QUARTER, HOUR = 900.0, 3600.0
 # Wrong passwords on one account, from many networks. Of an address without an account too:
 # else the limits would say which ones have one.
 ACCOUNT_GUESSED = Sign("account-guessed", HOUR, 20, 5)
+# The same for the address that is typed. An account has several: only the first sign says so.
+ADDRESS_GUESSED = Sign("address-guessed", HOUR, 20, 5, written=False)
 # Wrong passwords of one network, on many accounts: a list that was stolen elsewhere.
 LIST_TRIED = Sign("list-tried", QUARTER, 10, 10)
 # The same from everywhere.
@@ -50,7 +54,7 @@ REUSED = Sign("tokens-reused", HOUR, 5)
 CROWD = Sign("crowd", 60.0, 100)
 SLOW_DATABASE = Sign("slow-database", 60.0, 10)
 SIGNS = (
-    *(ACCOUNT_GUESSED, LIST_TRIED, SIGN_INS, PASSWORD_KNOWN, EMAILS),
+    *(ACCOUNT_GUESSED, ADDRESS_GUESSED, LIST_TRIED, SIGN_INS, PASSWORD_KNOWN, EMAILS),
     *(DEVICES, CLIENTS, REUSED, CROWD, SLOW_DATABASE),
 )
 
@@ -126,13 +130,17 @@ class Watch:
                 found.others.add(hash(other))
             if not found.attack and found.reaches(sign, times, now):
                 found.attack = True
-                self.changes.append(Change(sign, True, found.account, found.address))
+                self.change(sign, True, found)
 
     def make_room(self, sign: Sign, keys: OrderedDict[str, Seen]) -> None:
         quiet = (key for key, seen in keys.items() if not seen.attack)
         gone = keys.pop(next(quiet, next(iter(keys))))
         if gone.attack:
-            self.changes.append(Change(sign, False, gone.account, gone.address))
+            self.change(sign, False, gone)
+
+    def change(self, sign: Sign, began: bool, seen: Seen) -> None:
+        if sign.written:
+            self.changes.append(Change(sign, began, seen.account, seen.address))
 
     def attacked(self, sign: Sign, key: str = "") -> bool:
         with self.lock:
@@ -148,8 +156,7 @@ class Watch:
                     found.turn(sign, now)
                     if found.attack and not found.reaches(sign, times(sign), now, 0.5):
                         found.attack = False
-                        change = Change(sign, False, found.account, found.address)
-                        self.changes.append(change)
+                        self.change(sign, False, found)
                     if not (found.attack or found.times or found.before):
                         del keys[key]
 

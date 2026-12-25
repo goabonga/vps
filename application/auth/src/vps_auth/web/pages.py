@@ -75,7 +75,10 @@ from vps_auth.web.protocol import (
 )
 
 router = APIRouter()
-WRONG = "The email address or the password is not right."
+WRONG = (
+    "The email address or the password is not right. After many tries, the right ones are "
+    "refused too, for a while."
+)
 WRONG_CODE = "This code is not right, or it was already used."
 WRONG_PASSKEY = "This passkey was not accepted. Start again."
 WRONG_DEVICE = "This code is not known, or it is over. Look at your device again."

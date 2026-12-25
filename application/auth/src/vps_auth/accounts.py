@@ -46,6 +46,7 @@ from vps_auth.service import (
     SIGN_IN_BROWSER,
     SIGN_IN_PAIR,
     WARNED,
+    Limit,
     Service,
     TooMany,
     logger,
@@ -55,7 +56,13 @@ from vps_auth.service import (
 from vps_auth.sign_ins import end_all
 from vps_auth.totp import matching_step
 from vps_auth.vault import Unreadable
-from vps_auth.watch import ACCOUNT_GUESSED, LIST_TRIED, PASSWORD_KNOWN, SIGN_INS
+from vps_auth.watch import (
+    ACCOUNT_GUESSED,
+    ADDRESS_GUESSED,
+    LIST_TRIED,
+    PASSWORD_KNOWN,
+    SIGN_INS,
+)
 
 ATTEMPT_LASTS = timedelta(minutes=10)
 # As long as the count of the emails: whoever asked for them, when no more is sent the last one
@@ -141,21 +148,24 @@ def check_password(
     # Read after the first limits: a request that they refuse says nothing by its time.
     with service.sessions() as db:
         account = addresses.account_of(db, email)
+    whole = str(account.id) if account else f"nobody {email}"
     if browser := known_browser(account):
         service.throttle(SIGN_IN_BROWSER, browser, email)
+        closed = is_over(service, SIGN_IN_BROWSER, browser, whole)
     elif late:
         raise TooMany
     else:
         tighten(service, email, address)
         service.throttle(SIGN_IN_ACCOUNT, email)
+        closed = is_closed(service, whole, address)
     # No connection is held while the password is checked: that takes time.
     right = service.passwords.matches(password, account.password if account else None)
-    if account is None or not right or account.disabled_at is not None:
+    if account is None or closed or not right or account.disabled_at is not None:
         identifier = account.id if account else None
         with service.sessions.begin() as db:
             service.record(db, "sign-in-refused", identifier, address=address)
         if not browser:
-            watch_guess(service, email, address, identifier)
+            watch_guess(service, email, whole, address, identifier)
         return None
     known = account.password
     if service.passwords.outdated(known):
@@ -163,8 +173,31 @@ def check_password(
         with service.sessions.begin() as db:
             if still_right(db, Checked(account.id, known)):
                 db.get_one(Account, account.id).password = known = renewed
-    service.forget(SIGN_IN_PAIR, address, email)
+    for name in (email, whole):
+        service.forget(SIGN_IN_PAIR, address, name)
     return Checked(account.id, known)
+
+
+def is_over(service: Service, limit: Limit, *key: str) -> bool:
+    """Counts one more try on an account, whichever of its addresses was typed.
+
+    What it refuses looks like a wrong password: another answer would say that two addresses
+    have the same account. An address without an account is counted too: it takes the same time.
+    """
+    try:
+        service.throttle(limit, *key)
+    except TooMany:
+        return True
+    return False
+
+
+def is_closed(service: Service, whole: str, address: str) -> bool:
+    """Each one is counted, also when another one already refuses."""
+    closed = is_over(service, SIGN_IN_PAIR, address, whole)
+    closed |= is_over(service, SIGN_IN_ACCOUNT, whole)
+    if service.watch.attacked(ACCOUNT_GUESSED, whole):
+        closed |= is_over(service, ATTACKED_PAIR, address, whole)
+    return closed
 
 
 def tighten(service: Service, email: str, address: str) -> None:
@@ -173,15 +206,18 @@ def tighten(service: Service, email: str, address: str) -> None:
     network, attacked = network_of(address), service.watch.attacked
     if attacked(LIST_TRIED, network) or attacked(SIGN_INS):
         service.throttle_address(ATTACKED_SIGN_IN, address)
-    if attacked(ACCOUNT_GUESSED, digest(email)):
+    if attacked(ADDRESS_GUESSED, digest(email)):
         service.throttle(ATTACKED_PAIR, address, email)
 
 
 def watch_guess(
-    service: Service, email: str, address: str, account: uuid.UUID | None
+    service: Service, email: str, whole: str, address: str, account: uuid.UUID | None
 ) -> None:
+    """whole: the account, for the guesses that are spread over its addresses."""
     network, identifier = network_of(address), str(account) if account else None
-    service.saw(ACCOUNT_GUESSED, digest(email), other=network, account=identifier)
+    service.saw(ACCOUNT_GUESSED, whole, other=network, account=identifier)
+    # The first one is written: this one is for the limits that who guesses sees.
+    service.saw(ADDRESS_GUESSED, digest(email), other=network)
     service.saw(LIST_TRIED, network, other=email, address=address)
     service.saw(SIGN_INS)
 

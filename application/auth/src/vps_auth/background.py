@@ -157,7 +157,8 @@ def report(service: Service) -> list[Change]:
     watch = service.watch
     watch.sweep(service.times, service.clock())
     for sign in SIGNS:
-        ATTACKS.labels(sign.name).set(watch.attacks(sign))
+        if sign.written:
+            ATTACKS.labels(sign.name).set(watch.attacks(sign))
     done = []
     while watch.changes:
         change = watch.changes.popleft()

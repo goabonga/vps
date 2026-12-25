@@ -18,6 +18,7 @@ from vps_auth.background import clean, report, warn
 from vps_auth.models import Event
 from vps_auth.watch import (
     ACCOUNT_GUESSED,
+    ADDRESS_GUESSED,
     CLIENTS,
     DEVICES,
     EMAILS,
@@ -39,7 +40,8 @@ def try_password(browser: Browser, email: str = ME, password: str = "") -> int:
 
 
 def lasting(world: World) -> set[str]:
-    return {sign.name for sign in SIGNS if world.service.watch.attacks(sign)}
+    watch = world.service.watch
+    return {sign.name for sign in SIGNS if sign.written and watch.attacks(sign)}
 
 
 def written(world: World) -> list[tuple[str, str | None]]:
@@ -302,6 +304,9 @@ def test_what_is_measured_names_nobody(world: World) -> None:
     report(world.service)
     labels = {"sign": ACCOUNT_GUESSED.name}
     assert REGISTRY.get_sample_value("vps_auth_attacks", labels) == 1
+    # One attack is one sign, for who is alerted.
+    double = {"sign": ADDRESS_GUESSED.name}
+    assert REGISTRY.get_sample_value("vps_auth_attacks", double) is None
     found = [
         sample.labels
         for metric in REGISTRY.collect()
