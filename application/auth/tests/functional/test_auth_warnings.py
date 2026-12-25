@@ -435,10 +435,11 @@ def test_a_recovery_opens_the_codes_again_once_a_day(world: World) -> None:
     world.clock.advance(days=4)
 
     def use_up(password: str) -> None:
-        thief = world.browser("203.0.113.9")
+        # From many addresses: one alone has fewer tries once the first ones are seen.
         for _ in range(5):
-            thief.submit("/sign-in", email=ME, password=password)
-            for _ in range(10):
+            for number in range(10):
+                thief = world.browser(f"203.0.113.{number}")
+                thief.submit("/sign-in", email=ME, password=password)
                 thief.submit("/second-factor", code="000000")
             world.clock.advance(minutes=16)
 

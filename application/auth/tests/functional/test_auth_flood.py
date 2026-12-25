@@ -18,6 +18,7 @@ from sqlalchemy.exc import OperationalError
 
 from vps_auth.main import create
 from vps_auth.service import Service
+from vps_auth.watch import CROWD
 from vps_auth.web import connections
 from vps_auth.web.context import PLACE
 
@@ -342,3 +343,15 @@ def test_who_tried_too_many_times_is_told_when_to_come_back(world: World) -> Non
     for _ in range(61):
         refused = world.browser().get("/link?token=wrong")
     assert refused.status_code == 429 and refused.headers["retry-after"] == "60"
+
+
+def test_requests_without_a_place_are_an_attack(
+    crowd: Crowd, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(connections, "CROWD", replace(CROWD, times=5))
+    crowd.come(*strangers(6))
+    assert crowd.world.service.watch.attacks(CROWD) == 0
+    crowd.come(*strangers(12)[6:])
+    # Six have a place, or wait. The others are refused at once.
+    assert crowd.answers().count(503) >= 6
+    assert crowd.world.service.watch.attacks(CROWD) == 1

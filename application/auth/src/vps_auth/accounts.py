@@ -33,6 +33,9 @@ from vps_auth.models import (
 )
 from vps_auth.protocol.clients import digest
 from vps_auth.service import (
+    ATTACKED_FACTOR,
+    ATTACKED_PAIR,
+    ATTACKED_SIGN_IN,
     EVENTS,
     MAIL_TO,
     SECOND_FACTOR,
@@ -45,11 +48,13 @@ from vps_auth.service import (
     Service,
     TooMany,
     logger,
+    network_of,
     new_secret,
 )
 from vps_auth.sign_ins import end_all
 from vps_auth.totp import matching_step
 from vps_auth.vault import Unreadable
+from vps_auth.watch import ACCOUNT_GUESSED, LIST_TRIED, PASSWORD_KNOWN, SIGN_INS
 
 ATTEMPT_LASTS = timedelta(minutes=10)
 # As long as the count of the emails: whoever asked for them, when no more is sent the last one
@@ -115,30 +120,44 @@ def check_password(
     password: str,
     address: str,
     known_browser: Callable[[Account | None], str | None],
+    proved: bool = False,
 ) -> Checked | None:
     """The account of this address and password.
 
     known_browser gives the identifier of the browser, if this account signed in with it before.
 
+    proved: this browser signed in here before, to some account. Somebody else at the same
+    address does not stop it.
+
     An unknown address, a wrong password and a disabled account give the same answer, in the
     same time.
     """
-    service.throttle_address(SIGN_IN_ADDRESS, address)
-    service.throttle(SIGN_IN_PAIR, address, email)
+    late = False
+    try:
+        service.throttle_address(SIGN_IN_ADDRESS, address)
+        service.throttle(SIGN_IN_PAIR, address, email)
+    except TooMany:
+        if not proved:
+            raise
+        late = True
     # Read after the first limits: a request that they refuse says nothing by its time.
     with service.sessions() as db:
         account = db.scalar(select(Account).where(Account.email == email))
     if browser := known_browser(account):
         service.throttle(SIGN_IN_BROWSER, browser, email)
+    elif late:
+        raise TooMany
     else:
+        tighten(service, email, address)
         service.throttle(SIGN_IN_ACCOUNT, email)
     # No connection is held while the password is checked: that takes time.
     right = service.passwords.matches(password, account.password if account else None)
     if account is None or not right or account.disabled_at is not None:
+        identifier = account.id if account else None
         with service.sessions.begin() as db:
-            service.record(
-                db, "sign-in-refused", account.id if account else None, address=address
-            )
+            service.record(db, "sign-in-refused", identifier, address=address)
+        if not browser:
+            watch_guess(service, email, address, identifier)
         return None
     known = account.password
     if service.passwords.outdated(known):
@@ -148,6 +167,25 @@ def check_password(
                 db.get_one(Account, account.id).password = known = renewed
     service.forget(SIGN_IN_PAIR, address, email)
     return Checked(account.id, known)
+
+
+def tighten(service: Service, email: str, address: str) -> None:
+    """Fewer tries for one address, while the passwords are attacked. The same for an address
+    without an account: else this would say it."""
+    network, attacked = network_of(address), service.watch.attacked
+    if attacked(LIST_TRIED, network) or attacked(SIGN_INS):
+        service.throttle_address(ATTACKED_SIGN_IN, address)
+    if attacked(ACCOUNT_GUESSED, digest(email)):
+        service.throttle(ATTACKED_PAIR, address, email)
+
+
+def watch_guess(
+    service: Service, email: str, address: str, account: uuid.UUID | None
+) -> None:
+    network, identifier = network_of(address), str(account) if account else None
+    service.saw(ACCOUNT_GUESSED, digest(email), other=network, account=identifier)
+    service.saw(LIST_TRIED, network, other=email, address=address)
+    service.saw(SIGN_INS)
 
 
 def has_second_factor(db: Session, account: Account) -> bool:
@@ -245,6 +283,9 @@ def check_second_factor(
     password cannot close the account to its owner.
     """
     counted = (str(account_id), known or "")
+    if not known and service.watch.attacked(PASSWORD_KNOWN, str(account_id)):
+        # First: what it refuses does not use the tries of the owner in a new browser.
+        service.throttle(ATTACKED_FACTOR, str(account_id), address)
     service.throttle(SECOND_FACTOR, *counted)
     service.throttle(SECOND_FACTOR_DAY, *counted)
     with service.sessions.begin() as db:
@@ -256,6 +297,8 @@ def check_second_factor(
             service.record(db, "second-factor-refused", account_id, address=address)
     if accepted:
         service.forget(SECOND_FACTOR, *counted)
+    elif not known:
+        service.saw(PASSWORD_KNOWN, str(account_id), account=str(account_id))
     return accepted
 
 

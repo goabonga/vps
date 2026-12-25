@@ -28,6 +28,7 @@ from vps_auth.protocol.tokens import (
 )
 from vps_auth.service import Service, new_secret
 from vps_auth.sign_ins import alive, lock_grant, prepare_notice, remember_application
+from vps_auth.watch import REUSED
 
 # RFC 6749, 4.1.2: ten minutes at most, and as short as possible.
 CODE_LASTS = timedelta(seconds=60)
@@ -80,6 +81,7 @@ def revoke_reused(service: Service, db: Session, grant: Grant, client: Client) -
     """RFC 6749, 10.5 and RFC 9700, 4.14.2: one of the two who used it is a thief."""
     sign_in = db.get_one(SignIn, grant.sign_in_id)
     service.record(db, "token-reused", sign_in.account_id, client.id)
+    service.saw(REUSED)
     # The session of the application goes on with nothing behind it: it is told.
     prepare_notice(service, db, sign_in, client.id)
     db.delete(grant)

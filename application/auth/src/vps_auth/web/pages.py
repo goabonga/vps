@@ -39,6 +39,7 @@ from vps_auth.protocol.authorization import AuthorizationRequest, needs_sign_in
 from vps_auth.protocol.clients import Client, digest
 from vps_auth.protocol.tokens import MULTIPLE
 from vps_auth.service import (
+    ATTACKED_MAIL,
     LINK_ADDRESS,
     MAIL_ADDRESS,
     MAIL_TO,
@@ -47,6 +48,7 @@ from vps_auth.service import (
 )
 from vps_auth.sign_ins import end, end_all, start, take_back
 from vps_auth.vault import Unreadable
+from vps_auth.watch import DEVICES, EMAILS
 from vps_auth.web.context import (
     ATTEMPT,
     SESSION,
@@ -122,7 +124,8 @@ def sign_in(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     if email:
         password = form.get("password", "")
         found = accounts.check_password(
-            ctx.service, email, password, ctx.address, ctx.known_browser
+            *(ctx.service, email, password, ctx.address),
+            *(ctx.known_browser, ctx.place is not None),
         )
     with ctx.service.sessions.begin() as db:
         account = accounts.still_right(db, found) if found else None
@@ -305,7 +308,9 @@ def sign_up(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     email = accounts.read_email(form.get("email", ""))
     if email is None:
         return page(ctx, "sign-up.html", 400, sent=False, error=WRONG_EMAIL)
+    tighten_mail(ctx)
     count_mail(ctx, accounts.SIGN_UP, email)
+    service.saw(EMAILS)
     # After the answer, the lookup too: the time says nothing about the address.
     later.add_task(
         lambda: accounts.send(service, accounts.sign_up_message(service, email))
@@ -333,14 +338,22 @@ def recover(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     with service.sessions() as db:
         owner = db.scalar(select(Account).where(Account.email == email))
         known = ctx.known_browser(owner)
+    if not known:
+        tighten_mail(ctx)
     try:
         service.throttle(MAIL_TO, accounts.RECOVERY, email, *([known] if known else []))
     except TooMany:
         return page(ctx, "recover.html", 429, sent=True, most=MAIL_TO.most, error="")
+    service.saw(EMAILS)
     later.add_task(
         lambda: accounts.send(service, accounts.recovery_message(service, email))
     )
     return page(ctx, "recover.html", sent=True, most=0, error="")
+
+
+def tighten_mail(ctx: Context) -> None:
+    if ctx.service.watch.attacked(EMAILS):
+        ctx.service.throttle_address(ATTACKED_MAIL, ctx.address)
 
 
 def count_mail(ctx: Context, purpose: str, email: str) -> None:
@@ -646,6 +659,7 @@ def decide(
         sign_in, account = recent(ctx, db, request)
         asked = devices.find(service, db, code) if code else None
         if asked is None or code is None:
+            service.saw(DEVICES)
             return page(ctx, "device.html", 400, code=typed[:20], error=WRONG_DEVICE)
         if answer == "refuse":
             devices.refuse(service, db, asked, account)
@@ -810,7 +824,8 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
         return show_account(ctx, error=error)
     current = form.get("current", "")
     checked = accounts.check_password(
-        service, email, current, ctx.address, ctx.known_browser
+        *(service, email, current, ctx.address),
+        *(ctx.known_browser, ctx.place is not None),
     )
     if checked is None:
         return show_account(ctx, error="The current password is not right.")

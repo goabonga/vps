@@ -41,8 +41,15 @@ from vps_auth.protocol.errors import ProtocolError, Untrusted
 from vps_auth.protocol.parameters import decode
 from vps_auth.protocol.redirects import add_parameters, is_registered, origin
 from vps_auth.protocol.tokens import IDENTITY, InvalidToken, claims_of, jwks
-from vps_auth.service import CLIENT_ADDRESS, TOKEN_ADDRESS, TooMany
+from vps_auth.service import (
+    ATTACKED_CLIENT,
+    ATTACKED_DEVICE,
+    CLIENT_ADDRESS,
+    TOKEN_ADDRESS,
+    TooMany,
+)
 from vps_auth.sign_ins import end
+from vps_auth.watch import CLIENTS, DEVICES
 from vps_auth.web.context import (
     FORM,
     SESSION,
@@ -248,7 +255,10 @@ def read_client_call(ctx: Context, content: bytes) -> tuple[Client, dict[str, st
         # Only the errors are counted: an application calls from one address for everybody.
         if error.status == 401:
             try:
+                ctx.service.saw(CLIENTS)
                 ctx.service.throttle_address(CLIENT_ADDRESS, ctx.address)
+                if ctx.service.watch.attacked(CLIENTS):
+                    ctx.service.throttle_address(ATTACKED_CLIENT, ctx.address)
             except TooMany:
                 raise ProtocolError("invalid_client", "too many errors", 429) from error
         raise
@@ -297,6 +307,9 @@ def start_device(ctx: Ctx, content: Body) -> JSONResponse:
         if not scopes:
             raise ProtocolError("invalid_scope", "scope has nothing for this client")
         ctx.service.throttle_address(devices.START_ADDRESS, ctx.address)
+        if ctx.service.watch.attacked(DEVICES):
+            ctx.service.throttle_address(ATTACKED_DEVICE, ctx.address)
+        ctx.service.saw(DEVICES)
         with ctx.service.sessions.begin() as db:
             answer = devices.start(ctx.service, db, client, scopes, ctx.address)
     except TooMany:

@@ -97,6 +97,12 @@ class Sizes:
     emails_of_one_address: int = 20
     client_errors_of_one_address: int = 100
     device_starts_of_one_address: int = 20
+    # From everybody. More of them is an attack: in 15 minutes for the sign-ins and the errors
+    # of the applications, in an hour for the emails and the devices.
+    wrong_sign_ins: int = 200
+    client_errors: int = 200
+    emails: int = 100
+    device_codes: int = 100
 
     @classmethod
     def read(cls, content: object) -> Self:

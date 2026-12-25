@@ -16,6 +16,7 @@ from typing import Any
 
 import h11
 from fastapi import HTTPException
+from prometheus_client import Gauge
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -23,6 +24,7 @@ from uvicorn import Config
 from uvicorn.protocols.http.h11_impl import H11Protocol, RequestResponseCycle
 
 from vps_auth.service import EVENTS, logger, network_of
+from vps_auth.watch import CROWD
 from vps_auth.web.context import HEADERS, KEPT, UNKNOWN, Context, body, context
 from vps_auth.web.lines import Full, Line
 
@@ -60,6 +62,10 @@ MOST_SENDING, SENDING_FOR_ONE = 80, 8
 FOR_PROGRAMS = {"/token", "/revoke", "/userinfo", "/device_authorization"}
 # Seconds, said to who is refused.
 AGAIN = 2
+
+
+WAITING = Gauge("vps_auth_waiting", "Requests that wait for a place", ["line"])
+FREE = Gauge("vps_auth_free_places", "Places that nobody has", ["line"])
 
 
 class Limits(Config):
@@ -188,6 +194,11 @@ class Gate:
         self.pages, self.programs = Line(*PAGES), Line(*PROGRAMS)
         self.known, self.light = Line(*KNOWN), Line(*LIGHT)
         self.sending: dict[object, tuple[str, asyncio.Timeout]] = {}
+        if limited:
+            measure("pages", self.pages)
+            measure("programs", self.programs)
+            measure("known", self.known)
+            measure("light", self.light)
         # When each address has used nothing any more. The ones of the past say nothing.
         self.used_until: dict[str, float] = {}
 
@@ -225,7 +236,9 @@ class Gate:
             await self.answer(ctx, scope, receive, send)
         except Full as full:
             # Before the database and the passwords: it costs little.
-            EVENTS.labels("crowded").inc()
+            EVENTS.labels("too-many-at-once" if full.own else "crowded").inc()
+            if not full.own:
+                ctx.service.saw(CROWD)
             await refuse(429 if full.own else 503, scope, receive, send)
         finally:
             for counts, name in (self.counts, address), (self.networks, wide):
@@ -321,6 +334,11 @@ class Gate:
             kept = {name: at for name, at in self.used_until.items() if at > now}
             self.used_until = kept
         return max(0, until - now - TOGETHER / rate)
+
+
+def measure(name: str, line: Line) -> None:
+    WAITING.labels(name).set_function(lambda: line.waiting)
+    FREE.labels(name).set_function(lambda: line.free)
 
 
 def is_quick(path: str) -> bool:

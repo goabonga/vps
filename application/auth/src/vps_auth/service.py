@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from prometheus_client import Counter
+from prometheus_client import Counter, Histogram
 from sqlalchemy import case, delete, event, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
@@ -23,6 +23,7 @@ from vps_auth.passwords import Passwords
 from vps_auth.protocol.clients import digest
 from vps_auth.settings import Settings
 from vps_auth.vault import Unreadable
+from vps_auth.watch import SLOW_DATABASE, Sign, Watch
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("vps_auth")
@@ -31,6 +32,13 @@ logger = logging.getLogger("vps_auth")
 # service.
 PUBLIC_CONNECTIONS, KEPT_CONNECTIONS, INTERNAL_CONNECTIONS = 2, 1, 2
 EVENTS = Counter("vps_auth_events", "Events of the audit log", ["kind"])
+COUNTED = Histogram(
+    "vps_auth_count_seconds",
+    "Time that PostgreSQL takes for the count of a limit",
+    buckets=(0.005, 0.025, 0.1, 0.5, 1, 5),
+)
+# Seconds. More is a database that does not follow.
+SLOW = 1.0
 
 
 class TooMany(Exception):
@@ -80,6 +88,14 @@ PASSKEY_ADDRESS = Limit("passkey address", 100, QUARTER)
 CLIENT_ADDRESS = Limit("client address", 100, QUARTER, "client_errors_of_one_address")
 # Tokens that are worth nothing. A server that calls for everybody has some that just ended.
 TOKEN_ADDRESS = Limit("token address", 300, QUARTER)
+# While an attack lasts, for who shows nothing that proves they were here before. None closes
+# an account: each one counts what one address does.
+ATTACKED_SIGN_IN = Limit("attacked sign-in address", 10, QUARTER)
+ATTACKED_PAIR = Limit("attacked sign-in pair", 3, QUARTER)
+ATTACKED_FACTOR = Limit("attacked second factor", 3, QUARTER)
+ATTACKED_MAIL = Limit("attacked mail address", 5, HOUR)
+ATTACKED_DEVICE = Limit("attacked device start", 5, QUARTER)
+ATTACKED_CLIENT = Limit("attacked client address", 20, QUARTER)
 
 
 @dataclass(frozen=True)
@@ -90,6 +106,7 @@ class Service:
     passwords: Passwords = field(default_factory=Passwords)
     # Until when each caller that was just refused is refused again.
     refused: dict[tuple[str, str], float] = field(default_factory=dict)
+    watch: Watch = field(default_factory=Watch)
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> "Service":
@@ -106,6 +123,23 @@ class Service:
 
     def now(self) -> datetime:
         return datetime.fromtimestamp(self.clock(), UTC)
+
+    def times(self, sign: Sign) -> int:
+        """How many of them are an attack."""
+        if sign.setting:
+            return int(getattr(self.settings.limits, sign.setting))
+        return sign.times
+
+    def saw(
+        self,
+        sign: Sign,
+        key: str = "",
+        other: str = "",
+        account: str | None = None,
+        address: str | None = None,
+    ) -> None:
+        times, now = self.times(sign), self.clock()
+        self.watch.saw(sign, times, now, key, other, account, address)
 
     def throttle(self, limit: Limit, *key: str) -> None:
         """Counts one more try, then says whether it is one too many.
@@ -133,6 +167,19 @@ class Service:
             )
             .returning(Throttle.count)
         )
+        since = time.monotonic()
+        try:
+            count = self.write_count(query)
+        finally:
+            lasted = time.monotonic() - since
+            COUNTED.observe(lasted)
+            if lasted > SLOW:
+                self.saw(SLOW_DATABASE)
+        if count is None or count > limit.most:
+            EVENTS.labels("throttled").inc()
+            raise TooMany
+
+    def write_count(self, query: Any) -> int | None:
         with self.sessions.begin() as db:
             # Every request of one caller waits for the same line, each with a connection.
             # And none waits for the disk: a crash of PostgreSQL loses the counts of the last
@@ -141,10 +188,8 @@ class Service:
                 "SET LOCAL lock_timeout = '500ms'; SET LOCAL synchronous_commit = off"
             )
             db.execute(text(quick))
-            count = db.scalar(query)
-        if count is None or count > limit.most:
-            EVENTS.labels("throttled").inc()
-            raise TooMany
+            count: int | None = db.scalar(query)
+            return count
 
     def throttle_address(self, limit: Limit, address: str) -> None:
         """The same for who calls. A /64 of IPv6 counts for one, and its /48 for ten.
