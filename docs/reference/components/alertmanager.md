@@ -46,8 +46,9 @@ The HTML loads nothing from elsewhere, and says the severity in words. It is mad
 `scripts/emails.py`: change this file, never `config/alerts.html.tmpl`, and change the text in
 `config/messages.tmpl` too.
 
-An email has the summary of the alert, with its value, its name, its severity and its times. It also has the page
-that says what to do, for an alert with the annotation `runbook_url`: none has one today.
+An email has the summary of the alert, with its value, its name, its severity and its times. It also has a link to
+its [runbook](../../runbooks/index.md#which-alert-is-it) on GitHub, which opens when the server does not. The rule gives it,
+in the annotation `runbook_url`.
 
 > "Over" may also mean "not measured anymore": when the measures stop, an alert ends after 5 minutes, and
 > `MeasuresMissing` follows.
