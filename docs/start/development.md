@@ -30,10 +30,18 @@ of a role.
 The playbook also installs k3s, Cilium and Flux. **Flux then follows the branch `main` on GitHub**, not your
 files: it is a way to see what is merged, not to try a change of `kubernetes/`.
 
-It does not run everything as it is: `step_ca_root` and `step_ca_key_id` are empty in
-`kubernetes/environments/development/`, and the keys of the authority and of OpenBao are secrets of the
-cluster. So step-ca does not start, nor the components that wait for it: Redis, PostgreSQL, OpenBao, the
-monitoring and the application. The network, cert-manager and the public gateway work.
+The network, cert-manager and the public gateway work at once. Redis, PostgreSQL, OpenBao, the monitoring and
+the application wait for step-ca, whose keys are not in Git. Make them once for each VM:
+
+```sh
+export KUBECTL="ssh -i .dev/ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+  ubuntu@192.168.122.61 sudo k3s kubectl"
+scripts/step-ca.py init development
+unset KUBECTL
+```
+
+Flux then goes on by itself, with nothing to commit. OpenBao also needs [its own
+keys](../operations/certificates.md#the-keys-of-openbao).
 
 **To try a change of `kubernetes/`, run the tests of its component.** They serve your files to Flux in the
 VM, and make an authority for the time of the test.

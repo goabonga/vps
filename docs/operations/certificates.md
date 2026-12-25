@@ -27,9 +27,13 @@ scripts/step-ca.py init <env>
 ```
 
 It asks for a password for the key of the root, puts the Secrets of step-ca in the cluster, and prints two
-public settings. Put `step_ca_root` in `kubernetes/environments/<env>/step-ca.yaml`, and both in
-`step-issuer.yaml`. Until then step-ca does not start, nor anything that waits for it. Run again, the script
-changes nothing.
+public settings. Run again, the script changes nothing. Until Flux has these settings, step-ca does not
+start, nor anything that waits for it:
+
+- **production** has them in Git: put `step_ca_root` in `kubernetes/environments/production/step-ca.yaml`, and
+  both in `step-issuer.yaml`;
+- **development** reads them in its cluster, since each VM has its own authority. The script puts them in the
+  ConfigMap `step-ca-settings` of `flux-system`: there is nothing to commit.
 
 Every two years, sign a new intermediate with the same root. Nothing else has to trust something new, and
 what the previous one signed stays valid:
