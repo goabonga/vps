@@ -15,6 +15,7 @@ from vps_auth.protocol.redirects import check_registered
 
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 SHORTEST_SECRET = 32
+LONGEST_NAME = 60
 # openid asks for an ID token (OpenID Connect Core, 3.1.2.1). The others give claims.
 SCOPES = ("openid", "email", "roles")
 
@@ -60,6 +61,9 @@ class Client:
     def __post_init__(self) -> None:
         if not IDENTIFIER.fullmatch(self.id):
             raise ValueError(f"{self.id!r}: lowercase letters, digits and dashes")
+        # A person reads it before they accept: nothing in it is invisible.
+        if not 0 < len(self.name) <= LONGEST_NAME or not self.name.isprintable():
+            raise ValueError(f"{self.id}: a name has {LONGEST_NAME} characters at most")
         if self.device and (
             self.secret_digest or self.redirect_uris or self.backchannel_logout_uri
         ):
