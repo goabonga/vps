@@ -78,7 +78,9 @@ class Desk:
             rf'<form method="post" action="{re.escape(path)}".*?</form>', text, re.S
         )
         assert found, text
-        hidden = re.findall(r'type="hidden" name="([\w.-]+)" value="([^"]*)"', found[0])
+        hidden = re.findall(
+            r'type="hidden" name="([\w.:-]+)" value="([^"]*)"', found[0]
+        )
         form = {name: unescape(value) for name, value in hidden}
         assert "csrf" in form, text
         return self.post(path, **{**form, **values})

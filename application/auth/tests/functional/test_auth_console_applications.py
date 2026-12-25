@@ -74,7 +74,7 @@ def do(desk: Desk, client: str, act: str, page: str = "", /, **values: str) -> A
 def hidden(page: str) -> dict[str, str]:
     """The fields of the last form of the page, the one of its content."""
     form = page[page.rindex("<form") :]
-    return dict(re.findall(r'type="hidden" name="([\w.-]+)" value="([^"]*)"', form))
+    return dict(re.findall(r'type="hidden" name="([\w.:-]+)" value="([^"]*)"', form))
 
 
 def accept(desk: Desk, answer: Any) -> Any:
@@ -83,7 +83,7 @@ def accept(desk: Desk, answer: Any) -> Any:
 
 
 def change(desk: Desk, client: str, form: dict[str, str], /, **changed: str) -> Any:
-    kept = {key: value for key, value in form.items() if key not in ("kind", "id")}
+    kept = part(form)
     page = f"/applications/{client}/change"
     return do(desk, client, "change", page, **{**kept, **changed})
 
@@ -100,15 +100,23 @@ def sign_in(desk: Desk) -> Any:
     if answer.headers["location"].startswith("/consent"):
         where = answer.headers["location"]
         answer = browser.submit("/consent", where, answer="accept")
-    code = returned(answer)["code"]
-    return desk.world.call(
-        "/token",
-        "links",
-        grant_type="authorization_code",
-        code=code,
-        redirect_uri=BACK,
-        code_verifier=VERIFIER,
-    )
+    return trade(desk, returned(answer)["code"])
+
+
+def trade(desk: Desk, code: str) -> Any:
+    values = {"grant_type": "authorization_code", "code": code}
+    back = {"redirect_uri": BACK, "code_verifier": VERIFIER}
+    return desk.world.call("/token", "links", **values, **back)
+
+
+def scope_of(desk: Desk, token: str) -> str:
+    found = desk.world.call("/introspect", "store", token=token).json()
+    return str(found["scope"])
+
+
+def part(form: dict[str, str]) -> dict[str, str]:
+    """What the form of a change has."""
+    return {key: value for key, value in form.items() if key not in ("kind", "id")}
 
 
 def count(desk: Desk, model: Any, *where: Any) -> int:
@@ -215,7 +223,7 @@ def test_a_change_says_what_it_breaks_then_does_it(desk: Desk) -> None:
         desk.world.admin("group", "create", role)
         desk.world.admin("group", "give", role, "links", role)
     path, page = "/applications/links/change", "/applications/links/change"
-    form = {key: value for key, value in WEB.items() if key not in ("kind", "id")}
+    form = part(WEB)
     asked = desk.send(path, page, **{**form, "roles": "reader"})
     assert "The role writer is removed" in asked.text
     assert "by the groups writer" in asked.text
@@ -237,7 +245,7 @@ def test_a_change_says_what_it_breaks_then_does_it(desk: Desk) -> None:
 def test_what_was_not_shown_is_not_accepted(desk: Desk) -> None:
     """A group that got the role meanwhile is shown before it loses it."""
     add(desk, WEB)
-    form = {key: value for key, value in WEB.items() if key not in ("kind", "id")}
+    form = part(WEB)
     path = "/applications/links/change"
     asked = desk.send(path, path, **{**form, "roles": "reader"})
     desk.world.admin("group", "create", "late")
@@ -254,7 +262,7 @@ def test_an_older_page_changes_nothing(desk: Desk) -> None:
     add(desk, WEB)
     old = hidden(desk.get("/applications/links/change"))
     assert change(desk, "links", WEB, name="First").status_code == 303
-    form = {key: value for key, value in WEB.items() if key not in ("kind", "id")}
+    form = part(WEB)
     late = desk.post("/applications/links/change", **{**form, **old, "name": "Second"})
     assert late.status_code == 409
     assert "First" in desk.get("/applications/links")
@@ -468,3 +476,78 @@ def test_every_administrator_is_told(desk: Desk) -> None:
     desk.world.clock.advance(seconds=60)
     do(desk, "links", "remove")
     assert "The application Links (links) was removed." in told()
+
+
+def test_the_scopes_of_a_service(desk: Desk) -> None:
+    desk.world.open_account()
+    offered = "put: Add things\nget: Read things"
+    assert add(desk, SERVICE, service_scopes=offered).status_code == 200
+    assert "get: Read things" in desk.get("/applications/store")
+    asks = {**WEB, "audience.store": "yes", "scope.store:put": "yes"}
+    assert "It may ask for put: Add things" in desk.get("/new-application?kind=web")
+    # Not one that the service does not declare, and none without the service.
+    assert add(desk, asks, **{"scope.store:drop": "yes"}).status_code == 400
+    assert add(desk, asks).status_code == 200
+
+    browser = desk.world.signed_in()
+    wanted = ask(desk, scope="openid store:put store:get")
+    where = browser.get(wanted).headers["location"]
+    page = browser.get(where).text
+    assert "Add things" in page
+    assert "Read things" not in page
+    answer = browser.submit("/consent", where, answer="accept")
+    token = trade(desk, returned(answer)["code"]).json()["access_token"]
+    assert scope_of(desk, token) == "openid store:put"
+
+    # Other words: who accepted the first ones is asked again.
+    said = desk.send(
+        "/applications/store/change",
+        "/applications/store/change",
+        **part(SERVICE),
+        service_scopes="put: Add and remove things\nget: Read things",
+    )
+    assert "the 1 people who accepted it" in said.text
+    assert accept(desk, said).status_code == 303
+    assert browser.get(wanted).headers["location"].startswith("/consent")
+    assert scope_of(desk, token) == "openid store:put"
+
+    # Removed: at once, for everybody, and for the applications that asked for it.
+    said = desk.send(
+        "/applications/store/change",
+        "/applications/store/change",
+        **part(SERVICE),
+        service_scopes="get: Read things",
+    )
+    assert "The scope put is removed" in said.text
+    assert accept(desk, said).status_code == 303
+    assert scope_of(desk, token) == "openid"
+    with desk.world.service.sessions() as db:
+        links = db.get_one(Application, "links")
+        assert links.declaration["scopes"] == ["openid", "email", "roles"]
+    # Declared again, it gives nothing back.
+    assert change(desk, "store", SERVICE, service_scopes=offered).status_code == 303
+    assert scope_of(desk, token) == "openid"
+
+
+def test_a_removed_service_takes_its_scopes_with_it(desk: Desk) -> None:
+    desk.world.open_account()
+    add(desk, SERVICE, service_scopes="put: Add things")
+    add(desk, WEB, **{"audience.store": "yes", "scope.store:put": "yes"})
+    browser = desk.world.signed_in()
+    where = browser.get(ask(desk, scope="openid store:put")).headers["location"]
+    answer = browser.submit("/consent", where, answer="accept")
+    assert trade(desk, returned(answer)["code"]).status_code == 200
+    do(desk, "store", "disable")
+    desk.world.clock.advance(seconds=60)
+    assert do(desk, "store", "remove").status_code == 303
+    with desk.world.service.sessions() as db:
+        assert db.scalars(select(Consent.scopes)).all() == [["openid"]]
+        kept = select(Grant.scopes).where(Grant.client_id == "links")
+        assert db.scalars(kept).all() == [["openid"]]
+        scopes = db.get_one(Application, "links").declaration["scopes"]
+        assert "store:put" not in scopes
+
+
+@pytest.mark.parametrize("wrong", ["put", "put:", "Put: a", "put: a\nput: b"])
+def test_a_scope_has_a_name_and_words(desk: Desk, wrong: str) -> None:
+    assert add(desk, SERVICE, service_scopes=wrong).status_code == 400

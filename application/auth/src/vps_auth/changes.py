@@ -9,6 +9,7 @@ an administrator who was robbed can do.
 """
 
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -83,25 +84,42 @@ def read(service: Service, declaration: Mapping[str, Any]) -> Client:
     return client
 
 
-def callable_ones(db: Session, service: Service) -> dict[str, str]:
-    """The services that an application can call, with their names: no device, nor us.
+@dataclass(frozen=True)
+class Called:
+    """A service that an application can call."""
+
+    id: str
+    name: str
+    scopes: Mapping[str, str]
+
+
+def callable_ones(db: Session, service: Service) -> dict[str, Called]:
+    """The services that an application can call: no device, nor us.
 
     From what is written, and not from a Client: one that is wrong does not stop the others.
     """
-    known = {one.id: one.name for one in declared(service).values() if not one.device}
+    known = {
+        one.id: Called(one.id, one.name, dict(one.service_scopes))
+        for one in declared(service).values()
+        if not one.device and one.id != CONSOLE
+    }
     for row in db.scalars(select(Application)):
         if row.id not in declared(service) and not row.declaration.get("device"):
-            known[row.id] = row.declaration["name"]
-    known.pop(CONSOLE, None)
+            scopes = row.declaration.get("service_scopes", {})
+            known[row.id] = Called(row.id, row.declaration["name"], scopes)
     return known
 
 
 def check_called(db: Session, service: Service, client: Client) -> None:
-    """The services that it calls exist, and receive tokens."""
+    """The services that it calls exist, receive tokens, and declare what it asks for."""
     known = callable_ones(db, service)
     for name in client.audiences:
         if name == client.id or name not in known:
             raise Refusal(f"{name} is not a service that can be called.")
+    for scope in client.scopes:
+        name, found, wanted = scope.partition(":")
+        if found and wanted not in known[name].scopes:
+            raise Refusal(f"{name} does not declare the scope {wanted}.")
 
 
 def find(db: Session, name: str, version: int | None = None) -> Application:
@@ -174,6 +192,8 @@ def change(
     if not changes:
         return False
     take_away(db, before, after)
+    lost = dict(before.service_scopes).keys() - dict(after.service_scopes).keys()
+    ask_no_more(service, db, {f"{row.id}:{one}" for one in lost})
     row.declaration = kept
     touch(service, row)
     service.record(db, "application-changed", client=row.id, changes=changes)
@@ -229,9 +249,44 @@ def take_away(db: Session, before: Client, after: Client) -> None:
     lost = set(before.audiences) - set(after.audiences)
     without(db, Consent.audiences, lost, Consent.client_id == name)
     without(db, Grant.audiences, lost, Grant.client_id == name)
+    # It asks again for what it lost, once it can again: nothing is given back by itself.
+    scopes = before.scopes - after.scopes
+    without(db, Consent.scopes, scopes, Consent.client_id == name)
+    without(db, Grant.scopes, scopes, Grant.client_id == name)
+    changed = set(before.service_scopes) - set(after.service_scopes)
+    # People accepted other words. What they gave with them goes on until it is removed.
+    without(db, Consent.scopes, [f"{name}:{one}" for one, _ in changed])
+    gone = dict(before.service_scopes).keys() - dict(after.service_scopes).keys()
+    without(db, Grant.scopes, [f"{name}:{one}" for one in gone])
     if new_origins(before, after):
         # People accepted to go back to somewhere else.
         db.execute(delete(Consent).where(Consent.client_id == name))
+
+
+def ask_no_more(service: Service, db: Session, scopes: set[str]) -> None:
+    """Takes scopes that are gone out of what the other applications may ask for."""
+    if not scopes:
+        return
+    for other in db.scalars(select(Application).order_by(Application.id)).all():
+        asked = other.declaration.get("scopes", [])
+        if left := [one for one in asked if one not in scopes]:
+            write(service, db, other, {"scopes": left})
+
+
+def write(
+    service: Service, db: Session, row: Application, values: Mapping[str, Any]
+) -> None:
+    """A part of a declaration, changed by a change of another application."""
+    changes = {
+        name: (row.declaration.get(name), value)
+        for name, value in values.items()
+        if value != row.declaration.get(name)
+    }
+    if changes:
+        kept = {**row.declaration, **values}
+        row.declaration = {name: value for name, value in kept.items() if value}
+        touch(service, row)
+        service.record(db, "application-changed", client=row.id, changes=changes)
 
 
 def replace_secret(
@@ -316,11 +371,12 @@ def remove(service: Service, db: Session, row: Application) -> None:
     for other in db.scalars(select(Application).order_by(Application.id)).all():
         called = other.declaration.get("audiences", [])
         if row.id in called:
-            left = [name for name in called if name != row.id]
-            other.declaration = {**other.declaration, "audiences": left}
-            touch(service, other)
-            changes = {"audiences": (called, left)}
-            service.record(db, "application-changed", client=other.id, changes=changes)
+            scopes = other.declaration.get("scopes", [])
+            left = {
+                "audiences": [name for name in called if name != row.id],
+                "scopes": [one for one in scopes if not one.startswith(f"{row.id}:")],
+            }
+            write(service, db, other, left)
     before = {name: (value, None) for name, value in row.declaration.items()}
     service.record(db, "application-removed", client=row.id, changes=before)
     db.delete(row)
@@ -334,6 +390,11 @@ def forget(db: Session, name: str) -> None:
     db.execute(delete(PersonalToken).where(PersonalToken.audience == name))
     without(db, Consent.audiences, [name])
     without(db, Grant.audiences, [name])
+    prefix = f"{name}:%"
+    for column in (Consent.scopes, Grant.scopes):
+        each = select(func.unnest(column).label("scope")).distinct().subquery()
+        found = select(each.c.scope).where(each.c.scope.like(prefix))
+        without(db, column, db.scalars(found).all())
 
 
 def names(items: Iterable[str]) -> str:
@@ -373,6 +434,21 @@ def what_breaks(db: Session, before: Client, after: Client) -> list[str]:
         )
     if before.personal_tokens and not after.personal_tokens:
         said.append(f"The personal tokens for it are removed: {tokens_with(db, name)}.")
+    asked, offered = dict(before.service_scopes), dict(after.service_scopes)
+    for scope in sorted(asked):
+        accepted = select(func.count()).select_from(Consent)
+        accepted = accepted.where(literal(f"{name}:{scope}") == any_(Consent.scopes))
+        people = db.scalar(accepted) or 0
+        if scope not in offered:
+            said.append(
+                f"The scope {scope} is removed. {people} people accepted it. The "
+                "applications that have it lose it at once, and cannot ask for it any more."
+            )
+        elif offered[scope] != asked[scope]:
+            said.append(
+                f"The scope {scope} has other words: the {people} people who accepted it "
+                "are asked again, at their next sign-in."
+            )
     if gone := set(before.audiences) - set(after.audiences):
         said.append(f"It cannot call {names(gone)} any more, within 5 minutes.")
     if new := set(after.audiences) - set(before.audiences):
@@ -385,7 +461,9 @@ def what_breaks(db: Session, before: Client, after: Client) -> list[str]:
     if new_origins(before, after) and not after.first_party:
         said.append("People are asked again: it sends them to another address.")
     if gone := set(before.scopes - after.scopes):
-        said.append(f"It is not told any more what these give: {names(gone)}.")
+        said.append(f"It loses these scopes at once: {names(gone)}.")
+    if (new := set(after.scopes - before.scopes)) and not after.first_party:
+        said.append(f"People are asked when it wants these scopes: {names(new)}.")
     if after.first_party and not before.first_party:
         said.append("Nobody is asked any more before it knows who they are.")
     if before.second_factor and not after.second_factor:

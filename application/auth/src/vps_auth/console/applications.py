@@ -53,9 +53,27 @@ def read(kind: str, form: Mapping[str, str]) -> dict[str, Any]:
         found["device"] = True
     if kind != "service":
         found["audiences"] = chosen(form, "audience.")
-        # openid is what a sign-in is.
-        found["scopes"] = [SCOPES[0], *chosen(form, "scope.")]
+        # openid is what a sign-in is. The scopes of a service go with it.
+        scopes = [
+            scope
+            for scope in chosen(form, "scope.")
+            if ":" not in scope or scope.partition(":")[0] in found["audiences"]
+        ]
+        found["scopes"] = [SCOPES[0], *scopes]
+    if kind == "service":
+        found["service_scopes"] = read_words(form.get("service_scopes", ""))
     return {name: value for name, value in found.items() if value}
+
+
+def read_words(text: str) -> dict[str, str]:
+    """One scope on each line: its name, then what people read."""
+    found: dict[str, str] = {}
+    for line in filter(None, map(str.strip, text.splitlines())):
+        name, _, words = line.partition(":")
+        if name.strip() in found:
+            raise HTTPException(400, f"The scope {name.strip()} is there twice.")
+        found[name.strip()] = words.strip()
+    return found
 
 
 def chosen(form: Mapping[str, str], prefix: str) -> list[str]:
@@ -81,9 +99,9 @@ def look(db: Session, name: str) -> Application:
     return row
 
 
-def services(console: Console, db: Session, but: str = "") -> list[tuple[str, str]]:
+def services(console: Console, db: Session, but: str = "") -> list[changes.Called]:
     known = changes.callable_ones(db, console.ctx.service)
-    return sorted((id, name) for id, name in known.items() if id != but)
+    return [one for id, one in sorted(known.items()) if id != but]
 
 
 @router.get("/applications")
@@ -134,6 +152,7 @@ def show_form(
         kind=kind,
         kinds=KINDS,
         values={**BLANK, **values},
+        words=[f"{k}: {v}" for k, v in values.get("service_scopes", {}).items()],
         row=row,
         name=name,
         error=error,

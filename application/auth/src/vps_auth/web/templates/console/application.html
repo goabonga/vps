@@ -19,6 +19,8 @@
 <dt>Scopes</dt><dd>{{ listed(client.scopes) }}</dd>
 <dt>Calls</dt><dd>{{ listed(client.audiences) }}</dd>
 {% endif %}
+{% if client.service_scopes %}<dt>Scopes that it offers</dt><dd>{% for scope, text in client.service_scopes %}{{ scope }}: {{ text }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>
+{% endif %}
 <dt>Roles</dt><dd>{{ listed(client.roles) }}</dd>
 <dt>Second factor</dt><dd>{{ "Always" if client.second_factor else "Not asked for it" }}</dd>
 {% if client.personal_tokens %}<dt>Personal tokens</dt><dd>Yes, with the rights: {{ listed(client.token_scopes) }}</dd>

@@ -29,12 +29,17 @@
 {% if services %}
 <fieldset>
 <legend>The services that it calls in the name of a person</legend>
-{% for id, label in services %}{{ fields.choice("audience." ~ id, label, id in values.audiences) }}
+{% for service in services %}{{ fields.choice("audience." ~ service.id, service.name, service.id in values.audiences) }}
+{% for scope, text in service.scopes.items() %}<div class="under">{{ fields.choice("scope." ~ service.id ~ ":" ~ scope, "It may ask for " ~ scope ~ ": " ~ text, service.id ~ ":" ~ scope in values.scopes) }}</div>
+{% endfor %}
 {% endfor %}
 </fieldset>
 {% endif %}
 {% endif %}
 {{ fields.lines("roles", "Roles", values.roles, "What the groups can give in it. One on each line: lowercase letters, digits and dashes.") }}
+{% if kind == "service" %}
+{{ fields.lines("service_scopes", "Scopes", words, "What an application can be allowed to do there. One on each line, with the words that people read before they accept: read: Read your links") }}
+{% endif %}
 {% if "token_scopes" in lines %}
 {{ fields.lines("token_scopes", "Rights of the personal tokens", values.token_scopes, "What a person can choose for a token of their own. One on each line.") }}
 {% endif %}
