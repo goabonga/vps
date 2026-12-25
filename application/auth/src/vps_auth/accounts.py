@@ -45,6 +45,7 @@ from vps_auth.service import (
     SIGN_IN_PAIR,
     WARNED,
     Limit,
+    Refusal,
     Service,
     TooMany,
     mail_failed,
@@ -88,6 +89,17 @@ def read_email(text: str) -> str | None:
     """
     address = text.strip().lower()
     return address if EMAIL.fullmatch(address) else None
+
+
+def find(db: Session, typed: str) -> Account:
+    """The account that an administrator names by its address."""
+    email = read_email(typed)
+    if email is None:
+        raise Refusal("this is not an email address")
+    account = addresses.account_of(db, email)
+    if account is None:
+        raise Refusal("this address has no account")
+    return account
 
 
 @dataclass(frozen=True)

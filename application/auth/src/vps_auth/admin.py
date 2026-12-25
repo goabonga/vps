@@ -92,20 +92,10 @@ def change_groups(service: Service, db: Session, options: argparse.Namespace) ->
         change = groups.give_role if options.action == "give" else groups.take_role
         change(service, db, options.name, options.application, options.role)
     else:
-        account = find_account(db, options.email)
+        account = accounts.find(db, options.email)
         move = groups.add_member if options.action == "add" else groups.remove_member
         move(service, db, options.name, account)
     return "done"
-
-
-def find_account(db: Session, typed: str) -> Account:
-    email = accounts.read_email(typed)
-    if email is None:
-        raise SystemExit("this is not an email address")
-    account = addresses.account_of(db, email)
-    if account is None:
-        raise SystemExit("this address has no account")
-    return account
 
 
 def invite(service: Service, db: Session, email: str, administrator: bool) -> str:
@@ -198,7 +188,7 @@ def run_command(service: Service, options: argparse.Namespace) -> str:
             if email is None:
                 raise SystemExit("this is not an email address")
             return invite(service, db, email, options.administrator)
-        account = find_account(db, options.email)
+        account = accounts.find(db, options.email)
         done = act(service, db, options.command, account)
         if options.command == "reset-factors":
             told = "Its second factors were removed by who administers the accounts."
