@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from vps_auth import (
     accounts,
+    addresses,
     devices,
     factors,
     passkeys,
@@ -85,7 +86,7 @@ ELSEWHERE = "Sign in to the account that asked for it in this browser, then open
 UNREADABLE = "The request cannot be read."
 OLD_FACTOR = (
     "This needs a sign-in with a second factor, and one that was added more than "
-    f"{accounts.REGRET.days} days ago."
+    f"{addresses.REGRET.days} days ago."
 )
 CHANGED = "This page has changed. Read it again, then answer."
 
@@ -336,7 +337,7 @@ def recover(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     # A browser where its owner signed in before has a count of its own. For the others, the
     # emails that a stranger asked for are in the mailbox, and their links still work.
     with service.sessions() as db:
-        owner = db.scalar(select(Account).where(Account.email == email))
+        owner = addresses.account_of(db, email)
         known = ctx.known_browser(owner)
     if not known:
         tighten_mail(ctx)
@@ -418,7 +419,7 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         return page(ctx, "error.html", 400, message=OVER)
     response = page(ctx, "done.html", purpose=purpose, done=done)
     with service.sessions() as db:
-        owner = db.scalar(select(Account).where(Account.email == email))
+        owner = addresses.account_of(db, email)
     # Who reads the emails of an address is its owner: guesses from elsewhere do not count.
     if owner:
         ctx.remember_browser(response, owner)
@@ -445,15 +446,8 @@ def apply_link(
     """What the link was sent for. Gives nothing when it was not done."""
     service = ctx.service
     if link.purpose in {accounts.SIGN_UP, accounts.INVITATION, accounts.FIRST}:
-        account = Account(
-            id=uuid.uuid4(),
-            email=link.email,
-            password=known,
-            administrator=link.purpose == accounts.FIRST,
-            created_at=service.now(),
-        )
-        db.add(account)
-        db.flush()
+        first = link.purpose == accounts.FIRST
+        account = accounts.open_account(service, db, link.email, known, first)
         service.record(db, "account-opened", account.id, address=ctx.address)
         return "opened"
     found = accounts.lock_account(db, link.account_id) if link.account_id else None
@@ -461,13 +455,14 @@ def apply_link(
         return ""
     previous = found.email
     if link.purpose == accounts.RECOVERY:
-        if not accounts.recover(service, db, found, link.email, known):
+        gone = accounts.recover(service, db, found, link.email, known)
+        if gone is None:
             return ""
         text = "Its password was changed, and every session was ended."
         warn(ctx, later, found.email, text)
-        if previous != found.email:
+        for email in gone:
             told = texts.removed_address(service.settings, accounts.moment_of(service))
-            later.add_task(accounts.send, service, accounts.Message(previous, told))
+            later.add_task(accounts.send, service, accounts.Message(email, told))
         return "recovered"
     accounts.change_address(service, db, found, link.email)
     service.record(db, "email-changed", found.id, address=ctx.address)
@@ -476,7 +471,7 @@ def apply_link(
         text = "Its email address was changed to this one. The former ones cannot recover it."
         warn(ctx, later, link.email, text)
         return "ended"
-    days = accounts.REGRET.days
+    days = addresses.REGRET.days
     still = f"For {days} days, "
     if link.ends_former:
         still = (
@@ -759,8 +754,8 @@ def show_account(ctx: Context, error: str = "", message: str = "") -> Response:
             groups=groups_of(db, account.id),
             current=sign_in.id,
             recent=ctx.is_recent(sign_in),
-            former=accounts.former_addresses(ctx.service, db, account),
-            regret=accounts.REGRET,
+            former=addresses.former(ctx.service, db, account),
+            regret=addresses.REGRET,
             can_forget=may_forget(ctx, db, sign_in, account),
             sessions=list(db.scalars(sessions.order_by(SignIn.seen_at.desc()))),
             passkeys=list(db.scalars(keys.order_by(Passkey.created_at))),
@@ -889,7 +884,7 @@ def end_former(
     if not may_forget(ctx, db, session[0], account):
         return False
     service = ctx.service
-    for email in accounts.forget_addresses(service, db, account, ctx.address):
+    for email in addresses.forget(service, db, account, ctx.address):
         told = accounts.closed_message(service, email, moved=email == just_left)
         later.add_task(accounts.send, service, told)
     return True

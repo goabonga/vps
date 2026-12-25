@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, groups, personal_tokens
+from vps_auth import accounts, addresses, groups, personal_tokens
 from vps_auth.keyring import Keyring
 from vps_auth.models import (
     Account,
@@ -101,14 +101,14 @@ def find_account(db: Session, typed: str) -> Account:
     email = accounts.read_email(typed)
     if email is None:
         raise SystemExit("this is not an email address")
-    account = db.scalar(select(Account).where(Account.email == email))
+    account = addresses.account_of(db, email)
     if account is None:
         raise SystemExit("this address has no account")
     return account
 
 
 def invite(service: Service, db: Session, email: str, administrator: bool) -> str:
-    if db.scalar(select(Account.id).where(Account.email == email)):
+    if addresses.account_of(db, email):
         raise SystemExit("this address already has an account")
     purpose = accounts.FIRST if administrator else accounts.INVITATION
     service.record(db, "invited")
@@ -152,7 +152,7 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
         service.record(db, "account-enabled", account.id)
         return "done"
     if command == "forget-addresses":
-        accounts.forget_addresses(service, db, account)
+        addresses.forget(service, db, account)
         return "done"
     if command == "delete":
         accounts.remove(service, db, account)

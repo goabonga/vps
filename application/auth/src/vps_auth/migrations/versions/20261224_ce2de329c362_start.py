@@ -37,20 +37,40 @@ def upgrade() -> None:
         sa.UniqueConstraint("email", name=op.f("uq_account_email")),
     )
     op.create_table(
-        "former_address",
+        "address",
+        sa.Column("id", sa.BigInteger(), nullable=False),
         sa.Column("account_id", sa.Uuid(), nullable=False),
         sa.Column("email", sa.String(length=254), nullable=False),
-        sa.Column("left_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("added_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("left_at", sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(
             ["account_id"],
             ["account.id"],
-            name=op.f("fk_former_address_account_id_account"),
+            name=op.f("fk_address_account_id_account"),
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("account_id", "email", name=op.f("pk_former_address")),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_address")),
+        sa.UniqueConstraint(
+            "account_id", "email", name=op.f("uq_address_account_id_email")
+        ),
     )
+    op.create_index(op.f("ix_address_email"), "address", ["email"], unique=False)
     op.create_index(
-        op.f("ix_former_address_email"), "former_address", ["email"], unique=False
+        "uq_address_used",
+        "address",
+        ["email"],
+        unique=True,
+        postgresql_where=sa.text("left_at IS NULL"),
+    )
+    op.create_foreign_key(
+        op.f("fk_account_id_email_address"),
+        "account",
+        "address",
+        ["id", "email"],
+        ["account_id", "email"],
+        initially="DEFERRED",
+        deferrable=True,
+        use_alter=True,
     )
     op.create_table(
         "event",
@@ -421,7 +441,11 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_event_at"), table_name="event")
     op.drop_index(op.f("ix_event_account_id"), table_name="event")
     op.drop_table("event")
-    op.drop_index(op.f("ix_former_address_email"), table_name="former_address")
-    op.drop_table("former_address")
+    op.drop_constraint(
+        op.f("fk_account_id_email_address"), "account", type_="foreignkey"
+    )
+    op.drop_index("uq_address_used", table_name="address")
+    op.drop_index(op.f("ix_address_email"), table_name="address")
+    op.drop_table("address")
     op.drop_table("account")
     # ### end Alembic commands ###

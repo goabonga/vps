@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""The email addresses of an account: the ones that it uses, and the ones that it left.
+
+The oldest ones are believed first: who steals an account can only add an address after the
+ones of its owner.
+"""
+
+from datetime import timedelta
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from vps_auth.models import Account, Address, Link
+from vps_auth.service import Service
+
+# How long a recovery takes back what somebody else may have added: the emails that warn say
+# it. A second factor only protects from who reads the emails once it is older than that.
+REGRET = timedelta(days=3)
+
+
+def account_of(db: Session, email: str) -> Account | None:
+    """The account that uses this address."""
+    query = select(Account).join(Address, Address.account_id == Account.id)
+    return db.scalar(query.where(Address.email == email, Address.left_at.is_(None)))
+
+
+def used(db: Session, account: Account) -> list[Address]:
+    """The ones that are confirmed, the oldest one first."""
+    query = select(Address).where(Address.account_id == account.id)
+    query = query.where(Address.left_at.is_(None)).order_by(Address.id)
+    return list(db.scalars(query))
+
+
+def emails(db: Session, account: Account) -> list[str]:
+    """The default one first."""
+    known = [address.email for address in used(db, account)]
+    return sorted(known, key=lambda email: email != account.email)
+
+
+def find(db: Session, account: Account, email: str) -> Address | None:
+    query = select(Address).where(Address.account_id == account.id)
+    return db.scalar(query.where(Address.email == email))
+
+
+def give(service: Service, db: Session, account: Account, email: str) -> None:
+    """The database refuses it when another account uses this address.
+
+    One that comes back keeps its rank.
+    """
+    if known := find(db, account, email):
+        known.left_at = None
+    else:
+        db.add(Address(account_id=account.id, email=email, added_at=service.now()))
+    db.flush()
+
+
+def former(service: Service, db: Session, account: Account) -> list[Address]:
+    """The ones that it left, and that still recover it."""
+    query = select(Address).where(Address.account_id == account.id)
+    query = query.where(Address.left_at > service.now() - REGRET)
+    return list(db.scalars(query.order_by(Address.left_at)))
+
+
+def formerly(service: Service, db: Session, email: str) -> Account | None:
+    """The account that just left this address: perhaps its owner did not want it."""
+    query = select(Account).join(Address, Address.account_id == Account.id)
+    query = query.where(
+        Address.email == email, Address.left_at > service.now() - REGRET
+    )
+    return db.scalar(query.order_by(Address.left_at.desc()).limit(1))
+
+
+def recovering(
+    service: Service, db: Session, account: Account, email: str
+) -> Address | None:
+    """The address, if who reads its emails can take the account back."""
+    address = find(db, account, email)
+    if address is None or address.left_at is None:
+        return address
+    if address.left_at <= service.now() - REGRET or account_of(db, email):
+        return None
+    return address
+
+
+def take_back(
+    service: Service, db: Session, account: Account, address: Address
+) -> list[str]:
+    """Removes what came after the address that recovers the account, and gives it.
+
+    Not what was already there for days when it was left: its owner was told, and did nothing.
+    """
+    since = (address.left_at or service.now()) - REGRET
+    later = delete(Address).where(
+        Address.account_id == account.id,
+        Address.id > address.id,
+        Address.added_at > since,
+    )
+    gone = db.execute(later.returning(Address.email, Address.left_at)).all()
+    address.left_at = None
+    if account.email in {email for email, _ in gone}:
+        account.email = address.email
+    db.flush()
+    return sorted(email for email, left_at in gone if left_at is None)
+
+
+def forget(
+    service: Service, db: Session, account: Account, caller: str | None = None
+) -> list[str]:
+    """Ends the right of the former addresses to recover the account, and gives them."""
+    mine = Address.account_id == account.id
+    known = delete(Address).where(mine, Address.left_at.is_not(None))
+    left = sorted(db.scalars(known.returning(Address.email)))
+    # The links of a recovery that are on their way to them.
+    db.execute(delete(Link).where(Link.account_id == account.id, Link.email.in_(left)))
+    service.record(db, "former-addresses-removed", account.id, address=caller)
+    return left

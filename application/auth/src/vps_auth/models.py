@@ -10,11 +10,15 @@ from sqlalchemy import (
     BigInteger,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
+    Index,
     LargeBinary,
     MetaData,
     String,
+    UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -55,6 +59,7 @@ class Account(Base):
 
     # The "sub" of the tokens: it never changes, and tells nothing.
     id: Mapped[uuid.UUID] = identifier()
+    # The default one of its addresses.
     email: Mapped[str] = mapped_column(String(254), unique=True)
     # Argon2id.
     password: Mapped[str]
@@ -65,18 +70,40 @@ class Account(Base):
     totp: Mapped[bytes | None]
     totp_step: Mapped[int] = mapped_column(server_default="0")
     totp_added_at: Mapped[datetime | None]
-
-
-class FormerAddress(Base):
-    """An address that an account left: for some days, it still recovers it."""
-
-    __tablename__ = "former_address"
-
-    account_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    # The database refuses a default address that is not one of the account. Checked at the
+    # end of the transaction: both are made together.
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["id", "email"],
+            ["address.account_id", "address.email"],
+            deferrable=True,
+            initially="DEFERRED",
+            use_alter=True,
+        ),
     )
-    email: Mapped[str] = mapped_column(String(254), primary_key=True, index=True)
-    left_at: Mapped[datetime]
+
+
+class Address(Base):
+    """A verified address of an account. Once it is left, it still recovers it for some days."""
+
+    __tablename__ = "address"
+
+    # Their order, whatever the clock says.
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = belongs_to("account.id", index=False)
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    added_at: Mapped[datetime]
+    left_at: Mapped[datetime | None]
+    __table_args__ = (
+        UniqueConstraint("account_id", "email"),
+        # One account at a time uses an address.
+        Index(
+            "uq_address_used",
+            "email",
+            unique=True,
+            postgresql_where=text("left_at IS NULL"),
+        ),
+    )
 
 
 class Passkey(Base):

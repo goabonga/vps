@@ -12,19 +12,19 @@ from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from vps_auth import texts
+from vps_auth import addresses, texts
+from vps_auth.addresses import REGRET
 from vps_auth.emails import Email
 from vps_auth.groups import groups_of
 from vps_auth.models import (
     Account,
+    Address,
     Attempt,
     Consent,
     Event,
-    FormerAddress,
     Link,
     Passkey,
     PersonalToken,
@@ -63,9 +63,6 @@ ATTEMPT_LASTS = timedelta(minutes=10)
 LINK_LASTS = MAIL_TO.lasts
 INVITATION_LASTS = timedelta(days=1)
 RECOVERY_CODES = 10
-# How long a recovery takes back what somebody else may have added: the emails that warn say
-# it. A second factor only protects from who reads the emails once it is older than that.
-REGRET = timedelta(days=3)
 
 SIGN_UP, INVITATION, FIRST = "sign-up", "invitation", "administrator"
 RECOVERY, NEW_EMAIL = "recovery", "email"
@@ -143,7 +140,7 @@ def check_password(
         late = True
     # Read after the first limits: a request that they refuse says nothing by its time.
     with service.sessions() as db:
-        account = db.scalar(select(Account).where(Account.email == email))
+        account = addresses.account_of(db, email)
     if browser := known_browser(account):
         service.throttle(SIGN_IN_BROWSER, browser, email)
     elif late:
@@ -406,9 +403,9 @@ def send(service: Service, message: Message | None) -> None:
 def sign_up_message(service: Service, email: str) -> Message:
     """The page says the same for an address that has an account: only its email tells."""
     with service.sessions.begin() as db:
-        if db.scalar(select(Account.id).where(Account.email == email)):
+        if addresses.account_of(db, email):
             return Message(email, texts.known_address(service.settings))
-        if formerly(service, db, email):
+        if addresses.formerly(service, db, email):
             # Another account with this address would close the way back to the first one.
             return Message(email, texts.left_address(service.settings, REGRET.days))
         link = new_link(service, db, SIGN_UP, email)
@@ -418,9 +415,9 @@ def sign_up_message(service: Service, email: str) -> Message:
 def recovery_message(service: Service, email: str) -> Message | None:
     """Nothing for an unknown address: the page does not say so."""
     with service.sessions.begin() as db:
-        account = db.scalar(select(Account).where(Account.email == email))
+        account = addresses.account_of(db, email)
         if account is None:
-            account = formerly(service, db, email)
+            account = addresses.formerly(service, db, email)
         if account is None or account.disabled_at is not None:
             return None
         link = new_link(service, db, RECOVERY, email, account.id)
@@ -428,40 +425,16 @@ def recovery_message(service: Service, email: str) -> Message | None:
     return Message(email, texts.recovery(service.settings, link, REGRET.days))
 
 
-def formerly(service: Service, db: Session, email: str) -> Account | None:
-    """The account that just left this address: perhaps its owner did not want it."""
-    since = service.now() - REGRET
-    query = select(Account).join(FormerAddress, FormerAddress.account_id == Account.id)
-    query = query.where(FormerAddress.email == email, FormerAddress.left_at > since)
-    return db.scalar(query.order_by(FormerAddress.left_at.desc()).limit(1))
-
-
 def change_address(service: Service, db: Session, account: Account, email: str) -> None:
     """Every address that was left lately still recovers the account, not only the last one:
     its owner may have changed it just before somebody else does."""
-    now = service.now()
-    query = insert(FormerAddress).values(
-        account_id=account.id, email=account.email, left_at=now
-    )
-    keys = [FormerAddress.account_id, FormerAddress.email]
-    db.execute(query.on_conflict_do_update(index_elements=keys, set_={"left_at": now}))
+    if left := addresses.find(db, account, account.email):
+        left.left_at = service.now()
+    addresses.give(service, db, account, email)
     account.email = email
-    mine = FormerAddress.account_id == account.id
-    db.execute(delete(FormerAddress).where(mine, FormerAddress.email == email))
     other = Link.purpose != RECOVERY
     db.execute(delete(Link).where(Link.account_id == account.id, other))
     db.flush()
-
-
-def former_addresses(
-    service: Service, db: Session, account: Account
-) -> list[FormerAddress]:
-    """The ones that still recover the account."""
-    since = service.now() - REGRET
-    query = select(FormerAddress).where(
-        FormerAddress.account_id == account.id, FormerAddress.left_at > since
-    )
-    return list(db.scalars(query.order_by(FormerAddress.left_at)))
 
 
 def has_old_factor(service: Service, db: Session, account: Account) -> bool:
@@ -480,17 +453,21 @@ def has_old_factor(service: Service, db: Session, account: Account) -> bool:
     return bool(db.scalar(keys))
 
 
-def forget_addresses(
-    service: Service, db: Session, account: Account, address: str | None = None
-) -> list[str]:
-    """Ends the right of the former addresses to recover the account, and gives them."""
-    mine = FormerAddress.account_id == account.id
-    known = delete(FormerAddress).where(mine).returning(FormerAddress.email)
-    left = sorted(db.scalars(known))
-    links = delete(Link).where(Link.account_id == account.id, Link.purpose == RECOVERY)
-    db.execute(links.where(Link.email != account.email))
-    service.record(db, "former-addresses-removed", account.id, address=address)
-    return left
+def open_account(
+    service: Service, db: Session, email: str, known: str, administrator: bool = False
+) -> Account:
+    """known is the hash. The database refuses an address that another account uses."""
+    account = Account(
+        id=uuid.uuid4(),
+        email=email,
+        password=known,
+        administrator=administrator,
+        created_at=service.now(),
+    )
+    db.add(account)
+    db.flush()
+    addresses.give(service, db, account, email)
+    return account
 
 
 def closed_message(service: Service, email: str, moved: bool = False) -> Message:
@@ -501,26 +478,18 @@ def closed_message(service: Service, email: str, moved: bool = False) -> Message
 
 def recover(
     service: Service, db: Session, account: Account, email: str, known: str
-) -> bool:
+) -> list[str] | None:
     """Gives the account back to who reads the emails of email.
+
+    Returns the addresses that it takes away, or None when nothing was done.
 
     A second factor stays, but for the new ones: the owner was warned of them, and somebody
     else may have added them to keep the account.
     """
-    if account.email != email:
-        if formerly(service, db, email) is not account:
-            return False
-        if db.scalar(select(Account.id).where(Account.email == email)):
-            return False
-        account.email = email
-        # The ones that came after it do not take the account back: somebody else chose them.
-        mine = FormerAddress.account_id == account.id
-        left = select(FormerAddress.left_at).where(mine, FormerAddress.email == email)
-        after = FormerAddress.left_at >= left.scalar_subquery()
-        db.execute(
-            delete(FormerAddress).where(mine, after),
-            execution_options={"synchronize_session": False},
-        )
+    address = addresses.recovering(service, db, account, email)
+    if address is None:
+        return None
+    gone = addresses.take_back(service, db, account, address)
     db.execute(delete(Link).where(Link.account_id == account.id))
     set_password(service, db, account, known)
     end_all(service, db, account.id)
@@ -538,14 +507,14 @@ def recover(
     if has_second_factor(db, account):
         codes = codes.where(RecoveryCode.made_at > since)
     db.execute(codes)
-    return True
+    return gone
 
 
 def new_email_message(
     service: Service, account: uuid.UUID, email: str, ends_former: bool = False
 ) -> Message:
     with service.sessions.begin() as db:
-        if db.scalar(select(Account.id).where(Account.email == email)):
+        if addresses.account_of(db, email):
             return Message(email, texts.taken_address(service.settings))
         link = new_link(service, db, NEW_EMAIL, email, account, ends_former=ends_former)
     return Message(email, texts.new_address(service.settings, link))
@@ -606,7 +575,8 @@ def remove_second_factors(service: Service, db: Session, account: Account) -> No
 def remove(service: Service, db: Session, account: Account) -> None:
     """The account and everything about it, but for the lines of the audit log."""
     end_all(service, db, account.id)
-    db.execute(delete(Link).where(Link.email == account.email))
+    used = addresses.emails(db, account)
+    db.execute(delete(Link).where(Link.email.in_(used)))
     service.record(db, "account-removed", account.id)
     db.delete(account)
 
@@ -634,7 +604,7 @@ def export(db: Session, account: Account) -> dict[str, Any]:
         "authenticator": account.totp is not None,
         "passkeys": rows(Passkey, "name", "created_at", "used_at"),
         "sessions": rows(SignIn, "created_at", "seen_at", "address", "browser"),
-        "former_addresses": rows(FormerAddress, "email", "left_at"),
+        "addresses": rows(Address, "email", "added_at", "left_at"),
         "personal_tokens": rows(
             PersonalToken,
             *("name", "audience", "scopes", "roles"),
