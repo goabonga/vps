@@ -32,18 +32,23 @@ from auth_world import (
 from authlib.integrations.httpx_client import OAuth2Client
 from joserfc.jwk import KeySet
 from sqlalchemy import delete, func, select, text, update
+from sqlalchemy.exc import OperationalError
 
 from vps_auth import grants, sign_ins
 from vps_auth.background import clean, tell
-from vps_auth.keyring import Keyring
+from vps_auth.keyring import LOCK, Keyring
 from vps_auth.main import create
-from vps_auth.models import Grant, LogoutNotice, SignIn, StoredKey
-from vps_auth.protocol.tokens import LOGOUT_EVENT
+from vps_auth.models import Grant, LogoutNotice, SignIn, StoredKey, Throttle
+from vps_auth.protocol.clients import digest
+from vps_auth.protocol.tokens import LOGOUT_EVENT, SigningKey
 from vps_auth.service import (
+    BOUNDS,
     INTERNAL_CONNECTIONS,
     PUBLIC_CONNECTIONS,
+    Limit,
     Service,
     connect,
+    lock,
 )
 from vps_bdd.engine import create_engine, create_sessions
 
@@ -439,3 +444,140 @@ def test_an_application_that_gave_its_tokens_back_is_told_too(
         browser.submit("/account/applications/remove", "/account", client="app")
     with world.service.sessions() as db:
         assert db.scalars(query).all() == ["app"]
+
+
+def test_a_line_that_is_held_does_not_keep_everybody_waiting(
+    world: World, auth_database_url: str
+) -> None:
+    """The requests of one caller all wait for its count, each with a connection."""
+    sessions = connect({"DATABASE_URL": auth_database_url}, PUBLIC_CONNECTIONS)
+    service = replace(world.service, sessions=sessions)
+    bounded = replace(world, public=create(service, Keyring(service)))
+
+    def ask(address: str) -> int:
+        return int(bounded.browser(address).get("/link?token=wrong").status_code)
+
+    assert ask("192.0.2.7") == 400
+    with ThreadPoolExecutor(7) as pool, world.service.sessions() as holder:
+        holder.execute(update(Throttle).values(count=Throttle.count))
+        held = [pool.submit(ask, "192.0.2.7") for _ in range(6)]
+        time.sleep(0.1)
+        since = time.monotonic()
+        assert ask("192.0.2.8") == 400
+        assert time.monotonic() - since < 4
+        assert {item.result() for item in held} == {503}
+    assert ask("192.0.2.7") == 400
+
+
+def test_the_cleaning_holds_no_count_while_it_makes_a_key(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keyring = world.public.state.keyring
+    keyring.get()
+    world.browser().get("/link?token=wrong")
+    world.clock.advance(days=89)
+    made = []
+
+    def generate() -> SigningKey:
+        with world.service.sessions() as db:
+            lines = select(Throttle.key).with_for_update(nowait=True)
+            made.append(db.scalars(lines).all())
+        return original()
+
+    original = SigningKey.generate
+    # The other connection of the test is wanted here: it stands for another request.
+    with ThreadPoolExecutor(1) as pool:
+        monkeypatch.setattr(
+            SigningKey, "generate", lambda: pool.submit(generate).result()
+        )
+        clean(world.service, keyring)
+    assert len(made) == 1
+    with world.service.sessions() as db:
+        assert not db.scalars(select(Throttle.key)).all()
+
+
+def test_nothing_waits_for_ever_in_the_database(auth_database_url: str) -> None:
+    sessions = connect({"DATABASE_URL": auth_database_url}, 1)
+    with sessions() as db:
+        for name, value in BOUNDS.items():
+            assert db.scalar(text(f"SHOW {name}")) == value
+
+
+@pytest.mark.parametrize("what", ["password", "code", "device"])
+def test_a_try_that_cannot_be_counted_is_not_made(world: World, what: str) -> None:
+    """Even the right one: else the limits would stop when the database is slow."""
+    browser = world.signed_in()
+    secret = world.add_totp(browser)
+    world.clock.advance(minutes=1)
+    asked = {"client_id": "tool", "scope": "openid"}
+    shown = world.browser().post("/device_authorization", data=asked).json()
+    entering = world.browser()
+    entering.submit("/sign-in", email=ME, password=PASSWORD)
+    # One wrong try of each, so that its count exists.
+    fresh = world.browser()
+    fresh.submit("/sign-in", email=ME, password="wrong")
+    entering.submit("/second-factor", code="000000")
+    browser.submit("/device", user_code="BCDF-BCDF")
+
+    def attempt() -> int:
+        if what == "password":
+            answer = fresh.submit("/sign-in", email=ME, password=PASSWORD)
+        elif what == "code":
+            answer = entering.submit("/second-factor", code=world.code(secret))
+        else:
+            answer = browser.submit("/device", user_code=shown["user_code"])
+        return int(answer.status_code)
+
+    with world.service.sessions() as holder:
+        holder.execute(update(Throttle).values(count=Throttle.count))
+        assert attempt() == 503
+        assert fresh.get("/account").status_code == 303
+        assert entering.get("/account").status_code == 303
+    assert attempt() in {200, 303}
+
+
+def test_many_counts_at_the_same_time_are_all_taken(
+    world: World, auth_database_url: str
+) -> None:
+    """Who sends many requests does not make the ones of somebody else fail: only as many as
+    connections wait for a line, for the time of a commit."""
+    sessions = connect({"DATABASE_URL": auth_database_url}, PUBLIC_CONNECTIONS)
+    service = replace(world.service, sessions=sessions)
+    limit = Limit("test", 10_000, timedelta(hours=1))
+    with ThreadPoolExecutor(40) as pool:
+        tries = [pool.submit(service.throttle, limit, "one") for _ in range(400)]
+        for item in tries:
+            item.result()
+    with sessions() as db:
+        key = digest("test\none")
+        assert db.scalar(select(Throttle.count).where(Throttle.key == key)) == 400
+
+
+def test_a_change_of_key_that_stops_in_the_middle_changes_nothing(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keyring = world.public.state.keyring
+    before = published(world)
+
+    def fail() -> SigningKey:
+        raise RuntimeError("stopped")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(SigningKey, "generate", fail)
+        with pytest.raises(RuntimeError), world.service.sessions.begin() as db:
+            keyring.replace(db)
+        world.clock.advance(days=88)
+        with pytest.raises(RuntimeError):
+            clean(world.service, keyring)
+    # Somebody else has the turn for too long.
+    monkeypatch.setattr("vps_auth.service.TURN_LASTS", "100ms")
+    with world.service.sessions() as holder:
+        lock(holder, LOCK)
+        with ThreadPoolExecutor(1) as pool, pytest.raises(OperationalError):
+            pool.submit(clean, world.service, keyring).result()
+    world.clock.advance(minutes=2)
+    assert published(world) == before
+    # The next turn does it.
+    clean(world.service, keyring)
+    world.clock.advance(minutes=2)
+    assert len(published(world)) == 2

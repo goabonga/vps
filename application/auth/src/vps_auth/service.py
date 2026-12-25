@@ -11,9 +11,10 @@ import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from prometheus_client import Counter
-from sqlalchemy import case, func, select
+from sqlalchemy import case, event, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -43,6 +44,14 @@ class Limit:
 
 # How many times a limit of one /64 a whole /48 has.
 WIDE = 10
+# Of PostgreSQL. The first one is under the time that a request waits for a connection.
+BOUNDS = {
+    "lock_timeout": "2s",
+    "statement_timeout": "15s",
+    "idle_in_transaction_session_timeout": "30s",
+}
+# For what one program does at a time: a key takes some seconds to be made.
+TURN_LASTS = "10s"
 QUARTER, HOUR, DAY = timedelta(minutes=15), timedelta(hours=1), timedelta(days=1)
 # From one address, on one account: guessing stops here first, and only for who guesses.
 SIGN_IN_PAIR = Limit("sign-in pair", 10, QUARTER)
@@ -113,6 +122,8 @@ class Service:
             .returning(Throttle.count)
         )
         with self.sessions.begin() as db:
+            # Every request of one caller waits for the same line, each with a connection.
+            db.execute(text("SET LOCAL lock_timeout = '500ms'"))
             count = db.scalar(query)
         if count is None or count > limit.most:
             EVENTS.labels("throttled").inc()
@@ -168,6 +179,14 @@ def connect(environment: Mapping[str, str], connections: int) -> sessionmaker[Se
     engine = create_engine(database, connections)
     # An error of the database never shows the values: addresses, and hashes of passwords.
     engine.hide_parameters = True
+
+    @event.listens_for(engine, "connect")
+    def bound(connection: Any, _: Any) -> None:
+        """Nobody keeps one of so few connections for long: the request is refused."""
+        for name, value in BOUNDS.items():
+            connection.execute(f"SET {name} = '{value}'")
+        connection.commit()
+
     return create_sessions(engine)
 
 
@@ -178,4 +197,5 @@ def new_secret() -> str:
 
 def lock(db: Session, number: int) -> None:
     """Until the end of the transaction, one program at a time."""
+    db.execute(text(f"SET LOCAL lock_timeout = '{TURN_LASTS}'"))
     db.execute(select(func.pg_advisory_xact_lock(number)))

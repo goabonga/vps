@@ -38,13 +38,16 @@ TIMEOUT = 5.0
 
 
 def clean(service: Service, keyring: Keyring) -> None:
+    # Each part in a transaction of its own: the requests wait for the lines that it holds. The
+    # key first: nothing else that fails must keep it from changing.
     now = service.now()
+    with service.sessions.begin() as db:
+        keyring.rotate(db)
     with service.sessions.begin() as db:
         db.execute(delete(Attempt).where(Attempt.expires_at <= now))
         db.execute(delete(Link).where(Link.expires_at <= now))
         db.execute(delete(FormerAddress).where(FormerAddress.left_at <= now - REGRET))
         db.execute(delete(PersonalToken).where(PersonalToken.expires_at <= now))
-        db.execute(delete(Throttle).where(Throttle.ends_at <= now))
         db.execute(delete(Event).where(Event.at <= now - EVENTS_LAST))
         # A device that was accepted, and never came for its tokens: its session goes too.
         # The session is locked before the request, as when the tokens are given.
@@ -72,7 +75,10 @@ def clean(service: Service, keyring: Keyring) -> None:
         query = select(SignIn).where(over).with_for_update(skip_locked=True)
         for sign_in in list(db.scalars(query)):
             end(service, db, sign_in)
-        keyring.rotate(db)
+    with service.sessions.begin() as db:
+        ended = select(Throttle.key).where(Throttle.ends_at <= now)
+        free = ended.with_for_update(skip_locked=True)
+        db.execute(delete(Throttle).where(Throttle.key.in_(free)))
 
 
 def tell(service: Service, keyring: Keyring, client: httpx.Client) -> int:
