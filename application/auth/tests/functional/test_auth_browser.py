@@ -27,9 +27,12 @@ from auth_world import ME, PASSWORD
 from fastapi import FastAPI
 from playwright.sync_api import Browser, expect, sync_playwright
 from playwright.sync_api import Page as Tab
+from sqlalchemy import func, select, text
 
 from vps_auth import totp
+from vps_auth.console.access import LOCK
 from vps_auth.protocol.clients import DEVICE_GRANT
+from vps_bdd.engine import create_engine
 
 BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
 
@@ -341,10 +344,7 @@ def test_a_passkey_and_an_authenticator(running: Running, tab: Tab) -> None:
     expect(tab.get_by_role("heading", name="Your account")).to_be_visible()
 
 
-def test_an_administrator_adds_an_application(
-    running: Running, tab: Tab, free_port: Callable[[], int]
-) -> None:
-    """In the console, that signs them in like any application; then somebody uses it."""
+def enter_console(running: Running, tab: Tab) -> None:
     tab.goto(running.admin("invite", ME, "--administrator"))
     tab.get_by_label("Password").fill(PASSWORD)
     tab.get_by_role("button", name="Continue").click()
@@ -360,6 +360,54 @@ def test_an_administrator_adds_an_application(
         tab.get_by_role("heading", name="Administration", exact=True)
     ).to_be_visible()
 
+
+def test_the_console_does_not_delay_the_applications(
+    running: Running, tab: Tab
+) -> None:
+    """Many changes that wait for the same lock hold no connection of the internal port."""
+    enter_console(running, tab)
+    tab.goto(f"{running.page}/enter")
+    tab.get_by_role("button", name="Accept").click()
+    expect(tab.locator("#api")).to_have_text("200")
+    tab.goto(f"{running.console}/groups")
+    csrf = tab.locator('input[name="csrf"]').first.get_attribute("value")
+    cookies = tab.context.cookies(running.console)
+    headers = {
+        "Origin": running.console,
+        "Cookie": "; ".join(f"{one['name']}={one['value']}" for one in cookies),
+    }
+
+    def change(number: int) -> int:
+        form = {"csrf": csrf, "name": f"group-{number}"}
+        url = f"{running.console}/groups"
+        return httpx.post(url, data=form, headers=headers, timeout=60).status_code
+
+    engine = create_engine({"DATABASE_URL": running.environment["DATABASE_URL"]})
+    waiting = text(
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
+    )
+    with ThreadPoolExecutor(4) as pool, engine.connect() as held:
+        held.execute(select(func.pg_advisory_xact_lock(LOCK)))
+        changes = [pool.submit(change, number) for number in range(4)]
+        deadline = time.monotonic() + 10
+        while not held.scalar(waiting):
+            assert time.monotonic() < deadline
+        time.sleep(1)
+        # The API asks about the token, and refuses after two seconds without an answer.
+        tab.goto(running.page)
+        found = tab.locator("#api").inner_text()
+        ready = httpx.get(f"{running.internal}/ready", timeout=30).status_code
+        held.rollback()
+        assert 303 in [one.result() for one in changes]
+    engine.dispose()
+    assert (found, ready) == ("200", 200)
+
+
+def test_an_administrator_adds_an_application(
+    running: Running, tab: Tab, free_port: Callable[[], int]
+) -> None:
+    """In the console, that signs them in like any application; then somebody uses it."""
+    enter_console(running, tab)
     tab.get_by_role("link", name="Applications", exact=True).click()
     tab.get_by_role("link", name="Add an application").click()
     tab.get_by_role("link", name="A web application").click()
