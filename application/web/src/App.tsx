@@ -1,43 +1,40 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Chris <goabonga@pm.me>
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
-import { type ApiState, fetchApiState } from "./api";
 import type { AppConfig } from "./config";
+import { CratePage } from "./CratePage";
+import { HomePage } from "./HomePage";
+import { parse } from "./route";
+import { ServiceState } from "./ServiceState";
+import { ShedPage } from "./ShedPage";
+
+function subscribe(changed: () => void): () => void {
+  const moved = () => {
+    window.scrollTo(0, 0);
+    changed();
+  };
+  window.addEventListener("hashchange", moved);
+  return () => window.removeEventListener("hashchange", moved);
+}
 
 export function App({ config }: { config: AppConfig }) {
-  // undefined while the api has not answered, null when it cannot be reached.
-  const [api, setApi] = useState<ApiState | null>();
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchApiState(config.apiUrl, controller.signal)
-      .then(setApi)
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setApi(null);
-        }
-      });
-    return () => controller.abort();
-  }, [config.apiUrl]);
-
-  const health = api === undefined ? "…" : api?.healthy ? "healthy" : "unavailable";
-
+  const route = parse(useSyncExternalStore(subscribe, () => location.hash));
   return (
-    <main>
-      <h1>vps</h1>
-      <p>The application that runs in the cluster of the VPS.</p>
-      <dl>
-        <dt>api</dt>
-        <dd data-testid="api-health">{health}</dd>
-        <dt>api version</dt>
-        <dd data-testid="api-version">{api === undefined ? "…" : api?.version || "unknown"}</dd>
-        <dt>web version</dt>
-        <dd data-testid="web-version">{__APP_VERSION__}</dd>
-        <dt>ssr version</dt>
-        <dd data-testid="ssr-version">{config.ssrVersion || "development"}</dd>
-      </dl>
-    </main>
+    <>
+      {route.screen === "home" ? (
+        <HomePage apiUrl={config.apiUrl} />
+      ) : route.screen === "crate" ? (
+        <CratePage key={route.tag} apiUrl={config.apiUrl} tag={route.tag} />
+      ) : (
+        <ShedPage key={route.key} apiUrl={config.apiUrl} route={route} />
+      )}
+      {route.screen === "home" && (
+        <footer>
+          <ServiceState config={config} />
+        </footer>
+      )}
+    </>
   );
 }

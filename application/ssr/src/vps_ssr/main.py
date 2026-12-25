@@ -75,7 +75,7 @@ def create_app(settings: Settings) -> FastAPI:
         """The page of the web app, with its configuration."""
         entry = entry_of(settings.web_dist)
         context = {
-            "title": "vps",
+            "title": "Remise, lending equipment",
             "script": entry["file"],
             "styles": entry.get("css", []),
             "config": {"apiUrl": settings.api_url, "ssrVersion": __version__},
@@ -85,7 +85,11 @@ def create_app(settings: Settings) -> FastAPI:
             "default-src 'self'; base-uri 'none'; form-action 'none'; "
             f"frame-ancestors 'none'; connect-src 'self' {settings.api_url}"
         )
-        headers = {"Content-Security-Policy": policy.strip()}
+        headers = {
+            "Content-Security-Policy": policy.strip(),
+            # The address of a page may hold a secret after its #.
+            "Referrer-Policy": "no-referrer",
+        }
         return templates.TemplateResponse(
             request, "index.html", context, headers=headers
         )
