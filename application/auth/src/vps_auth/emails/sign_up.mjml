@@ -10,7 +10,7 @@
       <mj-column>
         <mj-text css-class="ink">
           <p>To open your account at {{ product }}, choose a password on this page.</p>
-          <p>The link works once, for 30 minutes.</p>
+          <p>The link works once, for one hour.</p>
         </mj-text>
       </mj-column>
     </mj-section>

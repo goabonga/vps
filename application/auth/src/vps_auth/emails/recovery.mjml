@@ -9,7 +9,7 @@
     <mj-section css-class="sheet" padding="0 8px 8px">
       <mj-column>
         <mj-text css-class="ink">
-          <p>Here is your link to choose a new password at {{ product }}. It works once, for 30 minutes.</p>
+          <p>Here is your link to choose a new password at {{ product }}. It works once, for one hour.</p>
           <p>It ends every session, removes the personal tokens, and takes back the second factors that were added in the last {{ days }} days. An older one is asked at the next sign-in.</p>
         </mj-text>
       </mj-column>

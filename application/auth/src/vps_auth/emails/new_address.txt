@@ -1,5 +1,5 @@
 {% set subject %}Confirm your new address at {{ product }}{% endset %}
-{% set preview %}The link works once, for 30 minutes.{% endset %}
+{% set preview %}The link works once, for one hour.{% endset %}
 {% set action %}Confirm this address{% endset %}
 {% set reason %}
 You receive this email because somebody asked to use this address for their account.
@@ -10,5 +10,5 @@ you asked for it.
 
 {{ link }}
 
-The link works once, for 30 minutes.
+The link works once, for one hour.
 {% include "layout/footer.txt" %}

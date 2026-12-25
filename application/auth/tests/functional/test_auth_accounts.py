@@ -358,23 +358,60 @@ def test_a_link_works_once_even_at_the_same_time(world: World) -> None:
 def test_a_link_ends(world: World) -> None:
     world.browser().submit("/recover", email=ME)
     path = link_in(world.mailbox.messages[-1][2])
-    world.clock.advance(minutes=30)
+    world.clock.advance(hours=1)
     assert world.browser().get(path).status_code == 400
 
 
 def test_only_the_last_link_works(world: World) -> None:
     for _ in range(2):
-        world.browser().submit("/recover", email=ME)
+        world.browser().submit("/sign-up", email=OTHER)
     old, new = (link_in(text) for _, _, text in world.mailbox.messages)
     assert world.browser().get(old).status_code == 400
     assert world.browser().get(new).status_code == 200
 
 
 def test_a_mailbox_cannot_be_filled(world: World) -> None:
-    for number in range(4):
-        answer = world.browser(f"192.0.2.{number}").submit("/recover", email=ME)
+    for path, sent in (("/recover", 3), ("/sign-up", 6)):
+        for number in range(4):
+            answer = world.browser(f"192.0.2.{number}").submit(path, email=ME)
+        assert answer.status_code == 429
+        assert len(world.mailbox.messages) == sent
+
+
+def test_a_stranger_does_not_delay_a_recovery(world: World) -> None:
+    """They use up the emails: until the next one can be sent, a link in the mailbox works."""
+    for number in range(3):
+        world.browser(f"203.0.113.{number}").submit("/recover", email=ME)
+        world.clock.advance(minutes=1)
+    links = [link_in(text) for _, _, text in world.mailbox.messages]
+    world.clock.advance(minutes=56)
+    owner = world.browser()
+    answer = owner.submit("/recover", email=ME)
     assert answer.status_code == 429
-    assert len(world.mailbox.messages) == 3
+    assert "each link works for an hour, whoever asked" in answer.text
+    # The same words for an address without an account.
+    for _ in range(4):
+        other = world.browser("192.0.2.9").submit("/recover", email=OTHER)
+    assert other.text.count("each link works") == 1
+
+    # Any of them, not only the last one. The first that is used ends the others.
+    assert owner.submit("/link", links[0], password=NEW).status_code == 200
+    assert all(owner.get(link).status_code == 400 for link in links)
+    # The next recovery does not wait either.
+    assert world.browser("192.0.2.8").submit("/recover", email=ME).status_code == 200
+
+
+def test_a_known_browser_has_its_own_emails(world: World) -> None:
+    owner = world.signed_in()
+    for number in range(4):
+        world.browser(f"203.0.113.{number}").submit("/recover", email=ME)
+    before = len(world.mailbox.messages)
+    assert owner.submit("/recover", email=ME).status_code == 200
+    assert len(world.mailbox.messages) == before + 1
+    # It is a count too, and only for the accounts where it signed in.
+    assert [owner.submit("/recover", email=ME).status_code for _ in range(3)][-1] == 429
+    found = [owner.submit("/recover", email=OTHER).status_code for _ in range(4)]
+    assert found == [200, 200, 200, 429]
 
 
 def test_the_address_changes_once_the_new_one_is_proved(world: World) -> None:

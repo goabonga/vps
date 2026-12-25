@@ -10,7 +10,7 @@
       <mj-column>
         <mj-text css-class="ink">
           <p>To use this address for your account at {{ product }}, open this link in the browser where you asked for it.</p>
-          <p>The link works once, for 30 minutes.</p>
+          <p>The link works once, for one hour.</p>
         </mj-text>
       </mj-column>
     </mj-section>

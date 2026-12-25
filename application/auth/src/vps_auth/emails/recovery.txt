@@ -1,12 +1,12 @@
 {% set subject %}Choose a new password at {{ product }}{% endset %}
-{% set preview %}The link works once, for 30 minutes.{% endset %}
+{% set preview %}The link works once, for one hour.{% endset %}
 {% set action %}Choose a new password{% endset %}
 {% set reason %}
 You receive this email because somebody asked for a new password with this address.
 If it was not you, ignore it: nothing changed.
 {%- endset %}
-Here is your link to choose a new password at {{ product }}. It works once, for 30
-minutes.
+Here is your link to choose a new password at {{ product }}. It works once, for one
+hour.
 
 {{ link }}
 

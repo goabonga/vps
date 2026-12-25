@@ -5,7 +5,7 @@
 {% if not sign_up_open %}
 <p>Accounts are opened by invitation.</p>
 {% elif sent %}
-<p role="status">Look at your emails: the next step is in the one that was just sent. The link works for 30 minutes.</p>
+<p role="status">Look at your emails: the next step is in the one that was just sent. The link works for an hour.</p>
 {% else %}
 {{ form.problem(error) }}
 <form method="post" action="/sign-up">

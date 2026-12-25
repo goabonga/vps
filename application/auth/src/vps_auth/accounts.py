@@ -33,6 +33,7 @@ from vps_auth.models import (
 from vps_auth.protocol.clients import digest
 from vps_auth.service import (
     EVENTS,
+    MAIL_TO,
     SECOND_FACTOR,
     SECOND_FACTOR_AGAIN,
     SECOND_FACTOR_DAY,
@@ -50,7 +51,9 @@ from vps_auth.totp import matching_step
 from vps_auth.vault import Unreadable
 
 ATTEMPT_LASTS = timedelta(minutes=10)
-LINK_LASTS = timedelta(minutes=30)
+# As long as the count of the emails: whoever asked for them, when no more is sent the last one
+# still works.
+LINK_LASTS = MAIL_TO.lasts
 INVITATION_LASTS = timedelta(days=1)
 RECOVERY_CODES = 10
 # How long a recovery takes back what somebody else may have added: the emails that warn say
@@ -294,10 +297,15 @@ def new_link(
     account: uuid.UUID | None = None,
     lasts: timedelta = LINK_LASTS,
 ) -> str:
-    """The address of a new link. The previous ones for the same thing stop working."""
+    """The address of a new link. The previous ones for the same thing stop working.
+
+    But for a recovery: a stranger who asks for one would close the link that the owner is
+    about to open. The first one that is used ends them all.
+    """
     # An invitation replaces one that would have opened an account of an administrator.
     same = (INVITATION, FIRST) if purpose in (INVITATION, FIRST) else (purpose,)
-    db.execute(delete(Link).where(Link.purpose.in_(same), Link.email == email))
+    if purpose != RECOVERY:
+        db.execute(delete(Link).where(Link.purpose.in_(same), Link.email == email))
     token = new_secret()
     db.add(
         Link(

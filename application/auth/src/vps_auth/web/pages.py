@@ -38,7 +38,13 @@ from vps_auth.models import (
 from vps_auth.protocol.authorization import AuthorizationRequest, needs_sign_in
 from vps_auth.protocol.clients import Client, digest
 from vps_auth.protocol.tokens import MULTIPLE
-from vps_auth.service import LINK_ADDRESS, MAIL_ADDRESS, MAIL_TO, PASSKEY_ADDRESS
+from vps_auth.service import (
+    LINK_ADDRESS,
+    MAIL_ADDRESS,
+    MAIL_TO,
+    PASSKEY_ADDRESS,
+    TooMany,
+)
 from vps_auth.sign_ins import end, end_all, start, take_back
 from vps_auth.vault import Unreadable
 from vps_auth.web.context import (
@@ -317,11 +323,20 @@ def recover(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     email = accounts.read_email(form.get("email", ""))
     if email is None:
         return page(ctx, "recover.html", 400, sent=False, error=WRONG_EMAIL)
-    count_mail(ctx, accounts.RECOVERY, email)
+    ctx.service.throttle_address(MAIL_ADDRESS, ctx.address)
+    # A browser where its owner signed in before has a count of its own. For the others, the
+    # emails that a stranger asked for are in the mailbox, and their links still work.
+    with service.sessions() as db:
+        owner = db.scalar(select(Account).where(Account.email == email))
+        known = ctx.known_browser(owner)
+    try:
+        service.throttle(MAIL_TO, accounts.RECOVERY, email, *([known] if known else []))
+    except TooMany:
+        return page(ctx, "recover.html", 429, sent=True, most=MAIL_TO.most, error="")
     later.add_task(
         lambda: accounts.send(service, accounts.recovery_message(service, email))
     )
-    return page(ctx, "recover.html", sent=True, error="")
+    return page(ctx, "recover.html", sent=True, most=0, error="")
 
 
 def count_mail(ctx: Context, purpose: str, email: str) -> None:
@@ -391,6 +406,8 @@ def use_link(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         ctx.remember_browser(response, owner)
         if purpose == accounts.RECOVERY:
             accounts.allow_codes_again(service, owner.id)
+            # Its links are gone: the next ones are counted from zero.
+            service.forget(MAIL_TO, purpose, email)
     return response
 
 
