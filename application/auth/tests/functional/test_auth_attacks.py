@@ -2,6 +2,8 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 """Each sign of an attack: when it begins, what it changes, for whom, and when it ends."""
 
+import uuid
+from collections import deque
 from typing import Any
 
 import pytest
@@ -10,8 +12,9 @@ from prometheus_client import REGISTRY
 from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError
 
+from vps_auth import accounts
 from vps_auth import service as limits
-from vps_auth.background import clean, report
+from vps_auth.background import clean, report, warn
 from vps_auth.models import Event
 from vps_auth.watch import (
     ACCOUNT_GUESSED,
@@ -24,6 +27,7 @@ from vps_auth.watch import (
     SIGN_INS,
     SIGNS,
     SLOW_DATABASE,
+    Change,
 )
 
 OTHER, NOBODY = "other@mail.test", "nobody@mail.test"
@@ -334,3 +338,63 @@ def test_the_lines_of_an_attack_go_after_90_days(world: World) -> None:
     clean(world.service, world.public.state.keyring)
     with world.service.sessions() as db:
         assert not list(db.scalars(select(Event).where(Event.kind == "attack-began")))
+
+
+def warned(world: World) -> list[tuple[str, str]]:
+    """The emails of the attacks: to whom, and what."""
+    warn(world.service, deque(report(world.service)))
+    return [
+        (to, text) for to, subject, text in world.mailbox.messages if "tries" in subject
+    ]
+
+
+def test_the_owner_is_told_once_a_day(world: World) -> None:
+    attack_account(world)
+    [(to, text)] = warned(world)
+    assert to == ME and "many wrong passwords" in text
+    assert "http" not in text
+    # It ends, and begins again: nobody fills a mailbox with it.
+    pass_time(world)
+    attack_account(world)
+    assert len(warned(world)) == 1
+    world.clock.advance(days=1)
+    report(world.service)
+    attack_account(world)
+    assert len(warned(world)) == 2
+
+
+def test_the_owner_is_told_that_the_password_is_known(world: World) -> None:
+    world.add_totp(world.signed_in())
+    world.clock.advance(days=1)
+    thief = begin(world, "198.51.100.7")
+    for _ in range(4):
+        thief.submit("/second-factor", code="000000")
+    assert not warned(world)
+    thief.submit("/second-factor", code="000000")
+    [(to, text)] = warned(world)
+    assert to == ME and "right password" in text and "http" not in text
+
+
+def test_nobody_is_told_for_an_address_without_an_account(world: World) -> None:
+    attack_account(world, NOBODY)
+    sent = len(world.mailbox.messages)
+    assert not warned(world) and len(world.mailbox.messages) == sent
+    world.open_account(OTHER)
+    world.admin("disable", OTHER)
+    attack_account(world, OTHER)
+    assert not warned(world)
+
+
+def test_the_emails_leave_a_few_at_a_time(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told: list[str] = []
+    monkeypatch.setattr(
+        accounts, "warn_attacked", lambda _, account, known: told.append(str(account))
+    )
+    many = [str(uuid.uuid4()) for _ in range(5)]
+    changes = deque(Change(ACCOUNT_GUESSED, True, name, None) for name in many)
+    warn(world.service, changes)
+    assert told == many[:3]
+    warn(world.service, changes)
+    assert told == many

@@ -80,6 +80,8 @@ SECOND_FACTOR_DAY = Limit("second factor day", 50, DAY)
 # A recovery starts them again, for an owner whose password was used to reach them. Not each
 # time: who only reads the emails would have as many tries as they want.
 SECOND_FACTOR_AGAIN = Limit("second factor again", 1, DAY)
+# Whoever attacks an account does not fill the mailbox of its owner: for each kind of attack.
+WARNED = Limit("warned of an attack", 1, DAY)
 # For each reason to write: asking for one email does not stop another one.
 MAIL_TO = Limit("mail to", 3, HOUR)
 MAIL_ADDRESS = Limit("mail address", 20, HOUR, "emails_of_one_address")

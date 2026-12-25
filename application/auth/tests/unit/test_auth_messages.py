@@ -43,6 +43,12 @@ EMAILS: dict[str, Callable[[Settings], Email]] = {
     "notice": lambda settings: texts.notice(
         settings, WHAT, "24 December 2026 at 10:05 UTC", 3
     ),
+    "attacked": lambda settings: texts.attacked(
+        settings, "24 December 2026 at 10:05 UTC", known=False
+    ),
+    "attacked known": lambda settings: texts.attacked(
+        settings, "24 December 2026 at 10:05 UTC", known=True
+    ),
     "deleted": texts.deleted,
 }
 

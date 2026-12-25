@@ -5,6 +5,7 @@
 import json
 import threading
 import uuid
+from collections import deque
 from datetime import timedelta
 
 import httpx
@@ -12,6 +13,7 @@ from prometheus_client import Gauge
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
+from vps_auth import accounts
 from vps_auth.accounts import REGRET
 from vps_auth.keyring import Keyring
 from vps_auth.models import (
@@ -30,13 +32,14 @@ from vps_auth.models import (
 )
 from vps_auth.service import Service, logger
 from vps_auth.sign_ins import IDLE, LONGEST, end
-from vps_auth.watch import SIGNS, Change
+from vps_auth.watch import MOST_CHANGES, PASSWORD_KNOWN, SIGNS, Change
 
 EVERY = 5.0
 CLEAN_EVERY = timedelta(minutes=5)
 # The audit log has addresses: it is not kept for longer than what it is for.
 EVENTS_LAST = timedelta(days=90)
 MOST_TRIES = 8
+WARNED_TOGETHER = 3
 ATTACKS = Gauge("vps_auth_attacks", "Attacks that last, by what shows them", ["sign"])
 TIMEOUT = 5.0
 
@@ -148,13 +151,14 @@ def tell_one(
     return False
 
 
-def report(service: Service) -> None:
-    """Writes the attacks that began and ended, once each. When PostgreSQL does not answer,
-    they wait for the next turn."""
+def report(service: Service) -> list[Change]:
+    """Writes the attacks that began and ended, once each, and gives them. When PostgreSQL
+    does not answer, they wait for the next turn."""
     watch = service.watch
     watch.sweep(service.times, service.clock())
     for sign in SIGNS:
         ATTACKS.labels(sign.name).set(watch.attacks(sign))
+    done = []
     while watch.changes:
         change = watch.changes.popleft()
         try:
@@ -165,6 +169,8 @@ def report(service: Service) -> None:
         except Exception:
             watch.changes.appendleft(change)
             raise
+        done.append(change)
+    return done
 
 
 def record_change(service: Service, db: Session, change: Change) -> None:
@@ -177,6 +183,18 @@ def record_change(service: Service, db: Session, change: Change) -> None:
     )
 
 
+def warn(service: Service, changes: deque[Change]) -> None:
+    """Tells some of the owners of the accounts that are attacked. Not all at once: a slow
+    server of emails would keep the applications waiting for the end of a session."""
+    sent = 0
+    while changes and sent < WARNED_TOGETHER:
+        change = changes.popleft()
+        if change.began and change.account:
+            sent += 1
+            known = change.sign == PASSWORD_KNOWN
+            accounts.warn_attacked(service, uuid.UUID(change.account), known)
+
+
 class Worker(threading.Thread):
     """Runs until it is stopped. An error is written, and the next turn tries again."""
 
@@ -187,15 +205,17 @@ class Worker(threading.Thread):
 
     def run(self) -> None:
         cleaned = None
+        changes: deque[Change] = deque(maxlen=MOST_CHANGES)
         with httpx.Client(follow_redirects=False) as client:
             while not self.stopping.wait(EVERY):
                 try:
-                    report(self.service)
+                    changes.extend(report(self.service))
                     now = self.service.now()
                     if cleaned is None or now - cleaned >= CLEAN_EVERY:
                         clean(self.service, self.keyring)
                         cleaned = now
                     tell(self.service, self.keyring, client)
+                    warn(self.service, changes)
                 except Exception as error:
                     why = type(error).__name__
                     logger.error(json.dumps({"event": "background-failed", "why": why}))

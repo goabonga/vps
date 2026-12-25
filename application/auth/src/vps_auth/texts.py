@@ -52,5 +52,11 @@ def notice(settings: Settings, what: str, moment: str, days: int) -> Email:
     )
 
 
+def attacked(settings: Settings, moment: str, known: bool) -> Email:
+    """known: the right password was typed."""
+    product = settings.product_name
+    return render("attacked", product=product, moment=moment, known=known)
+
+
 def deleted(settings: Settings) -> Email:
     return render("deleted", product=settings.product_name)

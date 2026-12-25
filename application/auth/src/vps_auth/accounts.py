@@ -45,6 +45,7 @@ from vps_auth.service import (
     SIGN_IN_ADDRESS,
     SIGN_IN_BROWSER,
     SIGN_IN_PAIR,
+    WARNED,
     Service,
     TooMany,
     logger,
@@ -552,6 +553,22 @@ def new_email_message(
 
 def moment_of(service: Service) -> str:
     return service.now().strftime("%d %B %Y at %H:%M UTC").lstrip("0")
+
+
+def warn_attacked(service: Service, account: uuid.UUID, known: bool) -> None:
+    """Tells the person, once a day at most. known: the right password was typed."""
+    if service.settings.mail is None:
+        return
+    try:
+        service.throttle(WARNED, str(account), str(known))
+    except TooMany:
+        return
+    with service.sessions() as db:
+        owner = db.get(Account, account)
+        email = owner.email if owner and owner.disabled_at is None else None
+    if email:
+        told = texts.attacked(service.settings, moment_of(service), known)
+        send(service, Message(email, told))
 
 
 def notice(service: Service, email: str, what: str) -> Message:
