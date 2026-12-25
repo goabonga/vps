@@ -566,7 +566,8 @@ by the root, and the key that step-issuer proves itself with, each with a passwo
 here that is never shown.
 
   init   makes what is missing, and changes nothing that exists. It prints the settings of
-         kubernetes/environments/<env>/, which are public.
+         kubernetes/environments/<env>/, which are public. When the environment reads them
+         in its cluster, as development does, it also puts them there.
   renew  signs a new intermediate with the same root, and restarts step-ca. What the
          previous one signed stays valid.
 

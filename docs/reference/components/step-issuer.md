@@ -13,8 +13,8 @@ The issuer `internal`: it has step-ca sign the requests of cert-manager, for eac
 
 | Setting | development | production |
 | --- | --- | --- |
-| `step_ca_key_id` | empty | `gEqlgMPnMvBespVGe6ZF8Muh4rAaEFb7Ad6v1KOakQk` |
-| `step_ca_root` | empty | set |
+| `step_ca_key_id` | read in the cluster | `gEqlgMPnMvBespVGe6ZF8Muh4rAaEFb7Ad6v1KOakQk` |
+| `step_ca_root` | read in the cluster | set |
 
 <!-- END -->
 
