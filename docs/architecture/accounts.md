@@ -53,6 +53,9 @@ places of another one:
 - A sign-in leaves a signed cookie for 90 days, `__Host-place`. It only says which account it was, in a form
   that nobody else can read, and only gives a place: 4 at the same time for one account, whatever the number of
   its browsers.
+- An email is sent once the answer has left, by threads of its own: a slow server of emails keeps no place. 1000
+  wait at most, in the memory of the process, and 500 of the ones that a stranger can ask for. The ones that tell what
+  happened to an account leave first. One that is lost is counted in `mail-failed`.
 - A refusal is a status 503, or 429 for who has too much itself, with `Retry-After`. It is before the database
   and the passwords.
 

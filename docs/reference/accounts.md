@@ -27,7 +27,7 @@ What decides who enters, in `application/auth/src/vps_auth/`:
 | `groups.py`, `factors.py` | the roles of a person, and when a second factor is required |
 | `accounts.py`, `addresses.py`, `passkeys.py`, `passwords.py`, `totp.py` | how a person proves who they are |
 | `keyring.py`, `vault.py` | the keys |
-| `service.py`, `watch.py`, `web/context.py`, `web/connections.py`, `web/lines.py` | the limits, the cookies, the forms, the address of who calls, who is answered first, what is an attack |
+| `service.py`, `watch.py`, `outbox.py`, `web/context.py`, `web/connections.py`, `web/lines.py` | the limits, the cookies, the forms, the address of who calls, who is answered first, what is an attack |
 | `web/protocol.py`, `web/pages.py` | what each address does with all of it |
 
 The rest (the pages, the emails, the settings, the migrations) shows or carries.
@@ -125,6 +125,7 @@ The rest (the pages, the emails, the settings, the migrations) shows or carries.
 | When many ask, the ones who are known here, the applications and the keys are still answered | `test_a_flood_of_strangers_leaves_who_is_known_here`, `test_a_flood_of_programs_leaves_the_applications`, `test_who_is_known_does_not_wait_for_the_database_of_the_others` |
 | Nobody else has such a place, and one account has a few for all its browsers | `test_only_a_sign_in_gives_a_place`, `test_a_place_cannot_be_made_nor_kept_for_ever`, `test_a_known_account_has_a_few_places_for_all_its_browsers` |
 | Who had the fewest places goes first, and nobody waits without end nor for nothing | `test_the_places_go_round_the_callers`, `test_who_comes_now_passes_the_ones_that_never_stop`, `test_the_next_ones_do_not_wait_for_the_end_of_the_first_ones`, `test_nobody_waits_for_a_place_that_comes_too_late`, `test_a_place_is_never_lost` |
+| A slow server of emails delays no page, and the emails that strangers ask for do not take the place of the others | `test_a_slow_server_of_emails_keeps_no_page`, `test_what_a_stranger_asks_for_leaves_room`, `test_one_that_fails_stops_no_other`, `test_a_server_that_does_not_answer_does_not_keep_the_service` |
 | One address, or one large network, has a few requests at the same time, and who sends slowly keeps no place | `test_one_address_has_a_few_requests_at_the_same_time`, `test_a_large_network_is_one_caller`, `test_who_sends_slowly_keeps_no_place` |
 | Who was refused costs no more of the database, and a count does not wait for the disk | `test_who_was_refused_is_refused_again_without_the_database`, `test_a_count_does_not_wait_for_the_disk`, `test_who_tried_too_many_times_is_told_when_to_come_back` |
 | Nothing waits for ever in PostgreSQL, and the cleaning holds nothing for long | `test_nothing_waits_for_ever_in_the_database`, `test_a_line_that_is_held_does_not_keep_everybody_waiting`, `test_the_cleaning_holds_no_count_while_it_makes_a_key`, `test_many_counts_at_the_same_time_are_all_taken` |
@@ -146,7 +147,7 @@ costly was done.
 | Requests at the same time | 40, and 160 for a /48 | |
 | Requests in a second, after 200 together | 50, and 200 for a /48 | `requests_a_second` |
 | The same for the ones that reach the database without the proof of a sign-in or a secret | 10, and 40 for a /48 | `pages_a_second` |
-| Sign-ins with a password | 50 in 15 minutes, 10 of them on one account | `sign_ins_of_one_address` |
+| Sign-ins with a password | 50 in 15 minutes, 10 of them on one account, and 20 for a /48 | `sign_ins_of_one_address` |
 | Emails asked for | 20 in an hour, 3 of them for one address and one reason. From everywhere, 10 to a mailbox that accounts want to add | `emails_of_one_address` |
 | Links opened | 60 in an hour | |
 | Passkeys | 100 in 15 minutes | |
@@ -165,7 +166,7 @@ account is not counted, and keeps its limits during an attack.
 
 | Sign | It begins with | While it lasts, for one address that is not known | Setting |
 | --- | --- | --- | --- |
-| `account-guessed` | 20 wrong passwords on one account in an hour, from 5 networks | 3 tries on this account in 15 minutes | |
+| `account-guessed` | 20 wrong passwords on one account in an hour, from 5 networks, or 60 from any number | 3 tries on this account in 15 minutes, 6 for a /48 | |
 | `list-tried` | wrong passwords of one network on 10 accounts in 15 minutes | 10 tries in 15 minutes, for the addresses of this network | |
 | `wrong-sign-ins` | 200 wrong passwords in 15 minutes, from everywhere | 10 tries in 15 minutes | `wrong_sign_ins` |
 | `password-known` | 5 wrong codes in an hour after the right password | 3 codes on this account in 15 minutes | |
@@ -181,10 +182,10 @@ in the same way: the limits do not say which ones have one.
 
 | Rule | Test |
 | --- | --- |
-| An attack is written once when it begins, once when it ends, and it ends by itself | `test_an_attack_begins_once_and_ends_by_itself`, `test_many_places_that_guess_one_account`, `test_what_cannot_be_written_waits`, `test_the_lines_of_an_attack_go_after_90_days` |
+| An attack is written once when it begins, once when it ends, and it ends by itself | `test_an_attack_begins_once_and_ends_by_itself`, `test_many_places_that_guess_one_account`, `test_one_large_network_that_guesses_one_account`, `test_what_cannot_be_written_waits`, `test_the_lines_of_an_attack_go_after_90_days` |
 | Each sign is seen | `test_one_network_that_tries_a_list`, `test_wrong_passwords_from_everywhere`, `test_wrong_codes_after_the_right_password`, `test_many_emails`, `test_many_devices`, `test_wrong_codes_of_devices`, `test_errors_of_applications`, `test_tokens_that_are_used_twice`, `test_requests_without_a_place_are_an_attack`, `test_a_database_that_does_not_follow` |
 | Waiting for the next period does not hide one | `test_there_is_no_edge_between_two_periods` |
-| An ordinary day raises nothing | `test_an_ordinary_day_raises_nothing`, `test_what_goes_on_slowly_is_not_an_attack` |
+| An ordinary day raises nothing | `test_an_ordinary_day_raises_nothing`, `test_one_address_that_guesses_is_only_stopped`, `test_what_goes_on_slowly_is_not_an_attack` |
 | Who is attacked goes on | `test_who_is_attacked_still_signs_in`, `test_a_known_browser_goes_on_when_its_address_is_refused` |
 | It says nothing to who attacks | `test_an_attack_does_not_say_who_has_an_account` |
 | Nobody uses it against somebody else with one network, nor without the password | `test_one_network_does_not_look_like_many`, `test_a_whole_network_is_one_place`, `test_who_has_no_password_cannot_say_that_it_is_known` |
