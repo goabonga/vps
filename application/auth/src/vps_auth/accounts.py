@@ -521,6 +521,6 @@ def export(db: Session, account: Account) -> dict[str, Any]:
             *("name", "audience", "scopes", "roles"),
             *("created_at", "expires_at", "used_at"),
         ),
-        "consents": rows(Consent, "client_id", "scopes", "given_at"),
+        "consents": rows(Consent, "client_id", "scopes", "audiences", "given_at"),
         "events": rows(Event, "at", "kind", "client_id", "address", "detail"),
     }

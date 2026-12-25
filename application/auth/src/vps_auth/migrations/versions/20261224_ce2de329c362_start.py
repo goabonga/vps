@@ -124,6 +124,7 @@ def upgrade() -> None:
         sa.Column("account_id", sa.Uuid(), nullable=False),
         sa.Column("client_id", sa.String(length=63), nullable=False),
         sa.Column("scopes", sa.ARRAY(sa.String()), nullable=False),
+        sa.Column("audiences", sa.ARRAY(sa.String()), nullable=False),
         sa.Column("given_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(
             ["account_id"],
@@ -288,6 +289,7 @@ def upgrade() -> None:
         sa.Column("sign_in_id", sa.Uuid(), nullable=False),
         sa.Column("client_id", sa.String(length=63), nullable=False),
         sa.Column("scopes", sa.ARRAY(sa.String()), nullable=False),
+        sa.Column("audiences", sa.ARRAY(sa.String()), nullable=False),
         sa.Column("authenticated_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("methods", sa.ARRAY(sa.String()), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),

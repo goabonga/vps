@@ -134,11 +134,18 @@ def authorize(ctx: Ctx) -> Response:
             path = "/sign-in" if has_one else "/factor"
             return redirect(f"{path}?{urlencode({'request': again(asked)})}")
         given = db.get(Consent, (account.id, asked.client.id))
-        if needs_consent(asked, frozenset(given.scopes if given else ())):
+        if needs_consent(asked, consented(given, asked.client)):
             if "none" in asked.prompts:
                 return refuse(ctx, asked, "consent_required", "the user must accept")
             return redirect(f"/consent?{urlencode({'request': again(asked)})}")
         return accept(ctx, db, asked, sign_in)
+
+
+def consented(given: Consent | None, client: Client) -> frozenset[str]:
+    """The scopes that the person accepted, for every service that the client calls now."""
+    if given is None or not set(client.audiences) <= set(given.audiences):
+        return frozenset()
+    return frozenset(given.scopes)
 
 
 def seen(found: tuple[SignIn, Account] | None) -> SignedIn | None:

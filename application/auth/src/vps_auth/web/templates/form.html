@@ -18,3 +18,7 @@
 <input id="{{ id }}" name="{{ name }}" type="{{ kind }}" value="{{ value }}" autocomplete="{{ autocomplete }}" required{% if help %} aria-describedby="{{ id }}-help"{% endif %} autocapitalize="none" spellcheck="false">
 </div>
 {% endmacro %}
+
+{% macro rights(roles) -%}
+{% if roles is none %}without your roles{% else %}with the roles that you have there, now {{ roles | join(", ") or "none" }}{% endif %}
+{%- endmacro %}

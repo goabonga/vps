@@ -4,7 +4,10 @@
 
 import base64
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from html import unescape
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -20,13 +23,14 @@ from auth_world import (
     SECRETS,
     World,
     authorize,
+    clients,
     request_in,
     returned,
 )
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from vps_auth.models import Code, Grant, RefreshToken
+from vps_auth.models import Code, Consent, Grant, RefreshToken
 from vps_auth.protocol.clients import digest
 
 
@@ -613,3 +617,102 @@ def test_the_provider_does_not_promise_a_name(world: World) -> None:
     asked = authorize(scope="openid profile")
     code = returned(world.signed_in().get(asked))["code"]
     assert world.exchange(code).json()["scope"] == "openid"
+
+
+def test_the_consent_names_what_the_application_can_call(make_world: Any) -> None:
+    more = replace(clients()["app"], audiences=(API, "ours"))
+    world = make_world()
+    world.open_account()
+    world.admin("group", "create", "writers")
+    world.admin("group", "give", "writers", API, "editor")
+    world.admin("group", "add", "writers", ME)
+    browser = world.signed_in()
+
+    def shown(**changed: str) -> str:
+        path = browser.get(authorize("app", **changed)).headers["location"]
+        assert path.startswith("/consent?"), path
+        found: str = browser.get(path).text
+        browser.submit("/consent", path, answer="accept")
+        return found
+
+    without = shown(scope="openid")
+    assert "<strong>The API</strong>, without your roles" in without
+    assert "The API</strong>, with the roles that you have there, now editor" in shown()
+    old = world.tokens(browser, "app")
+
+    # One more service: the person is asked again, and what was given before does not have it.
+    world.service.settings.clients["app"] = more
+    refreshed = world.refresh(old["refresh_token"], "app").json()["access_token"]
+    assert world.call("/introspect", "ours", token=refreshed).json() == {
+        "active": False
+    }
+    assert world.is_active(refreshed)
+    assert "<strong>Ours</strong>" in shown()
+    token = world.tokens(browser, "app")["access_token"]
+    assert world.call("/introspect", "ours", token=token).json()["active"]
+
+
+def test_a_consent_is_for_what_its_page_said(world: World) -> None:
+    """A page that says less than an earlier one, for one more service, gives less."""
+    browser = world.signed_in()
+
+    def accept(scope: str) -> None:
+        path = browser.get(authorize("app", scope=scope)).headers["location"]
+        assert path.startswith("/consent?"), path
+        browser.submit("/consent", path, answer="accept")
+
+    def silent(scope: str) -> dict[str, str]:
+        return returned(browser.get(authorize("app", scope=scope, prompt="none")))
+
+    accept("openid roles")
+    # For the same services, the second one is added to the first one.
+    accept("openid email")
+    assert "code" in silent("openid email roles")
+
+    more = replace(clients()["app"], audiences=(API, "ours"))
+    declared: Any = world.service.settings.clients
+    declared["app"] = more
+    accept("openid")
+    assert "code" in silent("openid")
+    assert silent("openid roles")["error"] == "consent_required"
+
+
+def test_a_page_that_is_too_old_accepts_nothing(world: World) -> None:
+    """The service starts again with one more service while somebody reads the page."""
+    browser = world.signed_in()
+    path = browser.get(authorize("app")).headers["location"]
+    old = browser.get(path).text
+    form = dict(re.findall(r'type="hidden" name="(\w+)" value="([^"]*)"', old))
+    form = {name: unescape(value) for name, value in form.items()}
+    declared: Any = world.service.settings.clients
+    declared["app"] = replace(declared["app"], audiences=(API, "ours"))
+    for changed in (form, {**form, "shown": ""}):
+        again = browser.send_form("/consent", **changed, answer="accept")
+        assert again.status_code == 409
+        assert "has changed" in again.text and "<strong>Ours</strong>" in again.text
+        with world.service.sessions() as db:
+            assert not db.scalars(select(Consent)).all()
+    # The scopes too. A refusal needs nothing.
+    fewer = {**form, "request": form["request"].replace("+roles", "")}
+    assert browser.send_form("/consent", **fewer, answer="accept").status_code == 409
+    refused = browser.send_form("/consent", **form, answer="refuse")
+    assert returned(refused)["error"] == "access_denied"
+    assert "code" in returned(browser.submit("/consent", path, answer="accept"))
+
+
+def test_a_service_can_read_what_the_application_knows(world: World) -> None:
+    """The bearer of a token is not known at /userinfo (RFC 6750): the page says so."""
+    world.admin("group", "create", "owners")
+    world.admin("group", "give", "owners", "ours", "owner")
+    world.admin("group", "add", "owners", ME)
+    browser = world.signed_in()
+    path = browser.get(authorize("app")).headers["location"]
+    said = "Each of them can also read what Some application knows about you."
+    assert said in browser.get(path).text
+
+    received = world.tokens(browser, "ours")["access_token"]
+    # What the API is told about the token is only its own.
+    assert world.call("/introspect", API, token=received).json()["roles"] == []
+    header = {"Authorization": f"Bearer {received}"}
+    known = world.browser().get("/userinfo", headers=header).json()
+    assert (known["email"], known["roles"]) == (ME, ["owner"])

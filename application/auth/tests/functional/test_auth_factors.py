@@ -5,7 +5,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import jwt
 import pytest
@@ -201,12 +201,11 @@ def test_a_new_factor_ends_the_sessions_of_a_password_alone(world: World) -> Non
 
 def test_the_consent_does_not_go_around_the_factor(world: World) -> None:
     browser = world.signed_in()
-    csrf = browser.get("/account").text.partition('name="csrf" value="')[2][:64]
     demand(world, "ours")
     for address in (authorize("ours"), authorize("app", acr_values="mfa")):
         request = address.partition("?")[2]
-        form = {"csrf": csrf, "request": request, "answer": "accept"}
-        led = browser.send_form("/consent", **form).headers["location"]
+        path = f"/consent?{urlencode({'request': request})}"
+        led = browser.submit("/consent", path, answer="accept").headers["location"]
         assert led.startswith("/authorize?")
         assert browser.get(led).headers["location"].startswith("/factor")
 

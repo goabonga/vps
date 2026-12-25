@@ -43,6 +43,7 @@ def give_code(
         sign_in_id=sign_in.id,
         client_id=request.client.id,
         scopes=list(request.scopes),
+        audiences=list(request.client.audiences),
         authenticated_at=sign_in.authenticated_at,
         methods=sign_in.methods,
         created_at=now,
@@ -182,7 +183,7 @@ def tokens(
         "access_token": issuer.access_token(
             subject=subject,
             client_id=client.id,
-            audiences=client.audiences,
+            audiences=[name for name in client.audiences if name in grant.audiences],
             scopes=scopes,
             grant=str(grant.id),
             identifier=str(uuid.uuid4()),

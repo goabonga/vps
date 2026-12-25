@@ -54,9 +54,12 @@ def look(browser: Browser, code: str) -> Any:
 
 
 def answer(browser: Browser, code: str, what: str = "accept") -> Any:
-    csrf = look(browser, code).text.partition('name="csrf" value="')[2][:64]
-    values = {"csrf": csrf, "user_code": code, "answer": what}
+    values = {**hidden(look(browser, code).text), "user_code": code, "answer": what}
     return browser.send_form("/device/answer", **values)
+
+
+def hidden(page: str) -> dict[str, str]:
+    return dict(re.findall(r'type="hidden" name="(\w+)" value="([^"]*)"', page))
 
 
 def connected(world: World, browser: Browser) -> dict[str, Any]:
@@ -163,8 +166,7 @@ def test_only_one_answer_counts(world: World) -> None:
     """Two people, or twice the same button: there is one session."""
     asked = start(world)
     browser = world.signed_in()
-    csrf = look(browser, asked["user_code"]).text.partition('name="csrf" value="')[2]
-    values = {"csrf": csrf[:64], "user_code": asked["user_code"], "answer": "accept"}
+    values = {**hidden(look(browser, asked["user_code"]).text), "answer": "accept"}
     cookies = dict(browser.cookies)
 
     def click(_: int) -> str:
@@ -179,6 +181,29 @@ def test_only_one_answer_counts(world: World) -> None:
     with world.service.sessions() as db:
         opened = select(func.count()).select_from(SignIn).where(SignIn.device)
         assert db.scalar(opened) == 1
+
+
+def test_the_page_names_what_the_device_can_call(world: World) -> None:
+    shown = look(world.signed_in(), start(world)["user_code"]).text
+    assert "<strong>The API</strong> (with the roles that you have there" in shown
+
+
+def test_a_device_gets_what_its_page_said(world: World) -> None:
+    """The service starts again with one more service while somebody reads the page."""
+    asked, browser = start(world), world.signed_in()
+    form = {**hidden(look(browser, asked["user_code"]).text), "answer": "accept"}
+    declared: Any = world.service.settings.clients
+    declared[TOOL] = replace(declared[TOOL], audiences=(API, "ours"))
+    for changed in (form, {**form, "shown": ""}):
+        again = browser.send_form("/device/answer", **changed)
+        assert again.status_code == 409
+        assert "has changed" in again.text and "<strong>Ours</strong>" in again.text
+        assert error(world, asked) == "authorization_pending"
+        world.clock.advance(seconds=10)
+    form = {**hidden(again.text), "answer": "accept"}
+    assert "connected" in browser.send_form("/device/answer", **form).text
+    token = poll(world, asked).json()["access_token"]
+    assert world.call("/introspect", "ours", token=token).json()["active"]
 
 
 def test_a_code_cannot_be_guessed(world: World) -> None:

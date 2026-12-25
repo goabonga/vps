@@ -4,6 +4,7 @@
 
 import json
 import uuid
+from collections.abc import Collection
 from typing import Any
 from urllib.parse import urlencode
 
@@ -35,7 +36,7 @@ from vps_auth.models import (
     SignIn,
 )
 from vps_auth.protocol.authorization import AuthorizationRequest, needs_sign_in
-from vps_auth.protocol.clients import digest
+from vps_auth.protocol.clients import Client, digest
 from vps_auth.protocol.tokens import MULTIPLE
 from vps_auth.service import LINK_ADDRESS, MAIL_ADDRESS, MAIL_TO, PASSKEY_ADDRESS
 from vps_auth.sign_ins import end, end_all, start, take_back
@@ -54,7 +55,15 @@ from vps_auth.web.context import (
     redirect,
     set_cookie,
 )
-from vps_auth.web.protocol import accept, close, hinted, needs_factor, refuse, seen
+from vps_auth.web.protocol import (
+    accept,
+    close,
+    consented,
+    hinted,
+    needs_factor,
+    refuse,
+    seen,
+)
 
 router = APIRouter()
 WRONG = "The email address or the password is not right."
@@ -66,6 +75,7 @@ NO_EMAIL = "This service sends no email. Ask its administrator."
 OVER = "This link is not valid any more. Ask for another one."
 ELSEWHERE = "Sign in to the account that asked for it in this browser, then open the link again."
 UNREADABLE = "The request cannot be read."
+CHANGED = "This page has changed. Read it again, then answer."
 
 
 def query_of(ctx: Context) -> str:
@@ -443,13 +453,28 @@ def consent_page(ctx: Ctx) -> Response:
         found = ctx.signed_in(db)
         if found is None:
             return redirect(carry("/sign-in", request))
-        return page(
-            ctx,
-            "consent.html",
-            request=request,
-            email=found[1].email,
-            scopes=asked.scopes,
-        )
+        return show_consent(ctx, db, found[1], request, asked)
+
+
+def show_consent(
+    ctx: Context,
+    db: Session,
+    account: Account,
+    request: str,
+    asked: AuthorizationRequest,
+    error: str = "",
+) -> Response:
+    return page(
+        ctx,
+        "consent.html",
+        409 if error else 200,
+        request=request,
+        email=account.email,
+        scopes=asked.scopes,
+        services=called(ctx, db, account, asked.client, asked.scopes),
+        shown=shown(asked.client, asked.scopes),
+        error=error,
+    )
 
 
 @router.post("/consent")
@@ -468,6 +493,8 @@ def consent(ctx: Ctx, content: Body) -> Response:
         if needs_sign_in(asked, seen(found), now, hinted(ctx, asked)):
             # The application wants a new sign-in, that this page does not replace.
             return redirect(after(request))
+        if form.get("shown") != shown(asked.client, asked.scopes):
+            return show_consent(ctx, db, found[1], request, asked, CHANGED)
         keep_consent(ctx, db, found[1], asked)
         if needs_factor(ctx, db, found[1], asked, found[0].methods):
             # It was lost since the page was shown, or the page was never asked for.
@@ -475,12 +502,45 @@ def consent(ctx: Ctx, content: Body) -> Response:
         return accept(ctx, db, asked, found[0])
 
 
+def shown(client: Client, scopes: Collection[str]) -> str:
+    """What a page tells that a client gets, for its form: an answer is only for that.
+
+    Compared, not trusted: the settings may change while somebody reads the page.
+    """
+    return digest(json.dumps([client.id, sorted(scopes), sorted(client.audiences)]))
+
+
+def called(
+    ctx: Context,
+    db: Session,
+    account: Account,
+    client: Client,
+    scopes: Collection[str],
+) -> list[tuple[str, list[str] | None]]:
+    """The services that accept the tokens of an application, and the roles of the person in
+    each one. None when the application did not ask for them: its tokens then have no role."""
+    clients = ctx.service.settings.clients
+    return [
+        (
+            clients[name].name if name in clients else name,
+            roles_of(ctx.service, db, account.id, name) if "roles" in scopes else None,
+        )
+        for name in client.audiences
+    ]
+
+
 def keep_consent(
     ctx: Context, db: Session, account: Account, asked: AuthorizationRequest
 ) -> None:
     given = db.get(Consent, (account.id, asked.client.id))
-    scopes = sorted(set(asked.scopes) | set(given.scopes if given else ()))
-    values = {"scopes": scopes, "given_at": ctx.service.now()}
+    # The page only told what was asked now: what was accepted before is added to it when it was
+    # for the same services.
+    scopes = sorted({*asked.scopes, *consented(given, asked.client)})
+    values = {
+        "scopes": scopes,
+        "audiences": list(asked.client.audiences),
+        "given_at": ctx.service.now(),
+    }
     db.execute(
         insert(Consent)
         .values(account_id=account.id, client_id=asked.client.id, **values)
@@ -508,7 +568,7 @@ def device_page(ctx: Ctx) -> Response:
 def read_device(ctx: Ctx, content: Body) -> Response:
     """Shows who asks. Nothing is decided yet."""
     form = ctx.form(content)
-    return decide(ctx, form.get("user_code", ""), None, None)
+    return decide(ctx, form.get("user_code", ""), None, None, "")
 
 
 @router.post("/device/answer")
@@ -517,11 +577,16 @@ def answer_device(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     answer = form.get("answer")
     if answer not in {"accept", "refuse"}:
         raise HTTPException(400, UNREADABLE)
-    return decide(ctx, form.get("user_code", ""), answer, later)
+    seen_there = form.get("shown", "")
+    return decide(ctx, form.get("user_code", ""), answer, later, seen_there)
 
 
 def decide(
-    ctx: Context, typed: str, answer: str | None, later: BackgroundTasks | None
+    ctx: Context,
+    typed: str,
+    answer: str | None,
+    later: BackgroundTasks | None,
+    seen_there: str,
 ) -> Response:
     """The page that asks, then the answer. A code is a guess each time: it is counted."""
     service, code = ctx.service, devices.read_code(typed)
@@ -543,16 +608,21 @@ def decide(
             has_one = accounts.has_second_factor(db, account)
             return redirect(carry("/sign-in" if has_one else "/factor", request))
         waiting = asked.request
-        if answer is None:
+        now_there = shown(asked.client, waiting.scopes)
+        if answer is None or seen_there != now_there:
             return page(
                 ctx,
                 "device-confirm.html",
+                409 if answer else 200,
+                error=CHANGED if answer else "",
+                shown=now_there,
                 name=asked.client.name,
                 code=devices.shown(code),
                 address=waiting.address,
                 same=waiting.address == ctx.address,
                 since=waiting.created_at,
                 scopes=waiting.scopes,
+                services=called(ctx, db, account, asked.client, waiting.scopes),
                 email=account.email,
             )
         devices.accept(service, db, asked, account, sign_in)

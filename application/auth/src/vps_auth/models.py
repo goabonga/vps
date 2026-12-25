@@ -190,6 +190,8 @@ class Consent(Base):
     )
     client_id: Mapped[str] = mapped_column(String(63), primary_key=True)
     scopes: Mapped[list[str]]
+    # The services that the page named: one more is asked again.
+    audiences: Mapped[list[str]]
     given_at: Mapped[datetime]
 
 
@@ -202,6 +204,8 @@ class Grant(Base):
     sign_in_id: Mapped[uuid.UUID] = belongs_to("sign_in.id")
     client_id: Mapped[str] = mapped_column(String(63))
     scopes: Mapped[list[str]]
+    # The services that the person accepted. One that is added later needs another sign-in.
+    audiences: Mapped[list[str]]
     # How the person had signed in then ("auth_time", "amr"). A later proof is for what is
     # given later.
     authenticated_at: Mapped[datetime]

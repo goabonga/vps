@@ -2,6 +2,7 @@
 {% import "form.html" as form %}
 {% block title %}Continue to {{ client.name }}?{% endblock %}
 {% block content %}
+{{ form.problem(error) }}
 <p>You are signed in as <strong>{{ email }}</strong>. <strong>{{ client.name }}</strong> will know:</p>
 <ul>
 <li>that it is you, by a number that only means something here</li>
@@ -10,8 +11,17 @@
 {% if "roles" in scopes %}<li>the roles that you have in it</li>
 {% endif %}
 </ul>
+{% if services %}
+<p>It can also call these services in your name:</p>
+<ul>
+{% for name, roles in services %}<li><strong>{{ name }}</strong>, {{ form.rights(roles) }}</li>
+{% endfor %}
+</ul>
+<p>Each of them can also read what {{ client.name }} knows about you.</p>
+{% endif %}
 <form method="post" action="/consent">
 {{ form.hidden(csrf, request) }}
+<input type="hidden" name="shown" value="{{ shown }}">
 <div class="buttons">
 <button name="answer" value="accept">Accept</button>
 <button name="answer" value="refuse" class="second">Refuse</button>

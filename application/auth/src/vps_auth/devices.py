@@ -132,6 +132,7 @@ def accept(
         sign_in_id=opened.id,
         client_id=asked.client.id,
         scopes=request.scopes,
+        audiences=list(asked.client.audiences),
         authenticated_at=opened.authenticated_at,
         methods=opened.methods,
         created_at=now,
