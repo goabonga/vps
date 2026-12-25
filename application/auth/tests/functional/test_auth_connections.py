@@ -195,7 +195,7 @@ def test_a_caller_that_is_too_fast_leaves_time_for_the_others(
     world: World, serve: Serve, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(connections, "TOGETHER", 10)
-    monkeypatch.setattr(connections, "RATE", 10.0)
+    world.limit(requests_a_second=10)
     port = serve(world.public)
     one, other = "X-Forwarded-For: 192.0.2.7\r\n", "X-Forwarded-For: 192.0.2.8\r\n"
     since = time.monotonic()
@@ -209,10 +209,40 @@ def test_a_caller_that_is_too_fast_leaves_time_for_the_others(
     assert time.monotonic() - since > 2.9
 
 
-def test_the_addresses_that_are_gone_are_forgotten(
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_stranger_waits_sooner_for_what_reaches_the_database(
+    world: World, serve: Serve, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(connections, "RATE", 1e6)
+    monkeypatch.setattr(connections, "TOGETHER", 2)
+    known = world.signed_in()
+    cookie = "; ".join(f"{name}={value}" for name, value in known.cookies.items())
+    world.limit(pages_a_second=5)
+    port, one = serve(world.public), "X-Forwarded-For: 192.0.2.7\r\n"
+
+    def lasts(path: str, more: str) -> float:
+        since = time.monotonic()
+        assert {ask(port, path, more) for _ in range(12)} <= {200, 303}
+        return time.monotonic() - since
+
+    # Two at once, then 5 in a second.
+    assert lasts("/sign-in", one) > 1.8
+    assert lasts("/sign-in", f"{one}Cookie: {cookie}\r\n") < 1.5
+    assert lasts("/jwks.json", one) < 1.5
+
+
+def test_a_large_network_has_a_few_times_what_one_address_has(
+    world: World, serve: Serve, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(connections, "TOGETHER", 2)
+    world.limit(pages_a_second=2)
+    port, since = serve(world.public), time.monotonic()
+    for number in range(20):
+        more = f"X-Forwarded-For: 2001:db8:7:{number:x}::1\r\n"
+        assert ask(port, "/sign-in", more) == 200
+    # Each address comes once. Together, two at once, then 4 times 2 in a second.
+    assert time.monotonic() - since > 2
+
+
+def test_the_addresses_that_are_gone_are_forgotten() -> None:
     gate = connections.Gate(FastAPI())
-    assert not any(gate.turn(str(number)) for number in range(20_000))
+    assert not any(gate.turn(str(number), 1e6) for number in range(20_000))
     assert len(gate.used_until) <= 5001

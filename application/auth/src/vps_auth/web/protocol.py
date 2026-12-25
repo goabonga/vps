@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from vps_auth import accounts, devices, factors, personal_tokens
 from vps_auth.grants import (
+    Access,
     Refused,
     give_code,
     introspect,
@@ -40,7 +41,7 @@ from vps_auth.protocol.errors import ProtocolError, Untrusted
 from vps_auth.protocol.parameters import decode
 from vps_auth.protocol.redirects import add_parameters, is_registered, origin
 from vps_auth.protocol.tokens import IDENTITY, InvalidToken, claims_of, jwks
-from vps_auth.service import CLIENT_ADDRESS, TooMany
+from vps_auth.service import CLIENT_ADDRESS, TOKEN_ADDRESS, TooMany
 from vps_auth.sign_ins import end
 from vps_auth.web.context import (
     FORM,
@@ -356,15 +357,21 @@ def userinfo(ctx: Ctx) -> JSONResponse:
     issuer = ctx.keyring.get()
     with ctx.service.sessions.begin() as db:
         access = read_access(ctx.service, db, issuer, found[1])
-        if access is None:
-            return bearer_error("invalid_token")
-        scopes = access.claims["scope"].split(" ")
-        if "openid" not in scopes:
-            return bearer_error("insufficient_scope", 403)
-        client = access.claims["client_id"]
-        roles = roles_of(ctx.service, db, access.account.id, client)
-        claims = claims_of(scopes, access.account.email, roles)
-        return JSONResponse({"sub": access.claims["sub"], **claims}, headers=SECRET)
+        if access is not None:
+            return userinfo_of(ctx, db, access)
+    # Only the errors are counted, as for the secrets: the good tokens still work.
+    ctx.service.throttle_address(TOKEN_ADDRESS, ctx.address)
+    return bearer_error("invalid_token")
+
+
+def userinfo_of(ctx: Context, db: Session, access: Access) -> JSONResponse:
+    scopes = access.claims["scope"].split(" ")
+    if "openid" not in scopes:
+        return bearer_error("insufficient_scope", 403)
+    client = access.claims["client_id"]
+    roles = roles_of(ctx.service, db, access.account.id, client)
+    claims = claims_of(scopes, access.account.email, roles)
+    return JSONResponse({"sub": access.claims["sub"], **claims}, headers=SECRET)
 
 
 def bearer_error(code: str | None = None, status: int = 401) -> JSONResponse:

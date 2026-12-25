@@ -5,7 +5,7 @@
 import base64
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from html import unescape
 from pathlib import Path
 from typing import Any
@@ -21,6 +21,7 @@ from vps_auth.models import Account
 from vps_auth.protocol.clients import Client, digest
 from vps_auth.protocol.pkce import challenge_of
 from vps_auth.service import Service
+from vps_auth.settings import Sizes
 
 DIRECTORY = Path(__file__).resolve().parents[1]
 ISSUER = "https://auth.test"
@@ -139,6 +140,13 @@ class World:
     def account(self, email: str = ME) -> Account:
         with self.service.sessions() as db:
             return db.scalars(select(Account).where(Account.email == email)).one()
+
+    def limit(self, **sizes: int) -> None:
+        """Other settings, from now on."""
+        settings = replace(self.service.settings, limits=Sizes(**sizes))
+        self.service = replace(self.service, settings=settings)
+        for app in (self.public, self.internal):
+            app.state.service = app.state.kept = self.service
 
     def signed_in(self, email: str = ME, password: str = PASSWORD) -> Browser:
         browser = self.browser()

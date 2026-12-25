@@ -58,12 +58,14 @@ from vps_auth.service import (
     INTERNAL_CONNECTIONS,
     MAIL_TO,
     PUBLIC_CONNECTIONS,
+    QUARTER,
     SECOND_FACTOR_AGAIN,
     Limit,
     Service,
     connect,
     lock,
 )
+from vps_auth.web import protocol
 from vps_bdd.engine import create_engine, create_sessions
 
 
@@ -800,3 +802,26 @@ def test_a_count_does_not_wait_for_the_disk(world: World) -> None:
     assert not any("synchronous_commit" in item for item in said)
     world.browser().get("/link?token=wrong")
     assert any("synchronous_commit = off" in item for item in said)
+
+
+def test_tokens_that_are_worth_nothing_are_counted(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(protocol, "TOKEN_ADDRESS", Limit("token address", 3, QUARTER))
+    good = world.tokens(world.signed_in())["access_token"]
+
+    def ask(token: str) -> int:
+        headers = {"Authorization": f"Bearer {token}"}
+        status: int = world.browser().get("/userinfo", headers=headers).status_code
+        return status
+
+    assert [ask("false") for _ in range(4)] == [401, 401, 401, 429]
+    # Whoever calls for everybody from the same address still has its answers.
+    assert ask(good) == 200
+
+
+def test_the_owner_of_the_service_chooses_the_limits(world: World) -> None:
+    world.limit(emails_of_one_address=2)
+    asked = [world.browser().submit("/recover", email=f"a{n}@mail.test") for n in "123"]
+    assert [item.status_code for item in asked] == [200, 200, 429]
+    assert asked[-1].headers["retry-after"] == "60"

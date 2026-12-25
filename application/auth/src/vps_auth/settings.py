@@ -4,7 +4,7 @@
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any, Self
 
@@ -85,6 +85,29 @@ def read_file(path: Path) -> str:
 
 
 @dataclass(frozen=True)
+class Sizes:
+    """The limits that depend on how many people use the service, and from where."""
+
+    # For one address, in a second: everything, then what reaches the database without the
+    # proof of a sign-in or the secret of an application.
+    requests_a_second: int = 50
+    pages_a_second: int = 10
+    # For one address, in 15 minutes, but the emails in an hour.
+    sign_ins_of_one_address: int = 50
+    emails_of_one_address: int = 20
+    client_errors_of_one_address: int = 100
+    device_starts_of_one_address: int = 20
+
+    @classmethod
+    def read(cls, content: object) -> Self:
+        values = read_object("limits", content, {item.name for item in fields(cls)})
+        for name, value in values.items():
+            if type(value) is not int or not 0 < value <= 1_000_000:
+                raise ValueError(f"limits: {name} is from 1 to 1000000")
+        return cls(**values)
+
+
+@dataclass(frozen=True)
 class Settings:
     vault: Vault = field(repr=False)
     issuer: str = DEFAULT_ISSUER
@@ -96,6 +119,7 @@ class Settings:
     personal_token_days: int = 90
     clients: Mapping[str, Client] = field(default_factory=dict)
     mail: MailServer | None = None
+    limits: Sizes = field(default_factory=Sizes)
     # The header where the proxy in front adds the address of who calls, at its end.
     address_header: str = ""
 
@@ -120,7 +144,7 @@ class Settings:
             content,
             {
                 *("product_name", "sign_up", "second_factor"),
-                *("personal_token_days", "clients"),
+                *("personal_token_days", "clients", "limits"),
             },
         )
         days = values.get("personal_token_days", cls.personal_token_days)
@@ -146,6 +170,7 @@ class Settings:
             second_factor=read_choice("settings", values, "second_factor"),
             personal_token_days=days,
             clients={client.id: client for client in clients},
+            limits=Sizes.read(values.get("limits", {})),
             mail=MailServer.read(mail) if mail else None,
             address_header=environment.get("AUTH_ADDRESS_HEADER", ""),
         )

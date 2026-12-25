@@ -8,7 +8,6 @@ h11: each connection has one deadline at any time, whatever it does.
 """
 
 import asyncio
-import ipaddress
 import json
 import time
 from collections import Counter
@@ -23,8 +22,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from uvicorn import Config
 from uvicorn.protocols.http.h11_impl import H11Protocol, RequestResponseCycle
 
-from vps_auth.service import EVENTS, logger
-from vps_auth.web.context import HEADERS, KEPT, UNKNOWN, body, context
+from vps_auth.service import EVENTS, logger, network_of
+from vps_auth.web.context import HEADERS, KEPT, UNKNOWN, Context, body, context
 from vps_auth.web.lines import Full, Line
 
 # Seconds, from the first byte of a request (or the connection) to its last one. A body has
@@ -41,10 +40,10 @@ LONGEST_HEAD = 32 * 1024
 MOST_PUBLIC, MOST_INTERNAL = 700, 100
 # Of them, for one address, when it is known.
 MOST_FOR_ONE = 40
-# Requests in a second for one address, behind a proxy, and how many may come together. One
-# process answers about 700 simple requests in a second: a single caller does not take them all,
-# and the ones that are over wait for their turn.
-RATE, TOGETHER = 50.0, 200
+# How many requests of one address may come together, behind a proxy, before the ones of a
+# second are counted. One process answers about 700 simple requests in a second: a single caller
+# does not take them all, and the ones that are over wait for their turn.
+TOGETHER = 200
 # How many wait for that turn. The others are refused: they would fill the port.
 MOST_LATE = 40
 # The places, then how many wait for one. Together they fill neither the port, nor the 40
@@ -184,6 +183,7 @@ class Gate:
         """limited: behind the proxy that says who calls."""
         self.app, self.limited = app, limited
         self.counts: Counter[str] = Counter()
+        self.networks: Counter[str] = Counter()
         self.late = 0
         self.pages, self.programs = Line(*PAGES), Line(*PROGRAMS)
         self.known, self.light = Line(*KNOWN), Line(*LIGHT)
@@ -202,7 +202,8 @@ class Gate:
             await self.app(scope, receive, send)
             return
         # Every connection comes from the proxy: only the head says for whom.
-        address = context(Request(scope)).address
+        ctx = context(Request(scope))
+        address, limits = ctx.address, ctx.service.settings.limits
         if address == UNKNOWN:
             # Whoever is in front must write it: without it, everybody would count for one, or
             # each caller would choose its own.
@@ -210,22 +211,27 @@ class Gate:
             EVENTS.labels("no-address").inc()
             await refuse(400, scope, receive, send)
             return
-        if self.counts[address] >= MOST_FOR_ONE:
+        wide = network_of(address)
+        if (
+            self.counts[address] >= MOST_FOR_ONE
+            or self.networks[wide] >= MOST_FOR_ONE * WIDER
+        ):
             await refuse(429, scope, receive, send)
             return
         self.counts[address] += 1
+        self.networks[wide] += 1
         try:
-            if wait := self.turn(address):
-                await self.sleep(wait)
-            await self.answer(address, scope, receive, send)
+            await self.wait("all", address, limits.requests_a_second)
+            await self.answer(ctx, scope, receive, send)
         except Full as full:
             # Before the database and the passwords: it costs little.
             EVENTS.labels("crowded").inc()
             await refuse(429 if full.own else 503, scope, receive, send)
         finally:
-            self.counts[address] -= 1
-            if not self.counts[address]:
-                del self.counts[address]
+            for counts, name in (self.counts, address), (self.networks, wide):
+                counts[name] -= 1
+                if not counts[name]:
+                    del counts[name]
 
     async def sleep(self, seconds: float) -> None:
         if self.late >= MOST_LATE:
@@ -237,17 +243,22 @@ class Gate:
             self.late -= 1
 
     async def answer(
-        self, address: str, scope: Scope, receive: Receive, send: Send
+        self, ctx: Context, scope: Scope, receive: Receive, send: Send
     ) -> None:
+        address = ctx.address
         content = b""
         if scope["method"] not in {"GET", "HEAD"}:
             # Before the place: who sends it slowly keeps none.
             try:
-                content = await self.read(caller_of(address), Request(scope, receive))
+                content = await self.read(network_of(address), Request(scope, receive))
             except HTTPException as error:
                 await refuse(error.status_code, scope, receive, send)
                 return
-        async with self.place(address, scope, content):
+        place = self.place(ctx, scope, content)
+        if KEPT not in scope and not is_quick(scope["path"]):
+            rate = ctx.service.settings.limits.pages_a_second
+            await self.wait("pages", address, rate)
+        async with place:
             await self.app(scope, again(content, receive), send)
 
     async def read(self, caller: str, request: Request) -> bytes:
@@ -271,10 +282,10 @@ class Gate:
             self.sending.pop(key, None)
 
     def place(
-        self, address: str, scope: Scope, content: bytes
+        self, ctx: Context, scope: Scope, content: bytes
     ) -> AbstractAsyncContextManager[None]:
         """In the line of who proves that they are known here, or in the one of everybody."""
-        ctx, path = context(Request(scope)), scope["path"]
+        address, path = ctx.address, scope["path"]
         name: str | None
         if is_light(path) and scope["method"] in {"GET", "HEAD"}:
             # Neither the database nor a secret: it does not wait behind the others.
@@ -288,27 +299,33 @@ class Gate:
         if name and self.known.counts[name] < most:
             scope[KEPT] = True
             return self.known.place((name, most))
-        if (wide := caller_of(address)) == address:
+        if (wide := network_of(address)) == address:
             return line.place((address, one))
         return line.place((address, one), (wide, one * WIDER))
 
-    def turn(self, address: str) -> float:
-        """How long this request waits for its turn, in seconds: under a second, since few of
-        one address wait together. Refused at once, a caller would only ask again faster."""
+    async def wait(self, name: str, address: str, rate: float) -> None:
+        """Until the turn of this address, and of its network."""
+        wait = self.turn(f"{name} {address}", rate)
+        if (wide := network_of(address)) != address:
+            wait = max(wait, self.turn(f"{name} {wide}", rate * WIDER))
+        if wait:
+            await self.sleep(wait)
+
+    def turn(self, name: str, rate: float) -> float:
+        """How long this request waits for its turn, in seconds. Refused at once, a caller
+        would only ask again faster."""
         now = time.monotonic()
-        until = max(self.used_until.get(address, 0), now) + 1 / RATE
-        self.used_until[address] = until
+        until = max(self.used_until.get(name, 0), now) + 1 / rate
+        self.used_until[name] = until
         if len(self.used_until) > 5000:
             kept = {name: at for name, at in self.used_until.items() if at > now}
             self.used_until = kept
-        return max(0, until - now - TOGETHER / RATE)
+        return max(0, until - now - TOGETHER / rate)
 
 
-def caller_of(address: str) -> str:
-    """The /48 of an IPv6: who has it can choose any address in it."""
-    if ":" not in address:
-        return address
-    return str(ipaddress.IPv6Network(address).supernet(new_prefix=48))
+def is_quick(path: str) -> bool:
+    """What the server of an application, without its secret, may ask often for everybody."""
+    return path == "/userinfo" or is_light(path)
 
 
 def is_light(path: str) -> bool:

@@ -221,7 +221,7 @@ def test_the_ones_that_wait_for_their_turn_do_not_fill_the_port(
     crowd: Crowd, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(connections, "TOGETHER", 1)
-    monkeypatch.setattr(connections, "RATE", 1.0)
+    crowd.world.limit(requests_a_second=1)
     monkeypatch.setattr(connections, "MOST_LATE", 2)
     one = "X-Forwarded-For: 198.51.100.7\r\n"
     with ThreadPoolExecutor(6) as pool:

@@ -27,7 +27,9 @@ def write(directory: Path, **settings: object) -> dict[str, str]:
 
 
 def test_the_settings_are_read(tmp_path: Path) -> None:
-    found = Settings.from_environment(write(tmp_path, sign_up=True))
+    sizes = {"pages_a_second": 7}
+    found = Settings.from_environment(write(tmp_path, sign_up=True, limits=sizes))
+    assert (found.limits.pages_a_second, found.limits.requests_a_second) == (7, 50)
     assert found.clients["app"].name == "app"
     assert not found.clients["app"].first_party
     assert found.clients["app"].roles == {"editor"}
@@ -55,6 +57,10 @@ def test_the_settings_are_read(tmp_path: Path) -> None:
         {"personal_token_days": 0},
         {"personal_token_days": True},
         {"personal_token_days": 367},
+        {"limits": []},
+        {"limits": {"unknown": 1}},
+        {"limits": {"pages_a_second": 0}},
+        {"limits": {"pages_a_second": True}},
     ],
 )
 def test_wrong_settings_stop_the_service(

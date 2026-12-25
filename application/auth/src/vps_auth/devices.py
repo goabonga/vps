@@ -32,7 +32,7 @@ INTERVAL = 5
 LETTERS = "BCDFGHJKLMNPQRSTVWXZ"
 CODE = re.compile(rf"[{LETTERS}]{{8}}")
 QUARTER = timedelta(minutes=15)
-START_ADDRESS = Limit("device start", 20, QUARTER)
+START_ADDRESS = Limit("device start", 20, QUARTER, "device_starts_of_one_address")
 TYPE_ACCOUNT = Limit("device code account", 10, QUARTER)
 TYPE_ADDRESS = Limit("device code address", 30, QUARTER)
 

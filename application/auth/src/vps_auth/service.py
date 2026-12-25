@@ -42,6 +42,8 @@ class Limit:
     name: str
     most: int
     lasts: timedelta
+    # The one of the settings that replaces most.
+    setting: str = ""
 
 
 # How many times a limit of one /64 a whole /48 has.
@@ -59,7 +61,7 @@ REFUSED_LASTS = 10
 QUARTER, HOUR, DAY = timedelta(minutes=15), timedelta(hours=1), timedelta(days=1)
 # From one address, on one account: guessing stops here first, and only for who guesses.
 SIGN_IN_PAIR = Limit("sign-in pair", 10, QUARTER)
-SIGN_IN_ADDRESS = Limit("sign-in address", 50, QUARTER)
+SIGN_IN_ADDRESS = Limit("sign-in address", 50, QUARTER, "sign_ins_of_one_address")
 # From everywhere, on one account. Whoever reaches it closes the password of the account for an
 # hour, but not in a browser where its owner signed in before: that one has a count of its own.
 SIGN_IN_ACCOUNT = Limit("sign-in account", 100, HOUR)
@@ -72,10 +74,12 @@ SECOND_FACTOR_DAY = Limit("second factor day", 50, DAY)
 SECOND_FACTOR_AGAIN = Limit("second factor again", 1, DAY)
 # For each reason to write: asking for one email does not stop another one.
 MAIL_TO = Limit("mail to", 3, HOUR)
-MAIL_ADDRESS = Limit("mail address", 20, HOUR)
+MAIL_ADDRESS = Limit("mail address", 20, HOUR, "emails_of_one_address")
 LINK_ADDRESS = Limit("link address", 60, HOUR)
 PASSKEY_ADDRESS = Limit("passkey address", 100, QUARTER)
-CLIENT_ADDRESS = Limit("client address", 100, QUARTER)
+CLIENT_ADDRESS = Limit("client address", 100, QUARTER, "client_errors_of_one_address")
+# Tokens that are worth nothing. A server that calls for everybody has some that just ended.
+TOKEN_ADDRESS = Limit("token address", 300, QUARTER)
 
 
 @dataclass(frozen=True)
@@ -148,11 +152,12 @@ class Service:
         Who has a /48, as many hosts give, has 65536 of the first. But some providers give one
         to many people: they must not be cut for a single one.
         """
+        if limit.setting:
+            limit = replace(limit, most=getattr(self.settings.limits, limit.setting))
         self.throttle_caller(limit, address)
-        if ":" in address:
-            network = ipaddress.IPv6Network(address).supernet(new_prefix=48)
+        if (network := network_of(address)) != address:
             wide = replace(limit, name=f"{limit.name} /48", most=limit.most * WIDE)
-            self.throttle_caller(wide, str(network))
+            self.throttle_caller(wide, network)
 
     def throttle_caller(self, limit: Limit, caller: str) -> None:
         """Who was refused is refused again for some seconds, without the database."""
@@ -229,6 +234,13 @@ def connect(environment: Mapping[str, str], connections: int) -> sessionmaker[Se
         connection.commit()
 
     return create_sessions(engine)
+
+
+def network_of(address: str) -> str:
+    """The /48 of an IPv6: who has it can choose any address in it."""
+    if ":" not in address:
+        return address
+    return str(ipaddress.IPv6Network(address).supernet(new_prefix=48))
 
 
 def new_secret() -> str:
