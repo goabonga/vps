@@ -187,10 +187,19 @@ class Context:
             raise HTTPException(400, "an object is expected")
         return values
 
+    def csrf(self, visit: str) -> str:
+        """The value of our forms: for this browser, and for who is signed in with it now.
+
+        A page that is still open when somebody else signs in does nothing to them.
+        """
+        session = self.cookie(SESSION) or ""
+        said = b"form " + session.encode("utf-8", "replace")
+        return hmac.digest(visit.encode("utf-8", "replace"), said, "sha256").hex()
+
     def check_ours(self, given: str) -> None:
-        visit = self.cookie(VISIT)
+        visit = self.cookie(VISIT) or ""
         same = self.request.headers.get("origin") == self.service.settings.issuer
-        wanted = csrf(visit or "").encode()
+        wanted = self.csrf(visit).encode()
         right = hmac.compare_digest(wanted, given.encode("utf-8", "replace"))
         if not (visit and same and right):
             raise HTTPException(403, "This form is not one of ours, or it is too old.")
@@ -215,10 +224,6 @@ def context(request: Request) -> Context:
 
 
 Ctx = Annotated[Context, Depends(context)]
-
-
-def csrf(visit: str) -> str:
-    return hmac.digest(visit.encode(), b"form", "sha256").hex()
 
 
 def set_cookie(
@@ -274,7 +279,7 @@ def page(
     fresh = visit or secrets.token_urlsafe(32)
     content = templates.get_template(template).render(
         product=settings.product_name,
-        csrf=csrf(fresh),
+        csrf=ctx.csrf(fresh),
         request=text,
         client=asked.client if asked else None,
         sign_up_open=settings.sign_up_open,

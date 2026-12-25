@@ -11,7 +11,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from auth_world import ISSUER, ME, PASSWORD, Browser, World
+from auth_world import API, ISSUER, ME, PASSWORD, Browser, World
 from sqlalchemy import func, select
 
 from vps_auth.background import clean
@@ -736,3 +736,29 @@ def test_a_large_network_does_not_guess_without_end(world: World) -> None:
         answers = [ask(f"2001:db8:7:{number:x}::1") for number in range(25)]
         assert answers == [answers[0]] * 20 + [429] * 5
         assert ask("2001:db8:8::1") == ask("192.0.2.77") == answers[0] != 429
+
+
+FORMS = {
+    "/account/tokens": {"name": "n", "audience": API, "days": "3", "scope.read": "yes"},
+    "/account/email": {"email": "new@mail.test"},
+    "/account/authenticator/remove": {},
+    "/account/recovery-codes": {},
+    "/account/export": {},
+}
+
+
+@pytest.mark.parametrize("path", FORMS)
+def test_a_page_does_nothing_to_who_signed_in_since(world: World, path: str) -> None:
+    """Two people with one browser: the page of the first one is still open."""
+    world.open_account(OTHER)
+    secret = world.add_totp(world.signed_in(OTHER))
+    browser = world.signed_in()
+    page = browser.get("/account").text
+    assert ME in page
+    csrf = re.findall(r'name="csrf" value="(\w+)"', page)[0]
+    world.clock.advance(minutes=1)
+    browser.submit("/sign-in", email=OTHER, password=PASSWORD)
+    browser.submit("/second-factor", code=world.code(secret))
+    assert OTHER in browser.get("/account").text
+    assert browser.send_form(path, csrf=csrf, **FORMS[path]).status_code == 403
+    assert world.account(OTHER).totp is not None
