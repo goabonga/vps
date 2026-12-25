@@ -70,6 +70,12 @@ jobs:
             echo "== ${playbook}"
             uv run --no-sync ansible-playbook -i inventories/production "$playbook" --syntax-check
           done 2>&1 | tee syntax.txt
+      - name: Check the values of each environment
+        shell: bash
+        run: |
+          # Production reads the versions of its components in the branch that Flux follows.
+          git fetch --quiet --depth 1 origin '+refs/heads/kubernetes/*:refs/remotes/origin/kubernetes/*'
+          uv run --no-sync pytest tests/environments -q 2>&1 | tee -a syntax.txt
       - name: Summary
         if: always()
         env:
