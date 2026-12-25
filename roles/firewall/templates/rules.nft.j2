@@ -6,6 +6,28 @@
 table {{ firewall_table }}
 delete table {{ firewall_table }}
 table {{ firewall_table }} {
+{% if firewall_limited_tcp_ports %}
+  set callers4 {
+    type ipv4_addr
+    size {{ firewall_limit_callers }}
+    flags dynamic,timeout
+    timeout {{ firewall_limit_memory }}s
+  }
+
+  set callers6 {
+    type ipv6_addr
+    size {{ firewall_limit_callers }}
+    flags dynamic,timeout
+    timeout {{ firewall_limit_memory }}s
+  }
+
+  # When a set is full, a new caller is not limited: it is let in, never refused.
+  chain limit_callers {
+    update @callers4 { ip saddr limit rate over {{ firewall_limit_rate }}/second burst {{ firewall_limit_burst }} packets } counter drop
+    update @callers6 { ip6 saddr & ffff:ffff:ffff:ffff:: limit rate over {{ firewall_limit_rate }}/second burst {{ firewall_limit_burst }} packets } counter drop
+  }
+
+{% endif %}
   chain input {
     type filter hook input priority filter; policy drop;
     iifname "lo" accept
@@ -16,6 +38,9 @@ table {{ firewall_table }} {
     meta l4proto { icmp, ipv6-icmp } accept
     udp sport 67 udp dport 68 accept
     ip6 saddr fe80::/10 udp dport 546 accept
+{% if firewall_limited_tcp_ports %}
+    tcp dport { {{ firewall_limited_tcp_ports | unique | sort | join(', ') }} } tcp flags & (fin | syn | rst | ack) == syn jump limit_callers
+{% endif %}
 {% if firewall_tcp_ports %}
     tcp dport { {{ firewall_tcp_ports | unique | sort | join(', ') }} } accept
 {% endif %}
