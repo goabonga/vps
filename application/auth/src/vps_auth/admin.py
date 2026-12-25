@@ -172,7 +172,7 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
 
 def run(service: Service, arguments: Sequence[str]) -> str:
     options = read_arguments(arguments)
-    message = None
+    messages = []
     with service.sessions.begin() as db:
         if options.command == "replace-keys":
             if options.end_everything:
@@ -193,8 +193,10 @@ def run(service: Service, arguments: Sequence[str]) -> str:
         done = act(service, db, options.command, account)
         if options.command == "reset-factors":
             told = "Its second factors were removed by who administers the accounts."
-            message = accounts.notice(service, account.email, told)
-    accounts.send(service, message)
+            for email in addresses.emails(db, account):
+                messages.append(accounts.notice(service, email, told))
+    for message in messages:
+        accounts.send(service, message)
     return done
 
 

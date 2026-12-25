@@ -157,7 +157,7 @@ def enter(
     """Opens the session, and goes to where the person was going."""
     if not ctx.known_browser(account):
         text = f"A browser that was not used before signed in: {ctx.browser}, {ctx.address}."
-        warn(ctx, later, account.email, text)
+        warn(ctx, later, db, account, text)
     token = start(
         ctx.service,
         db,
@@ -178,7 +178,15 @@ def enter(
     return response
 
 
-def warn(ctx: Context, later: BackgroundTasks, email: str, what: str) -> None:
+def warn(
+    ctx: Context, later: BackgroundTasks, db: Session, account: Account, what: str
+) -> None:
+    """At every address: who added one does not hide from the owner."""
+    for email in addresses.emails(db, account):
+        tell(ctx, later, email, what)
+
+
+def tell(ctx: Context, later: BackgroundTasks, email: str, what: str) -> None:
     message = accounts.notice(ctx.service, email, what)
     later.add_task(accounts.send, ctx.service, message)
 
@@ -230,7 +238,7 @@ def check_second_factor(ctx: Ctx, content: Body, later: BackgroundTasks) -> Resp
         account = db.get_one(Account, account_id)
         if used == "recovery-code":
             left = f"One of its recovery codes was used. {count_codes(db, account)} are left."
-            warn(ctx, later, account.email, left)
+            warn(ctx, later, db, account, left)
         return enter(ctx, db, account, ["pwd", "otp", "mfa"], request, later)
 
 
@@ -462,7 +470,7 @@ def apply_link(
         if gone is None:
             return ""
         text = "Its password was changed, and every session was ended."
-        warn(ctx, later, found.email, text)
+        warn(ctx, later, db, found, text)
         for email in gone:
             told = texts.removed_address(service.settings, accounts.moment_of(service))
             later.add_task(accounts.send, service, accounts.Message(email, told))
@@ -472,7 +480,7 @@ def apply_link(
     # Asked again: the factor may have gone since the link was sent.
     if link.ends_former and end_former(ctx, db, found, later, previous):
         text = "Its email address was changed to this one. The former ones cannot recover it."
-        warn(ctx, later, link.email, text)
+        warn(ctx, later, db, found, text)
         return "ended"
     days = addresses.REGRET.days
     still = f"For {days} days, "
@@ -481,7 +489,7 @@ def apply_link(
             "It was asked to end at once what the former addresses can do. That was not done: "
             f"it needs a second factor that is older than {days} days. {still}"
         )
-    warn(
+    tell(
         ctx,
         later,
         previous,
@@ -491,7 +499,8 @@ def apply_link(
     warn(
         ctx,
         later,
-        link.email,
+        db,
+        found,
         f"Its email address was changed to this one. {still}the previous one can "
         "still take the account back. If somebody else reads it, end that on the page of your "
         f"account, with a second factor older than {days} days, or ask who runs the service.",
@@ -687,7 +696,7 @@ def decide(
         devices.accept(service, db, asked, account, sign_in)
         text = f"{asked.client.name} was accepted on a device, from {waiting.address}."
         if later:
-            warn(ctx, later, account.email, text)
+            warn(ctx, later, db, account, text)
     return page(ctx, "done.html", purpose="device")
 
 
@@ -836,7 +845,7 @@ def change_password(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response
         accounts.set_password(service, db, account, known)
         end_all(service, db, account.id, but=sign_in.id)
         text = "Its password was changed, and the other sessions were ended."
-        warn(ctx, later, account.email, text)
+        warn(ctx, later, db, account, text)
         strong = MULTIPLE in sign_in.methods
     response = show_account(ctx, message="Your password was changed.")
     with service.sessions() as db:
@@ -911,7 +920,8 @@ def forget_addresses(ctx: Ctx, content: Body, later: BackgroundTasks) -> Respons
         warn(
             ctx,
             later,
-            account.email,
+            db,
+            account,
             "Its former addresses cannot recover it any more.",
         )
     return redirect("/account")
@@ -1007,7 +1017,7 @@ def factor_added(
     """
     db.flush()
     end_all(ctx.service, db, account.id, without=MULTIPLE)
-    warn(ctx, later, account.email, text)
+    warn(ctx, later, db, account, text)
     response: Response = redirect(after(request))
     if not count_codes(db, account):
         codes = accounts.new_recovery_codes(ctx.service, db, account)
@@ -1050,7 +1060,7 @@ def factor_removed(
     if not accounts.has_second_factor(db, account):
         query = delete(RecoveryCode).where(RecoveryCode.account_id == account.id)
         db.execute(query)
-    warn(ctx, later, account.email, text)
+    warn(ctx, later, db, account, text)
 
 
 @router.post("/account/recovery-codes")
@@ -1061,9 +1071,7 @@ def recovery_codes(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         if not accounts.has_second_factor(db, account):
             return redirect("/account")
         codes = accounts.new_recovery_codes(ctx.service, db, account)
-        warn(
-            ctx, later, account.email, "It has new recovery codes: the others stopped."
-        )
+        warn(ctx, later, db, account, "It has new recovery codes: the others stopped.")
         return page(ctx, "recovery-codes.html", codes=codes, then="/account")
 
 
@@ -1147,7 +1155,7 @@ def make_token(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
         token = personal_tokens.create(service, db, account, wanted)
         name = service.settings.clients[wanted.audience].name
         text = f"A personal token was made for {name}, for {wanted.days} days."
-        warn(ctx, later, account.email, text)
+        warn(ctx, later, db, account, text)
     return page(ctx, "token.html", token=token, name=name, days=wanted.days)
 
 
@@ -1199,14 +1207,15 @@ def delete_account(ctx: Ctx, content: Body, later: BackgroundTasks) -> Response:
     service = ctx.service
     with service.sessions.begin() as db:
         _, account = recent(ctx, db)
-        email = account.email
-        confirmed = accounts.read_email(form.get("email", "")) == email
+        known = addresses.emails(db, account)
+        confirmed = accounts.read_email(form.get("email", "")) == account.email
         if confirmed:
             accounts.remove(service, db, account)
     if not confirmed:
         return show_account(ctx, error="Type the email address of this account.")
-    message = accounts.Message(email, texts.deleted(service.settings))
-    later.add_task(accounts.send, service, message)
+    for email in known:
+        message = accounts.Message(email, texts.deleted(service.settings))
+        later.add_task(accounts.send, service, message)
     response = page(ctx, "done.html", purpose="deleted")
     drop_cookie(response, SESSION)
     return response

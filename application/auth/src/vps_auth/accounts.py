@@ -570,9 +570,10 @@ def warn_attacked(service: Service, account: uuid.UUID, known: bool) -> None:
         return
     with service.sessions() as db:
         owner = db.get(Account, account)
-        email = owner.email if owner and owner.disabled_at is None else None
-    if email:
-        told = texts.attacked(service.settings, moment_of(service), known)
+        there = owner is not None and owner.disabled_at is None
+        emails = addresses.emails(db, owner) if owner and there else []
+    told = texts.attacked(service.settings, moment_of(service), known)
+    for email in emails:
         send(service, Message(email, told))
 
 

@@ -3,6 +3,7 @@
 """The email addresses of an account."""
 
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -150,3 +151,45 @@ def test_a_try_costs_the_same_without_an_account(
         work[email] = (counts() - before, list(made))
     assert work[ME] == work[SECOND] == work[OTHER]
     assert work[ME][0] == 5
+
+
+def told(world: World, since: int) -> set[str]:
+    """Who received an email since then."""
+    return {to for to, _, _ in world.mailbox.messages[since:]}
+
+
+def test_every_address_is_told_what_changes(world: World) -> None:
+    """Who added one address reads the emails there, and the owner at the others."""
+    browser = world.signed_in()
+    give(world, SECOND)
+
+    def add() -> None:
+        world.add_totp(browser)
+
+    def change() -> None:
+        form = {"current": PASSWORD, "password": "another long sentence"}
+        browser.submit("/account/password", "/account", **form)
+
+    def enter() -> None:
+        last.cookies.clear()
+        try_password(last, SECOND, "another long sentence")
+
+    steps: list[Callable[[], Any]] = [
+        lambda: try_password(world.browser(), SECOND, PASSWORD),
+        *(add, lambda: browser.submit("/account/recovery-codes", "/account"), change),
+        lambda: browser.submit("/account/authenticator/remove", "/account"),
+        *(enter, lambda: world.admin("reset-factors", ME)),
+        lambda: accounts.warn_attacked(world.service, world.account().id, True),
+        enter,
+        lambda: last.submit("/account/delete", "/account", email=ME),
+    ]
+    last = world.browser("198.51.100.7")
+    for number, step in enumerate(steps):
+        since = len(world.mailbox.messages)
+        step()
+        assert told(world, since) == {ME, SECOND}, number
+    assert len(world.mailbox.messages) == 1 + 2 * len(steps)
+    # Nobody learns the other addresses by an email.
+    for to, subject, text in world.mailbox.messages:
+        for email in {ME, SECOND} - {to}:
+            assert email not in subject + text
