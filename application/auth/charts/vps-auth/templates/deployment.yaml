@@ -173,7 +173,7 @@ spec:
             - --timed-reload=60s
             - --shutdown-timeout=20s
             - --status=https://0.0.0.0:6060
-            - --max-concurrent-conns=500
+            - --max-concurrent-conns=800
             - --close-timeout=0s
             - server
             - --listen=0.0.0.0:8443
