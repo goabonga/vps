@@ -2,6 +2,19 @@
 
 All notable changes to this component are documented here.
 
+## [0.12.0] - 2026-12-25
+
+### Added
+
+- **kubernetes**: let alertmanager have secrets in openbao (`825cf0c`)
+- **kubernetes**: add alertmanager, which sends emails once they are set (`130ce66`)
+- **development**: run alertmanager (`8373361`)
+- **production**: run alertmanager (`d8aec55`)
+- **kubernetes**: send the alerts of prometheus to alertmanager (`4311f02`)
+- **kubernetes**: measure what is not sent (`95ea264`)
+- **kubernetes**: warn when the alerts are not sent (`1696ab2`)
+- **kubernetes**: link each alert to its runbook (`7ee57ab`)
+
 ## [0.11.0] - 2026-12-25
 
 ### Added
