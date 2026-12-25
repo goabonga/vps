@@ -15,7 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from vps_auth.models import Account, Group, GroupRole, Membership
-from vps_auth.service import Service
+from vps_auth.service import Refusal, Service
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 
@@ -47,15 +47,15 @@ def groups_of(db: Session, account: uuid.UUID) -> list[str]:
 def find(db: Session, name: str) -> Group:
     group = db.scalar(select(Group).where(Group.name == name).with_for_update())
     if group is None:
-        raise SystemExit("this group does not exist")
+        raise Refusal("this group does not exist")
     return group
 
 
 def create(service: Service, db: Session, name: str) -> None:
     if not NAME.fullmatch(name):
-        raise SystemExit("a group has lowercase letters, digits and dashes")
+        raise Refusal("a group has lowercase letters, digits and dashes")
     if db.scalar(select(Group.id).where(Group.name == name)):
-        raise SystemExit("this group exists already")
+        raise Refusal("this group exists already")
     db.add(Group(name=name))
     service.record(db, "group-made", detail=name)
 
@@ -70,7 +70,7 @@ def give_role(
 ) -> None:
     client = service.settings.clients.get(application)
     if client is None or role not in client.roles:
-        raise SystemExit("this application does not declare this role")
+        raise Refusal("this application does not declare this role")
     values = {"group_id": find(db, name).id, "client_id": application, "role": role}
     db.execute(insert(GroupRole).values(values).on_conflict_do_nothing())
     service.record(db, "role-given", client=application, detail=f"{name}: {role}")
@@ -86,7 +86,7 @@ def take_role(
         GroupRole.role == role,
     )
     if not db.scalars(query.returning(GroupRole.role)).all():
-        raise SystemExit("this group does not give this role")
+        raise Refusal("this group does not give this role")
     service.record(db, "role-taken", client=application, detail=f"{name}: {role}")
 
 
@@ -101,7 +101,7 @@ def remove_member(service: Service, db: Session, name: str, account: Account) ->
         Membership.group_id == find(db, name).id, Membership.account_id == account.id
     )
     if not db.scalars(query.returning(Membership.account_id)).all():
-        raise SystemExit("this account is not in this group")
+        raise Refusal("this account is not in this group")
     service.record(db, "member-removed", account.id, detail=name)
 
 

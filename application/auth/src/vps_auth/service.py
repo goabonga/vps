@@ -46,6 +46,10 @@ class TooMany(Exception):
     """Tried too many times: the answer is the same for every account, known or not."""
 
 
+class Refusal(Exception):
+    """A change that cannot be made, in words for who asked for it."""
+
+
 @dataclass(frozen=True)
 class Limit:
     name: str

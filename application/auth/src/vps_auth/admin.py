@@ -27,7 +27,7 @@ from vps_auth.models import (
     RefreshToken,
     SignIn,
 )
-from vps_auth.service import TURN_LASTS, Service
+from vps_auth.service import TURN_LASTS, Refusal, Service
 from vps_auth.sign_ins import end_all
 
 COMMANDS = {
@@ -171,7 +171,13 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
 
 
 def run(service: Service, arguments: Sequence[str]) -> str:
-    options = read_arguments(arguments)
+    try:
+        return run_command(service, read_arguments(arguments))
+    except Refusal as refusal:
+        raise SystemExit(str(refusal)) from refusal
+
+
+def run_command(service: Service, options: argparse.Namespace) -> str:
     messages = []
     with service.sessions.begin() as db:
         if options.command == "replace-keys":
