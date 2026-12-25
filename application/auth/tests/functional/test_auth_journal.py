@@ -9,6 +9,8 @@ from uuid import uuid4
 from auth_world import ME, World
 from sqlalchemy import select
 
+from vps_auth.background import clean
+from vps_auth.keyring import Keyring
 from vps_auth.models import Event
 from vps_auth.service import Actor
 
@@ -52,3 +54,31 @@ def test_nobody_learns_the_address_of_an_administrator(world: World) -> None:
     assert "198.51.100.7" not in given
     # Their own one is there.
     assert "192.0.2.1" in given
+
+
+def test_what_administrators_did_is_kept_for_a_year(world: World) -> None:
+    service = replace(world.service, actor=Actor("console", uuid4(), "192.0.2.7"))
+    with service.sessions.begin() as db:
+        service.record(db, "group-made", detail="readers")
+        service.record(db, "invited", detail="n***@mail.test")
+    world.browser().submit("/sign-in", email=ME, password="not this one")
+    query = select(Event.kind, Event.address, Event.detail).order_by(Event.id)
+
+    def kept(days: int) -> list[tuple[str | None, ...]]:
+        world.clock.advance(days=days)
+        clean(world.service, Keyring(world.service))
+        with world.service.sessions() as db:
+            found = db.execute(query.where(Event.source == "console")).all()
+            others = db.scalars(select(Event.id).where(Event.source.is_(None)))
+            assert bool(others.all()) == (days == 0)
+        return [tuple(row) for row in found]
+
+    assert kept(0) == [
+        ("group-made", "192.0.2.7", "readers"),
+        ("invited", "192.0.2.7", "n***@mail.test"),
+    ]
+    # Who and what stays. Where from, and whom, does not.
+    gone = [("group-made", None, "readers"), ("invited", None, None)]
+    assert kept(91) == gone
+    assert kept(273) == gone
+    assert kept(2) == []

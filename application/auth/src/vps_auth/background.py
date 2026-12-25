@@ -10,7 +10,7 @@ from datetime import timedelta
 
 import httpx
 from prometheus_client import Gauge
-from sqlalchemy import delete, or_, select
+from sqlalchemy import and_, case, delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from vps_auth import accounts
@@ -38,6 +38,8 @@ EVERY = 5.0
 CLEAN_EVERY = timedelta(minutes=5)
 # The audit log has addresses: it is not kept for longer than what it is for.
 EVENTS_LAST = timedelta(days=90)
+# What an administrator or a command did is asked later: a year, without the address.
+ACTIONS_LAST = timedelta(days=365)
 MOST_TRIES = 8
 WARNED_TOGETHER = 3
 ATTACKS = Gauge("vps_auth_attacks", "Attacks that last, by what shows them", ["sign"])
@@ -55,7 +57,15 @@ def clean(service: Service, keyring: Keyring) -> None:
         db.execute(delete(Link).where(Link.expires_at <= now))
         db.execute(delete(Address).where(Address.left_at <= now - REGRET))
         db.execute(delete(PersonalToken).where(PersonalToken.expires_at <= now))
-        db.execute(delete(Event).where(Event.at <= now - EVENTS_LAST))
+        old, action = Event.at <= now - EVENTS_LAST, Event.source.is_not(None)
+        gone = Event.at <= now - ACTIONS_LAST
+        db.execute(delete(Event).where(old, or_(~action, gone)))
+        # A part of the address of who was invited is in the detail.
+        invited = and_(Event.kind == "invited", Event.detail.is_not(None))
+        detail = case((Event.kind == "invited", None), else_=Event.detail)
+        located = or_(Event.address.is_not(None), invited)
+        forget = update(Event).where(old, action, located)
+        db.execute(forget.values(address=None, detail=detail))
         # A device that was accepted, and never came for its tokens: its session goes too.
         # The session is locked before the request, as when the tokens are given.
         late = select(DeviceRequest.grant_id).where(DeviceRequest.expires_at <= now)

@@ -611,7 +611,8 @@ def test_the_audit_log_has_no_secret_and_ends(world: World) -> None:
     world.clock.advance(days=90)
     clean(world.service, world.public.state.keyring)
     with world.service.sessions() as db:
-        assert db.scalar(select(func.count()).select_from(Event)) == 0
+        # What a command did stays longer: see test_auth_journal.py.
+        assert set(db.scalars(select(Event.source))) == {"command"}
         assert db.scalar(select(func.count()).select_from(Throttle)) == 0
         assert db.scalar(select(func.count()).select_from(SignIn)) == 0
 
