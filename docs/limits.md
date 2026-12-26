@@ -26,10 +26,9 @@ request.
 
 ## Network
 
-- **Services are not reachable from the VPN.** A device reaches the host, not the services of the
-  cluster. The internal names (the DNS that the devices would use) are not decided, and Grafana waits
-  for them.
-- **No device uses the internal authority yet**, although step-ca is ready to sign for them by ACME.
+- **The VPN tells no name to its devices.** Each computer needs a line in `/etc/hosts` to open
+  [a page of the VPN](operations/vpn.md#open-a-page-of-the-vpn), and a phone cannot open one.
+- **No device gets a certificate of the internal authority yet**, although step-ca is ready to sign for them by ACME.
 - The gateway does not show a certificate to the services: Cilium 1.20 cannot. A network policy proves
   who calls.
 - The records of the public DNS are made by hand.

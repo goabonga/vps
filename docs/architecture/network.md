@@ -12,9 +12,11 @@ flowchart LR
     vpn["OpenVPN, 1194/udp"]
     api["API of k3s, 6443"]
     gw["public gateway, 80 and 443"]
+    vgw["gateway of the VPN, 443"]
     subgraph pods["cluster"]
       ssr["page"]
       vapi["api"]
+      graf["Grafana"]
       inner["everything else"]
     end
   end
@@ -23,20 +25,22 @@ flowchart LR
   fw --> gw
   fw --> vpn
   device -. "tunnel" .-> vpn
-  vpn -- "10.8.0.0/24" --> api
+  vpn -- "10.8.0.1" --> api
+  vpn -- "10.8.0.254" --> vgw
   gw --> ssr
   gw --> vapi
+  vgw --> graf
 ```
 
 | From where | What answers |
 | --- | --- |
 | The Internet | SSH (keys only), the web on 80 and 443, OpenVPN |
-| A device of the VPN | the same, and every port of the host at `10.8.0.1`, such as the API of the cluster |
+| A device of the VPN | the same, and every port of the host at `10.8.0.1`, such as the API of the cluster. The gateway of the VPN at `10.8.0.254` |
 | Inside the cluster | what the network policies open, service by service |
 
-**Services of the cluster are not offered to the VPN yet.** The network allows it, since Cilium also
-listens on `tun0`, but no service nor internal name is published there. Grafana, for instance, is
-opened [with a port-forward](../operations/daily.md#open-grafana).
+**A page of the VPN is not on the Internet with a password: it does not answer there.** Its gateway has another
+address, takes other routes, and refuses the calls that do not come from the VPN or from a pod. Grafana is the only
+page there: see [gateway-vpn](../reference/components/gateway-vpn.md).
 
 ## The host
 
@@ -81,6 +85,8 @@ The steps to publish a service are in
 | `goabonga.com` | the page |
 | `www.goabonga.com` | leads to the page |
 | `api.goabonga.com` | the api |
+| the ones of `vpn_gateway_names` | the pages of the VPN. No public DNS has them |
 
 The DNS records are made by hand at the provider: nothing in the repository manages them. In
-development the names are `vps.test`, `www.vps.test` and `api.vps.test`, which no public DNS knows.
+development the names are `vps.test`, `www.vps.test`, `api.vps.test` and `grafana.dev.goabonga.com`, which
+no public DNS knows.
