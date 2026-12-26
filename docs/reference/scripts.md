@@ -193,6 +193,25 @@ Usage: scripts/copy-database.py [<env> <commit>]
   GITHUB_STEP_SUMMARY  where to write the name of the copy too, if it is set
 ```
 
+### database-back.py
+
+[`scripts/database-back.py`](https://github.com/goabonga/vps/blob/main/scripts/database-back.py)
+
+```text
+Writes in kubernetes/ that the tables of the application go back to the ones of an earlier release.
+
+scripts/go-back.sh calls it for vps-bdd. It says which migrations are undone, and which data go away
+with them: LOSE_DATA must then be "true". It refuses a migration that cannot be undone, and a service
+that still runs with the newer tables: the services go back first, since they work with both.
+
+The image of the last migrations stays, as no other knows how to undo them. Flux cannot migrate
+forward again, since Git names the revision to stay at. The next version of the chart ignores it.
+
+Usage: scripts/database-back.py <env> <release>, from an up-to-date main with its tags
+  DRY_RUN    "true" only shows what would change
+  LOSE_DATA  "true" accepts the loss of the data that it lists
+```
+
 ### deployed_objects.py
 
 [`scripts/deployed_objects.py`](https://github.com/goabonga/vps/blob/main/scripts/deployed_objects.py)
@@ -350,9 +369,14 @@ Opens the pull request that puts a component of the cluster back as an earlier r
 kubernetes/ had it. Its settings in kubernetes/environments/ stay: it says so when they changed.
 The commit is signed by the key that git is set to use.
 
+vps-bdd does not get its earlier files: its last image is the one that undoes the migrations, see
+scripts/database-back.py.
+
 Usage: scripts/go-back.sh <component> <release>, from an up-to-date main with its tags
-  DRY_RUN   "true" only shows the files that would change
-  GH_TOKEN  a token that may push and open pull requests
+  DRY_RUN      "true" only shows the files that would change
+  ENVIRONMENT  for vps-bdd, where the services run
+  LOSE_DATA    for vps-bdd, "true" accepts the loss of the data that it lists
+  GH_TOKEN     a token that may push and open pull requests
 ```
 
 ### image-updates.py
