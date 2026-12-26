@@ -61,7 +61,8 @@ ENVIRONMENTS = sorted(path.name for path in (openbao.ROOT / "kubernetes/environm
 SUFFIXES = {"postgresql": ".dump.cms", "openbao": ".snap"}
 TIME = "%Y-%m-%dT%H%M%SZ"
 LIVE = "vps"
-PRIMARY = "--selector=cnpg.io/cluster=postgresql,cnpg.io/instanceRole=primary"
+# The pod of the database, and not the one that upgrades its files to a new major version.
+PRIMARY = "--selector=cnpg.io/cluster=postgresql,cnpg.io/instanceRole=primary,cnpg.io/podRole=instance"
 SHOW_ERRORS = False
 
 
