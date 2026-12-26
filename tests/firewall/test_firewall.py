@@ -20,6 +20,10 @@ OUTSIDE = "fwtest"
 LINK = "veth-fwtest"
 HOST = {4: "10.201.251.1", 6: "fd00:201:251::1"}
 PEER = {4: "10.201.251.2", 6: "fd00:201:251::2"}
+# Other callers of the same outside. The last one shares the /64 network of the first.
+OTHER_HOST = {4: "10.201.252.1/30", 6: "fd00:201:252::1/64"}
+OTHER = {4: "10.201.252.2", 6: "fd00:201:252::2"}
+NEIGHBOUR = "fd00:201:251::3"
 OPEN, CLOSED = 18081, 18082
 
 # Answers on every address, over TCP and UDP.
@@ -28,6 +32,7 @@ import socketserver, sys, threading, socket
 class Server(socketserver.ThreadingMixIn, socketserver.TCPServer):
     address_family = socket.AF_INET6
     allow_reuse_address = True
+    request_queue_size = 4096
 class Datagrams(socketserver.UDPServer):
     address_family = socket.AF_INET6
 class Tcp(socketserver.BaseRequestHandler):
@@ -48,6 +53,27 @@ with socket.socket(family, socket.SOCK_STREAM if kind == "tcp" else socket.SOCK_
     if kind == "udp": s.send(b"hello")
     sys.exit(s.recv(2) != b"ok")
 """
+# Asks for many connections at once, and prints how many were made before anyone tries again.
+CROWD = """
+import resource, select, socket, sys, time
+source, address, port, wanted = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+resource.setrlimit(resource.RLIMIT_NOFILE, (wanted + 100, wanted + 100))
+family = socket.AF_INET6 if ":" in address else socket.AF_INET
+poll, left, made = select.poll(), {}, 0
+for _ in range(wanted):
+    s = socket.socket(family, socket.SOCK_STREAM)
+    s.setblocking(False)
+    s.bind((source, 0))
+    s.connect_ex((address, port))
+    left[s.fileno()] = s
+    poll.register(s, select.POLLOUT)
+end = time.monotonic() + 0.8
+while left and time.monotonic() < end:
+    for number, _ in poll.poll(50):
+        poll.unregister(number)
+        made += left.pop(number).getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0
+print(made)
+"""
 
 
 class Firewall:
@@ -57,7 +83,7 @@ class Firewall:
     @property
     def rules(self):
         """The rules of the host, empty without the table."""
-        return self.host.run(f"nft --stateless list table {TABLE}").stdout
+        return self.host.run(f"nft --stateless --terse list table {TABLE}").stdout
 
     def reset(self):
         self.host.run(f"systemctl stop {ROLLBACK}; systemctl disable --now {SERVICE}; nft delete table {TABLE}")
@@ -69,6 +95,11 @@ class Firewall:
 
     def connects(self, where, address, port, kind="tcp"):
         return self.host.run(f"{where} python3 {WORK}/client.py {kind} {address} {port}").rc == 0
+
+    def crowd(self, wanted, source=None, version=4, port=OPEN):
+        """How many of the connections that one address asks for at once are made."""
+        where = f"ip netns exec {OUTSIDE} python3 {WORK}/crowd.py"
+        return int(self.host.check_output(f"{where} {source or PEER[version]} {HOST[version]} {port} {wanted}"))
 
     def forwarded_packets_dropped(self):
         chain = self.host.check_output(f"nft list chain {TABLE} forward")
@@ -91,13 +122,15 @@ def machine(host):
     host.check_output(f"mkdir -m 700 {WORK}")
     if before:
         host.check_output(f"tar -C / -cpf {WORK}/before.tar {' '.join(before)}")
-    for name, content in (("server", SERVER), ("client", CLIENT)):
+    for name, content in (("server", SERVER), ("client", CLIENT), ("crowd", CROWD)):
         host.check_output(f"cat > {WORK}/{name}.py <<'PYTHON'\n{content}\nPYTHON")
     host.check_output(
         f"ip netns add {OUTSIDE} && ip link add {LINK} type veth peer name eth0 netns {OUTSIDE}"
         f" && ip addr add {HOST[4]}/30 dev {LINK} && ip addr add {HOST[6]}/64 dev {LINK} nodad"
         f" && ip link set {LINK} up && ip -n {OUTSIDE} link set lo up"
         f" && ip -n {OUTSIDE} addr add {PEER[4]}/30 dev eth0 && ip -n {OUTSIDE} addr add {PEER[6]}/64 dev eth0 nodad"
+        f" && ip addr add {OTHER_HOST[4]} dev {LINK} && ip addr add {OTHER_HOST[6]} dev {LINK} nodad"
+        f" && ip -n {OUTSIDE} addr add {OTHER[4]}/30 dev eth0 && ip -n {OUTSIDE} addr add {OTHER[6]}/64 dev eth0 nodad"
         f" && ip -n {OUTSIDE} link set eth0 up && ip -n {OUTSIDE} route add default via {HOST[4]}"
     )
     run = "systemd-run --quiet --collect"
@@ -215,6 +248,63 @@ def test_routes_only_what_comes_from_a_trusted_interface(firewall, apply, truste
         host.check_output(f"sysctl -q net.ipv4.ip_forward={forwarding}")
 
 
+def test_limits_nobody_by_default(firewall, apply):
+    assert not apply().failed
+    assert firewall.crowd(600) == 600
+
+
+def test_the_default_limit_stops_a_crowd_from_one_address(firewall, apply):
+    assert not apply(firewall_limited_tcp_ports=[OPEN]).failed
+    made = firewall.crowd(600)
+    assert 300 <= made <= 320, made
+
+
+@pytest.mark.parametrize("version", [4, 6])
+def test_limits_one_address_and_not_the_others(firewall, apply, version):
+    limits = {"firewall_limit_rate": 1, "firewall_limit_burst": 10}
+    assert not apply(firewall_limited_tcp_ports=[OPEN], firewall_tcp_ports=[22, OPEN, CLOSED], **limits).failed
+    assert 10 <= firewall.crowd(40, version=version) <= 12
+    # The other callers, the other ports and what the host asks are as before.
+    assert firewall.crowd(10, source=OTHER[version], version=version) == 10
+    assert firewall.crowd(40, version=version, port=CLOSED) == 40
+    assert firewall.connects("", HOST[version], OPEN)
+    if version == 6:
+        firewall.host.check_output(f"ip -n {OUTSIDE} addr add {NEIGHBOUR}/64 dev eth0 nodad")
+        try:
+            assert firewall.crowd(10, source=NEIGHBOUR, version=6) <= 2, "an address has a whole /64 network"
+        finally:
+            firewall.host.check_output(f"ip -n {OUTSIDE} addr del {NEIGHBOUR}/64 dev eth0")
+    # The address is let in again by itself.
+    time.sleep(5)
+    assert 3 <= firewall.crowd(40, version=version) <= 10
+
+
+def test_does_not_limit_a_trusted_interface(firewall, apply):
+    limits = {"firewall_limit_rate": 1, "firewall_limit_burst": 10}
+    assert not apply(firewall_limited_tcp_ports=[OPEN], firewall_trusted_interfaces=[LINK], **limits).failed
+    assert firewall.crowd(40) == 40
+
+
+def test_the_addresses_that_are_followed_are_not_a_change(firewall, apply):
+    assert not apply(firewall_limited_tcp_ports=[OPEN]).failed
+    before = firewall.rules
+    assert firewall.crowd(5) == 5
+    assert PEER[4] in firewall.host.check_output(f"nft list set {TABLE} callers4")
+    run = apply(firewall_limited_tcp_ports=[OPEN])
+    assert not run.failed
+    assert run.changed == 0
+    assert firewall.rules == before
+
+
+def test_removes_the_limit(firewall, apply):
+    assert not apply().failed
+    before = firewall.rules
+    assert not apply(firewall_limited_tcp_ports=[OPEN]).failed
+    assert not apply().failed
+    assert firewall.rules == before
+    assert firewall.crowd(600) == 600
+
+
 def test_puts_the_rules_back_when_another_program_removed_them(firewall, apply):
     assert not apply().failed
     before = firewall.rules
@@ -279,10 +369,15 @@ def test_waits_for_the_rollback_of_a_previous_run(firewall, apply):
     [
         ({"firewall_tcp_ports": [22, 70000]}, "A port is a number from 1 to 65535"),
         ({"firewall_udp_ports": [0]}, "A port is a number from 1 to 65535"),
+        ({"firewall_limited_tcp_ports": [22]}, "Only an open port other than the one of SSH"),
+        ({"firewall_limited_tcp_ports": [CLOSED]}, "Only an open port other than the one of SSH"),
+        ({"firewall_limit_rate": 0}, "The limit needs a rate of 1 or more"),
+        ({"firewall_limit_rate": 20, "firewall_limit_burst": 10}, "a burst that is not below the rate"),
+        ({"firewall_limit_callers": 0}, "from 1 to 65536 callers"),
         ({"firewall_trusted_interfaces": ["*"]}, "Not the name of an interface"),
         ({"firewall_trusted_interfaces": ['tun0" accept\n#']}, "Not the name of an interface"),
     ],
-    ids=["tcp", "udp", "every interface", "two lines"],
+    ids=["tcp", "udp", "ssh", "closed", "rate", "burst", "callers", "every interface", "two lines"],
 )
 def test_refuses_an_invalid_variable_before_any_change(firewall, apply, options, message):
     run = apply(**options)

@@ -51,3 +51,19 @@ output "ci_credentials" {
   }
   sensitive = true
 }
+
+output "backup" {
+  description = "Where the backups go, and the credential of each writer and of \"restore\"; null when none."
+  value = var.backup == null ? null : {
+    endpoint = "https://s3.${lower(var.backup.region)}.io.cloud.ovh.net"
+    region   = lower(var.backup.region)
+    buckets  = { for name, bucket in ovh_cloud_storage_object_bucket.backup : name => bucket.name }
+    accesses = {
+      for name, credential in ovh_cloud_project_user_s3_credential.backup : name => {
+        access_key_id     = credential.access_key_id
+        secret_access_key = credential.secret_access_key
+      }
+    }
+  }
+  sensitive = true
+}

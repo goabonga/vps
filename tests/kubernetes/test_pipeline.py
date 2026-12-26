@@ -6,6 +6,7 @@
 import copy
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -114,14 +115,18 @@ def render(tmp_path):
 
 
 def test_the_objects_hold_the_settings_of_the_environment(render):
-    for environment in ("development", "production"):
+    # Each development VM has its own authority: Flux reads these in its cluster.
+    in_the_cluster = {"development": {"step_ca_root", "step_ca_key_id"}, "production": set()}
+    for environment, expected in in_the_cluster.items():
         objects = render(environment)
         assert "kubernetes/components/cilium" in objects
+        left = set()
         for manifest in yaml.safe_load_all("---\n".join(objects.values())):
             # Flux leaves the variables of such an object as they are: a script has its own.
             annotations = manifest["metadata"].get("annotations", {})
             if annotations.get("kustomize.toolkit.fluxcd.io/substitute") != "disabled":
-                assert "${" not in json.dumps(manifest)
+                left.update(re.findall(r"\$\{([^}]*)", json.dumps(manifest)))
+        assert left == expected
     assert render("development") != render("production")
 
 

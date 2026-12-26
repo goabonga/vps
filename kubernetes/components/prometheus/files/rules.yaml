@@ -1,5 +1,5 @@
-# What matters on one server. Nothing sends these alerts yet: they are seen in Prometheus,
-# and in Grafana.
+# What matters on one server. Alertmanager sends these alerts, and the summary is what the
+# owner reads: it holds no secret and no personal data.
 groups:
   - name: server
     rules:
@@ -10,6 +10,7 @@ groups:
           severity: critical
         annotations:
           summary: Nothing measures the server anymore, the other alerts are blind.
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-measures-missing.md
       - alert: DiskAlmostFull
         expr: >-
           node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"}
@@ -19,6 +20,7 @@ groups:
           severity: critical
         annotations:
           summary: "{{ $value | humanizePercentage }} of {{ $labels.mountpoint }} is left."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-disk-almost-full.md
       - alert: MemoryAlmostFull
         expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
         for: 10m
@@ -26,6 +28,7 @@ groups:
           severity: warning
         annotations:
           summary: "{{ $value | humanizePercentage }} of the memory is left."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-memory-almost-full.md
   - name: cluster
     rules:
       # A certificate is renewed long before its end: two hours late, something is broken.
@@ -36,6 +39,7 @@ groups:
           severity: critical
         annotations:
           summary: "The certificate {{ $labels.name }} is late by {{ $value | humanizeDuration }}."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-certificate-not-renewed.md
       - alert: FluxNotReady
         expr: gotk_resource_info{ready!="True", suspended!="true"} == 1
         for: 20m
@@ -43,3 +47,71 @@ groups:
           severity: warning
         annotations:
           summary: "{{ $labels.customresource_kind }} {{ $labels.name }} of Flux is not ready."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-flux-not-ready.md
+  # At most 20 minutes of data may be lost: a copy starts every 5 minutes, and these say it
+  # before the limit is reached.
+  - name: backup
+    rules:
+      - alert: BackupTooOld
+        expr: >-
+          time() - (kube_cronjob_status_last_successful_time{cronjob=~".+-backup"}
+          or kube_cronjob_created{cronjob=~".+-backup"}) > 12 * 60
+          and on (cronjob) kube_cronjob_spec_suspend == 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "The last copy of {{ $labels.cronjob }} was made {{ $value | humanizeDuration }} ago."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-backup-too-old.md
+      - alert: BackupFailed
+        expr: kube_job_failed{job_name=~".+-backup-.+", condition="true"} == 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job_name }} failed."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-backup-failed.md
+      # A fifth of the time between two copies: see what to do in docs/operations/backup.md.
+      - alert: BackupSlow
+        expr: >-
+          max by (cronjob) (label_replace(kube_job_status_completion_time - kube_job_status_start_time,
+          "cronjob", "$1", "job_name", "(.+-backup)-.+")) > 60
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A copy of {{ $labels.cronjob }} takes {{ $value | humanizeDuration }}."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-backup-slow.md
+      - alert: BackupLarge
+        expr: loki_process_custom_backup_size_bytes > 100 * 1024 * 1024
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A copy of {{ $labels.namespace }} is {{ $value | humanize1024 }}B, and 1500 of them are kept."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-backup-large.md
+  # What an email cannot say when it is true: these are seen in Prometheus, and in Grafana.
+  - name: alerting
+    rules:
+      - alert: AlertmanagerUnreachable
+        expr: absent(up{job="alertmanager"} == 1) or increase(prometheus_notifications_errors_total[10m]) > 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: The alerts do not reach Alertmanager, no email can be sent.
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-alertmanager-unreachable.md
+      - alert: EmailFailing
+        expr: increase(alertmanager_notification_requests_failed_total{integration="email"}[10m]) > 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The emails were refused {{ $value | printf \"%.0f\" }} times in 10 minutes."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-email-failing.md
+      - alert: EmailOff
+        expr: alertmanager_integrations == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: The alerts are not sent, no mail server is set.
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-email-off.md

@@ -4,7 +4,7 @@
 # Runs `terragrunt apply` for an environment once its deployment PR (opened by
 # terragrunt-plan.yml) is merged into `terragrunt/<env>`. Protect that branch
 # (required approving review) so only an authorized person can trigger this
-# - see infra/README.md.
+# - see docs/reference/github.md.
 #
 # On a successful apply, bumps the `terragrunt-<env>` multicz component: if
 # commits touching `infra/configs/<env>/` itself already justify a bump, that
@@ -97,8 +97,8 @@ jobs:
       # NOTE: no python-version pin here - multicz needs Python >=3.12.
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
-          enable-cache: true
-          cache-suffix: ${{ github.job }}
+          # This job holds secrets: nothing comes from what another run stored.
+          enable-cache: false
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
           tofu_version: 1.13.2

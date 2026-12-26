@@ -1,0 +1,25 @@
+# Data
+
+| Program | Holds | Who may use it | Used today |
+| --- | --- | --- | --- |
+| [PostgreSQL](../reference/components/postgresql.md) | the database `vps` | certificates of `api.vps.svc`, `bdd.vps.svc` and `run.vps.svc`; to read only, of `backup.postgresql.svc` | by the migrations and the api, without a table yet |
+| [Redis](../reference/components/redis.md) | the tasks of the worker and their results | certificate of `run.vps.svc` | by the worker only: nothing sends tasks |
+| [OpenBao](../reference/components/openbao.md) | the secrets of the applications | certificate of each application | no |
+| [Loki](../reference/components/loki.md) | logs, 14 days | Alloy, Grafana | yes |
+| [Prometheus](../reference/components/prometheus.md) | measures, 15 days or 2 GB | Alloy, Grafana | yes |
+
+All of them write on volumes of the local disk of the server (the storage of k3s). k3s does not enforce
+the size of a volume, so each program limits itself where it can.
+
+PostgreSQL and OpenBao can be copied every 5 minutes out of the server. **It is not turned on in production**:
+the [backup](../operations/backup.md) page says what is left to do, what can be made again and what cannot.
+
+## What survives what
+
+| Event | Effect on the data |
+| --- | --- |
+| A pod restarts | kept. Redis may lose its last second if it crashed |
+| k3s or the server restarts | kept |
+| A component is removed from `kubernetes/` | kept, but for Prometheus, which is removed. Its volume is made to stay |
+| The object `Cluster` of PostgreSQL is deleted by hand | **lost** |
+| The server is reinstalled or its disk fails | **lost** |

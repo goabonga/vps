@@ -74,6 +74,17 @@ bootstrap:
         ip:
           resources: ["urn:v1:eu:resource:ip:*"]
           allow: ["ip:apiovh:*"]
+  # backup - the buckets of the backups, infra-ovh-backup-<name>, in another
+  # region than the server. A copy is locked, then kept, for this many days:
+  # "recent" gets one every 5 minutes, "daily" three a day. Each writer sends its
+  # copies under its own name, and cannot read nor remove any. `~` creates none.
+  backup:
+    bucket_prefix: infra-ovh-backup
+    region: gra
+    writers: [postgresql, openbao]
+    retention_days:
+      recent: 3
+      daily: 35
 vps:
   # Keys = variables of modules/vps/variables.tf. `~` (null) = unmanaged.
   # Values read from the state after the import.

@@ -39,6 +39,21 @@ spec:
   issuerRef: {{group: certmanager.step.sm, kind: StepClusterIssuer, name: internal}}
 """
 
+SCHEDULED = """
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: scheduled, namespace: monitoring}
+spec:
+  schedule: "0 0 1 1 *"
+  suspend: true
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers: [{name: scheduled, image: none}]
+"""
+
 
 class Monitoring:
     def __init__(self, cluster):
@@ -196,6 +211,18 @@ def test_the_state_of_flux_is_measured_for_alloy_only(monitoring):
     assert eventually(lambda: len(ready()) == 1 and 'ready="True"' in ready()[0], 60), measure("alloy")
     assert measure("grafana").rc != 0
     assert measure(None).rc != 0
+
+
+def test_the_scheduled_jobs_are_measured(monitoring):
+    monitoring.apply(SCHEDULED)
+
+    def measures():
+        lines = monitoring.call("alloy", "/metrics", "kube-state-metrics", 8443).stdout.splitlines()
+        return {line.split("{")[0]: line.split()[-1] for line in lines if 'cronjob="scheduled"' in line}
+
+    assert eventually(lambda: measures().get("kube_cronjob_spec_suspend") == "1", 60), measures()
+    # Only what an alert uses.
+    assert measures().keys() == {"kube_cronjob_created", "kube_cronjob_spec_suspend"}
 
 
 def test_a_renewed_certificate_is_served_without_a_restart(monitoring):

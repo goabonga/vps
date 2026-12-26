@@ -26,6 +26,21 @@ spec:
       image: docker.io/library/busybox:1.37.0
       command: [sh, -c, "i=0; while true; do i=$((i+1)); echo line-$i; sleep 1; done"]
 """
+# Ends at once, as a copy of a small database does.
+COPY = """
+apiVersion: v1
+kind: Pod
+metadata: {name: copy, namespace: openbao}
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, runAsUser: 1000, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: snapshot
+      image: docker.io/library/busybox:1.37.0
+      command: [echo, "copied bytes=12345"]
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+"""
 # The test asks Loki and Prometheus what they have as grafana does.
 READER = """
 apiVersion: cert-manager.io/v1
@@ -144,6 +159,14 @@ def test_the_lines_of_a_pod_arrive(monitoring):
     assert monitoring.lines(selector + ' | pod="writer"')
 
 
+def test_the_size_of_a_backup_is_measured(monitoring):
+    monitoring.cluster.kubectl("get namespace openbao || /usr/local/bin/k3s kubectl create namespace openbao")
+    monitoring.apply(COPY)
+    name = "loki_process_custom_backup_size_bytes"
+    assert eventually(lambda: [value for _, value in monitoring.query(name)] == [12345.0], 240)
+    assert "pod" not in monitoring.query(name)[0][0]
+
+
 def test_the_journal_of_the_system_arrives(monitoring):
     monitoring.host.check_output("logger --tag alloytest a line of the system")
     assert eventually(lambda: "a line of the system" in monitoring.lines('{job="journal"} |= "of the system"'), 60)
@@ -165,6 +188,7 @@ def test_the_measures_arrive(monitoring):
         ("cert-manager-controller", "certmanager_certificate_renewal_timestamp_seconds"),
         ("cert-manager-approver-policy", "certmanager_approverpolicy_certificaterequests_approval"),
         ("cilium-envoy", "envoy_http_downstream_rq_xx"),
+        ("coredns", "coredns_dns_responses_total"),
         # These ask for the certificate of Alloy.
         ("prometheus", "prometheus_tsdb_head_series"),
         ("kube-state-metrics", "gotk_resource_info"),
@@ -194,8 +218,14 @@ def test_only_alloy_reads_the_measures_of_cert_manager(monitoring):
     read = f"{KUBECTL} exec writer -- wget -q -T 10 -O /dev/null"
     assert monitoring.host.run(f"{read} http://kube-dns.kube-system.svc.cluster.local:9153/metrics").rc == 0
     assert monitoring.host.run(f"{read} http://{address}:9402/metrics").rc != 0
-    answers = {labels["job"]: value for labels, value in monitoring.query('up{namespace="cert-manager"}')}
-    assert len(answers) == 5 and set(answers.values()) == {1}, answers
+
+    def answers():
+        return {labels["job"]: value for labels, value in monitoring.query('up{namespace="cert-manager"}')}
+
+    # Alloy may not have read all of them yet.
+    eventually(lambda: len(found := answers()) == 5 and set(found.values()) == {1}, 240)
+    found = answers()
+    assert len(found) == 5 and set(found.values()) == {1}, found
 
 
 def test_measures_the_whole_server(monitoring):

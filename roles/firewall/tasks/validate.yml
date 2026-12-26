@@ -9,6 +9,28 @@
     quiet: true
   loop: "{{ firewall_tcp_ports + firewall_udp_ports }}"
 
+# A mistake in the limit must not be able to keep the owner out.
+- name: Check the ports that are limited
+  ansible.builtin.assert:
+    that:
+      - item | int in firewall_tcp_ports | map('int')
+      - item | int not in [22, ansible_port | default(22) | int]
+    fail_msg: "Only an open port other than the one of SSH can be limited, found {{ item }}."
+    quiet: true
+  loop: "{{ firewall_limited_tcp_ports }}"
+
+- name: Check the limit
+  ansible.builtin.assert:
+    that:
+      - firewall_limit_rate | int >= 1
+      - firewall_limit_burst | int >= firewall_limit_rate | int
+      - firewall_limit_callers | int >= 1
+      - firewall_limit_callers | int <= 65536
+    fail_msg: >-
+      The limit needs a rate of 1 or more, a burst that is not below the rate, and from 1 to
+      65536 callers.
+    quiet: true
+
 - name: Check the names of the trusted interfaces
   ansible.builtin.assert:
     that:

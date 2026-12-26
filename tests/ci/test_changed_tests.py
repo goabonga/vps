@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = "scripts/changed-tests.py"
 # The directories of tests/ that change a host.
-HOSTS = {path.parent.name for path in ROOT.glob("tests/*/test_*.py")} - {"ci", "collection"}
+HOSTS = {path.parent.name for path in ROOT.glob("tests/*/test_*.py")} - {"ci", "collection", "environments"}
 # Each one needs a cluster, as tests/kubernetes: the expected results do not name them.
 COMPONENTS = {path.name for path in (ROOT / "kubernetes" / "components").iterdir()} - {"cilium", "flux"}
 ALL = {"hosts": HOSTS, "services": True, "charts": True, "infra": True}
@@ -99,20 +99,25 @@ def expected(*hosts, services=False, charts=False, infra=False):
         ("roles/firewall/templates/rules.nft.j2", expected("firewall", "cilium")),
         ("roles/k3s/defaults/main.yml", expected("k3s", "cilium", "flux", "kubernetes")),
         ("roles/version/tasks/main.yml", expected()),
-        # A component of the cluster, and those that wait for it.
-        ("kubernetes/components/cilium/source.yaml", expected("cilium", "flux", "kubernetes")),
+        # A component of the cluster, and those that wait for it. An upgrade of k3s keeps the
+        # network of Cilium.
+        ("kubernetes/components/cilium/source.yaml", expected("k3s", "cilium", "flux", "kubernetes")),
         ("kubernetes/environments/development/flux.yaml", expected("flux", "kubernetes")),
         ("kubernetes/environments/production/kustomization.yaml", expected("kubernetes")),
         ("tests/k3s/test_k3s.py", expected("k3s")),
-        ("tests/served.py", expected("flux", "kubernetes")),
-        ("tests/cluster.py", expected("kubernetes")),
+        ("tests/served.py", expected("k3s", "flux", "kubernetes")),
+        ("tests/cluster.py", expected("k3s", "kubernetes")),
         ("scripts/kubernetes-wait.py", expected("kubernetes")),
         # Nothing to run for these ones.
         ("README.md", expected()),
         ("roles/k3s/README.md", expected()),
         ("application/README.md", expected()),
+        ("docs/index.md", expected()),
+        ("docs/images/network.svg", expected()),
+        ("zensical.toml", expected()),
         ("application/api/multicz.component.toml", expected()),
         ("inventories/production/group_vars/all/main.yml", expected()),
+        ("tests/environments/test_environments.py", expected()),
         (".github/workflows/release.yml", expected()),
         # The audit job, which always runs, reads them.
         (".gitleaks.toml", expected()),
@@ -126,7 +131,7 @@ def test_runs_only_what_uses_the_file(decide, path, decision):
     assert {**found, "hosts": found["hosts"] - COMPONENTS} == decision
 
 
-@pytest.mark.parametrize("path", [".github/workflows/ci.yml", SCRIPT, "something/new"])
+@pytest.mark.parametrize("path", [".github/workflows/ci.yml", SCRIPT, "something/new", "plugins/new.py"])
 def test_runs_everything_for_what_is_shared_or_unknown(decide, path):
     assert decide("roles/ssh/tasks/main.yml", path) == ALL
 

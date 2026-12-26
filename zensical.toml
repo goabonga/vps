@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# The documentation site: `uv run --only-group docs zensical serve`.
+# Settings: https://zensical.org/docs/setup/basics/
+
+[project]
+site_name = "vps"
+site_description = "How a small OVHcloud server is described, deployed and operated."
+site_author = "Chris"
+copyright = "MIT license"
+repo_url = "https://github.com/goabonga/vps"
+repo_name = "goabonga/vps"
+edit_uri = "edit/main/docs/"
+docs_dir = "docs"
+site_dir = "site"
+
+nav = [
+  { "Home" = "index.md" },
+  { "Architecture" = [
+    "architecture/index.md",
+    "architecture/network.md",
+    "architecture/identity.md",
+    "architecture/secrets.md",
+    "architecture/observability.md",
+    "architecture/data.md",
+    "architecture/application.md",
+  ] },
+  { "Getting started" = [
+    "start/index.md",
+    "start/tools.md",
+    "start/development.md",
+    "start/first-deployment.md",
+  ] },
+  { "Operations" = [
+    "operations/index.md",
+    "operations/daily.md",
+    "operations/alerts.md",
+    "operations/deploy.md",
+    "operations/updates.md",
+    "operations/failures.md",
+    "operations/floods.md",
+    "operations/extend.md",
+    "operations/migrations.md",
+    "operations/vpn.md",
+    "operations/certificates.md",
+    "operations/backup.md",
+    "operations/ovhcloud.md",
+  ] },
+  { "Runbooks" = [
+    "runbooks/index.md",
+    { "Alerts" = [
+      "runbooks/alert-measures-missing.md",
+      "runbooks/alert-disk-almost-full.md",
+      "runbooks/alert-memory-almost-full.md",
+      "runbooks/alert-certificate-not-renewed.md",
+      "runbooks/alert-flux-not-ready.md",
+      "runbooks/alert-backup-too-old.md",
+      "runbooks/alert-backup-failed.md",
+      "runbooks/alert-backup-slow.md",
+      "runbooks/alert-backup-large.md",
+      "runbooks/alert-alertmanager-unreachable.md",
+      "runbooks/alert-email-failing.md",
+      "runbooks/alert-email-off.md",
+    ] },
+    { "Breakdowns" = [
+      "runbooks/site-or-api-down.md",
+      "runbooks/pod-restarts.md",
+      "runbooks/postgresql-down.md",
+      "runbooks/openbao.md",
+      "runbooks/public-certificate.md",
+      "runbooks/internal-authority.md",
+      "runbooks/ssh-lost.md",
+      "runbooks/vpn.md",
+    ] },
+    { "Deployments" = [
+      "runbooks/deployment-blocked.md",
+      "runbooks/go-back.md",
+      "runbooks/failed-migration.md",
+    ] },
+    { "Compromise" = [
+      "runbooks/compromised-server.md",
+      "runbooks/compromised-github.md",
+      "runbooks/compromised-computer.md",
+    ] },
+    { "Upkeep" = [
+      "runbooks/regular-checks.md",
+      "runbooks/restart-server.md",
+      "runbooks/update-ubuntu.md",
+      "runbooks/update-k3s.md",
+      "runbooks/update-component.md",
+      "runbooks/rotate-github-token.md",
+      "runbooks/rotate-gpg-key.md",
+      "runbooks/rotate-ssh-key.md",
+      "runbooks/rotate-ovhcloud-credentials.md",
+      "runbooks/rotate-seal-key.md",
+    ] },
+  ] },
+  { "PRA and PCA" = [
+    "continuity/disaster-recovery.md",
+    "continuity/business-continuity.md",
+    "continuity/exercises.md",
+    "continuity/private-sheet.md",
+  ] },
+  { "Reference" = [
+    "reference/index.md",
+    { "Roles" = [
+      "reference/roles/index.md",
+      "reference/roles/version.md",
+      "reference/roles/sysctl.md",
+      "reference/roles/ssh.md",
+      "reference/roles/firewall.md",
+      "reference/roles/openvpn.md",
+      "reference/roles/k3s.md",
+      "reference/roles/cilium.md",
+      "reference/roles/flux.md",
+    ] },
+    { "Components" = [
+      "reference/components/index.md",
+      "reference/components/flux.md",
+      "reference/components/gateway-api.md",
+      "reference/components/cilium.md",
+      "reference/components/cert-manager.md",
+      "reference/components/gateway.md",
+      "reference/components/letsencrypt.md",
+      "reference/components/step-ca.md",
+      "reference/components/step-issuer-definitions.md",
+      "reference/components/step-issuer.md",
+      "reference/components/redis.md",
+      "reference/components/cloudnative-pg.md",
+      "reference/components/postgresql.md",
+      "reference/components/openbao.md",
+      "reference/components/external-secrets.md",
+      "reference/components/postgresql-backup.md",
+      "reference/components/openbao-backup.md",
+      "reference/components/monitoring.md",
+      "reference/components/alertmanager.md",
+      "reference/components/prometheus.md",
+      "reference/components/loki.md",
+      "reference/components/alloy.md",
+      "reference/components/grafana.md",
+      "reference/components/vps.md",
+      "reference/components/vps-bdd.md",
+      "reference/components/vps-api.md",
+      "reference/components/vps-ssr.md",
+      "reference/components/vps-run.md",
+    ] },
+    { "Terraform modules" = "reference/modules.md" },
+    { "Versions" = "reference/versions.md" },
+    { "GitHub" = "reference/github.md" },
+    { "Scripts" = "reference/scripts.md" },
+  ] },
+  { "Decisions" = [
+    "decisions/index.md",
+    "decisions/deployed-state.md",
+    "decisions/reviewed-plans.md",
+    "decisions/signed-commits.md",
+    "decisions/pinned-supply-chain.md",
+    "decisions/scoped-credentials.md",
+    "decisions/careful-changes.md",
+    "decisions/openvpn.md",
+    "decisions/k3s.md",
+    "decisions/cilium.md",
+    "decisions/flux.md",
+    "decisions/production-branch.md",
+    "decisions/internal-authority.md",
+    "decisions/sidecars.md",
+    "decisions/one-collector.md",
+    "decisions/tests-on-real-hosts.md",
+    "decisions/public-certificates.md",
+  ] },
+  { "History" = "history.md" },
+  { "Known limits" = "limits.md" },
+]
+
+[project.theme]
+language = "en"
+# The fonts of the reader: nothing is asked to Google.
+font = false
+features = [
+  "content.action.view",
+  "content.code.copy",
+  "navigation.indexes",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.top",
+  "toc.follow",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"
+
+[project.validation]
+invalid_links = true
+invalid_link_anchors = true
+
+[project.markdown_extensions]
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.highlight = {}
+pymdownx.inlinehilite = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]

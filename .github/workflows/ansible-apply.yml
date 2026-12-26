@@ -4,7 +4,7 @@
 # Runs the site playbook for an environment once its deploy PR (opened by
 # ansible-plan.yml) is merged into `ansible/<env>`. Protect that branch
 # (required approving review) so only an authorized person can trigger this
-# - see README.md.
+# - see docs/reference/github.md.
 #
 # On a successful apply, bumps the `ansible-<env>` multicz component: if
 # commits touching `inventories/<env>/` itself already justify a bump, that
@@ -95,8 +95,8 @@ jobs:
       # NOTE: no python-version pin here - multicz needs Python >=3.12.
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
-          enable-cache: true
-          cache-suffix: ${{ github.job }}
+          # This job holds secrets: nothing comes from what another run stored.
+          enable-cache: false
       - run: uv sync --frozen --no-dev
       - name: Configure ssh
         uses: ./.github/actions/ssh # zizmor: ignore[self-repository]

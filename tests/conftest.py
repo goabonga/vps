@@ -45,6 +45,12 @@ class Run:
 
 def pytest_addoption(parser):
     parser.addoption("--target", choices=["development", "runner"], help="the host that the roles change")
+    parser.addoption(
+        "--upgrade-from",
+        type=Path,
+        metavar="DIRECTORY",
+        help="a copy of an older kubernetes/: run_components() starts it, then upgrades it to the one of the repository",
+    )
 
 
 @pytest.fixture(scope="session")
@@ -130,13 +136,24 @@ def without_cluster(host):
         host.check_output("systemctl enable --now k3s.service")
 
 
-def component(path):
-    """A file of kubernetes/components/, whose variables are left as they are."""
-    return yaml.safe_load((COMPONENTS / path).read_text())["spec"]
+@pytest.fixture(scope="session")
+def upgrade_from(request):
+    """The older kubernetes/ that run_components() starts from, or None."""
+    return request.config.getoption("--upgrade-from")
 
 
 @pytest.fixture(scope="session")
-def cilium_files():
+def component(upgrade_from):
+    """Reads a file of kubernetes/components/, whose variables are left as they are.
+
+    It is the older one in an upgrade: the roles made the cluster before it.
+    """
+    directory = upgrade_from / "components" if upgrade_from else COMPONENTS
+    return lambda path: yaml.safe_load((directory / path).read_text())["spec"]
+
+
+@pytest.fixture(scope="session")
+def cilium_files(component):
     """The options that make the cilium role install what kubernetes/ describes.
 
     Cilium takes the interfaces that have a route to the outside.
@@ -151,7 +168,7 @@ def cilium_files():
 
 
 @pytest.fixture(scope="session")
-def flux_files():
+def flux_files(component):
     """The options that make the flux role install what kubernetes/ describes, and follow nothing.
 
     The inventory of the development VM names a repository and its keys, that a test must ask
@@ -179,12 +196,15 @@ def internal_authority(shell, tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
-def run_components(cluster, run_role, flux_files, internal_authority):
+def run_components(cluster, run_role, flux_files, internal_authority, shell, upgrade_from):
     """Applies components of kubernetes/, and what they need, in the cluster.
 
     with run_components("cilium", settings={"cilium": {"cilium_devices": "[eth0]"}}) as repository:
+
+    A component that holds data gives started=, a function that writes some once it runs. With
+    --upgrade-from, what runs then is the older version, and the tests find the new one.
     """
-    return partial(follow, cluster, run_role, flux_files, internal_authority)
+    return partial(follow, cluster, run_role, flux_files, internal_authority, shell=shell, upgrade_from=upgrade_from)
 
 
 @pytest.fixture(scope="session")

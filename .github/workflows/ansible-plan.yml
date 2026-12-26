@@ -127,7 +127,7 @@ jobs:
           # What main would change on the environment's ansible branch. Each
           # environment that pins a collection (see discover-envs) has its own
           # plan, which looks at its own inventory and at the shared content.
-          paths="inventories/${ENV} inventories/signing-key.asc ansible.cfg playbooks roles plugins meta"
+          paths="inventories/${ENV} inventories/signing-key.asc ansible.cfg playbooks roles meta"
           drift=0
           : > "commits-${ENV}.txt"
           : > "stat-${ENV}.txt"

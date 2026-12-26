@@ -1,0 +1,4 @@
+---
+# The release that test_upgrade.py starts from: the one that the role ran before.
+k3s_version: v1.37.3+k3s1
+k3s_checksum: 08ff1663d3e1aa392785c3d8928a33b296ccb6753037e00b490ce35a9810ec3c

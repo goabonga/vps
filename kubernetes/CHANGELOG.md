@@ -2,6 +2,65 @@
 
 All notable changes to this component are documented here.
 
+## [0.12.0] - 2026-12-25
+
+### Added
+
+- **kubernetes**: let alertmanager have secrets in openbao (`825cf0c`)
+- **kubernetes**: add alertmanager, which sends emails once they are set (`130ce66`)
+- **development**: run alertmanager (`8373361`)
+- **production**: run alertmanager (`d8aec55`)
+- **kubernetes**: send the alerts of prometheus to alertmanager (`4311f02`)
+- **kubernetes**: measure what is not sent (`95ea264`)
+- **kubernetes**: warn when the alerts are not sent (`1696ab2`)
+- **kubernetes**: link each alert to its runbook (`7ee57ab`)
+
+## [0.11.0] - 2026-12-25
+
+### Added
+
+- **kubernetes**: let a certificate read the whole database (`5be4e2b`)
+- **kubernetes**: let certificates take and put back snapshots of openbao (`54cb85e`)
+- **kubernetes**: copy the database to a bucket every 5 minutes (`bd32a9a`)
+- **kubernetes**: copy openbao to a bucket every 5 minutes (`c6f86c6`)
+- **kubernetes**: measure the scheduled jobs (`8cae425`)
+- **kubernetes**: measure the size of the backups (`8b7ac14`)
+- **kubernetes**: warn when a backup is late, slow or large (`25c913e`)
+
+## [0.10.0] - 2026-12-25
+
+### Added
+
+- **kubernetes**: end sooner the requests that make no progress (`9bcde22`)
+
+## [0.9.0] - 2026-12-25
+
+### Added
+
+- **kubernetes**: measure the dns of the cluster (`a957763`)
+- **kubernetes**: measure postgresql (`18966f5`)
+- **kubernetes**: measure how long the services take to answer (`9b72d99`)
+- **kubernetes**: put the dashboards of grafana in folders (`f48f846`)
+- **kubernetes**: show where the memory of the server goes (`c10bb52`)
+- **kubernetes**: show what flux left suspended (`a6d959a`)
+- **kubernetes**: show when each certificate is renewed (`502af14`)
+- **kubernetes**: count the lines of the logs in bars (`49fc627`)
+- **kubernetes**: show the network of the cluster in grafana (`f45c39a`)
+- **kubernetes**: show what is not collected in grafana (`ef9e8ad`)
+- **kubernetes**: show postgresql in grafana (`c95443a`)
+- **kubernetes**: show openbao in grafana (`5da7877`)
+- **kubernetes**: show the application in grafana (`50fa0ef`)
+- **kubernetes**: show in one page whether everything is well (`2eeef5a`)
+- **kubernetes**: show the containers that are close to their limit (`0e4490d`)
+- **kubernetes**: link the dashboards of grafana to the overview (`15b3e85`)
+- **kubernetes**: open grafana on the overview (`35b07f0`)
+
+## [0.8.0] - 2026-12-25
+
+### Added
+
+- **step-ca**: keep the settings of a development VM in its cluster (`132624d`)
+
 ## [0.7.0] - 2026-12-24
 
 ### Added

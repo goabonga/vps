@@ -7,6 +7,10 @@ firewall_tcp_ports:
   - 22
   - 80
   - 443
+# The web only: SSH and the VPN are never limited.
+firewall_limited_tcp_ports:
+  - 80
+  - 443
 firewall_udp_ports:
   - 1194
 firewall_trusted_interfaces:

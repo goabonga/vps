@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.0] - 2026-12-25
+
+### Added
+
+- **firewall**: limit the new connections of one address (`6516a4c`)
+
 ## [0.8.1] - 2026-12-24
 
 ### Fixed

@@ -1,0 +1,222 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Looks every week for new versions of the providers that infra/ locks, tests each one, and
+# opens an issue and a pull request for it. It merges nothing and applies nothing: the real plan
+# is the one of terragrunt-plan.yml, after the merge.
+#
+# A provider is a program made by others, and to test it is to run it. So the jobs are apart:
+#
+#   find     reads the registry, and runs nothing that it finds. No secret.
+#   test     runs the new provider. No secret, and a sandbox: without it, the provider could reach
+#            the program of the runner, and leave something in the cache that main reads next to
+#            its secrets.
+#   publish  has the GH_PAT token and the GPG key. It runs neither tofu nor the provider, and
+#            trusts no file of the test: it makes the changes again from the registry, and only
+#            commits them when they are the tested ones.
+#
+# A pull request that changes this pipeline runs the first two, and shows what the third one
+# would write.
+
+name: provider-updates
+
+on:
+  schedule:
+    - cron: "52 5 * * 3"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: how many days a version must be public before it is proposed
+        default: "7"
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/provider-updates.yml
+      - .github/actions/setup-ter*/**
+      - scripts/provider-updates.py
+      - scripts/updates.py
+
+concurrency:
+  group: provider-updates-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    name: find
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+      names: ${{ steps.find.outputs.names }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Look for new versions
+        id: find
+        env:
+          # Only to read the public releases: GitHub allows few requests without a token.
+          GH_TOKEN: ${{ github.token }}
+          # A version that was stolen or broken is often withdrawn within a few days.
+          DAYS: ${{ inputs.days || '7' }}
+        run: |
+          set -euo pipefail
+          code=0
+          scripts/provider-updates.py find "$DAYS" > found.json || code=$?
+          {
+            echo "found=$(jq -c . found.json)"
+            echo "names=$(jq -c '[.updates[].id | split("/")[1]]' found.json)"
+          } >> "$GITHUB_OUTPUT"
+          jq -r --arg days "$DAYS" '
+            def name: .provider | sub("^registry.opentofu.org/"; "");
+            "## Providers of `infra/`", "",
+            "| Unit | Provider | Locked |", "| --- | --- | --- |",
+            (.current[] | "| `\(.unit)` | `\(name)` | \(.version) |"), "",
+            (.updates[] | "- **\(name) \(.to)**, published on \(.published[:10])\(if .breaking then ", may break" else "" end): tested by this run."),
+            (.waiting[] | "- \(name) \(.version), published on \((.published // "an unknown date")[:15]): waits until it is \($days) days old."),
+            (.unfollowed[] | "- `\(.)`: no unit locks its providers, so nothing follows them."),
+            (.problems[] | "- **Not read**: `\(gsub("[`\n]"; " "))`"),
+            (if .updates == [] then "", "Nothing to propose." else empty end)
+          ' found.json >> "$GITHUB_STEP_SUMMARY"
+          # The other providers go on.
+          exit "$code"
+
+  test:
+    name: test (${{ matrix.name }})
+    needs: [find]
+    if: ${{ !cancelled() && needs.find.outputs.names && needs.find.outputs.names != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJson(needs.find.outputs.names) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.2
+          tofu_wrapper: false
+      - uses: ./.github/actions/setup-terragrunt # zizmor: ignore[self-repository]
+      - uses: ./.github/actions/setup-terraform-docs # zizmor: ignore[self-repository]
+      - name: Test the update in a sandbox
+        env:
+          FOUND: ${{ needs.find.outputs.found }}
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          sudo install -m 755 "$(command -v tofu)" /usr/local/bin/tofu
+          sudo cp -r . /srv/repository
+          jq -c --arg id "provider/${NAME}" '.updates[] | select(.id == $id)' <<< "$FOUND" | sudo tee /srv/update.json > /dev/null
+          # A user of its own, which can become no other one, sees no process of others, nothing
+          # of the runner, and writes in one directory. Only its standard output comes back.
+          code=0
+          # shellcheck disable=SC2016,SC2024 # the sandbox reads these variables, the runner writes the files
+          sudo systemd-run --quiet --wait --pipe --collect --unit=provider-update \
+            --property=DynamicUser=yes --property=StateDirectory=provider-update \
+            --property=ProtectHome=yes --property=ProtectProc=invisible \
+            --property=PrivateDevices=yes --property=CapabilityBoundingSet= \
+            --property=InaccessiblePaths=-/run/docker.sock --property=RuntimeMaxSec=1200 \
+            bash -euc '
+              export HOME="$STATE_DIRECTORY"
+              cp -r /srv/repository "$HOME/repository"
+              cd "$HOME/repository"
+              scripts/provider-updates.py test "$(cat /srv/update.json)"
+            ' > "${NAME}.json" 2> test.log || code=$?
+          # The runner must not read the output of the provider as commands.
+          stop=$(openssl rand -hex 16)
+          echo "::stop-commands::${stop}"
+          cat test.log
+          echo "::${stop}::"
+          exit "$code"
+      - name: Summary
+        if: ${{ !cancelled() }}
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          {
+            echo "## ${NAME}"
+            echo
+            jq -r '.checks | to_entries[] | "- \(if .value.ok then "passed" else "**failed**" end): \(.key)"' "${NAME}.json" \
+              || echo "The test gave no report."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}.json
+          retention-days: 7
+
+  # What publish would write, for a pull request or a branch.
+  preview:
+    name: preview
+    needs: [find, test]
+    if: ${{ !cancelled() && needs.find.outputs.found && github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read # looks for the issues and the pull requests that are open
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+          path: ${{ runner.temp }}/reports
+      - name: Show what would be published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOUND: ${{ needs.find.outputs.found }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          stop=$(openssl rand -hex 16)
+          echo "::stop-commands::${stop}"
+          scripts/provider-updates.py publish "$FOUND" "$RUNNER_TEMP/reports" --dry-run --author "$OWNER"
+
+  publish:
+    name: publish
+    needs: [find, test]
+    if: ${{ !cancelled() && needs.find.outputs.found && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+          path: ${{ runner.temp }}/reports
+      - uses: ./.github/actions/signing-key # zizmor: ignore[self-repository]
+        with:
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Open or update the issues and the pull requests
+        env:
+          # Not the token of the workflow: the ci does not start for its pull requests.
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          FOUND: ${{ needs.find.outputs.found }}
+          ASSIGNEE: ${{ vars.DEPLOY_ASSIGNEE }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::the GH_PAT secret (personal access token) is required"
+            exit 1
+          fi
+          {
+            echo "## Issues and pull requests"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          scripts/provider-updates.py publish "$FOUND" "$RUNNER_TEMP/reports" | tee -a "$GITHUB_STEP_SUMMARY"

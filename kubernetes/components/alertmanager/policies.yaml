@@ -1,0 +1,46 @@
+---
+# Prometheus gives the alerts, alloy reads the measures. Nothing else calls it, and its pages are
+# open to nobody.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: alertmanager
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - alloy
+                  - prometheus
+      ports:
+        - port: 9093
+          protocol: TCP
+---
+# The mail server is a secret, so this cannot name it: any address out of the cluster, but only on
+# the two ports where a mail server asks who sends. The certificate of the server says whether it
+# is the right one.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: alertmanager
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  egress:
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "465"
+              protocol: TCP
+            - port: "587"
+              protocol: TCP

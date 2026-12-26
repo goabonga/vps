@@ -1,0 +1,36 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: postgresql-backup
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: postgresql
+    - name: openbao
+    - name: external-secrets
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/postgresql-backup
+  prune: true
+  # Not everything: without the access to the buckets, the Secret is missing, and only the
+  # copies must fail.
+  wait: false
+  healthChecks:
+    - apiVersion: cert-manager.io/v1
+      kind: Certificate
+      name: backup
+      namespace: postgresql
+  postBuild:
+    substitute:
+      # No bucket exists for this environment: the tests give one.
+      backup_suspended: "true"
+      # The names of the buckets start with it: <bucket>-recent and <bucket>-daily.
+      backup_bucket: none
+      backup_region: gra
+      backup_host: s3.gra.io.cloud.ovh.net
+      backup_endpoint: https://s3.gra.io.cloud.ovh.net

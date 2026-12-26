@@ -1,0 +1,133 @@
+---
+# Groups the alerts of Prometheus, and sends them by email.
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+  # Alloy reads its measures there, with its certificate.
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/scheme: https
+spec:
+  selector:
+    app.kubernetes.io/name: alertmanager
+  ports:
+    - name: https
+      port: 9093
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+spec:
+  replicas: 1
+  # Two of them would send each email twice.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alertmanager
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # The user "nobody" of the image.
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: alertmanager
+          # Not the variant without a shell: settings.sh needs one.
+          image: docker.io/prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+          command:
+            - sh
+            - /config/settings.sh
+            - start
+          args:
+            - --config.file=/run/alertmanager/alertmanager.yaml
+            - --storage.path=/alertmanager
+            - --web.config.file=/config/web.yaml
+            - --web.external-url=https://alertmanager.monitoring.svc:9093
+            # Alone: it looks for no other one.
+            - --cluster.listen-address=
+          env:
+            - name: GOMEMLIMIT
+              value: 48MiB
+          ports:
+            - name: https
+              containerPort: 9093
+          # The kubelet has no certificate: it only sees that the port is open.
+          startupProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 2
+            failureThreshold: 60
+          # Also makes it read its settings when they changed. Each look leaves a line in the
+          # logs: not too often.
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - /config/settings.sh
+                - check
+            periodSeconds: 60
+            timeoutSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            # Its data and its program, which is a file of 52 MiB.
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: email
+              mountPath: /email
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+            - name: settings
+              mountPath: /run/alertmanager
+            - name: data
+              mountPath: /alertmanager
+      volumes:
+        - name: config
+          configMap:
+            name: alertmanager
+        # Missing until the owner gives the settings: the pod starts all the same.
+        - name: email
+          secret:
+            secretName: alertmanager-email
+            optional: true
+            defaultMode: 288 # 0440
+        - name: tls
+          secret:
+            secretName: alertmanager-tls
+            defaultMode: 288 # 0440
+        # The settings in use, with the password: never on the disk.
+        - name: settings
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        # What it sent and the silences. A new pod forgets them: it says once more what is still
+        # wrong.
+        - name: data
+          emptyDir:
+            sizeLimit: 64Mi

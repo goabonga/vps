@@ -14,6 +14,7 @@ configMapGenerator:
     files:
       - config/server.hcl
       - config/admin.hcl
+      - config/snapshot.hcl
       - config/applications
       - config/configure.sh
     options:

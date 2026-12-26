@@ -9,6 +9,7 @@ cluster. It starts after the gateway, as when the public names do not point here
 
 import base64
 import json
+import re
 
 import pytest
 from served import eventually
@@ -26,6 +27,11 @@ SETTINGS = {
     "gateway": {"gateway_issuer": "letsencrypt-production", "gateway_names": json.dumps([NAME])},
     "letsencrypt": {"letsencrypt_staging_server": SERVER, "letsencrypt_production_server": SERVER},
 }
+# A caller that is not the host: a network namespace, linked by a veth pair that Cilium serves.
+OUTSIDE, LINK = "gwtest", "veth-gwtest"
+LINKED, CALLER, OTHER = "10.201.253.1", "10.201.253.2", "10.201.253.3"
+FIREWALL = ("/etc/goabonga-vps-firewall.nft", "/etc/systemd/system/goabonga-vps-firewall.service")
+KEPT = "/root/goabonga-vps-firewall-kept.tar"
 CONFIGURATION = {
     "pebble": {
         "listenAddress": "0.0.0.0:14000",
@@ -107,6 +113,11 @@ class Gateway:
         command = f"curl -s --max-time 5 {' '.join(found)} {options} -w '\\n%{{http_code}} %{{redirect_url}}' {url}"
         return self.host.run(command).stdout.strip()
 
+    def from_outside(self, path, source=CALLER, options=""):
+        """What an address of the outside gets from the application."""
+        command = f"curl -sk --max-time 5 --interface {source} --resolve {NAME}:443:{self.address} {options}"
+        return self.host.run(f"ip netns exec {OUTSIDE} {command} 'https://{NAME}{path}'").stdout.strip()
+
     def certificate(self):
         """What cert-manager says of the certificate of the gateway."""
         found = json.loads(self.cluster.kubectl("-n gateway get certificate public -o json"))
@@ -114,9 +125,26 @@ class Gateway:
 
 
 @pytest.fixture(scope="module")
-def gateway(cluster, run_components):
+def outside(cluster):
+    host = cluster.host
+    host.check_output(
+        f"ip netns add {OUTSIDE} && ip link add {LINK} type veth peer name eth0 netns {OUTSIDE}"
+        f" && ip addr add {LINKED}/24 dev {LINK} && ip link set {LINK} up"
+        f" && ip -n {OUTSIDE} addr add {CALLER}/24 dev eth0 && ip -n {OUTSIDE} addr add {OTHER}/24 dev eth0"
+        f" && ip -n {OUTSIDE} link set eth0 up && ip -n {OUTSIDE} route add default via {LINKED}"
+    )
+    yield LINK
+    host.run(f"ip netns del {OUTSIDE}; ip link del {LINK}")
+
+
+@pytest.fixture(scope="module")
+def gateway(cluster, run_components, outside):
     """The gateway before anything answers for its name, and its certificate."""
-    with run_components("letsencrypt", settings=SETTINGS):
+    devices = {"cilium": {"cilium_devices": json.dumps([cluster.main, outside])}}
+    with run_components("letsencrypt", settings={**SETTINGS, **devices}):
+        # Cilium only reads its interfaces when it starts.
+        cluster.kubectl("-n kube-system rollout restart daemonset/cilium")
+        cluster.kubectl("-n kube-system rollout status daemonset/cilium --timeout=180s")
         yield Gateway(cluster)
 
 
@@ -191,3 +219,63 @@ def test_only_an_allowed_namespace_is_published(certified):
 def test_an_application_does_not_answer_over_http(certified):
     """Its route is only attached to HTTPS: HTTP still redirects."""
     assert certified.call(f"http://{NAME}/hostname") == f"301 https://{NAME}:443/hostname"
+
+
+@pytest.fixture(scope="module")
+def published(certified):
+    certified.apply(SERVICE.format(name="webtest", labels="public-gateway: allowed", host=NAME, image=IMAGE))
+    certified.cluster.kubectl("-n webtest wait --for=condition=Ready pod/web --timeout=120s")
+    assert eventually(lambda: certified.from_outside("/hostname") == "web"), certified.from_outside(
+        "/hostname", options="-v"
+    )
+    return certified
+
+
+@pytest.fixture
+def limited(published, run_role):
+    """The gateway behind the firewall, which lets one address make a few connections."""
+    host = published.host
+    before = [path for path in FIREWALL if host.file(path).exists]
+    if before:
+        host.check_output(f"tar -C / -cpf {KEPT} {' '.join(before)}")
+    options = {
+        "firewall_enabled": True,
+        "firewall_tcp_ports": [22, 80, 443],
+        "firewall_trusted_interfaces": ["tun0", "lxc*"],
+        "firewall_limited_tcp_ports": [80, 443],
+        "firewall_limit_rate": 1,
+        "firewall_limit_burst": 10,
+    }
+    assert not run_role("firewall", options).failed
+    yield published
+    host.run("systemctl disable --now goabonga-vps-firewall.service; nft delete table inet goabonga_vps")
+    host.check_output(f"rm -f {' '.join(FIREWALL)}")
+    if before:
+        host.check_output(f"tar -C / -xpf {KEPT} && rm {KEPT} && systemctl daemon-reload")
+        host.check_output("systemctl enable --now goabonga-vps-firewall.service")
+
+
+def test_the_gateway_adds_the_address_of_the_caller(published):
+    """What the caller wrote stays before it: a service must only believe the last address."""
+    written = "-H 'X-Forwarded-For: 203.0.113.9'"
+    assert published.from_outside("/header?key=X-Forwarded-For").split(",")[-1].strip() == CALLER
+    found = published.from_outside("/header?key=X-Forwarded-For", options=written).split(",")
+    assert [address.strip() for address in found] == ["203.0.113.9", CALLER]
+
+
+def test_a_request_without_progress_ends(gateway):
+    """The operator of Cilium read the setting, which its chart does not know."""
+    config = gateway.cluster.kubectl("-n gateway get ciliumenvoyconfig cilium-gateway-public -o json")
+    assert set(re.findall(r'"streamIdleTimeout": "(\w+)"', config)) == {"60s"}
+
+
+def test_the_firewall_limits_the_callers_of_the_gateway(limited):
+    """Cilium takes the connections of the gateway out of the tracking of the kernel."""
+    answers = [limited.from_outside("/hostname", options="--connect-timeout 0.5") for _ in range(20)]
+    assert answers[:10] == ["web"] * 10
+    # Each refused one waits for half a second, and one more is let in every second.
+    assert 1 <= answers.count("") <= 10
+    assert limited.from_outside("/hostname", source=OTHER) == "web"
+    # The cluster still reaches itself, and its own gateway.
+    limited.cluster.kubectl("get --raw /readyz")
+    limited.cluster.kubectl("-n webtest exec web -- wget -q -T 5 -O - http://web:8080/hostname")

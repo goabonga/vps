@@ -1,0 +1,11 @@
+# Read again at each connection: a renewed certificate needs no restart.
+tls_server_config:
+  cert_file: /tls/tls.crt
+  key_file: /tls/tls.key
+  client_auth_type: RequireAndVerifyClientCert
+  client_ca_file: /tls/ca.crt
+  client_allowed_sans:
+    - alloy.monitoring.svc
+    - prometheus.monitoring.svc
+    # amtool, in its own pod.
+    - alertmanager.monitoring.svc
