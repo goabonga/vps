@@ -86,7 +86,22 @@ The steps to publish a service are in
 | `www.goabonga.com` | leads to the page |
 | `api.goabonga.com` | the api |
 | the ones of `vpn_gateway_names` | the pages of the VPN. No public DNS has them |
+| `<name>.vpn.goabonga.com` | a device of the VPN, for the other devices only |
 
 The DNS records are made by hand at the provider: nothing in the repository manages them. In
 development the names are `vps.test`, `www.vps.test`, `api.vps.test` and `grafana.dev.goabonga.com`, which
 no public DNS knows.
+
+### The names of the VPN
+
+The [dns](../reference/roles/dns.md) role answers the devices, at `10.8.0.1`. The Internet and the pods get no
+answer there, and the public DNS does not know these names.
+
+| Who | What they can do with a name |
+| --- | --- |
+| Whoever has a key of the [menu](../operations/vpn.md#who-may-manage-the-devices) | give any free name of the domain to a device |
+| A device, stolen or not | ask for the names it knows or guesses, and answer under the ones it was given. It cannot give itself one, nor take the one of another device |
+| The provider of the server | see the other names that a phone on Android asks, as it forwards them |
+
+A stolen device keeps its names until it is [removed](../runbooks/vpn.md). Until then, who opens one of them
+reaches the thief: a name says where a device is, only a certificate or a key says who it is.
