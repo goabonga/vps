@@ -61,10 +61,11 @@ table that is in use, then gives up, so that the services do not wait behind it.
 
 ## The copy that comes first
 
-A deployment that changes `vps-bdd` copies the databases, the one of the accounts too, before Flux sees the new release: `kubernetes-apply` starts the
-job of the [backup](backup.md), and waits until the copy is in the storage. **Without a copy, nothing is deployed**: the
-branch that Flux follows does not move. Correct the cause, see [A copy failed](../runbooks/alert-backup-failed.md), then
-run the failed job again. A deployment without a migration does not wait for a copy.
+A deployment that changes `vps-bdd` or `vps-auth` copies both databases before Flux sees the new release, and a copy
+that fails for one of them is no copy. `kubernetes-apply` starts the job of the [backup](backup.md), and waits until the
+copy is in the storage. **Without a copy, nothing is deployed**: the branch that Flux follows does not move. Correct the
+cause, see [A copy failed](../runbooks/alert-backup-failed.md), then run the failed job again. A deployment that changes
+neither of them does not wait for a copy.
 
 - The name of the copy is in the summary of the run. It is kept for 35 days, and `scripts/backup.py` restores it with
   `--name`.
