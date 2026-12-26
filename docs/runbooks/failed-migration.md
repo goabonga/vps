@@ -44,8 +44,8 @@ vps-bdd vps-api` are `True`.
 
 ## Go back
 
-**Do not deploy a previous release of `vps-bdd`** once a newer one has changed the tables: its job fails. See
-[Only go forward](../operations/migrations.md#only-go-forward).
+**Do not deploy a previous release of `vps-bdd`** once a newer one has changed the tables: its job fails.
+[The tables](go-back.md#the-tables) go back with the last one.
 
 ## If it fails
 

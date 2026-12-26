@@ -19,8 +19,8 @@ says so. No faster way exists today.
 
 - **Flux may have gone back already.** An upgrade of Cilium, of the api, the page or the worker that does not start
   returns to the previous version by itself. This page is for a version that starts, and is wrong.
-- **The tables changed in the same deployment?** The previous api must still work with the new tables. The release
-  of `vps-bdd` stays: see [Only go forward](../operations/migrations.md#only-go-forward).
+- **The tables changed in the same deployment?** The previous api still works with the new tables: go back with the
+  services only. When the tables themselves are wrong, go on with [The tables](#the-tables).
 - A new major version of PostgreSQL, or another change in the format of data, cannot go back this way.
 
 ## Steps
@@ -70,6 +70,34 @@ Then go on from the checks of step 3. By hand, or for anything else:
 **Ansible** goes back in the same way, with `inventories/production/` or `roles/<role>/` and its scope. A role that is
 turned off undoes nothing: put the previous value back. **Terragrunt** too, but read its plan twice: a change of
 `image_id` reinstalls the server. See [Go back](../operations/deploy.md#go-back).
+
+### The tables
+
+Only when the tables are the cause: [The ways back](../operations/migrations.md#the-ways-back) compares it with the
+others. **What was written in what the migrations added is lost.**
+
+1. Go back with `vps-api` and `vps-run` first, with the steps above, up to the end of their deployment. The pipeline
+   refuses the tables before.
+2. Look at the dry run. It lists the migrations that it undoes, the data that are lost, and what comes back empty. It
+   refuses a migration that cannot be undone: only a copy helps then.
+
+    ```sh
+    gh workflow run runbook -f runbook=go-back -f environment=production \
+      -f component=vps-bdd -f release=<kubernetes-v...>
+    ```
+
+3. Open the pull request. `lose_data` says that you accept the loss; leave it out when nothing is lost:
+
+    ```sh
+    gh workflow run runbook -f runbook=go-back -f environment=production \
+      -f component=vps-bdd -f release=<kubernetes-v...> -f lose_data=true -f dry_run=false
+    ```
+
+4. Merge it, then merge and approve its deployment. It [copies the database](../operations/migrations.md#the-copy-that-comes-first)
+   first: note the name of the copy, it holds what is lost.
+
+`kubectl -n vps logs job/vps-bdd` then shows `Running downgrade`. Nothing migrates forward before a new version of the
+chart, whose migrations are repaired.
 
 ## It worked when
 
