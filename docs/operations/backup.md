@@ -17,15 +17,14 @@ copied automatically: this page also says what a lost server would cost, and wha
 | SSH key of the server | `~/.ssh/ovh_vps` | the rescue mode of OVHcloud |
 | Authority and devices of the VPN | `/etc/openvpn/goabonga-vps`, on the server | create every device again |
 
-Encrypt the copies, and keep them out of both the server and the computer.
-
-A copy of the VPN, from your computer. It holds private keys:
+Keep the copies out of both the server and the computer. One command makes one of all these files, encrypted, on a USB
+stick, and another one checks it: see [Copy the local secrets](local-secrets.md). The passwords and the passphrases are
+not in it.
 
 ```sh
-ssh -i ~/.ssh/ovh_vps ubuntu@<server> sudo tar -C /etc/openvpn -cz goabonga-vps > vpn.tar.gz
+export VPS_HOST=<server>
+scripts/local-secrets.py export <directory of the stick> --vpn
 ```
-
-The repository has no procedure to restore it: not verified.
 
 ## How the copies are made
 
@@ -126,7 +125,7 @@ Nothing breaks when a step is late: without an access, only the copies fail.
     also lets the role `backup` into the database, which the operator only opens to its owner: call it again if
     you ever start over with an empty database, without a restoration.
 
-4. Copy `~/.local/share/goabonga-vps/backup/production/` to a safe place.
+4. [Copy the new key](local-secrets.md) to a safe place.
 5. After 5 minutes, the time for the accesses to arrive, try one copy of each and restore it in dry run:
 
     ```sh
