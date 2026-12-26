@@ -39,6 +39,11 @@ in Grafana. Each one has its [runbook](../../runbooks/index.md#which-alert-is-it
 | `BackupFailed` | a copy failed, after two tries |
 | `BackupSlow` | a copy takes more than a minute, for 15 minutes |
 | `BackupLarge` | a copy is bigger than 100 MiB, for 15 minutes |
+| `AccountsDown` | nothing measures the accounts for 5 minutes |
+| `AccountsAttacked` | somebody guesses many accounts, has a password, or uses a token twice, for a minute |
+| `AccountsStrained` | another sign of an attack lasts, or who signed in before finds no place, for 5 minutes |
+| `AccountsBroken` | the accounts cannot read what they encrypted, or do not know who calls |
+| `AccountsEmailFailing` | the accounts could not send an email |
 | `AlertmanagerUnreachable` | the alerts do not reach Alertmanager for 10 minutes |
 | `EmailFailing` | emails are refused, or the mail server does not answer, for 10 minutes |
 | `EmailOff` | no mail server is set for 10 minutes |

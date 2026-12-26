@@ -31,7 +31,7 @@ what the owner makes by hand.
   first**: less than a minute without an answer.
 - Its network policy opens PostgreSQL, the DNS, and the ports 465 and 587 of any address out of the cluster, since the
   name of the mail server is secret.
-- [alloy](alloy.md) reads its measures on the internal port.
+- [alloy](alloy.md) reads its measures on the internal port. [Five alerts](prometheus.md#alerts) watch them.
 - It asks for 256 MiB of memory, and may use 736 MiB.
 
 Not in mutual TLS: the calls of the gateway, which has no certificate to show, and the probes of the kubelet.
