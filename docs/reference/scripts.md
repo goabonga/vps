@@ -251,6 +251,7 @@ when the VM is. The disks are volumes of the libvirt storage pool below.
 Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
        scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
        scripts/dev-vm.sh reset
+       scripts/dev-vm.sh pages [--password]
   up       create the VM and its network if needed, start them with 8 GB of memory
            and wait for SSH
   down     shut the VM down (its disk is kept)
@@ -260,6 +261,7 @@ Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
   deploy   run the whole stack in the VM from the working tree, or from a branch, and
            build the images of application/ from this code: see scripts/dev_deploy.py
   reset    follow main on GitHub again, and remove what deploy made
+  pages    open the pages of the VPN, such as Grafana, from this computer until Ctrl+C
 ```
 
 ### dev_deploy.py
@@ -281,13 +283,19 @@ there, and Flux follows it. The images are built in the VM by BuildKit, as in th
   reset   makes Flux follow main on GitHub again, with the released images, and removes
           from the VM what deploy put there. The data stays: "scripts/dev-vm.sh destroy"
           gives a new VM.
+  pages   opens the pages of the VPN from this computer, without its VPN, until Ctrl+C: a
+          tunnel of SSH from 127.0.0.2 to the VM, which calls the gateway. It asks sudo for
+          the port 443, since the pages only work at their real addresses, and says which
+          line /etc/hosts needs.
 
 Usage: scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
        scripts/dev-vm.sh reset
+       scripts/dev-vm.sh pages [--password]
   --branch  a branch, a tag or a commit that this computer has, instead of the working
             tree, which is left as it is. Its playbook runs on this computer, with your
             rights: read the code of somebody else, or of a fork, before.
   --build   the services to build, changed or not, or "all", instead of the changed ones
+  --password  prints the password of the user "admin" of Grafana too
 ```
 
 ### docs-reference.py

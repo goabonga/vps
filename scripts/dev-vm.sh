@@ -14,6 +14,7 @@
 # Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
 #        scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
 #        scripts/dev-vm.sh reset
+#        scripts/dev-vm.sh pages [--password]
 #   up       create the VM and its network if needed, start them with 8 GB of memory
 #            and wait for SSH
 #   down     shut the VM down (its disk is kept)
@@ -23,6 +24,7 @@
 #   deploy   run the whole stack in the VM from the working tree, or from a branch, and
 #            build the images of application/ from this code: see scripts/dev_deploy.py
 #   reset    follow main on GitHub again, and remove what deploy made
+#   pages    open the pages of the VPN, such as Grafana, from this computer until Ctrl+C
 
 set -euo pipefail
 
@@ -314,7 +316,7 @@ cmd_status() {
 }
 
 case "${1:-}" in
-  deploy | reset) DEV_VM_ADDRESS=$IP DEV_VM_KEY=$KEY exec python3 "${ROOT}/scripts/dev_deploy.py" "$@" ;;
+  deploy | reset | pages) DEV_VM_ADDRESS=$IP DEV_VM_KEY=$KEY exec python3 "${ROOT}/scripts/dev_deploy.py" "$@" ;;
   up) cmd_up ;;
   down) cmd_down ;;
   destroy) cmd_destroy ;;

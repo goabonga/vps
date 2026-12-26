@@ -14,7 +14,7 @@ from pathlib import Path
 import dev_deploy
 import pytest
 import yaml
-from dev_deploy import Failure, addresses, choose, describe, export, mismatch, parse, running, select
+from dev_deploy import Failure, addresses, choose, describe, export, mismatch, parse, published, running, select
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVICES = ["api", "bdd", "run", "ssr"]
@@ -228,10 +228,68 @@ def test_what_runs_is_compared_with_what_was_built(read):
 
 
 def test_the_addresses_tell_how_to_reach_them():
-    routes = [{"spec": {"hostnames": ["b.test", "a.test"]}}, {"spec": {}}, {"spec": {"hostnames": ["$(bad)"]}}]
-    text = addresses("192.0.2.1", routes)
-    assert "https://a.test" in text and "192.0.2.1 a.test b.test" in text
-    assert "bad" not in text
+    routes = [
+        {"spec": {"hostnames": ["b.test", "a.test"], "parentRefs": [{"name": "public"}]}},
+        {"spec": {}},
+        {"spec": {"hostnames": ["$(bad)"]}},
+        {"spec": {"hostnames": ["inside.test"], "parentRefs": [{"name": "vpn", "namespace": "gateway"}]}},
+    ]
+    names = published(routes)
+    assert names == {"public": ["a.test", "b.test"], "vpn": ["inside.test"]}
+    text = addresses("192.0.2.1", names, "198.51.100.254")
+    assert "https://a.test" in text and "  192.0.2.1 a.test b.test\n" in text
+    # Nothing answers to this name at the address of the VM.
+    assert "https://inside.test" in text and "  198.51.100.254 inside.test" in text
+
+
+ROUTES = {"items": [{"spec": {"hostnames": ["inside.test"], "parentRefs": [{"name": "vpn"}]}}]}
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """Opens the pages of a VM that gives these answers. Gives what would run."""
+    calls = []
+
+    def run(*arguments, routes=ROUTES, reached=0):
+        vm = dev_deploy.Machine("192.0.2.1", "/key")
+
+        def kubectl(command):
+            calls.append(command)
+            answers = {"httproutes": json.dumps(routes), "gateway vpn": "198.51.100.254", "admin-password": "secret"}
+            return next(answer for name, answer in answers.items() if name in command)
+
+        monkeypatch.setattr(vm, "kubectl", kubectl)
+        monkeypatch.setattr(vm, "try_root", lambda script: subprocess.CompletedProcess(script, reached))
+        monkeypatch.setattr(vm, "root", lambda script, what: calls.append(script))
+        monkeypatch.setattr(os, "execvp", lambda program, command: calls.append(command))
+        options = parse(["pages", *arguments])
+        options.run(vm, options, None)
+        return calls
+
+    return run
+
+
+def test_the_pages_of_the_vpn_open_at_their_names(opened, capsys):
+    command = opened()[-1]
+    assert command[:2] == ["sudo", "ssh"] and command[-1] == "ubuntu@192.0.2.1"
+    assert command[command.index("-L") + 1] == "127.0.0.2:443:198.51.100.254:443"
+    assert "ExitOnForwardFailure=yes" in command
+    said = capsys.readouterr().out
+    assert "  127.0.0.2 inside.test\n" in said
+    assert "password" not in said and "secret" not in said
+
+
+def test_the_password_of_grafana_is_only_told_when_asked(opened, capsys):
+    assert not any("admin-password" in call for call in opened())
+    opened("--password")
+    assert "secret" in capsys.readouterr().out
+
+
+def test_no_tunnel_opens_without_a_page_or_a_vm(opened):
+    with pytest.raises(Failure, match="has no page"):
+        opened(routes={"items": []})
+    with pytest.raises(Failure, match="does not answer"):
+        opened(reached=255)
 
 
 def test_the_playbook_only_reaches_the_vm(tmp_path, monkeypatch):
@@ -284,7 +342,7 @@ def test_the_recovery_key_of_another_vm_is_kept(tmp_path):
     assert kept.name.startswith("recovery.key.") and kept.read_text() == "old"
 
 
-@pytest.mark.parametrize("arguments", [[], ["other"], ["reset", "--branch=main"], ["deploy", "extra"]])
+@pytest.mark.parametrize("arguments", [[], ["other"], ["reset", "--branch=main"], ["deploy", "extra"], ["pages", "extra"]])
 def test_other_arguments_are_refused(arguments, capsys):
     with pytest.raises(SystemExit) as stopped:
         parse(arguments)
