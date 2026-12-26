@@ -32,6 +32,12 @@ spec:
         connectionLimit: 5
         inRoles:
           - pg_read_all_data
+      # The owner of the database of the accounts. They hold 6 connections, and a command of the
+      # administrator one more.
+      - name: auth
+        ensure: present
+        login: true
+        connectionLimit: 8
     services:
       disabledDefaultServices:
         - ro
@@ -49,12 +55,14 @@ spec:
     pg_hba:
       - hostssl vps vps all cert map=application
       - hostssl vps backup all cert map=application
+      - hostssl auth auth all cert map=application
       - host all all all reject
     pg_ident:
       - application api.vps.svc vps
       - application bdd.vps.svc vps
       - application run.vps.svc vps
       - application backup.postgresql.svc backup
+      - application auth.auth.svc auth
       - cnpg_streaming_replica postgresql.postgresql.svc streaming_replica
     parameters:
       ssl_min_protocol_version: TLSv1.3

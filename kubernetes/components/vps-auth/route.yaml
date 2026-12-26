@@ -1,0 +1,71 @@
+---
+# For the devices of the VPN and the pods only.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: auth
+  namespace: auth
+spec:
+  parentRefs:
+    - name: vpn
+      namespace: gateway
+      sectionName: https-public
+  hostnames:
+    - ${auth_name}
+  rules:
+    - backendRefs:
+        - name: auth
+          port: 8000
+---
+# The console must never have a route of another gateway: it changes who can sign in to what.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: console
+  namespace: auth
+spec:
+  parentRefs:
+    - name: vpn
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - ${auth_console_name}
+  rules:
+    - backendRefs:
+        - name: auth-console
+          port: 8002
+---
+# The gateway calls both in TLS, and checks their name and their authority.
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: auth
+  namespace: auth
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: auth
+  validation:
+    hostname: auth.auth.svc
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: internal-ca
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: console
+  namespace: auth
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: auth-console
+  validation:
+    hostname: auth-console.auth.svc
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: internal-ca

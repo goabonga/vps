@@ -39,3 +39,23 @@ spec:
               - name: public
                 namespace: gateway
                 sectionName: http
+---
+# The same, for the public name of the gateway of the VPN only: the policy of the public gateway would
+# refuse this name.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: letsencrypt-vpn
+  namespace: gateway
+spec:
+  acme:
+    server: ${letsencrypt_production_server}
+    privateKeySecretRef:
+      name: letsencrypt-vpn-account
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - name: public
+                namespace: gateway
+                sectionName: http
