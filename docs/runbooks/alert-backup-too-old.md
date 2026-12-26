@@ -7,6 +7,7 @@
 | Identifier | `RB-alert-backup-too-old` |
 | Use it when | the alert `BackupTooOld` is on: the last copy of PostgreSQL or of OpenBao that worked is more than 12 minutes old |
 | Who, access | the owner, with SSH on the server. The computer that keeps `infra/.env`, if the access to the storage is the cause |
+| Pipeline | [`diagnose`](../operations/run-a-runbook.md) to read. The rest by hand: the cause decides |
 | Impact | none for the visitors. A disk lost now would lose more, and more than 20 minutes is not accepted |
 | Duration | 10 to 20 minutes, estimated |
 | Last verified | that the alert starts, and not while the copies are off: `tests/prometheus`. The rest is deduced from the code |

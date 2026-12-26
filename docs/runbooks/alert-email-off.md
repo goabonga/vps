@@ -7,6 +7,7 @@
 | Identifier | `RB-alert-email-off` |
 | Use it when | the alert `EmailOff` is on: Alertmanager runs without the settings of the emails, or refused them |
 | Who, access | the owner, with SSH on the server, and an account that may send emails |
+| Pipeline | by hand: the mail server, the addresses and the password never go to GitHub |
 | Impact | none for the visitors. The alerts are only seen in Prometheus and in Grafana |
 | Duration | 15 minutes, estimated, with the account at hand |
 | Last verified | that the alert starts: `tests/prometheus`. That the settings are taken, and that wrong ones send nothing: `tests/alertmanager`. Never with a real provider |

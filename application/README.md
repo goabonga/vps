@@ -6,6 +6,7 @@ workspace of its own, apart from the tools that deploy the server.
 | Service | Directory | Role |
 | --- | --- | --- |
 | `api` | `api/` | the HTTP API (FastAPI), under `/api` |
+| `auth` | `auth/` | the accounts of the applications: an OpenID provider (FastAPI and Jinja) |
 | `ssr` | `ssr/` | the server of the page (FastAPI and Jinja) |
 | `run` | `run/` | the background worker (Celery), which takes its tasks from Redis |
 | `bdd` | `bdd/` | the models (SQLAlchemy), the sessions and the migrations (Alembic) of the database |
@@ -112,6 +113,68 @@ namespace, and only reaches the DNS of the cluster and PostgreSQL. `database.mtl
 connects to it with the certificate of the secret `database.mtls.secretName`. It can also have
 the mutual TLS described below.
 
+## The accounts
+
+`auth` signs the users in for the applications. [Its page](../docs/architecture/accounts.md) says how it
+works and how an application uses it. It needs a database of its own and a key:
+
+```sh
+export DATABASE_URL=postgresql://auth@127.0.0.1:5432/auth
+export AUTH_ENCRYPTION_KEYS_FILE=$HOME/.vps-auth-keys
+openssl rand -base64 32 > "$AUTH_ENCRYPTION_KEYS_FILE"
+uv run --all-packages alembic --config auth/alembic.ini upgrade head
+uv run --all-packages python -m vps_auth.main    # http://localhost:8000
+uv run --all-packages python -m vps_auth.admin invite somebody@example.org --administrator
+```
+
+| Variable | Value |
+| --- | --- |
+| `AUTH_ISSUER` | where the browsers find it, `http://localhost:8000` by default |
+| `AUTH_ENCRYPTION_KEYS_FILE` | 32 random bytes in base64 on each line. The first key encrypts, the others still read |
+| `AUTH_SETTINGS` | a JSON file: `product_name`, `sign_up`, `second_factor`, `personal_token_days`, `limits`, `own_domains` and `clients` |
+| `AUTH_CLIENT_SECRETS` | a directory with a file for each client, named by its id: 32 characters or more |
+| `SMTP_DIRECTORY` | a directory with the files `host`, `port`, `from`, `username` and `password`. Without them, no email is sent, and the sign-up and the recovery stay closed |
+| `AUTH_ADDRESS_HEADER` | the header at the end of which the proxy in front writes who calls. Only behind such a proxy |
+| `AUTH_HOST`, `AUTH_PORT` | `127.0.0.1` and 8000 by default |
+| `AUTH_INTERNAL_HOST`, `AUTH_INTERNAL_PORT` | `127.0.0.1` and 8001 by default |
+| `AUTH_CONSOLE_ADDRESS` | where the browsers find [the console](../docs/architecture/accounts-console.md). Without it, there is none |
+| `AUTH_CONSOLE_PORT` | 8002 by default, on `AUTH_HOST` |
+
+A client has an `id`, a `name`, its `redirect_uris`, and if needed `post_logout_redirect_uris`,
+`backchannel_logout_uri`, `audiences` (who receives its tokens), `scopes` (`openid`, `email`, `roles`),
+`first_party`, which skips the question to the user, `roles` (the names of its roles), `second_factor`,
+`personal_tokens`, `token_scopes`, and `service_scopes`: the scopes of a service, each with the words that
+people read. Another client that calls it has them in its `scopes`, as `service:scope`. A program without a browser has `device`, and neither `redirect_uris`
+nor a file in `AUTH_CLIENT_SECRETS`. A setting that is not known, or not safe, keeps the
+service from starting.
+
+`limits` has the ones that depend on how many people use the service: `requests_a_second`, `pages_a_second` and
+others, with [their values](../docs/reference/accounts.md#the-limits).
+
+`python -m vps_auth.admin` has the commands `invite`, `show`, `disable`, `enable`, `sign-out`,
+`reset-factors`, `forget-addresses`, `export`, `delete`, `replace-keys` and `group`, which changes the
+groups and their roles. After `replace-keys`, the service reads the new key within a minute: what it signs
+meanwhile is refused, and the person signs in again.
+
+The emails are templates in `auth/src/vps_auth/emails/`: a text and an MJML for each one. `make emails`
+compiles their HTML, which is committed; a test fails when it is late.
+
+Its functional tests open the pages in a real browser: Chrome or Chromium of the machine, or the one that
+`BROWSER` names.
+
+Its chart, `auth/charts/vps-auth`, runs the migrations before each new version. `secrets` names the
+secrets of the variables above. The mutual TLS described below has a second port, `internal`, for the
+applications that check their tokens: it always asks for a certificate.
+
+With `mtls.forGateway`, the gateway must write itself, at the end of `X-Forwarded-For`, the address of who
+calls: the limits count by it. Without an address there, the service refuses the request. To check a gateway,
+send one that is false: the page answers 200 when the gateway wrote its own after it or in its place, and 400
+when it let the false one through.
+
+```sh
+curl -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: false' https://auth.example.org/sign-in
+```
+
 ## The database
 
 `vps_bdd` is a package that the api and the worker share.
@@ -124,7 +187,8 @@ the mutual TLS described below.
 
 With the three files, the client and the server check each other, without a password. The files
 are read at each new connection, so a renewed certificate needs no restart. A process opens at
-most 5 connections: the server of the cluster takes 30 in all.
+most 5 connections, and the accounts 6 with their console: the server of the cluster takes 30 in
+all.
 
 To add a table, write its model in a new module of `bdd/src/vps_bdd/models/`, then its
 migration, and read what Alembic wrote before keeping it:
@@ -165,7 +229,7 @@ It can also have the mutual TLS described below.
 
 ## Mutual TLS
 
-The charts of the api and of the ssr have the same settings. With `mtls.enabled`, a
+The charts of the api, of the ssr and of auth have the same settings. With `mtls.enabled`, a
 [ghostunnel](https://ghostunnel.dev) sidecar serves the port of the service in HTTPS, and the
 service itself only listens inside its pod. `mtls.secretName` is the secret with `tls.crt`,
 `tls.key` and `ca.crt`: a renewed certificate is used within a minute, without a restart.
@@ -212,9 +276,9 @@ cluster and Redis, and PostgreSQL with `database.enabled`.
 ## Versions
 
 multicz gives each service and each chart its own version, tag and changelog: `api-v*`,
-`chart-api-v*`, `ssr-v*`, `chart-ssr-v*`, `run-v*`, `chart-run-v*`, `bdd-v*`, `chart-bdd-v*` and
+`chart-api-v*`, `ssr-v*`, `chart-ssr-v*`, `run-v*`, `chart-run-v*`, `auth-v*`, `chart-auth-v*`, `bdd-v*`, `chart-bdd-v*` and
 `web-v*`. A release of a service also releases its chart, which deploys it. A release of the web
-app releases the ssr, which embeds it, and one of the bdd releases the api and the worker.
+app releases the ssr, which embeds it, and one of the bdd releases the api, the worker and auth.
 
 The `release` workflow then publishes what their `multicz.component.toml` declares: the images on
 `ghcr.io/goabonga/vps-<service>`, and the charts on

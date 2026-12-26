@@ -2,6 +2,18 @@
 
 All notable changes to this component are documented here.
 
+## [0.8.0] - 2026-12-26
+
+### Added
+
+- **production**: limit the callers of the web (`d905c33`)
+
+### Upstream: collection (v0.8.1 → v0.9.0)
+
+- chore: say where the updates of k3s are published (60dc0c8)
+- chore: say where the updates of helm are published (03022ff)
+- feat(firewall): limit the new connections of one address (6516a4c)
+
 ## [0.7.1] - 2026-12-24
 
 ### Upstream: collection (v0.8.0 → v0.8.1)

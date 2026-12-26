@@ -13,6 +13,7 @@ for layer in terragrunt ansible kubernetes; do gh pr list --base "$layer/product
 | Identifier | `RB-deployment-blocked` |
 | Use it when | a change merged into `main` is not in production |
 | Who, access | the owner, with `gh` and the right to approve on GitHub |
+| Pipeline | by hand: the pipelines are what is blocked. [`diagnose`](../operations/run-a-runbook.md) still works |
 | Impact | none for the visitors: production stays as it was, or half-way after a failed apply |
 | Duration | 5 minutes to know why, estimated |
 | Last verified | deduced from the workflows. The cases of failures.md that are not verified say so |

@@ -1,0 +1,19 @@
+<mjml lang="en">
+  <mj-head>
+    <mj-title>{{ subject }}</mj-title>
+    <mj-preview>{{ preview }}</mj-preview>
+    <mj-include path="layout/head.mjml" />
+  </mj-head>
+  <mj-body width="600px" background-color="#e3e6eb">
+    <mj-include path="layout/header.mjml" />
+    <mj-section css-class="sheet" padding="0 8px 8px">
+      <mj-column>
+        <mj-text css-class="ink">
+          <p>{% if removed %}This address was removed from its account at {{ product }}. It does not open the account any more, and cannot take it back.{% else %}The account that used this address before at {{ product }} cannot be recovered with it any more: {{ 'who administers the accounts' if administrator else 'who is signed in to the account, with a second factor,' }} ended it.{% endif %}</p>
+          <p>It was on {{ moment }}.</p>
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-include path="layout/footer.mjml" />
+  </mj-body>
+</mjml>

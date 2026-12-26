@@ -35,7 +35,7 @@ for chart in application/*/charts/*/; do
   options=(--namespace vps --set ciliumNetworkPolicy.enabled=true)
   helm template "$name" "$chart" "${options[@]}" > "${rendered}/charts/${name}.yaml"
   helm template "$name" "$chart" "${options[@]}" --set mtls.enabled=true --set mtls.secretName=tls \
-    --set 'mtls.allowedDnsNames={client.test.svc}' > "${rendered}/charts/${name}-mtls.yaml"
+    --set mtls.forGateway=false --set 'mtls.allowedDnsNames={client.test.svc}' > "${rendered}/charts/${name}-mtls.yaml"
 done
 
 status=0

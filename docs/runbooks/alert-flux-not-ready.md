@@ -8,6 +8,7 @@ runs.**
 | Identifier | `RB-alert-flux-not-ready` |
 | Use it when | the alert `FluxNotReady` is on: an object of Flux is not ready for 20 minutes |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | [`diagnose`](../operations/run-a-runbook.md) to read. The repair is a commit |
 | Impact | usually none: what runs goes on. What was deployed last is not there, or not whole |
 | Duration | 10 minutes to read, estimated, then [about 30 minutes](go-back.md) to deploy a repair |
 | Last verified | deduced from the code. Two failed deployments were repaired by a commit on 24 December 2026 ([#87](https://github.com/goabonga/vps/pull/87), [#88](https://github.com/goabonga/vps/pull/88)) |

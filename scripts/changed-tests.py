@@ -48,7 +48,7 @@ ELSEWHERE = re.compile(
     | scripts/(?!changed-tests\.py).*
     | \.github/(?!workflows/ci\.yml|actions/).*
     | \.gitleaks\.toml | \.trivyignore\.yaml
-    | ansible\.cfg | galaxy\.yml | pyproject\.toml | uv\.lock | \.python-version | \.gitignore
+    | ansible\.cfg | galaxy\.yml | requirements\.yml | pyproject\.toml | uv\.lock | \.python-version | \.gitignore
     """,
     re.VERBOSE,
 )
@@ -90,7 +90,7 @@ def suites(root):
         uses = found.setdefault(path.parent.name, {path.parent.name})
         uses.update(re.findall(r"""run_role\(\s*["'](\w+)["']""", text))
         uses.update(f"{name}.py" for name in re.findall(r"^(?:from|import) (\w+)", text, re.MULTILINE))
-        uses.update(f"scripts/{script.name}" for script in scripts if script.stem in text)
+        uses.update(f"scripts/{script.name}" for script in scripts if re.search(rf"\b{re.escape(script.stem)}\b", text))
         if "cilium_files" in text:
             uses |= {"component/cilium", "component/gateway-api"}
         if "flux_files" in text:
@@ -125,7 +125,8 @@ def used(root, path, known):
         # Every test uses the scripts that the fixtures run.
         if Path(path).name in (root / "tests" / "conftest.py").read_text():
             return "*"
-        return path
+        # What it runs is in files of their own.
+        return "scripts/runbook.py" if parts[1] == "runbooks" else path
     return "*"
 
 

@@ -136,7 +136,7 @@ def test_runs_everything_for_what_is_shared_or_unknown(decide, path):
     assert decide("roles/ssh/tasks/main.yml", path) == ALL
 
 
-@pytest.mark.parametrize("path", ["tests/conftest.py", "scripts/install-collection.sh", "uv.lock"])
+@pytest.mark.parametrize("path", ["tests/conftest.py", "scripts/install-collection.sh", "requirements.yml", "uv.lock"])
 def test_runs_every_test_of_a_host_for_what_they_share(decide, path):
     assert decide(path) == expected(*HOSTS)
 
@@ -160,6 +160,11 @@ def test_runs_everything_without_a_commit():
 @pytest.mark.parametrize("path", ["tests/authority.py", "scripts/step-ca.py"])
 def test_the_authority_runs_the_tests_that_need_it(decide, path):
     assert decide(path)["hosts"] & {"step-ca", "cert-manager", "cilium", "kubernetes"} == {"step-ca"}
+
+
+@pytest.mark.parametrize("path", ["tests/runbook.py", "scripts/runbook.py", "scripts/runbooks/restart.yaml"])
+def test_the_runbooks_run_the_test_that_uses_them(decide, path):
+    assert decide(path)["hosts"] == {"redis"}
 
 
 @pytest.fixture

@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Runs a runbook of scripts/runbooks/, by hand. See docs/operations/run-a-runbook.md.
+#
+# The first job has no secret: it refuses who may not run a runbook, and what no file allows. The
+# second one waits for an approval, then holds the secrets. What was typed only goes through
+# environment variables, which scripts/runbook.py compares with the values of the files.
+#
+# The repository and its logs are public: the output only holds names and states.
+
+name: runbook
+run-name: runbook ${{ inputs.runbook }} (${{ inputs.environment }}${{ inputs.dry_run && ', dry run' || '' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      runbook:
+        description: What to run
+        type: choice
+        required: true
+        options: [diagnose, go-back, restart]
+      environment:
+        description: Where
+        type: choice
+        required: true
+        options: [production]
+      component:
+        description: restart and go-back, the component
+        type: string
+        default: ""
+      release:
+        description: go-back, the release to go back to, such as kubernetes-v1.2.3
+        type: string
+        default: ""
+      dry_run:
+        description: Only read, and show what would change
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  RUNBOOK: ${{ inputs.runbook }}
+  ENVIRONMENT: ${{ inputs.environment }}
+  COMPONENT: ${{ inputs.component }}
+  RELEASE: ${{ inputs.release }}
+  DRY_RUN: ${{ inputs.dry_run }}
+  RUNBOOK_OPERATORS: ${{ vars.RUNBOOK_OPERATORS }}
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      changes: ${{ steps.check.outputs.changes }}
+      needs: ${{ steps.check.outputs.needs }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          # What a test left in the cache must not run next to a token or a key.
+          enable-cache: false
+      - run: uv sync --frozen --no-dev
+      - name: Check who asks, and what
+        id: check
+        run: uv run --no-sync python scripts/runbook.py check >> "$GITHUB_OUTPUT"
+
+  run:
+    name: run
+    needs: [check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Its required reviewers approve each run, and only main may use it.
+    environment: runbooks-${{ inputs.environment }}
+    # A change of the cluster waits for the deployments, and they wait for it. What only reads
+    # waits for nothing: it is needed when a deployment is stuck.
+    concurrency:
+      group: ${{ needs.check.outputs.changes == 'true' && 'apply' || format('runbook-{0}', github.run_id) }}
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          # What a test left in the cache must not run next to a token or a key.
+          enable-cache: false
+      - run: uv sync --frozen --no-dev
+      # GitHub can start this job again alone, by somebody else.
+      - name: Check again who asks, and what
+        run: uv run --no-sync python scripts/runbook.py check
+
+      - name: Configure ssh
+        if: needs.check.outputs.needs == 'cluster'
+        uses: ./.github/actions/ssh # zizmor: ignore[self-repository]
+        with:
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
+      - name: Run it on the cluster
+        if: needs.check.outputs.needs == 'cluster'
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -euo pipefail
+          export RUNBOOK_SSH="ssh -i ${HOME}/.ssh/ovh_vps -o BatchMode=yes -o ConnectTimeout=10 ubuntu@${VPS_HOST}"
+          uv run --no-sync python scripts/runbook.py run 2>&1 | tee runbook.txt
+
+      - name: Sign the commits
+        if: needs.check.outputs.needs == 'repository' && !inputs.dry_run
+        uses: ./.github/actions/signing-key # zizmor: ignore[self-repository]
+        with:
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Run it on the repository
+        if: needs.check.outputs.needs == 'repository'
+        shell: bash
+        env:
+          # With github.token, the pull request would not start the ci.
+          GH_TOKEN: ${{ !inputs.dry_run && secrets.GH_PAT || '' }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GH_TOKEN" ]; then gh auth setup-git; fi
+          uv run --no-sync python scripts/runbook.py run 2>&1 | tee runbook.txt
+
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          STARTED_BY: ${{ github.actor }}
+          STARTED_AGAIN_BY: ${{ github.triggering_actor }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          # The values were checked: without that, this step has nothing to say of them.
+          NOTE="Started by \`${STARTED_BY}\`, attempt ${ATTEMPT} by \`${STARTED_AGAIN_BY}\`, at $(date -u +%FT%TZ)."
+          NOTE="${NOTE} From \`${GITHUB_SHA}\`. Dry run: ${DRY_RUN}."
+          if [ -f runbook.txt ]; then NOTE="${NOTE} Component: \`${COMPONENT:-none}\`. Release: \`${RELEASE:-none}\`."; fi
+          scripts/summary.sh "runbook ${RUNBOOK} (${ENVIRONMENT})" "$JOB_STATUS" --note "$NOTE" --file runbook.txt --tail 200
