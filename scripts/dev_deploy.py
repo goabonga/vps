@@ -16,13 +16,19 @@ there, and Flux follows it. The images are built in the VM by BuildKit, as in th
   reset   makes Flux follow main on GitHub again, with the released images, and removes
           from the VM what deploy put there. The data stays: "scripts/dev-vm.sh destroy"
           gives a new VM.
+  pages   opens the pages of the VPN from this computer, without its VPN, until Ctrl+C: a
+          tunnel of SSH from 127.0.0.2 to the VM, which calls the gateway. It asks sudo for
+          the port 443, since the pages only work at their real addresses, and says which
+          line /etc/hosts needs.
 
 Usage: scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
        scripts/dev-vm.sh reset
+       scripts/dev-vm.sh pages [--password]
   --branch  a branch, a tag or a commit that this computer has, instead of the working
             tree, which is left as it is. Its playbook runs on this computer, with your
             rights: read the code of somebody else, or of a fork, before.
   --build   the services to build, changed or not, or "all", instead of the changed ones
+  --password  prints the password of the user "admin" of Grafana too
 """
 
 import argparse
@@ -72,6 +78,9 @@ BUILD_MEMORY = 2048
 FREE_MEMORY = 1024
 READY_SECONDS = 1800
 PODS_SECONDS = 300
+
+# Where "pages" opens the pages of the VPN: not where a program of this computer usually listens.
+LOCAL = "127.0.0.2"
 
 # What the VM does not need.
 UNUSED = ("infra/", "docs/", "tests/", ".github/", "inventories/production/", "kubernetes/environments/production/")
@@ -753,6 +762,7 @@ def addresses(address, names, vpn_address):
             *(f"  https://{name}" for name in names["vpn"]),
             "The device finds them with this line in its /etc/hosts:",
             f"  {vpn_address} {' '.join(names['vpn'])}",
+            "Without the VPN, open them from this computer: scripts/dev-vm.sh pages",
         ]
     return "\n".join(lines)
 
@@ -883,6 +893,29 @@ def reset(vm, options, step):
     show_addresses(vm)
 
 
+def pages(vm, options, step):
+    """The gateway does not change: the VM calls it, as its own programs may."""
+    if vm.try_root("true").returncode:
+        raise Failure("the VM does not answer: scripts/dev-vm.sh up")
+    names = list_names(vm)["vpn"]
+    address = vpn_gateway(vm)
+    if not names or not address:
+        raise Failure("the VPN has no page: scripts/dev-vm.sh deploy")
+    call = f"curl -sk --output /dev/null --max-time 10 --resolve {names[0]}:443:{address} https://{names[0]}/"
+    vm.root(call, what=f"calling https://{names[0]}")
+    print("\n".join(["To open:", *(f"  https://{name}" for name in names)]))
+    print(f"This computer finds them once /etc/hosts has this line:\n  {LOCAL} {' '.join(names)}")
+    print(f"The browser trusts them with the root of this environment, {KEYS}/step-ca/development/root.crt, or asks to accept them.")
+    if options.password:
+        shown = "--namespace monitoring exec deployment/grafana --container=grafana -- cat /run/secrets/grafana/admin-password"
+        print(f"The user admin of Grafana has the password {vm.kubectl(shown)}")
+    print("They stay open until Ctrl+C. sudo is only for the port 443.", flush=True)
+    tunnel = ["-F", "none", "-N", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15", "-L", f"{LOCAL}:443:{address}:443"]
+    program, *others = vm.ssh
+    # It takes the place of this program: nothing is left once it stops.
+    os.execvp("sudo", ["sudo", program, *tunnel, *others])  # noqa: S606, S607
+
+
 def parse(arguments):
     parser = argparse.ArgumentParser(
         prog="scripts/dev-vm.sh", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -899,6 +932,9 @@ def parse(arguments):
     action.set_defaults(run=deploy)
     action = actions.add_parser("reset", help="follow main on GitHub again, and remove what deploy made")
     action.set_defaults(run=reset)
+    action = actions.add_parser("pages", help="open the pages of the VPN from this computer, until Ctrl+C")
+    action.add_argument("--password", action="store_true", help='print the password of the user "admin" of Grafana too')
+    action.set_defaults(run=pages)
     return parser.parse_args(arguments)
 
 
