@@ -2,13 +2,13 @@
 
 The provider notices some attacks by itself, tightens its limits, and loosens them when it is over. No account
 is locked, and nobody is banned. What it looks at is in
-[The accounts](../reference/accounts.md#the-signs-of-an-attack). Nothing sends an alert yet: the state is in the
-log, in the audit log and in the metrics.
+[The accounts](../reference/accounts.md#the-signs-of-an-attack). The state is in the log, in the
+audit log and in the metrics, and [an alert](../runbooks/index.md#which-alert-is-it) starts.
 
 ## What to look at
 
 ```sh
-kubectl -n <namespace> logs deploy/<name> | grep attack-
+kubectl -n auth logs deployment/auth -c auth | grep attack-
 ```
 
 One line `attack-began` when it begins, one `attack-ended` when it ends, with the sign in `detail`. In the audit

@@ -24,7 +24,7 @@ flowchart LR
   Git, and its password changes with each pod.
 
 The [alert rules](../reference/components/prometheus.md#alerts) watch the disk, the memory, the certificates,
-Flux, the backups, the collection and the emails. [Alertmanager](../reference/components/alertmanager.md) sends them by
+Flux, the backups, the accounts, the collection and the emails. [Alertmanager](../reference/components/alertmanager.md) sends them by
 email, once the owner has [given a mail server](../operations/alerts.md).
 
 ## What cannot be seen

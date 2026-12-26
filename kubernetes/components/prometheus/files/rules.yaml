@@ -89,6 +89,54 @@ groups:
         annotations:
           summary: "A copy of {{ $labels.namespace }} is {{ $value | humanize1024 }}B, and 1500 of them are kept."
           runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-backup-large.md
+  # A count of the accounts only exists once it happened: "unless" sees the first time.
+  - name: accounts
+    rules:
+      - alert: AccountsDown
+        expr: absent(up{job="auth-internal"} == 1) and on () (node_memory_MemAvailable_bytes > 0)
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: The accounts do not answer, nobody can sign in with them.
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-accounts-down.md
+      - alert: AccountsAttacked
+        expr: vps_auth_attacks{sign=~"password-known|list-tried|wrong-sign-ins|tokens-reused"} > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Somebody attacks the accounts, seen by the sign {{ $labels.sign }}."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-accounts-attacked.md
+      - alert: AccountsStrained
+        expr: >-
+          vps_auth_attacks{sign=~"account-guessed|many-emails|many-device-codes|client-errors|crowd|slow-database"} > 0
+          or vps_auth_free_places{line="known"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The accounts limit who calls them, because of {{ or $labels.sign \"people who wait for a place\" }}."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-accounts-strained.md
+      - alert: AccountsBroken
+        expr: >-
+          vps_auth_events_total{kind=~"unreadable|no-address"}
+          unless vps_auth_events_total{kind=~"unreadable|no-address"} offset 15m
+          or increase(vps_auth_events_total{kind=~"unreadable|no-address"}[15m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "The accounts refuse people because of a setting, seen by {{ $labels.kind }}."
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-accounts-broken.md
+      - alert: AccountsEmailFailing
+        expr: >-
+          vps_auth_events_total{kind="mail-failed"} unless vps_auth_events_total{kind="mail-failed"} offset 15m
+          or increase(vps_auth_events_total{kind="mail-failed"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: The accounts could not send an email, somebody may wait for a link.
+          runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-accounts-email-failing.md
   # What an email cannot say when it is true: these are seen in Prometheus, and in Grafana.
   - name: alerting
     rules:
