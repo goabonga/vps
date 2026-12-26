@@ -1,3 +1,7 @@
 ---
 # The VPN of the development VM. Its devices are managed with `ssh vpn@<address>`.
 openvpn_host: "{{ ansible_host }}"
+# The devices have names under this domain, which step-ca signs too (step_ca_devices). They ask
+# the server for the ones of the environment: see dns.yml.
+openvpn_domain: vpn.dev.goabonga.com
+openvpn_dns_domain: dev.goabonga.com
