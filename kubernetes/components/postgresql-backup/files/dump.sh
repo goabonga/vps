@@ -1,6 +1,7 @@
 #!/bin/bash
-# Makes a copy of the database, checks it, and encrypts it for the key of the owner. Nothing is
-# printed about what the database holds.
+# Makes a copy of each database, checks it, and encrypts it for the key of the owner. Nothing is
+# printed about what they hold. One that fails does not stop the others: /work/failed then makes the
+# job fail once they are sent.
 set -euo pipefail
 
 plain=/work/plain
@@ -37,26 +38,42 @@ copy() {
   fi
 }
 
-for attempt in 1 2 3 4; do
-  if copy; then break; fi
-  if [ "$attempt" = 4 ]; then exit 1; fi
-  echo "attempt $attempt failed, the next one starts in 10 seconds" >&2
-  sleep 10
-done
-
 name=$(date -u +%Y-%m-%dT%H%M%SZ).dump.cms
-recent=/work/copy/$BUCKET-recent/postgresql
-mkdir -p "$recent"
-openssl cms -encrypt -binary -stream -aes-256-gcm -outform DER -in "$plain" -out "$recent/$name" \
-  -recip /certificate/tls.crt -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
-rm "$plain"
-
 # The first ones after 03:00 are kept for longer: three, in case one fails. So are the ones that
-# scripts/copy-database.py asks for, and reads the name of.
-if [ "${KEEP:-}" ] || [[ "$(date -u +%H%M)" =~ ^030|^031[0-4] ]]; then
-  mkdir -p "/work/copy/$BUCKET-daily/postgresql"
-  ln "$recent/$name" "/work/copy/$BUCKET-daily/postgresql/$name"
-  echo "kept ${name%%.*}"
-fi
+# scripts/copy-database.py asks for.
+daily=${KEEP:-}
+if [[ "$(date -u +%H%M)" =~ ^030|^031[0-4] ]]; then daily=yes; fi
+total=0
+
+for PGDATABASE in $DATABASES; do
+  export PGDATABASE
+  for attempt in 1 2 3 4; do
+    if copy; then break; fi
+    if [ "$attempt" = 4 ]; then
+      echo "$PGDATABASE: no copy is made" >&2
+      touch /work/failed
+      continue 2
+    fi
+    echo "$PGDATABASE: attempt $attempt failed, the next one starts in 10 seconds" >&2
+    sleep 10
+  done
+
+  # The access of the server only writes under postgresql/. The first database is there itself.
+  place=postgresql
+  if [ "$PGDATABASE" != vps ]; then place=postgresql/$PGDATABASE; fi
+  recent=/work/copy/$BUCKET-recent/$place
+  mkdir -p "$recent"
+  openssl cms -encrypt -binary -stream -aes-256-gcm -outform DER -in "$plain" -out "$recent/$name" \
+    -recip /certificate/tls.crt -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
+  rm "$plain"
+  if [ "$daily" ]; then
+    mkdir -p "/work/copy/$BUCKET-daily/$place"
+    ln "$recent/$name" "/work/copy/$BUCKET-daily/$place/$name"
+  fi
+  total=$((total + $(stat --format=%s "$recent/$name")))
+done
+if [ "$total" = 0 ]; then exit 1; fi
+# scripts/copy-database.py reads this name, which is the same for every database.
+if [ "$daily" ] && [ ! -e /work/failed ]; then echo "kept ${name%%.*}"; fi
 # Alloy reads the size in this line.
-echo "copied bytes=$(stat --format=%s "$recent/$name")"
+echo "copied bytes=$total"
