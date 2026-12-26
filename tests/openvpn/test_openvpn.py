@@ -16,6 +16,8 @@ HOST = "10.201.250.1"
 VPN = "10.8.0.1"
 WORK = "/root/goabonga-vps-openvpn-test"
 DEVICE = "vpstest"
+DOMAIN = "vpn.example.com"
+RESERVED = f"pages.{DOMAIN}"
 INSTALLED = [
     DIRECTORY,
     "/etc/openvpn/server/goabonga-vps.conf",
@@ -52,6 +54,8 @@ class Vpn:
     def connect(self, profile, timeout=15):
         """Connects the device, and tells whether it reaches the host through the VPN."""
         self.disconnect()
+        # The device is on the host: a recent client would change the DNS of the host too.
+        profile += "\nignore-unknown-option dns-updown\ndns-updown disable"
         self.host.check_output(f"cat > {WORK}/device.ovpn <<'PROFILE'\n{profile}\nPROFILE")
         self.host.check_output(
             f"systemd-run --quiet --collect --unit=vpstest-device --property=NetworkNamespacePath=/run/netns/{DEVICE} "
@@ -76,6 +80,12 @@ class Vpn:
 
     def disconnect(self):
         self.host.run("systemctl stop vpstest-device.service")
+
+    def names(self):
+        """What the DNS server reads."""
+        file = self.host.file(f"{DIRECTORY}/names/devices")
+        assert (file.user, file.mode) == ("root", 0o644)
+        return dict(reversed(line.split()) for line in file.content_string.splitlines())
 
     def state(self, name):
         return next(line for line in self.do("list").splitlines() if line.split()[0] == name)
@@ -125,7 +135,14 @@ def openvpn(run_role, machine):
     key = machine.file(f"{WORK}/key.pub").content_string.strip()
 
     def run(check=False, **options):
-        variables = {"openvpn_host": HOST, "openvpn_admin_keys": [key], **options}
+        variables = {
+            "openvpn_host": HOST,
+            "openvpn_admin_keys": [key],
+            "openvpn_domain": DOMAIN,
+            "openvpn_reserved_names": [RESERVED],
+            "openvpn_dns_domain": "example.com",
+            **options,
+        }
         return run_role("openvpn", variables, check=check)
 
     return run
@@ -162,9 +179,11 @@ def test_does_nothing_by_default(machine, openvpn):
         ({"openvpn_host": "vpn.example.com\nup /bin/sh"}, "openvpn_host must be a name or an address"),
         ({"openvpn_port": 70000}, "openvpn_host must be a name or an address"),
         ({"openvpn_network": "10.8.0.1/24"}, "openvpn_network is not a network"),
+        ({"openvpn_domain": "vpn.example.com\nup"}, "must be DNS names"),
+        ({"openvpn_dns_domain": 'example.com"'}, "must be DNS names"),
         ({"openvpn_admin_keys": ['command="/bin/sh" ssh-ed25519 AAAA']}, "must hold public SSH keys without options"),
     ],
-    ids=["host", "port", "network", "key"],
+    ids=["host", "port", "network", "domain", "DNS domain", "key"],
 )
 def test_refuses_an_invalid_variable_before_any_change(machine, openvpn, options, message):
     run = openvpn(**options)
@@ -198,11 +217,11 @@ def test_a_device_connects_with_its_profile(vpn):
     vpn.do("add phone")
     assert "never connected" in vpn.state("phone")
     assert vpn.connect(vpn.profile("phone"))
-    assert vpn.state("phone").endswith(" connected")
+    assert "  connected" in vpn.state("phone")
     vpn.disconnect()
     # Long before the server would notice by itself, after two minutes.
     deadline = time.monotonic() + 20
-    while vpn.state("phone").endswith(" connected") and time.monotonic() < deadline:
+    while "  connected" in vpn.state("phone") and time.monotonic() < deadline:
         time.sleep(1)
     assert "offline, last seen" in vpn.state("phone")
 
@@ -244,6 +263,92 @@ def test_a_renewed_device_needs_its_new_profile(vpn):
     assert vpn.state("phone").split()[1] == address
 
 
+def test_a_device_has_its_name_until_it_is_removed(vpn):
+    vpn.do(f"add phone nas media.{DOMAIN}")
+    vpn.do("add pc")
+    phone, pc = (vpn.state(name).split()[1] for name in ("phone", "pc"))
+    first = {f"phone.{DOMAIN}": phone, f"nas.{DOMAIN}": phone}
+    assert vpn.names() == {**first, f"media.{DOMAIN}": phone, f"pc.{DOMAIN}": pc}
+    assert vpn.state("phone").endswith(f"phone.{DOMAIN}, nas.{DOMAIN}, media.{DOMAIN}")
+    vpn.do("renew phone")
+    assert vpn.names() == {**first, f"media.{DOMAIN}": phone, f"pc.{DOMAIN}": pc}
+    vpn.do("unname phone media")
+    vpn.do("name pc media")
+    assert vpn.names() == {**first, f"media.{DOMAIN}": pc, f"pc.{DOMAIN}": pc}
+    vpn.do("remove pc")
+    assert vpn.names() == first
+
+
+def test_a_device_can_have_no_name(vpn):
+    vpn.do("add phone --no-dns")
+    # A name of a device that DNS does not allow.
+    vpn.do("add pc- --no-dns")
+    assert vpn.names() == {}
+    assert DOMAIN not in vpn.do("list")
+    vpn.do("name phone")
+    assert list(vpn.names()) == [f"phone.{DOMAIN}"]
+
+
+@pytest.mark.parametrize(
+    ("command", "message"),
+    [
+        ("add pc nas", "already a name of phone"),
+        ("name phone pages", "is reserved"),
+        (f"name phone {RESERVED}", "is reserved"),
+        ("add nas", "or add --no-dns"),
+        ("add pc-", "or add --no-dns"),
+        ("add pages", "or add --no-dns"),
+        ("add pc web --no-dns", "gives no name at all"),
+        ("name phone a.b", "cannot be a DNS name"),
+        ("name phone www.example.com", "cannot be a DNS name"),
+        ("name phone '*'", "cannot be a DNS name"),
+        ("name phone Web", "cannot be a DNS name"),
+        ("name phone web-", "cannot be a DNS name"),
+        ("name phone 'web\n10.8.0.9'", "cannot be a DNS name"),
+        ("unname phone web", "is not a name of phone"),
+        ("name nobody web", "there is no device named nobody"),
+    ],
+)
+def test_a_name_that_cannot_be_given_is_refused(vpn, command, message):
+    vpn.do("add phone nas")
+    before = vpn.names()
+    # Through the account of the menu: the program itself must refuse.
+    result = vpn.host.run(f"runuser -u vpn -- sudo -n /usr/local/sbin/openvpn-admin {command}")
+    assert result.rc != 0
+    assert message in result.stderr
+    assert vpn.names() == before
+    assert len(vpn.do("list").splitlines()) == 1
+
+
+def test_a_device_of_before_the_names_keeps_working(vpn):
+    """It has none by itself, until somebody gives it."""
+    vpn.do("add phone")
+    program = (
+        "import json, pathlib, sys; path = pathlib.Path(sys.argv[1]); device = json.loads(path.read_text());"
+        " del device['names']; path.write_text(json.dumps(device))"
+    )
+    vpn.host.check_output(f'python3 -c "{program}" {DIRECTORY}/devices/phone.json')
+    vpn.do("add pc")
+    assert list(vpn.names()) == [f"pc.{DOMAIN}"]
+    profile = vpn.profile("phone")
+    assert "never connected" in vpn.state("phone")
+    vpn.do("name phone")
+    assert vpn.names().keys() == {f"phone.{DOMAIN}", f"pc.{DOMAIN}"}
+    assert vpn.connect(profile), "a new name needs no new profile"
+
+
+def test_a_device_learns_which_dns_server_to_ask(vpn):
+    vpn.do("add phone")
+    start = vpn.host.check_output("date +%s.%N")
+    assert vpn.connect(vpn.profile("phone"))
+    log = vpn.host.check_output(f"journalctl -u vpstest-device.service --since @{start} -o cat")
+    assert f"dhcp-option DNS {VPN}" in log
+    assert f"dns server 0 address {VPN}" in log
+    assert "dns server 0 resolve-domains example.com" in log
+    # The Internet stays outside of the tunnel.
+    assert "redirect-gateway" not in log
+
+
 def test_the_menu_understands_the_same_commands(vpn):
     menu = vpn.ssh(stdin="add phone\\nlist\\nremove phone\\nn\\nwhat\\nexit\\n")
     assert menu.rc == 0
@@ -268,7 +373,11 @@ def test_the_menu_keeps_what_is_pasted_in_a_terminal(vpn):
         "add ../phone",
         "add Phone",
         "add -h",
-        "add 'a b'",
+        "add 'a ../b'",
+        "name",
+        "unname phone",
+        "list --no-dns",
+        "add phone --help",
         "show nobody",
         "init",
         "bash",
