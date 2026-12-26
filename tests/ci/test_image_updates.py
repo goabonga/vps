@@ -241,6 +241,10 @@ def vulnerability(name, severity="HIGH", package="libssl3t64"):
     return {"VulnerabilityID": name, "PkgName": package, "Severity": severity, "FixedVersion": "2"}
 
 
+# The versions that the tests start from: an update of the real ones changes nothing here.
+STARTS = {"images/ghostunnel": "v1.12.0-distroless", "images/node": "24-trixie-slim", "images/uv": "0.13.9"}
+
+
 class World:
     """The registries, what Trivy finds in each digest, and the releases of the projects."""
 
@@ -250,6 +254,9 @@ class World:
         self.registries.page = 1000
         self.found, self.released, self.commands, self.refused, self.known = {}, {}, [], set(), {}
         self.now = NOW
+        groups = images.groups(images.pins(self.root))
+        for id, tag in STARTS.items():
+            write(self.root, images.change(self.root, groups[id], tag, OLD))
         for pin in images.pins(self.root):
             if pin.tag not in self.registries.repositories.get(pin.image, {"tags": {}})["tags"]:
                 self.push(pin.image, pin.tag)
