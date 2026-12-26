@@ -47,6 +47,18 @@ spec:
             - name: REDIS_TLS_KEY_FILE
               value: /tls/tls.key
             {{- end }}
+            {{- if .Values.database.enabled }}
+            - name: DATABASE_URL
+              value: {{ printf "postgresql://%s@%s:%v/%s" .Values.database.user .Values.database.host .Values.database.port .Values.database.name | quote }}
+            {{- if .Values.mtls.enabled }}
+            - name: DATABASE_TLS_CA_FILE
+              value: /tls/ca.crt
+            - name: DATABASE_TLS_CERT_FILE
+              value: /tls/tls.crt
+            - name: DATABASE_TLS_KEY_FILE
+              value: /tls/tls.key
+            {{- end }}
+            {{- end }}
           # The image has no shell. This only reads the age of a file, without Celery.
           livenessProbe:
             exec:

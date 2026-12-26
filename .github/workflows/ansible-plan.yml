@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
 # Runs the site playbook in check mode (`--check --diff`) for every
-# environment once ci and release succeeded on `main`.
+# environment, once `main` was tested and released and holds something to deploy.
 #
 # A deployment is pending when the dry run reports changes OR when `main`
 # differs from `ansible/<env>` on the deployed paths (a first deployment
@@ -19,18 +19,18 @@
 
 name: ansible-plan
 
-on: # zizmor: ignore[dangerous-triggers]
-  # After the release workflow (itself chained after ci) succeeded on main,
-  # so the dry run always sees the released main and never runs alongside ci.
-  workflow_run:
-    workflows: [release]
-    types: [completed]
-    branches: [main]
+on:
+  # Started by the plans job of main.yml after a release, when multicz finds something to
+  # deploy (scripts/pending-plans.sh), by the apply when it refuses a plan, or by hand.
   workflow_dispatch: {}
+  # Every week too: the host may have changed without any commit.
+  schedule:
+    - cron: "11 5 * * 1"
 
 concurrency:
   group: ansible-plan-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
@@ -38,38 +38,11 @@ permissions:
 jobs:
   discover-envs:
     name: discover-envs
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      actions: read # reads the jobs of the release run
+    timeout-minutes: 10
     outputs:
       envs: ${{ steps.list.outputs.envs }}
-      released: ${{ steps.release.outputs.released }}
     steps:
-      # The release run succeeds with its release job skipped when main holds
-      # unsigned commits: resign-main moves main and starts a new chain, which
-      # ends with its own plan.
-      - name: Check that the release was not held back
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-        run: |
-          set -euo pipefail
-          released=true
-          if [ -n "$RUN_ID" ]; then
-            conclusion=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs" \
-              --jq '.jobs[] | select(.name == "release") | .conclusion')
-            if [ "$conclusion" = "skipped" ]; then
-              released=false
-              echo "Release held back (unsigned commits): the next chain plans." >> "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
-          echo "released=$released" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
@@ -93,12 +66,12 @@ jobs:
   plan:
     name: plan (${{ matrix.env }})
     needs: [discover-envs]
-    if: needs.discover-envs.outputs.released == 'true'
     strategy:
       fail-fast: false
       matrix:
         env: ${{ fromJson(needs.discover-envs.outputs.envs) }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     # Own GitHub Environment (own secrets), so that protecting the apply
     # environment with required reviewers does not block this automatic
     # dry run.
@@ -118,25 +91,14 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
-          # GitHub only gives this workflow a read-only cache: saving fails with
-          # a warning, so there is never anything to restore.
+          # This job holds secrets: nothing comes from what another run stored.
           enable-cache: false
       - run: uv sync --frozen --no-dev
       - name: Configure ssh
-        env:
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          VPS_SSH_KEY_CONTENT: ${{ secrets.VPS_SSH_KEY }}
-        run: |
-          # The host key comes from a secret, never from a scan of the
-          # network: an unexpected host makes the run fail.
-          if [ -z "$VPS_KNOWN_HOSTS" ]; then
-            echo "::error::the VPS_KNOWN_HOSTS secret (known_hosts line of the VPS) is required"
-            exit 1
-          fi
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY_CONTENT" > ~/.ssh/ovh_vps
-          chmod 600 ~/.ssh/ovh_vps
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+        uses: ./.github/actions/ssh # zizmor: ignore[self-repository]
+        with:
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
 
       - name: Install the pinned collection
         env:
@@ -165,7 +127,7 @@ jobs:
           # What main would change on the environment's ansible branch. Each
           # environment that pins a collection (see discover-envs) has its own
           # plan, which looks at its own inventory and at the shared content.
-          paths="inventories/${ENV} playbooks roles plugins meta"
+          paths="inventories/${ENV} inventories/signing-key.asc ansible.cfg playbooks roles meta"
           drift=0
           : > "commits-${ENV}.txt"
           : > "stat-${ENV}.txt"
@@ -315,21 +277,7 @@ jobs:
           REVIEWER: ${{ vars.DEPLOY_REVIEWER }}
         run: |
           set -euo pipefail
-          ASSIGNEE=${ASSIGNEE:-@me}
-          REVIEWER=${REVIEWER:-$ASSIGNEE}
-          if [ "$REVIEWER" = "@me" ]; then REVIEWER=$(gh api user --jq .login); fi
-          BASE="ansible/${ENV_NAME}"
-          if ! gh api "repos/${{ github.repository }}/branches/${BASE}" >/dev/null 2>&1; then
-            echo "::error::branch ${BASE} does not exist on origin - create it once from main (see README.md)"
-            exit 1
-          fi
-          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          HEAD_BRANCH="plan/ansible-${ENV_NAME}"
-          PR_TITLE="ansible(${ENV_NAME}): apply pending ansible changes"
-          scripts/plan-branch.sh "$BASE" "$HEAD_BRANCH" HEAD "$PR_TITLE"
-
-          # What is pending: shared by the issue and the pull request.
-          SUMMARY_FILE=$(mktemp)
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           {
             echo "A deployment of **${ENV_NAME}** is pending."
             echo
@@ -338,31 +286,9 @@ jobs:
               echo "- Commits not deployed yet:"
               sed 's/^/  /' "commits-${ENV_NAME}.txt"
             fi
-          } > "$SUMMARY_FILE"
-
-          # The tracking issue comes first so that the pull request can
-          # reference it. It never mentions the pull request: the link is
-          # made by the pull request's reference to the issue (the apply
-          # closes the issue, a pull request into a non-default branch
-          # cannot).
-          ISSUE_TITLE="ansible(${ENV_NAME}): pending deployment"
-          ISSUE_FILE="$SUMMARY_FILE"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$ISSUE_TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -z "$ISSUE" ]; then
-            ISSUE_URL=$(gh issue create --title "$ISSUE_TITLE" --body-file "$ISSUE_FILE" --assignee "$ASSIGNEE")
-            ISSUE=${ISSUE_URL##*/}
-          else
-            gh issue edit "$ISSUE" --body-file "$ISSUE_FILE" --add-assignee "$ASSIGNEE"
-          fi
-
-          # Pull request: tracking issue and summary only. The diff and the full
-          # check output are not posted: this repository may be public.
-          PR_FILE=$(mktemp)
+          } > summary.md
+          # The diff and the full check output are not posted: this repository may be public.
           {
-            echo "Tracking issue: #${ISSUE}"
-            echo
-            cat "$SUMMARY_FILE"
             echo "- Version to deploy: \`${DEPLOYMENT_VERSION}\`"
             if [ -s "stat-${ENV_NAME}.txt" ]; then
               echo
@@ -382,38 +308,15 @@ jobs:
             else
               echo "The full check output is not stored; see the run ${RUN_URL}."
             fi
-          } > "$PR_FILE"
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$PR_NUMBER" ]; then
-            PR_URL=$(gh pr create --base "$BASE" --head "$HEAD_BRANCH" \
-              --title "$PR_TITLE" \
-              --assignee "$ASSIGNEE" --body-file "$PR_FILE")
-            PR_NUMBER=${PR_URL##*/}
-          else
-            gh pr edit "$PR_NUMBER" --body-file "$PR_FILE" --add-assignee "$ASSIGNEE"
-          fi
-          # GitHub refuses a review request addressed to the pull request's
-          # author: do not fail the run on it.
-          if ! gh pr edit "$PR_NUMBER" --add-reviewer "$REVIEWER"; then
-            echo "::warning::could not request a review from ${REVIEWER} (is it the author of the pull request?)"
-          fi
+          } > details.md
+          scripts/deployment-request.sh open "ansible/${ENV_NAME}" HEAD \
+            "ansible(${ENV_NAME}): apply pending ansible changes" summary.md details.md
 
       - name: Close stale deploy PR (plan is clean)
         if: steps.ansible.outputs.exit_code == '0'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
           ENV_NAME: ${{ matrix.env }}
-        run: |
-          set -euo pipefail
-          BASE="ansible/${ENV_NAME}"
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "plan/ansible-${ENV_NAME}" --state open --json number --jq '.[0].number // empty')
-          if [ -n "$PR_NUMBER" ]; then
-            gh pr comment "$PR_NUMBER" --body "Dry run is now clean (no pending changes) - closing."
-            gh pr close "$PR_NUMBER"
-          fi
-          TITLE="ansible(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -n "$ISSUE" ]; then
-            gh issue close "$ISSUE" --comment "No pending changes anymore - closing."
-          fi
+        run: >-
+          scripts/deployment-request.sh close "ansible/${ENV_NAME}"
+          "The dry run is clean: nothing is pending anymore."

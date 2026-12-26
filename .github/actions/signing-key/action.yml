@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Imports the GPG key of the pipelines, and makes git sign with it. Everything that the
+# pipelines commit is signed: without the key, the job fails.
+#
+# Only for a job that runs the files of main or of a deployment branch: this action comes from
+# the checked-out commit, and it reads the key. The resign workflow, which checks out a pull
+# request, has its own steps.
+
+name: signing-key
+description: Imports and unlocks the GPG key of the pipelines, and sets git to sign with it.
+
+inputs:
+  gpg-private-key:
+    description: the armored private key
+    required: true
+  gpg-passphrase:
+    description: its passphrase
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Import and unlock the GPG key
+      shell: bash
+      env:
+        GPG_PRIVATE_KEY: ${{ inputs.gpg-private-key }}
+        GPG_PASSPHRASE: ${{ inputs.gpg-passphrase }}
+      run: '"$GITHUB_ACTION_PATH/import.sh"'

@@ -1,0 +1,24 @@
+{% set subject %}Somebody tries to open your account at {{ product }}{% endset %}
+{% set preview %}{% if known %}The right password was typed, then wrong codes.{% else %}Many wrong passwords were typed, from several places.{% endif %}{% endset %}
+{% set reason %}
+You receive this email because of what is tried on your account, once a day at most.
+It has no link: open {{ product }} as you always do.
+{%- endset %}
+{% if known %}
+Somebody typed the right password of your account at {{ product }}, then several wrong
+codes. Your second factor kept the account closed.
+
+It was on {{ moment }}.
+
+If it was not you, somebody else knows your password. Choose a new one, and change it
+everywhere you use the same.
+{% else %}
+Somebody types many wrong passwords for your account at {{ product }}, from several places.
+Nothing changed on your account, and you can still sign in.
+
+It was on {{ moment }}.
+
+A long password that you use nowhere else resists this. With a second factor or a passkey,
+the password alone opens nothing.
+{% endif %}
+{% include "layout/footer.txt" %}

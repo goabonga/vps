@@ -11,7 +11,7 @@
 # when the VM is. The disks are volumes of the libvirt storage pool below.
 #
 # Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
-#   up       create the VM if needed, start it and wait for SSH
+#   up       create the VM if needed, start it with 8 GB of memory and wait for SSH
 #   down     shut the VM down (its disk is kept)
 #   destroy  delete the VM and its disks (the key and the image are kept)
 #   status   state of the VM
@@ -23,7 +23,7 @@ NAME=vps-dev-01
 IP=192.168.122.61
 MAC=52:54:00:00:00:61
 CPUS=2
-MEMORY_MIB=4096
+MEMORY_MIB=8192
 DISK_SIZE=20G
 NETWORK=default
 POOL=images
@@ -145,6 +145,12 @@ define_domain() {
 XML
 }
 
+# A VM created with another amount keeps it: it only changes while the VM is off.
+set_memory() {
+  virsh setmaxmem "$NAME" "${MEMORY_MIB}MiB" --config > /dev/null
+  virsh setmem "$NAME" "${MEMORY_MIB}MiB" --config > /dev/null
+}
+
 wait_for_ssh() {
   for _ in $(seq 1 60); do
     if ssh_vm true 2> /dev/null; then
@@ -163,7 +169,10 @@ cmd_up() {
   ensure_network_lease
   ensure_volumes
   domain_exists || define_domain
-  domain_running || virsh start "$NAME" > /dev/null
+  if ! domain_running; then
+    set_memory
+    virsh start "$NAME" > /dev/null
+  fi
   wait_for_ssh
 }
 

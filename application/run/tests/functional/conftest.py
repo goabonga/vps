@@ -9,7 +9,6 @@ the one of this machine, or a container of the image that compose.yaml names.
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -32,13 +31,6 @@ def docker(*arguments: str) -> str:
     return subprocess.run(
         command, stdout=subprocess.PIPE, text=True, check=True
     ).stdout.strip()
-
-
-def free_port() -> int:
-    with socket.socket() as probed:
-        probed.bind(("127.0.0.1", 0))
-        port: int = probed.getsockname()[1]
-        return port
 
 
 class Process:
@@ -106,9 +98,9 @@ class Process:
 class Stack:
     """A Redis, and the worker and the clients that use it."""
 
-    def __init__(self, directory: Path) -> None:
+    def __init__(self, directory: Path, port: int) -> None:
         self.directory = directory
-        self.port = free_port()
+        self.port = port
         self.processes: list[Process] = []
 
     def make(self, name: str) -> Path:
@@ -128,15 +120,21 @@ class Stack:
             process = Process(command, directory, {}, image[1])
         self.processes.append(process)
 
-    def start_worker(self, environment: dict[str, str]) -> Process:
+    def start_worker(
+        self, environment: dict[str, str], tasks: Path | None = None
+    ) -> Process:
+        """Starts a worker, with the tasks of one more module when it is given."""
         directory = self.make("worker")
         image = os.environ.get("RUN_IMAGE")
         options = ("--read-only", "--cap-drop=ALL", "--tmpfs=/tmp")
-        command = [sys.executable, "-m", "celery", "--app", "vps_run.app", *WORKER]
+        program = [sys.executable, "-m", "celery", "--app", "vps_run.app"]
         # The image has its own command.
-        process = Process(
-            [] if image else command, directory, environment, image, options
-        )
+        command = [] if image else [*program, *WORKER]
+        if tasks:
+            command = [*([] if image else program), *WORKER, f"--include={tasks.stem}"]
+            path = f"{tasks.parent}:/app/site-packages" if image else str(tasks.parent)
+            environment = {**environment, "PYTHONPATH": path}
+        process = Process(command, directory, environment, image, options)
         self.processes.append(process)
         return process
 
@@ -169,10 +167,10 @@ class Stack:
 
 
 @pytest.fixture
-def stack(tmp_path: Path) -> Iterator[Stack]:
+def stack(tmp_path: Path, free_port: Callable[[], int]) -> Iterator[Stack]:
     # Containers read it with another user.
     tmp_path.chmod(0o755)
-    stack = Stack(tmp_path)
+    stack = Stack(tmp_path, free_port())
     try:
         yield stack
     finally:

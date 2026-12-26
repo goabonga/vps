@@ -33,6 +33,11 @@ path "kv/metadata/*" {
   capabilities = ["read", "list", "delete"]
 }
 
+# Puts a snapshot back in a new OpenBao.
+path "sys/storage/raft/snapshot-force" {
+  capabilities = ["create", "update"]
+}
+
 path "sys/rotate/recovery/init" {
   capabilities = ["create", "read", "update", "sudo"]
 }

@@ -10,7 +10,8 @@ by the root, and the key that step-issuer proves itself with, each with a passwo
 here that is never shown.
 
   init   makes what is missing, and changes nothing that exists. It prints the settings of
-         kubernetes/environments/<env>/, which are public.
+         kubernetes/environments/<env>/, which are public. When the environment reads them
+         in its cluster, as development does, it also puts them there.
   renew  signs a new intermediate with the same root, and restarts step-ca. What the
          previous one signed stays valid.
 
@@ -37,6 +38,8 @@ KUBECTL = shlex.split(os.environ.get("KUBECTL", "kubectl"))
 INTERMEDIATE = ("step-ca", "step-ca-intermediate")
 PROVISIONER = ("step-ca", "step-ca-provisioner")
 PASSWORD = ("cert-manager", "step-issuer-password")
+# What Flux reads, in the environments that name it.
+SETTINGS = "step-ca-settings"
 ROOT_LIFETIME = "175200h"  # 20 years
 INTERMEDIATE_LIFETIME = "17520h"  # 2 years
 
@@ -103,6 +106,14 @@ def write(secret, content):
     # Not "apply", which would keep a copy of the content in an annotation.
     action = "replace" if read(secret) else "create"
     kubectl(action, "--filename=-", content=json.dumps(manifest))
+
+
+def write_settings(settings):
+    """Gives the public settings to Flux, which applies them at once thanks to the label."""
+    metadata = {"name": SETTINGS, "namespace": "flux-system", "labels": {"reconcile.fluxcd.io/watch": "Enabled"}}
+    manifest = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": metadata, "data": settings}
+    kubectl("apply", "--filename=-", content=json.dumps(manifest))
+    print(f"Flux reads these settings in the ConfigMap {SETTINGS} of the cluster.", file=sys.stderr)
 
 
 def password(path):
@@ -201,8 +212,11 @@ def main():
         if not (read(PROVISIONER) and read(PASSWORD)):
             make_provisioner(work)
     root = base64.b64encode((directory / "root.crt").read_bytes()).decode()
-    print(f"step_ca_root: {root}")
-    print(f"step_ca_key_id: {json.loads(read(PROVISIONER)['key'])['kid']}")
+    settings = {"step_ca_root": root, "step_ca_key_id": json.loads(read(PROVISIONER)["key"])["kid"]}
+    for name, value in settings.items():
+        print(f"{name}: {value}")
+    if SETTINGS in (ROOT / "kubernetes/environments" / environment / "step-ca.yaml").read_text():
+        write_settings(settings)
 
 
 if __name__ == "__main__":

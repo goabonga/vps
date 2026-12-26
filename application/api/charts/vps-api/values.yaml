@@ -14,6 +14,19 @@ fullnameOverride: ""
 # (CORS_ORIGINS). Empty when the page and the api share a host.
 corsOrigins: []
 
+# The PostgreSQL of the api, which is ready only while it answers.
+database:
+  host: postgresql.postgresql.svc
+  port: 5432
+  name: vps
+  user: vps
+  # Mutual TLS with PostgreSQL, which knows its client by the common name of the certificate:
+  # there is no password. The secret holds tls.crt, tls.key and ca.crt, the authority of
+  # PostgreSQL. A renewed one is used at the next connection, without a restart.
+  mtls:
+    enabled: false
+    secretName: ""
+
 service:
   type: ClusterIP
   port: 8000
@@ -57,8 +70,15 @@ ciliumNetworkPolicy:
   ingress:
     - fromEndpoints:
         - {}
-  # More Cilium egress rules (toEndpoints, toFQDNs, toCIDR...).
-  egress: []
+  # Cilium egress rules (toEndpoints, toFQDNs, toCIDR...): PostgreSQL by default.
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: postgresql
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
 
 # The image runs as a fixed nonroot user (65532).
 podSecurityContext:

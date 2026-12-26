@@ -25,8 +25,18 @@ spec:
               operator: In
               values:
                 - vps-api
+                - vps-bdd
                 - vps-run
       toPorts:
         - ports:
             - port: "5432"
+              protocol: TCP
+    # Its measures, in clear: they only hold counts, and only alloy reads them.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: alloy
+      toPorts:
+        - ports:
+            - port: "9187"
               protocol: TCP

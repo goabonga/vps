@@ -2,6 +2,35 @@
 
 All notable changes to this component are documented here.
 
+## [0.4.0] - 2026-12-24
+
+### Upstream: kubernetes (v0.6.2 → v0.7.0)
+
+- feat(kubernetes): add the migrations of the database (3e9eb63)
+- feat(development): run the migrations before the api (915b80a)
+- feat(production): run the migrations before the api (405a79e)
+- feat(kubernetes): connect the api to the database (33d1d64)
+- docs(kubernetes): document the migrations (65c45f5)
+
+## [0.3.2] - 2026-12-24
+
+### Upstream: kubernetes (v0.6.1 → v0.6.2)
+
+- chore: split the configuration of multicz by directory (3580bda)
+- docs(kubernetes): follow the new files of multicz and the run of main (0c4b49b)
+- fix(kubernetes): deploy the api whose answers keep their type (5ea21ab)
+- fix(kubernetes): deploy the page whose files keep their type (d9363c1)
+
+## [0.3.1] - 2026-12-24
+
+### Upstream: kubernetes (v0.6.0 → v0.6.1)
+
+- fix(kubernetes): give alloy the memory of its program (797f8df)
+- fix(kubernetes): give grafana the memory of its program (7a1adb1)
+- fix(kubernetes): let the database of step-ca take its memory (eaf1671)
+- fix(kubernetes): give external-secrets the memory of its program (1ff29b7)
+- fix(kubernetes): give more memory to the tls entrance of loki (81be732)
+
 ## [0.3.0] - 2026-12-24
 
 ### Upstream: kubernetes (v0.5.0 → v0.6.0)

@@ -5,6 +5,12 @@
 !api/
 api/tests/
 api/Dockerfile
+!auth/
+auth/tests/
+auth/Dockerfile
+!bdd/
+bdd/tests/
+bdd/Dockerfile
 !ssr/
 ssr/tests/
 ssr/Dockerfile
@@ -16,3 +22,4 @@ web/dist/
 run/tests/
 run/Dockerfile
 **/__pycache__/
+**/multicz.component.toml

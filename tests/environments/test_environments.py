@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+"""Tests of the values that each environment gives to the roles. They need no host.
+
+The tests of a role use their own values: on a runner they never read inventories/, so they
+cannot find a mistake there. These ones read each environment as Ansible does, and compare it
+with the roles of the working tree. They connect to nothing and change nothing.
+
+Production reads some values in the branch that Flux follows: origin/kubernetes/production must
+have been fetched.
+"""
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+ENVIRONMENTS = sorted(path.parent for path in ROOT.glob("inventories/*/hosts.yml"))
+SPECS = {path.parents[1].name: path for path in sorted(ROOT.glob("roles/*/meta/argument_specs.yml"))}
+# Their validate.yml also reads the host: its system, its keys. Only the types are checked here.
+READ_HOST = {"openvpn", "sysctl"}
+
+
+def ansible(*command):
+    # The address of production is a secret: this one belongs to nobody.
+    environment = {**os.environ, "VPS_HOST": "192.0.2.1"}
+    return subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, check=False)
+
+
+def check(inventory, role):
+    """Runs the checks of a role with the values of an inventory."""
+    variables = {"checked_role": role, "specs": str(SPECS[role]), "reads_host": role in READ_HOST}
+    playbook = "tests/environments/values.yml"
+    return ansible("ansible-playbook", "-i", str(inventory), "-c", "local", playbook, "-e", json.dumps(variables))
+
+
+def unread(inventory):
+    """The variables of an inventory that no role reads, nor another variable."""
+    listed = ansible("ansible-inventory", "-i", str(inventory), "--list")
+    assert listed.returncode == 0, listed.stderr
+    specs = [yaml.safe_load(path.read_text())["argument_specs"]["main"]["options"] for path in SPECS.values()]
+    options = {name for spec in specs for name in spec}
+    # A role without options, such as version, is read as text.
+    without = [path for path in ROOT.glob("roles/*/tasks/*.yml") if path.parents[1].name not in SPECS]
+    found = set()
+    for variables in json.loads(listed.stdout)["_meta"]["hostvars"].values():
+        for name in variables:
+            others = [json.dumps(value) for other, value in variables.items() if other != name]
+            text = "\n".join([*others, *(path.read_text() for path in without)])
+            if name not in options and not name.startswith("ansible_") and not re.search(rf"\b{name}\b", text):
+                found.add(name)
+    return found
+
+
+@pytest.mark.parametrize("environment", ENVIRONMENTS, ids=lambda path: path.name)
+def test_every_variable_is_read(environment):
+    """Ansible says nothing of a misspelt variable: the role takes its default."""
+    assert unread(environment) == set()
+
+
+@pytest.mark.parametrize("role", SPECS)
+@pytest.mark.parametrize("environment", ENVIRONMENTS, ids=lambda path: path.name)
+def test_the_role_accepts_the_values(collection, environment, role):
+    result = check(environment, role)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.fixture
+def inventory(tmp_path):
+    def write(**variables):
+        (tmp_path / "hosts.yml").write_text(json.dumps({"all": {"hosts": {"vps": None}, "vars": variables}}))
+        return tmp_path
+
+    return write
+
+
+def test_finds_a_misspelt_variable(inventory):
+    assert unread(inventory(firewall_tcp_ports=[22], firewall_tcp_port=[22])) == {"firewall_tcp_port"}
+
+
+@pytest.mark.parametrize("ports", ["ssh", [70000]], ids=["type", "value"])
+def test_finds_a_wrong_value(collection, inventory, ports):
+    assert check(inventory(firewall_tcp_ports=[22]), "firewall").returncode == 0
+    assert check(inventory(firewall_tcp_ports=ports), "firewall").returncode != 0

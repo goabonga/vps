@@ -37,6 +37,18 @@ spec:
           env:
             - name: CORS_ORIGINS
               value: {{ join "," .Values.corsOrigins | quote }}
+            {{- with .Values.database }}
+            - name: DATABASE_URL
+              value: {{ printf "postgresql://%s@%s:%v/%s" .user .host .port .name | quote }}
+            {{- if .mtls.enabled }}
+            - name: DATABASE_TLS_CA_FILE
+              value: /database-tls/ca.crt
+            - name: DATABASE_TLS_CERT_FILE
+              value: /database-tls/tls.crt
+            - name: DATABASE_TLS_KEY_FILE
+              value: /database-tls/tls.key
+            {{- end }}
+            {{- end }}
           {{- if .Values.mtls.enabled }}
           # The kubelet cannot reach 127.0.0.1 in the pod: the check runs in the container. The
           # sidecar tells whether the pod is ready.
@@ -57,16 +69,23 @@ spec:
             httpGet:
               path: /api/health
               port: http
+          # Without its database, the pod is not ready, but it is not restarted.
           readinessProbe:
             httpGet:
-              path: /api/health
+              path: /api/ready
               port: http
+            timeoutSeconds: 5
           {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- if .Values.database.mtls.enabled }}
+            - name: database-tls
+              mountPath: /database-tls
+              readOnly: true
+            {{- end }}
         {{- if .Values.mtls.enabled }}
         - name: mtls
           image: "{{ .Values.mtls.image.repository }}:{{ .Values.mtls.image.tag }}@{{ .Values.mtls.image.digest }}"
@@ -83,7 +102,7 @@ spec:
             - server
             - --listen=0.0.0.0:8443
             - --target=127.0.0.1:8000
-            - --target-status=http://127.0.0.1:8000/api/health
+            - --target-status=http://127.0.0.1:8000/api/ready
             {{- if .Values.mtls.forGateway }}
             {{- if .Values.mtls.allowedDnsNames }}
             {{- fail "mtls.allowedDnsNames must be empty with mtls.forGateway, which asks for no certificate" }}
@@ -115,6 +134,7 @@ spec:
             httpGet:
               path: /_status
               port: status
+            timeoutSeconds: 5
           resources:
             {{- toYaml .Values.mtls.resources | nindent 12 }}
           volumeMounts:
@@ -128,6 +148,12 @@ spec:
           secret:
             secretName: {{ required "mtls.secretName must name the secret of the certificate" .Values.mtls.secretName }}
             # Read by the group of the pod.
+            defaultMode: 0440
+        {{- end }}
+        {{- if .Values.database.mtls.enabled }}
+        - name: database-tls
+          secret:
+            secretName: {{ required "database.mtls.secretName must name the secret of the certificate" .Values.database.mtls.secretName }}
             defaultMode: 0440
         {{- end }}
         # The root filesystem is read-only.

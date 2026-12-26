@@ -1,0 +1,23 @@
+{% extends "console/base.html" %}
+{% block title %}Groups{% endblock %}
+{% block content %}
+<p>A group gives roles, in one or more applications, to the people who are in it.</p>
+{% if groups %}
+<ul class="rows">
+{% for name, members in groups %}
+<li><div><strong><a href="/groups/{{ name }}">{{ name }}</a></strong></div>
+<span class="tag">{{ members }} {{ "member" if members == 1 else "members" }}</span></li>
+{% endfor %}
+</ul>
+{% else %}
+<p>None yet.</p>
+{% endif %}
+<section aria-labelledby="new">
+<h2 id="new">New group</h2>
+<form method="post" action="/groups">
+{{ form.hidden(csrf) }}
+{{ form.field("name", "Name", help="Lowercase letters, digits and dashes.") }}
+<button class="second">Create it</button>
+</form>
+</section>
+{% endblock %}

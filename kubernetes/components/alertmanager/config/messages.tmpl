@@ -1,0 +1,39 @@
+{{/* The subject and the text of the emails, and what their HTML shares with them. The HTML is
+alerts.html.tmpl, made from emails/alerts.mjml by scripts/emails.py. */}}
+{{ define "vps.title" -}}
+{{ if .Alerts.Firing }}{{ .CommonLabels.severity | toUpper }}{{ else }}RESOLVED{{ end }}: {{ .GroupLabels.alertname }}
+{{- if gt (len .Alerts.Firing) 1 }} ({{ len .Alerts.Firing }}){{ end }}
+{{- end }}
+
+{{ define "vps.subject" }}[vps] {{ template "vps.title" . }}{{ end }}
+
+{{ define "vps.about" -}}
+{{ .Labels.alertname }} ({{ .Labels.severity }}), since {{ .StartsAt.UTC.Format "2 January 2006 at 15:04 UTC" }}
+{{- end }}
+
+{{ define "vps.end" }}until {{ .EndsAt.UTC.Format "2 January 2006 at 15:04 UTC" }}{{ end }}
+
+{{ define "vps.reason" -}}
+You receive this email because the alerts of this server are sent to this address. It is sent by the server itself: when it is down, no email says so.
+{{- end }}
+
+{{ define "vps.alerts.text" -}}
+{{ if .Alerts.Firing -}}
+Happening now:
+{{ range .Alerts.Firing }}
+- {{ .Annotations.summary }}
+  {{ template "vps.about" . }}
+{{- with .Annotations.runbook_url }}
+  What to do: {{ . }}
+{{- end }}
+{{ end }}
+{{ end -}}
+{{ if .Alerts.Resolved -}}
+Over, or not measured anymore. The last thing known was:
+{{ range .Alerts.Resolved }}
+- {{ .Annotations.summary }}
+  {{ template "vps.about" . }}, {{ template "vps.end" . }}
+{{ end }}
+{{ end -}}
+{{ template "vps.reason" . }}
+{{ end }}

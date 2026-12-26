@@ -6,5 +6,15 @@ cilium_kubectl: /usr/local/bin/k3s kubectl
 cilium_registry: "{{ cilium_url | regex_replace('^oci://([^/]+)/', 'https://\\1/v2/') }}"
 
 # Only used to install the chart, then removed.
+#
+# Updates:
+#   releases: helm/helm
+#   series: major
+#   checksums: {file}.sha256sum
+#   signature: https://github.com/helm/helm/releases/download/{version}/{file}.sha256sum.asc
+#   keys: https://raw.githubusercontent.com/helm/helm/main/KEYS
+#   signer: 208DD36ED5BB3745A16743A4C7C6FBB5B91C1155
+#   signer: 672C657BE06B4B30969C4A57461449C25E36B98E
+#   signer: BF888333D96A1C18E2682AAED79D67C9EC016739
 cilium_helm_url: https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz
 cilium_helm_checksum: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656

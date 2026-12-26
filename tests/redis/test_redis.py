@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
+from runbook import runbook
 from served import eventually
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -110,8 +111,10 @@ class Queue:
 
 @pytest.fixture(scope="module")
 def queue(cluster, run_components):
-    with run_components("redis"):
-        queue = Queue(cluster)
+    queue = Queue(cluster)
+
+    def prepare():
+        """The clients, and a task that waits before an upgrade."""
         cluster.kubectl("create namespace vps")
         for name in ("run", "other"):
             queue.certificate(name)
@@ -120,8 +123,17 @@ def queue(cluster, run_components):
         queue.client("other", "other-tls")
         queue.client("stranger", "stranger-tls")
         queue.client("elsewhere", "run-tls", app="other")
+        assert queue.ask("RPUSH before kept") == "1"
+        # Synced every second.
+        time.sleep(2)
+
+    with run_components("redis", started=prepare):
         yield queue
         queue.host.check_output(f"rm -r {WORK}")
+
+
+def test_has_the_tasks_that_waited_before_an_upgrade(queue):
+    assert eventually(lambda: queue.ask("LRANGE before 0 -1") == "kept")
 
 
 def test_accepts_the_worker_by_its_certificate(queue):
@@ -208,3 +220,26 @@ def test_serves_a_renewed_certificate_without_a_restart(queue):
     pod = queue.pod()
     assert pod["metadata"]["uid"] == uid
     assert pod["status"]["containerStatuses"][0]["restartCount"] == 0
+
+
+def test_the_diagnosis_reads_everything(queue, shell):
+    run = runbook(shell, "diagnose")
+    assert run.returncode == 0, run.stdout
+    lines = [line.split()[1:4] for line in run.stdout.splitlines() if line.startswith("| ")]
+    assert ["HelmRelease", "cilium", "True"] in lines
+    assert ["redis", "redis", "True"] in lines
+    assert ["redis", queue.pod()["metadata"]["name"], "Running"] in lines
+    assert queue.cluster.get("nodes")[0]["status"]["addresses"][0]["address"] not in run.stdout
+
+
+def test_the_runbook_restarts_it_and_waits(queue, shell):
+    before = queue.pod()["metadata"]["uid"]
+    asked = {"COMPONENT": "redis"}
+    dry = runbook(shell, "restart", **asked)
+    assert dry.returncode == 0, dry.stdout
+    assert queue.pod()["metadata"]["uid"] == before
+    done = runbook(shell, "restart", **asked, DRY_RUN="false")
+    assert done.returncode == 0, done.stdout
+    pod = queue.pod()
+    assert pod["metadata"]["uid"] != before
+    assert pod["status"]["containerStatuses"][0]["ready"]

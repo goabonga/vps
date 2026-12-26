@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# One component for the container image, one for the Helm chart. Only what is shipped counts:
+# not the tests, nor uv.lock, which the services share.
+
+# --- ssr: the server of the web app, a container image that embeds it -----
+# A release of the web app releases the ssr, which releases its chart.
+[components.ssr]
+paths = [
+    "src/**",
+    "/pyproject.toml",
+    "/Dockerfile",
+]
+depends_on = ["web"]
+bump_files = [
+    { file = "pyproject.toml", key = "project.version" },
+    { file = "src/vps_ssr/__init__.py", key = 'regex:__version__\s*=\s*"([^"]+)"' },
+]
+changelog = "CHANGELOG.md"
+post_bump = ["uv lock --project application"]
+
+[[components.ssr.mirrors]]
+file = "charts/vps-ssr/Chart.yaml"
+key = "appVersion"
+changelog_format = "Deploy the ssr image `{upstream_version}`"
+
+[[components.ssr.artifacts]]
+type = "docker"
+ref = "ghcr.io/goabonga/vps-ssr:{version}"
+
+# --- chart-ssr: the Helm chart of the ssr, an OCI artifact ---------------
+[components.chart-ssr]
+paths = ["charts/vps-ssr/**"]
+bump_files = [
+    { file = "charts/vps-ssr/Chart.yaml", key = "version" },
+]
+changelog = "charts/vps-ssr/CHANGELOG.md"
+
+[[components.chart-ssr.artifacts]]
+type = "helm"
+ref = "oci://ghcr.io/goabonga/charts/vps-ssr:{version}"

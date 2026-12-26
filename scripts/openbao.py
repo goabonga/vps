@@ -126,6 +126,12 @@ def init(options):
     print("Once OpenBao runs, run this again: it makes the recovery key.")
 
 
+def write(path, value):
+    """Writes a secret, which goes through the standard input of the command."""
+    in_pod(f"{LOGIN}bao kv put {path} value=- > /dev/null", content=value)
+    print(f"{path} is written.")
+
+
 def put(options):
     if not re.fullmatch(f"{NAME}/{NAME}", options.application) or not re.fullmatch(NAME, options.name):
         fail("names are made of lowercase letters, digits and hyphens")
@@ -133,8 +139,7 @@ def put(options):
     value = getpass.getpass(f"Value of {path}: ") if sys.stdin.isatty() else sys.stdin.read().removesuffix("\n")
     if not value:
         fail("the value is empty")
-    in_pod(f"{LOGIN}bao kv put {path} value=- > /dev/null", content=value)
-    print(f"{path} is written.")
+    write(path, value)
 
 
 def main():

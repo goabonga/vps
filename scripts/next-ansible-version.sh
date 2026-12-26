@@ -16,7 +16,7 @@ env=${1:?environment}
 component="ansible-${env}"
 
 next=$(uv run --frozen --only-group release multicz plan --output json \
-  | jq -r --arg c "$component" 'select(.bumps != null) | .bumps[$c].next_version // empty')
+  | jq -r --arg c "$component" '.bumps[$c].next_version // empty')
 
 if [ -z "$next" ]; then
   current=$(uv run --frozen --only-group release multicz get "$component")

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Gives the job its access to the VPS: the key in ~/.ssh/ovh_vps, and the host key in
+# ~/.ssh/known_hosts. The host key comes from a secret, never from a scan of the network: an
+# unexpected host makes the run fail.
+
+name: ssh
+description: Writes the SSH key of the VPS and the host key that it must have.
+
+inputs:
+  key:
+    description: the private key
+    required: true
+  known-hosts:
+    description: the known_hosts line of the VPS
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Write the SSH key and the known host
+      shell: bash
+      env:
+        KEY: ${{ inputs.key }}
+        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+      run: |
+        set -euo pipefail
+        if [ -z "$KNOWN_HOSTS" ]; then
+          echo "::error::the VPS_KNOWN_HOSTS secret (known_hosts line of the VPS) is required"
+          exit 1
+        fi
+        install -d -m 700 ~/.ssh
+        install -m 600 /dev/null ~/.ssh/ovh_vps
+        printf '%s\n' "$KEY" > ~/.ssh/ovh_vps
+        printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts

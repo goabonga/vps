@@ -13,9 +13,11 @@ endef
 
 # The sources and the tests of each Python service.
 PYTHON := $(dir $(wildcard */pyproject.toml))
-PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON)))
+PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration
 
 DOCKER ?= docker
+# The services that have an image, or only some: make images SERVICES=api.
+SERVICES ?= $(patsubst %/Dockerfile,%,$(wildcard */Dockerfile))
 
 .DEFAULT_GOAL := help
 
@@ -50,6 +52,21 @@ build-web: ## Build the web app in web/dist.
 run-redis: ## Run the Redis of compose.yaml on 127.0.0.1:6379.
 	$(DOCKER) compose up redis
 
+.PHONY: run-postgresql
+run-postgresql: ## Run the PostgreSQL of compose.yaml on 127.0.0.1:5432.
+	$(DOCKER) compose up postgresql
+
+ALEMBIC := $(UV) run --all-packages alembic --config bdd/alembic.ini
+
+.PHONY: migrate
+migrate: ## Run the migrations on the PostgreSQL of 127.0.0.1:5432.
+	$(ALEMBIC) upgrade head
+
+.PHONY: migration
+migration: ## Write the migration for what changed in the models: m="add the links".
+	@test -n "$(m)" || { echo 'usage: make migration m="add the links"'; exit 1; }
+	$(ALEMBIC) revision --autogenerate --message "$(m)"
+
 .PHONY: run-run
 run-run: ## Run the worker, on the Redis of 127.0.0.1:6379.
 	$(UV) run --all-packages celery --app vps_run.app worker --loglevel INFO
@@ -76,15 +93,34 @@ lint: ## Analyse the sources.
 
 .PHONY: typecheck
 typecheck: ## Check the types of the sources and of the tests.
-	@for folder in $(PYTHON_FOLDERS); do \
+	@for folder in conftest.py emails.py $(PYTHON_FOLDERS); do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
 	$(call npm-run,typecheck)
+
+.PHONY: emails
+emails: ## Compile the HTML of the emails from their MJML sources.
+	$(UV) run --all-packages python emails.py
 
 HELM ?= helm
 # A service that the gateway calls. Without one of these values, a chart must refuse to render.
 GATEWAY := --set mtls.enabled=true --set mtls.secretName=test --set mtls.forGateway=true \
 	--set ciliumNetworkPolicy.enabled=true
+# Everything that such a chart has, with callers that it names.
+NAMED := --set internal.enabled=true --set "internal.allowedDnsNames={client.test.svc}" \
+	--set "internal.ingress[0].fromEndpoints[0].matchLabels.app=client" \
+	--set console.enabled=true --set console.address=https://console.test
+# What a chart that is closed by default must refuse, and accept once it is asked for.
+OPEN := mtls.enabled=false ciliumNetworkPolicy.enabled=false database.mtls.enabled=false \
+	service.type=NodePort service.type=LoadBalancer \
+	ciliumNetworkPolicy.ingress[0].fromEntities[0]=all \
+	ciliumNetworkPolicy.ingress[0].fromEntities[0]=world \
+	ciliumNetworkPolicy.ingress[0].fromCIDR[0]=0.0.0.0/0 \
+	ciliumNetworkPolicy.ingress[0].toPorts[0].ports[0].port=1 \
+	internal.ingress[0].fromEntities[0]=cluster \
+	internal.ingress[0].fromEndpoints[0].matchLabels=null \
+	internal.ingress[0].fromEndpoints[0].matchExpressions[0].key=a \
+	console.enabled=true console.ingress[0].fromEntities[0]=world
 
 .PHONY: chart-lint
 chart-lint: ## Check the charts and what they render.
@@ -93,8 +129,9 @@ chart-lint: ## Check the charts and what they render.
 		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true || exit 1; \
 		$(HELM) template test $$chart --set ciliumNetworkPolicy.enabled=true > /dev/null || exit 1; \
 		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true \
-			--set mtls.enabled=true --set mtls.secretName=test \
-			--set "mtls.allowedDnsNames={client.test.svc}" || exit 1; \
+			--set mtls.enabled=true --set mtls.secretName=test --set mtls.forGateway=false \
+			--set "mtls.allowedDnsNames={client.test.svc}" \
+			--set database.enabled=true --set database.mtls.enabled=true --set database.mtls.secretName=test || exit 1; \
 		if grep -q '^  forGateway:' $$chart/values.yaml; then \
 			$(HELM) lint --strict --quiet $$chart $(GATEWAY) || exit 1; \
 			for refused in "mtls.forGateway=false" "ciliumNetworkPolicy.enabled=false" \
@@ -104,21 +141,35 @@ chart-lint: ## Check the charts and what they render.
 				fi; \
 			done; \
 		fi; \
+		if grep -q '^allowInsecure:' $$chart/values.yaml; then \
+			if $(HELM) template test $$chart $(NAMED) | grep -E '0\.0\.0\.0:(8000|8001|8002)|http://0\.0\.0\.0'; then \
+				echo "$$chart: something answers in clear"; exit 1; \
+			fi; \
+			$(HELM) lint --strict --quiet $$chart $(NAMED) || exit 1; \
+			for refused in $(OPEN); do \
+				if $(HELM) template test $$chart --set "$$refused" > /dev/null 2>&1; then \
+					echo "$$chart: $$refused must be refused"; exit 1; \
+				fi; \
+			done; \
+			$(HELM) lint --strict --quiet $$chart --set allowInsecure=true --set mtls.enabled=false \
+				--set mtls.forGateway=false --set ciliumNetworkPolicy.enabled=false \
+				--set database.mtls.enabled=false || exit 1; \
+		fi; \
 	done
 
 .PHONY: images
 images: ## Build the image of each service, vps-<service>:test.
-	@for file in */Dockerfile; do \
-		$(DOCKER) build --file $$file --tag vps-$$(dirname $$file):test . || exit 1; \
+	@for service in $(SERVICES); do \
+		$(DOCKER) build --file $$service/Dockerfile --tag vps-$$service:test . || exit 1; \
 	done
 
 # Run as in the cluster: without any right, and unable to write in the image. A service that
-# exposes no port cannot be called: its tests run the image themselves, <SERVICE>_IMAGE.
+# exposes a port is called on <SERVICE>_BASE_URL. The tests of the others, and the ones that
+# need a database, run the image themselves, <SERVICE>_IMAGE.
 .PHONY: test-images
 test-images: ## Run the functional tests of each service against its image.
-	@for file in */Dockerfile; do \
-		service=$$(dirname $$file); \
-		if ! grep -q '^EXPOSE' $$file; then \
+	@for service in $(SERVICES); do \
+		if ! grep -q '^EXPOSE' $$service/Dockerfile; then \
 			env "$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
 				$(UV) run --all-packages pytest $$service/tests/functional || exit 1; \
 			continue; \
@@ -127,9 +178,50 @@ test-images: ## Run the functional tests of each service against its image.
 		url=http://$$($(DOCKER) port $$id 8000/tcp); \
 		curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors $$url && \
 			env "$$(echo $$service | tr a-z A-Z)_BASE_URL=$$url" \
+			"$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
 			$(UV) run --all-packages pytest $$service/tests/functional; \
 		status=$$?; \
 		if [ $$status -ne 0 ]; then $(DOCKER) logs $$id; fi; \
 		$(DOCKER) rm --force $$id > /dev/null; \
 		if [ $$status -ne 0 ]; then exit $$status; fi; \
 	done
+
+TRIVY ?= trivy
+
+# Only what has a fix: a new image is the answer. The others wait for one.
+.PHONY: scan-images
+scan-images: ## Look for known vulnerabilities and secrets in the image of each service.
+	@for service in $(SERVICES); do \
+		$(TRIVY) image --quiet --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed \
+			--exit-code 1 vps-$$service:test || exit 1; \
+	done
+
+# The whole application, on this machine only: the page is on http://127.0.0.1:8001.
+STACK := $(DOCKER) compose --file tests/compose.yaml
+
+.PHONY: stack
+stack: ## Run the images together (make images builds them).
+	$(STACK) up --detach
+
+.PHONY: stop-stack
+stop-stack: ## Stop them.
+	$(STACK) --profile zap down --volumes
+
+.PHONY: test-stack
+test-stack: ## Run the integration tests against the stack. They need Chrome or Chromium.
+	$(UV) run --all-packages pytest tests/integration
+
+# Each warning is a failure, but for the rules that tests/zap/ gives a reason to ignore. The
+# reports are in .zap/. "-silent": ZAP asks nothing to the Internet, which it cannot reach.
+ZAP = $(STACK) run --rm --no-deps zap $(1) -J $(2).json -r $(2).html -z -silent
+
+.zap: $(wildcard tests/zap/*)
+	@mkdir -p .zap && cp tests/zap/*.tsv .zap/ && chmod a+rwx .zap && touch .zap
+
+.PHONY: zap-page
+zap-page: .zap ## Look for the weaknesses of the page of the stack, with OWASP ZAP.
+	$(call ZAP,zap-baseline.py -t http://ssr:8000 -c page.tsv,page)
+
+.PHONY: zap-api
+zap-api: .zap ## Attack every route that the api of the stack describes, with OWASP ZAP.
+	$(call ZAP,zap-api-scan.py -t http://api:8000/api/openapi.json -f openapi,api)

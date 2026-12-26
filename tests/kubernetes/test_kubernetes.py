@@ -94,7 +94,9 @@ def test_flux_applies_everything(applied):
     assert "HelmRelease/cilium" in applied.states()
 
 
-def test_flux_takes_cilium_over_without_a_restart(applied, network):
+def test_flux_takes_cilium_over_without_a_restart(applied, network, upgrade_from):
+    if upgrade_from:
+        pytest.skip("an upgrade of Cilium restarts it")
     before, read = network
     assert read() == before
     releases = applied.get("-n kube-system secrets -l owner=helm,name=cilium")

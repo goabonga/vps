@@ -1,45 +1,28 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
-# multicz.toml - per-component versioning, changelogs and tags for the
-# goabonga.vps Ansible collection. Driven by Conventional Commits.
+# Per-component versioning, changelogs and tags, driven by Conventional Commits.
 # Docs: https://goabonga.github.io/multicz/
 #
-# Two kinds of components:
+# This file holds the rules of the project and the Ansible collection, whose files are at the
+# root. Every other component is described next to its files, by a multicz.component.toml whose
+# paths are relative to its own directory (a file name starts with `/`, or it is taken at any
+# depth):
 #
-# - `collection`: the reusable content (roles, playbooks, plugins,
-#   galaxy.yml). A library - released on every push to `main` that touches
-#   its paths (every component whose name does NOT start with `ansible-`).
-# - `ansible-<env>`: what is actually applied on an environment
-#   (inventories/<env>/). Deployed state, not a library - excluded from that
-#   automatic release and bumped only after a successful apply. `depends_on`
-#   lists what the deploy ships, so the `upstream-notes` plugin pulls those
-#   commits into its changelog.
+# - inventories/: what is applied on an environment (`ansible-<env>`);
+# - infra/: Terragrunt, the Terraform modules (`module-<name>`) and `terragrunt-<env>`;
+# - kubernetes/: what Flux applies in the clusters, and `kubernetes-<env>`;
+# - application/<service>/: each service, and its Helm chart (`chart-<service>`).
 #
-# The version of a deployment is the `deployment_version` variable of
-# inventories/<env>/group_vars/all/ansible.yml: the pipelines compute the next
-# one before the apply, pass it to Ansible with `-e deployment_version=...` and
-# multicz writes the same value back after a successful apply. The changelog
-# of what a deployment shipped lives next to it, in inventories/<env>/.
+# There are two kinds of components:
 #
-# The `infra/` directory (Terragrunt and Terraform) follows the same split:
-# `infra` (the Terragrunt wiring and the state storage unit) and one
-# `module-<name>` per Terraform module are libraries released on every push
-# to `main`; `terragrunt-<env>` (infra/configs/<env>/) is the state applied on
-# an environment, bumped only after a successful terragrunt apply.
+# - a library is released on every push to `main` that touches its paths;
+# - a deployment, whose name starts with `ansible-`, `terragrunt-` or `kubernetes-`, is the
+#   state of an environment. It is left out of that release, and bumped only after a successful
+#   apply. `depends_on` lists what it ships: the `upstream-notes` plugin pulls those commits into
+#   its changelog, and `multicz changed` says when it has something to deploy.
 #
-# The `kubernetes/` directory (what Flux applies in the clusters) is a library with a
-# version of its own, `kubernetes`, released on every push to `main` too.
-# `kubernetes-<env>` is what runs in the cluster of an environment, bumped only once Flux
-# applied a release of `kubernetes` there.
-#
-# The `application/` directory has one component per service, its container image, and one
-# per Helm chart (`chart-<service>`). `web` has none of its own: the `ssr` ships it. Only
-# what is shipped counts: not the tests, nor uv.lock, which the services share.
-#
-# Adding an environment: create inventories/<env>/ (hosts.yml and
-# group_vars/all/{main,ansible}.yml), copy the ansible-production component
-# below and create a `ansible/<env>` branch from `main`.
+# `multicz config` prints the whole configuration, and `multicz config --source` its files.
 
 [project]
 commit_convention = "conventional"
@@ -87,14 +70,25 @@ types = ["perf"]
 max_commits = 30
 include_prereleases = false
 
-# --- collection: roles, playbooks, plugins - the reusable content -------
+[[component.path]]
+path = "application/*"
+
+[[component.path]]
+path = "infra"
+
+[[component.path]]
+path = "inventories"
+
+[[component.path]]
+path = "kubernetes"
+
+# --- collection: roles, playbooks - the reusable content ----------------
 [components.collection]
 paths = [
     "galaxy.yml",
     "meta/**",
     "roles/**",
     "playbooks/**",
-    "plugins/**",
 ]
 bump_files = [
     { file = "galaxy.yml", key = "version" },
@@ -108,210 +102,3 @@ changelog = "CHANGELOG.md"
 mirrors = [
     { file = "inventories/production/requirements.yml", key = "regex:version:\\s*collection-v(\\S+)" },
 ]
-
-# --- ansible-production: deployed state, not a library -------------------
-# Bumped only after a successful apply, never by the generic release.
-[components.ansible-production]
-paths = ["inventories/production/**"]
-# Written by multicz itself: not part of what a deployment ships.
-exclude_paths = [
-    "inventories/production/CHANGELOG.md",
-    "inventories/production/group_vars/all/ansible.yml",
-]
-bump_files = [
-    { file = "inventories/production/group_vars/all/ansible.yml", key = "deployment_version" },
-]
-changelog = "inventories/production/CHANGELOG.md"
-post_bump = ["scripts/format-changelog.sh inventories/production/CHANGELOG.md"]
-depends_on = ["collection"]
-
-# --- kubernetes: what Flux applies in the clusters, a library too --------
-[components.kubernetes]
-paths = ["kubernetes/**"]
-# Written when a release is deployed: not part of a release.
-exclude_paths = ["kubernetes/environments/production/CHANGELOG.md"]
-bump_files = [
-    { file = "kubernetes/README.md", key = "regex:\\| version (\\S+)" },
-]
-changelog = "kubernetes/CHANGELOG.md"
-
-# --- kubernetes-production: what runs in the cluster, not a library ------
-# Bumped only once Flux applied a release, never by the generic release. Its files belong
-# to `kubernetes`, which it deploys: only the changelog is its own.
-[components.kubernetes-production]
-paths = ["kubernetes/environments/production/CHANGELOG.md"]
-changelog = "kubernetes/environments/production/CHANGELOG.md"
-post_bump = ["scripts/format-changelog.sh kubernetes/environments/production/CHANGELOG.md"]
-depends_on = ["kubernetes"]
-
-# --- api: the HTTP API of the application, a container image --------------
-[components.api]
-paths = [
-    "application/api/src/**",
-    "application/api/pyproject.toml",
-    "application/api/Dockerfile",
-]
-bump_files = [
-    { file = "application/api/pyproject.toml", key = "project.version" },
-    { file = "application/api/src/vps_api/__init__.py", key = 'regex:__version__\s*=\s*"([^"]+)"' },
-]
-changelog = "application/api/CHANGELOG.md"
-# uv.lock records the version of every package of the workspace.
-post_bump = ["uv lock --project application"]
-
-# A release of the api changes the image that its chart deploys, which releases the chart.
-[[components.api.mirrors]]
-file = "application/api/charts/vps-api/Chart.yaml"
-key = "appVersion"
-changelog_format = "Deploy the api image `{upstream_version}`"
-
-[[components.api.artifacts]]
-type = "docker"
-ref = "ghcr.io/goabonga/vps-api:{version}"
-
-# --- chart-api: the Helm chart of the api, an OCI artifact ---------------
-[components.chart-api]
-paths = ["application/api/charts/vps-api/**"]
-bump_files = [
-    { file = "application/api/charts/vps-api/Chart.yaml", key = "version" },
-]
-changelog = "application/api/charts/vps-api/CHANGELOG.md"
-
-[[components.chart-api.artifacts]]
-type = "helm"
-ref = "oci://ghcr.io/goabonga/charts/vps-api:{version}"
-
-# --- web: the web app, which the image of the ssr embeds: no artifact ----
-[components.web]
-paths = [
-    "application/web/src/**",
-    "application/web/index.html",
-    "application/web/vite.config.ts",
-    "application/web/package.json",
-    "application/web/package-lock.json",
-]
-# The lock records the version twice. npm is not run here: this step holds the secrets of the
-# release.
-bump_files = [
-    { file = "application/web/package.json", key = "version" },
-    { file = "application/web/package-lock.json", key = 'regex:"version": "([^"]+)",\s+"lockfileVersion"' },
-    { file = "application/web/package-lock.json", key = 'regex:"name": "vps-web",\s+"version": "([^"]+)",\s+"license"' },
-]
-changelog = "application/web/CHANGELOG.md"
-
-# --- ssr: the server of the web app, a container image that embeds it -----
-# A release of the web app releases the ssr, which releases its chart.
-[components.ssr]
-paths = [
-    "application/ssr/src/**",
-    "application/ssr/pyproject.toml",
-    "application/ssr/Dockerfile",
-]
-depends_on = ["web"]
-bump_files = [
-    { file = "application/ssr/pyproject.toml", key = "project.version" },
-    { file = "application/ssr/src/vps_ssr/__init__.py", key = 'regex:__version__\s*=\s*"([^"]+)"' },
-]
-changelog = "application/ssr/CHANGELOG.md"
-post_bump = ["uv lock --project application"]
-
-[[components.ssr.mirrors]]
-file = "application/ssr/charts/vps-ssr/Chart.yaml"
-key = "appVersion"
-changelog_format = "Deploy the ssr image `{upstream_version}`"
-
-[[components.ssr.artifacts]]
-type = "docker"
-ref = "ghcr.io/goabonga/vps-ssr:{version}"
-
-# --- chart-ssr: the Helm chart of the ssr, an OCI artifact ---------------
-[components.chart-ssr]
-paths = ["application/ssr/charts/vps-ssr/**"]
-bump_files = [
-    { file = "application/ssr/charts/vps-ssr/Chart.yaml", key = "version" },
-]
-changelog = "application/ssr/charts/vps-ssr/CHANGELOG.md"
-
-[[components.chart-ssr.artifacts]]
-type = "helm"
-ref = "oci://ghcr.io/goabonga/charts/vps-ssr:{version}"
-# --- run: the background worker of the application, a container image -----
-[components.run]
-paths = [
-    "application/run/src/**",
-    "application/run/pyproject.toml",
-    "application/run/Dockerfile",
-]
-bump_files = [
-    { file = "application/run/pyproject.toml", key = "project.version" },
-    { file = "application/run/src/vps_run/__init__.py", key = 'regex:__version__\s*=\s*"([^"]+)"' },
-]
-changelog = "application/run/CHANGELOG.md"
-# uv.lock records the version of every package of the workspace.
-post_bump = ["uv lock --project application"]
-
-# A release of the worker changes the image that its chart deploys, which releases the chart.
-[[components.run.mirrors]]
-file = "application/run/charts/vps-run/Chart.yaml"
-key = "appVersion"
-changelog_format = "Deploy the run image `{upstream_version}`"
-
-[[components.run.artifacts]]
-type = "docker"
-ref = "ghcr.io/goabonga/vps-run:{version}"
-
-# --- chart-run: the Helm chart of the worker, an OCI artifact ------------
-[components.chart-run]
-paths = ["application/run/charts/vps-run/**"]
-bump_files = [
-    { file = "application/run/charts/vps-run/Chart.yaml", key = "version" },
-]
-changelog = "application/run/charts/vps-run/CHANGELOG.md"
-
-[[components.chart-run.artifacts]]
-type = "helm"
-ref = "oci://ghcr.io/goabonga/charts/vps-run:{version}"
-
-# --- infra: the Terragrunt wiring and the state storage unit -------------
-[components.infra]
-paths = [
-    "infra/ovh/**",
-    "infra/bootstrap/**",
-    "infra/scripts/**",
-    "infra/Makefile",
-    "infra/README.md",
-    "infra/CHANGELOG.md",
-]
-bump_files = [
-    { file = "infra/README.md", key = "regex:\\| version (\\S+)" },
-]
-changelog = "infra/CHANGELOG.md"
-
-# --- module-*: the Terraform modules, libraries like the collection ------
-[components.module-vps]
-paths = ["infra/modules/vps/**"]
-bump_files = [
-    { file = "infra/modules/vps/README.md", key = "regex:\\| version (\\S+)" },
-]
-changelog = "infra/modules/vps/CHANGELOG.md"
-
-[components.module-bootstrap]
-paths = ["infra/modules/bootstrap/**"]
-bump_files = [
-    { file = "infra/modules/bootstrap/README.md", key = "regex:\\| version (\\S+)" },
-]
-changelog = "infra/modules/bootstrap/CHANGELOG.md"
-
-# --- terragrunt-production: applied state, not a library ----------------
-# Bumped only after a successful terragrunt apply, never by the generic
-# release. The bootstrap is run by hand and is not part of what it ships.
-[components.terragrunt-production]
-paths = ["infra/configs/production/**"]
-# Written by multicz itself: not part of what a deployment ships.
-exclude_paths = ["infra/configs/production/CHANGELOG.md"]
-bump_files = [
-    { file = "infra/configs/production/config.yaml", key = "version" },
-]
-changelog = "infra/configs/production/CHANGELOG.md"
-post_bump = ["scripts/format-changelog.sh infra/configs/production/CHANGELOG.md"]
-depends_on = ["infra", "module-vps"]

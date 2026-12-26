@@ -103,8 +103,13 @@ def owner(shell):
 def openbao(cluster, run_components, owner, keys):
     assert owner("init", "development", "--directory", keys).returncode == 0
     assert not (keys / "recovery.key").exists()
-    with run_components("openbao") as repository:
+
+    def prepare():
+        """The last key, and a secret written before an upgrade."""
         assert owner("init", "development", "--directory", keys).returncode == 0
+        assert owner("put", "external-secrets/app", "before", content=VALUE).returncode == 0
+
+    with run_components("openbao", started=prepare) as repository:
         image = cluster.get("-n openbao pods")[0]["spec"]["containers"][0]["image"]
         cluster.kubectl("create namespace external-secrets")
         for service in ("app", "other"):
@@ -188,6 +193,10 @@ def test_an_application_reads_its_secrets_only(openbao, client, written):
     logs = openbao.kubectl("-n openbao logs openbao-0 --container=openbao")
     assert "kv/data/vps/api/test" in logs
     assert VALUE not in logs
+
+
+def test_has_the_secrets_written_before_an_upgrade(client, application):
+    assert read(client, "external-secrets/app/before").stdout == VALUE
 
 
 def test_gives_its_metrics_to_a_certificate(openbao):

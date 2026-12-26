@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.2.1] - 2026-12-24
+
+### Dependencies
+
+- Deploy the ssr image `0.1.1`
+
 ## [0.2.0] - 2026-12-23
 
 ### Added

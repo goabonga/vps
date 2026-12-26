@@ -19,8 +19,11 @@ spec:
   wait: true
   postBuild:
     substitute:
-      # The public root of this environment, as "scripts/step-ca.py init development" prints
-      # it. step-ca does not start before.
-      step_ca_root: ""
       # The domain of the devices of the VPN.
       step_ca_devices: vpn.dev.goabonga.com
+    # step_ca_root: each VM has its own authority, and "scripts/step-ca.py init development"
+    # puts its public root there. step-ca does not start before.
+    substituteFrom:
+      - kind: ConfigMap
+        name: step-ca-settings
+        optional: true

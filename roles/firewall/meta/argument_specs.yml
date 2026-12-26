@@ -32,6 +32,36 @@ argument_specs:
         default: []
         description:
           - The UDP ports open to everyone.
+      firewall_limited_tcp_ports:
+        type: list
+        elements: int
+        default: []
+        description:
+          - The ports of C(firewall_tcp_ports) that limit the new connections of one address.
+            In IPv6 the limit is for the /64 network of the address.
+          - The port 22 and the one that Ansible connects to are refused here. What comes from
+            the host or from a trusted interface is not limited, and an open connection is
+            never cut.
+          - An empty list removes the limit.
+      firewall_limit_burst:
+        type: int
+        default: 300
+        description:
+          - How many new connections one address can make at once. The ones over the limit get
+            no answer, and a browser tries again by itself.
+          - An office or a mobile operator may put many people behind one address.
+      firewall_limit_rate:
+        type: int
+        default: 10
+        description:
+          - How many new connections an address gets back in each second, up to
+            C(firewall_limit_burst).
+      firewall_limit_callers:
+        type: int
+        default: 16384
+        description:
+          - How many addresses are followed at the same time, for each of IPv4 and IPv6. It
+            bounds the memory of the kernel. The next addresses are not limited.
       firewall_trusted_interfaces:
         type: list
         elements: str

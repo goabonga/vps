@@ -1,0 +1,18 @@
+{% extends "console/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<p>This is what happens:</p>
+<ul>
+{% for line in said %}<li>{{ line }}</li>
+{% endfor %}
+</ul>
+<form method="post" action="{{ path }}">
+{% for name, value in kept.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">
+{% endfor %}
+{{ form.hidden(csrf) }}
+<div class="buttons">
+<button class="danger">Yes, do it</button>
+<a class="button second" href="{{ back }}">No, go back</a>
+</div>
+</form>
+{% endblock %}

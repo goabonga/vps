@@ -9,8 +9,13 @@ from fastapi.testclient import TestClient
 
 from vps_api import __version__
 from vps_api.main import create_app, origins_from_environment
+from vps_bdd.engine import create_engine, create_sessions
 
-client = TestClient(create_app([]))
+# Nothing listens there.
+SESSIONS = create_sessions(
+    create_engine({"DATABASE_URL": "postgresql://vps@127.0.0.1:1/vps"})
+)
+client = TestClient(create_app([], SESSIONS))
 
 
 def test_health_reports_ok() -> None:
@@ -18,6 +23,13 @@ def test_health_reports_ok() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_ready_needs_the_database() -> None:
+    response = client.get("/api/ready")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "the database does not answer"}
 
 
 def test_version_reports_the_name_and_the_version() -> None:
@@ -36,11 +48,16 @@ def test_openapi_describes_the_api() -> None:
 
     assert schema["info"]["title"] == "vps-api"
     assert schema["info"]["version"] == __version__
-    assert {"/api/health", "/api/version"} <= set(schema["paths"])
+    assert {"/api/health", "/api/ready", "/api/version"} <= set(schema["paths"])
 
 
 def test_unknown_path_is_not_found() -> None:
     assert client.get("/api/unknown").status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/api/version", "/api/openapi.json", "/missing"])
+def test_the_browser_must_not_guess_a_type(path: str) -> None:
+    assert client.get(path).headers["x-content-type-options"] == "nosniff"
 
 
 def test_no_origin_is_allowed_by_default() -> None:
@@ -50,7 +67,7 @@ def test_no_origin_is_allowed_by_default() -> None:
 
 
 def test_a_configured_origin_is_allowed() -> None:
-    allowed = TestClient(create_app(["http://page.test"]))
+    allowed = TestClient(create_app(["http://page.test"], SESSIONS))
 
     response = allowed.get("/api/version", headers={"Origin": "http://page.test"})
 

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Connect a device{% endblock %}
+{% block content %}
+{{ form.problem(error) }}
+<p>Type the code that your own program shows you. If somebody sent you a code, or a link to this page, stop here: they would enter your account.</p>
+<form method="post" action="/device">
+{{ form.hidden(csrf) }}
+{{ form.field("user_code", "Code", value=code, help="8 letters, such as BCDF-GHJK.") }}
+<button>Continue</button>
+</form>
+<nav aria-label="Other choices"><a href="/account">Your account</a></nav>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "console/base.html" %}
+{% block title %}{{ person.email }}{% endblock %}
+{% macro act(name, label, kind="second") %}
+<form method="post" action="/people/{{ person.id }}/{{ name }}">{{ form.hidden(csrf) }}<button class="{{ kind }}">{{ label }}</button></form>
+{% endmacro %}
+{% block content %}
+{% if person.disabled_at %}<p class="message">Disabled since {{ person.disabled_at.strftime("%Y-%m-%d %H:%M") }} UTC.</p>
+{% endif %}
+<dl>
+{% if others %}<dt>Other addresses</dt><dd>{{ others | join(", ") }}</dd>
+{% endif %}
+{% if former %}<dt>Former addresses</dt><dd>{{ former | join(", ") }}. A recovery with one of them still gives the account back.</dd>
+{% endif %}
+<dt>Identifier</dt><dd>{{ person.id }}</dd>
+<dt>Since</dt><dd>{{ person.created_at.strftime("%Y-%m-%d") }}</dd>
+<dt>Last sign-in</dt><dd>{% if person.signed_in_at %}{{ person.signed_in_at.strftime("%Y-%m-%d %H:%M") }} UTC{% else %}None in the log{% endif %}</dd>
+<dt>Administrator</dt><dd>{{ "Yes" if person.administrator else "No" }}</dd>
+<dt>Second factors</dt><dd>{% if authenticator %}Authenticator application. {% endif %}{% if passkeys %}{{ passkeys }} {{ "passkey" if passkeys == 1 else "passkeys" }}. {% endif %}{% if person.second_factor %}{{ codes }} recovery codes left.{% else %}None{% endif %}</dd>
+<dt>Sessions</dt><dd>{{ sessions }}</dd>
+<dt>Personal tokens</dt><dd>{{ tokens }}</dd>
+<dt>Groups</dt><dd>{% for name in person.groups %}<a href="/groups/{{ name }}">{{ name }}</a>{% if not loop.last %}, {% endif %}{% else %}None{% endfor %}</dd>
+<dt>Roles</dt><dd>{% for name, found in roles.items() %}{{ name }}: {{ found | join(", ") }}{% if not loop.last %}<br>{% endif %}{% else %}None{% endfor %}</dd>
+</dl>
+<section aria-labelledby="actions">
+<h2 id="actions">Actions</h2>
+<div class="buttons">
+{% if sessions or tokens %}{{ act("sign-out", "End every session, and remove the personal tokens") }}
+{% endif %}
+{% if myself %}<p>This is your own account. The rest is done <a href="{{ issuer }}/account">on its page</a>.</p>
+{% else %}
+{% if person.administrator %}<p class="help">A command removes the second factors of an administrator, forgets their former addresses, and enables one again.</p>
+{% else %}
+{% if person.second_factor %}{{ act("reset-factors", "Remove the second factors") }}
+{% endif %}
+{% if former %}{{ act("forget-addresses", "Forget the former addresses") }}
+{% endif %}
+{% if person.disabled_at %}{{ act("enable", "Enable the account") }}
+{% endif %}
+{% endif %}
+{% if not person.disabled_at %}{{ act("disable", "Disable the account", "danger") }}
+{% endif %}
+{% endif %}
+</div>
+</section>
+<form method="post" action="/log">{{ form.hidden(csrf) }}<input type="hidden" name="person" value="{{ person.id }}"><input type="hidden" name="what" value="everything"><button class="second">See the log of this account</button></form>
+<nav aria-label="Other choices"><a href="/people">Back to the people</a></nav>
+{% endblock %}

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Installs a pinned Trivy release, checked against the SHA-256 published in the checksums file of
+# that release. Used instead of trivy-action: its tags were replaced by an attacker in March 2026
+# (GHSA-69fq-xp46-6x23), and a binary that is checked needs no trust in a tag.
+# To upgrade: change the version and the checksum of the Linux-64bit archive in
+# https://github.com/aquasecurity/trivy/releases.
+
+name: setup-trivy
+description: Installs a pinned Trivy release after checking its checksum.
+
+runs:
+  using: composite
+  steps:
+    - name: Install trivy
+      shell: bash
+      env:
+        VERSION: 0.77.0
+        SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+      run: |
+        set -euo pipefail
+        archive="${RUNNER_TEMP}/trivy.tar.gz"
+        curl -sSfL -o "$archive" \
+          "https://github.com/aquasecurity/trivy/releases/download/v${VERSION}/trivy_${VERSION}_Linux-64bit.tar.gz"
+        echo "${SHA256}  ${archive}" | sha256sum -c -
+        tar xzf "$archive" -C "$RUNNER_TEMP" trivy
+        sudo install -m 755 "${RUNNER_TEMP}/trivy" /usr/local/bin/trivy
+        trivy --version

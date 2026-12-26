@@ -88,9 +88,11 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 160Mi
-            limits:
               memory: 256Mi
+            # Its data and its program, about 180 MiB. With less, the kernel drops the program
+            # and reads it from the disk again and again.
+            limits:
+              memory: 512Mi
           volumeMounts:
             - name: settings
               mountPath: /etc/grafana/grafana.ini
@@ -101,8 +103,16 @@ spec:
             - name: settings
               mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml
               subPath: dashboards.yaml
-            - name: dashboards
-              mountPath: /etc/grafana/dashboards
+            - name: dashboards-home
+              mountPath: /etc/grafana/dashboards/home
+            - name: dashboards-platform
+              mountPath: /etc/grafana/dashboards/platform
+            - name: dashboards-data
+              mountPath: /etc/grafana/dashboards/data
+            - name: dashboards-observability
+              mountPath: /etc/grafana/dashboards/observability
+            - name: dashboards-application
+              mountPath: /etc/grafana/dashboards/application
             - name: password
               mountPath: /run/secrets/grafana
               readOnly: true
@@ -154,9 +164,21 @@ spec:
         - name: settings
           configMap:
             name: grafana
-        - name: dashboards
+        - name: dashboards-home
           configMap:
-            name: grafana-dashboards
+            name: grafana-dashboards-home
+        - name: dashboards-platform
+          configMap:
+            name: grafana-dashboards-platform
+        - name: dashboards-data
+          configMap:
+            name: grafana-dashboards-data
+        - name: dashboards-observability
+          configMap:
+            name: grafana-dashboards-observability
+        - name: dashboards-application
+          configMap:
+            name: grafana-dashboards-application
         - name: password
           emptyDir:
             medium: Memory

@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
 # Compares the last release of kubernetes/ with what is deployed in every cluster that
-# the pipelines deploy, once ci and release succeeded on `main`.
+# the pipelines deploy, once `main` was tested and released.
 #
 # The branch `kubernetes/<env>`, which Flux follows, says what is deployed. When the
 # release changes an object of the environment, a pull request into that branch and a
@@ -16,17 +16,15 @@
 
 name: kubernetes-plan
 
-on: # zizmor: ignore[dangerous-triggers]
-  # After the release workflow (itself chained after ci) succeeded on main.
-  workflow_run:
-    workflows: [release]
-    types: [completed]
-    branches: [main]
+on:
+  # Started by the plans job of main.yml after a release, when multicz finds something to
+  # deploy (scripts/pending-plans.sh), by the apply when it refuses a plan, or by hand.
   workflow_dispatch: {}
 
 concurrency:
   group: kubernetes-plan-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
@@ -34,38 +32,11 @@ permissions:
 jobs:
   discover-envs:
     name: discover-envs
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      actions: read # reads the jobs of the release run
+    timeout-minutes: 10
     outputs:
       envs: ${{ steps.list.outputs.envs }}
-      released: ${{ steps.release.outputs.released }}
     steps:
-      # The release run succeeds with its release job skipped when main holds
-      # unsigned commits: resign-main moves main and starts a new chain, which
-      # ends with its own plan.
-      - name: Check that the release was not held back
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-        run: |
-          set -euo pipefail
-          released=true
-          if [ -n "$RUN_ID" ]; then
-            conclusion=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs" \
-              --jq '.jobs[] | select(.name == "release") | .conclusion')
-            if [ "$conclusion" = "skipped" ]; then
-              released=false
-              echo "Release held back (unsigned commits): the next chain plans." >> "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
-          echo "released=$released" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
@@ -89,12 +60,13 @@ jobs:
   plan:
     name: plan (${{ matrix.env }})
     needs: [discover-envs]
-    if: needs.discover-envs.outputs.released == 'true' && needs.discover-envs.outputs.envs != '[]'
+    if: needs.discover-envs.outputs.envs != '[]'
     strategy:
       fail-fast: false
       matrix:
         env: ${{ fromJson(needs.discover-envs.outputs.envs) }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Require GH_PAT
         env:
@@ -111,8 +83,7 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
-          # GitHub only gives this workflow a read-only cache: saving fails with
-          # a warning, so there is never anything to restore.
+          # This job holds secrets: nothing comes from what another run stored.
           enable-cache: false
       - run: uv sync --frozen --no-dev
 
@@ -124,7 +95,7 @@ jobs:
           set -euo pipefail
           BASE="kubernetes/${ENV_NAME}"
           if ! git rev-parse --verify -q "origin/${BASE}" > /dev/null; then
-            echo "::error::branch ${BASE} does not exist on origin - create it once from a release (see README.md)"
+            echo "::error::branch ${BASE} does not exist on origin - create it once from a release (see docs/reference/github.md)"
             exit 1
           fi
           TAG=$(git tag --list 'kubernetes-v*' --merged HEAD --sort=-version:refname | head -n1)
@@ -177,15 +148,6 @@ jobs:
           REVIEWER: ${{ vars.DEPLOY_REVIEWER }}
         run: |
           set -euo pipefail
-          ASSIGNEE=${ASSIGNEE:-@me}
-          REVIEWER=${REVIEWER:-$ASSIGNEE}
-          if [ "$REVIEWER" = "@me" ]; then REVIEWER=$(gh api user --jq .login); fi
-          BASE="kubernetes/${ENV_NAME}"
-          HEAD_BRANCH="plan/kubernetes-${ENV_NAME}"
-          PR_TITLE="kubernetes(${ENV_NAME}): deploy ${TAG}"
-          scripts/plan-branch.sh "$BASE" "$HEAD_BRANCH" "$TAG" "$PR_TITLE"
-
-          # What is pending: shared by the issue and the pull request.
           {
             echo "A deployment of \`${TAG}\` in the cluster of **${ENV_NAME}** is pending."
             if [ -s commits.txt ]; then
@@ -195,24 +157,7 @@ jobs:
               cat commits.txt
             fi
           } > summary.md
-
-          # The tracking issue comes first so that the pull request can
-          # reference it. The apply closes it: a pull request into a non-default
-          # branch cannot.
-          TITLE="kubernetes(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -z "$ISSUE" ]; then
-            ISSUE_URL=$(gh issue create --title "$TITLE" --body-file summary.md --assignee "$ASSIGNEE")
-            ISSUE=${ISSUE_URL##*/}
-          else
-            gh issue edit "$ISSUE" --body-file summary.md --add-assignee "$ASSIGNEE"
-          fi
-
           {
-            echo "Tracking issue: #${ISSUE}"
-            echo
-            cat summary.md
             echo
             echo "What changes in the objects that Flux applies:"
             echo
@@ -224,38 +169,15 @@ jobs:
               echo
               echo "The diff is cut: the rest is in the changed files."
             fi
-          } > pull-request.md
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$PR_NUMBER" ]; then
-            PR_URL=$(gh pr create --base "$BASE" --head "$HEAD_BRANCH" \
-              --title "$PR_TITLE" --assignee "$ASSIGNEE" --body-file pull-request.md)
-            PR_NUMBER=${PR_URL##*/}
-          else
-            gh pr edit "$PR_NUMBER" --title "$PR_TITLE" --body-file pull-request.md --add-assignee "$ASSIGNEE"
-          fi
-          # GitHub refuses a review request addressed to the pull request's
-          # author: do not fail the run on it.
-          if ! gh pr edit "$PR_NUMBER" --add-reviewer "$REVIEWER"; then
-            echo "::warning::could not request a review from ${REVIEWER} (is it the author of the pull request?)"
-          fi
+          } > details.md
+          scripts/deployment-request.sh open "kubernetes/${ENV_NAME}" "$TAG" \
+            "kubernetes(${ENV_NAME}): deploy ${TAG}" summary.md details.md
 
       - name: Close the stale deploy issue and pull request
         if: steps.compare.outputs.pending == 'false'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
           ENV_NAME: ${{ matrix.env }}
-        run: |
-          set -euo pipefail
-          BASE="kubernetes/${ENV_NAME}"
-          PR_NUMBER=$(gh pr list --base "$BASE" --head "plan/kubernetes-${ENV_NAME}" --state open --json number --jq '.[0].number // empty')
-          # Without a pull request, an open issue is about a merged deployment that did
-          # not end: its apply closes it.
-          if [ -z "$PR_NUMBER" ]; then exit 0; fi
-          gh pr comment "$PR_NUMBER" --body "The last release changes nothing in the cluster anymore - closing."
-          gh pr close "$PR_NUMBER"
-          TITLE="kubernetes(${ENV_NAME}): pending deployment"
-          ISSUE=$(gh issue list --state open --json number,title \
-            | jq -r --arg t "$TITLE" '.[] | select(.title == $t) | .number' | head -n1)
-          if [ -n "$ISSUE" ]; then
-            gh issue close "$ISSUE" --comment "No pending changes anymore - closing."
-          fi
+        run: >-
+          scripts/deployment-request.sh close "kubernetes/${ENV_NAME}"
+          "The last release changes nothing in the cluster anymore." --merged

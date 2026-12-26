@@ -107,6 +107,25 @@ loki.process "pods" {
 	stage.label_drop {
 		values = ["instance", "pod"]
 	}
+
+	// The size of the last copy of a backup, which only its logs tell.
+	stage.match {
+		selector = "{namespace=~\"postgresql|openbao\", container=~\"dump|snapshot\"}"
+
+		stage.regex {
+			expression = "^copied bytes=(?P<bytes>\\d+)$"
+		}
+
+		stage.metrics {
+			metric.gauge {
+				name              = "backup_size_bytes"
+				description       = "Size of the last copy"
+				source            = "bytes"
+				action            = "set"
+				max_idle_duration = "1h"
+			}
+		}
+	}
 }
 
 discovery.relabel "journal" {
@@ -347,17 +366,25 @@ prometheus.relabel "services" {
 		action        = "drop"
 	}
 
-	// Loki and Prometheus have thousands of series about themselves: a few are enough.
+	// These have hundreds of series about themselves, or thousands: a few are enough.
 	rule {
 		source_labels = ["job"]
-		regex         = "loki|prometheus"
+		regex         = "alertmanager|loki|prometheus"
 		target_label  = "__useless"
 		replacement   = "yes"
 	}
 
 	rule {
 		source_labels = ["__name__"]
-		regex         = "up|process_.*|loki_(build_info|discarded_samples_total|distributor_(bytes|lines)_received_total|ingester_(memory_streams|wal_disk_full_failures_total)|panic_total|request_duration_seconds_count)|prometheus_(build_info|config_last_reload_successful|http_requests_total|rule_evaluation_failures_total|tsdb_(compactions_failed_total|head_(samples_appended_total|series)|storage_blocks_bytes|wal_corruptions_total|wal_storage_size_bytes))"
+		regex         = "up|process_.*|alertmanager_(alerts|build_info|config_last_reload_successful|integrations|silences)|loki_(build_info|discarded_samples_total|distributor_(bytes|lines)_received_total|ingester_(memory_streams|wal_disk_full_failures_total)|panic_total|request_duration_seconds_count)|prometheus_(build_info|config_last_reload_successful|http_requests_total|notifications_(dropped|errors)_total|rule_evaluation_failures_total|tsdb_(compactions_failed_total|head_(samples_appended_total|series)|storage_blocks_bytes|wal_corruptions_total|wal_storage_size_bytes))"
+		target_label  = "__useless"
+		replacement   = ""
+	}
+
+	// It has them for each way to send an alert: only one is used.
+	rule {
+		source_labels = ["__name__", "integration"]
+		regex         = "alertmanager_notification_requests_(failed_)?total;email"
 		target_label  = "__useless"
 		replacement   = ""
 	}
@@ -371,7 +398,8 @@ prometheus.relabel "services" {
 
 // ---- Measures that are served in clear -------------------------------------------------
 
-// Flux, cert-manager and Cilium cannot ask for a certificate: a policy only lets Alloy in.
+// Flux, cert-manager, Cilium and PostgreSQL cannot ask for a certificate: a policy only lets Alloy
+// in. The DNS of the cluster cannot either, and any pod may read its counters.
 discovery.relabel "clear" {
 	targets = discovery.kubernetes.pods.targets
 
@@ -383,8 +411,15 @@ discovery.relabel "clear" {
 
 	rule {
 		source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_port_name"]
-		regex         = "flux-system;http-prom|cert-manager;(http-)?metrics|kube-system;(prometheus|envoy-metrics)"
+		regex         = "flux-system;http-prom|cert-manager;(http-)?metrics|kube-system;(prometheus|envoy-metrics|metrics)|postgresql;metrics"
 		action        = "keep"
+	}
+
+	// The operator of PostgreSQL is in the same namespace: only the database is measured.
+	rule {
+		source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_name"]
+		regex         = "postgresql;manager"
+		action        = "drop"
 	}
 
 	rule {
@@ -419,9 +454,25 @@ prometheus.scrape "clear" {
 prometheus.relabel "clear" {
 	forward_to = [prometheus.remote_write.prometheus.receiver]
 
+	// The empty databases that PostgreSQL copies to make a new one.
 	rule {
-		source_labels = ["__name__"]
-		regex         = "up|controller_runtime_reconcile_(errors_)?total|gotk_reconcile_duration_seconds_(bucket|count|sum)|workqueue_depth|certmanager_certificate_.*|certmanager_controller_sync_error_count|certmanager_approverpolicy_certificaterequests_approval|certmanager_http_acme_client_request_count|cilium_(bpf_map_pressure|controllers_failing|drop_(bytes|count)_total|endpoint_state|errors_warnings_total|forward_(bytes|count)_total|policy|unreachable_nodes)|cilium_operator_errors_warnings_total|envoy_http_downstream_rq_xx|envoy_cluster_upstream_(rq_xx|cx_connect_fail)"
+		source_labels = ["datname"]
+		regex         = "template[01]"
+		action        = "drop"
+	}
+
+	// The gateway also times the calls to its own administration.
+	rule {
+		source_labels = ["__name__", "envoy_cluster_name"]
+		regex         = "envoy_cluster_upstream_rq_time_bucket;/envoy-admin"
+		action        = "drop"
+	}
+
+	// The name of a setting of PostgreSQL is in a label: the only one that is kept is its limit
+	// of connections.
+	rule {
+		source_labels = ["__name__", "name"]
+		regex         = "cnpg_pg_settings_setting;max_connections|(up|controller_runtime_reconcile_(errors_)?total|gotk_reconcile_duration_seconds_(bucket|count|sum)|workqueue_depth|certmanager_certificate_.*|certmanager_controller_sync_error_count|certmanager_approverpolicy_certificaterequests_approval|certmanager_http_acme_client_request_count|cnpg_(backends_(max_tx_duration_seconds|total|waiting_total)|collector_(last_collection_error|up)|pg_(database_size_bytes|postmaster_start_time|stat_database_(blks_hit|blks_read|deadlocks|xact_commit|xact_rollback)))|cilium_(bpf_map_pressure|controllers_failing|drop_(bytes|count)_total|endpoint_state|errors_warnings_total|forward_(bytes|count)_total|policy|unreachable_nodes)|cilium_operator_errors_warnings_total|coredns_(cache_(hits|misses)_total|dns_(request_duration_seconds_(bucket|count|sum)|responses_total)|panics_total)|envoy_http_downstream_rq_xx|envoy_cluster_upstream_(rq_time_bucket|rq_xx|cx_connect_fail));.*"
 		action        = "keep"
 	}
 }
@@ -441,7 +492,7 @@ prometheus.relabel "alloy" {
 
 	rule {
 		source_labels = ["__name__"]
-		regex         = "up|alloy_(build_info|component_controller_running_components)|loki_write_(dropped|sent)_entries_total|process_resident_memory_bytes|prometheus_remote_storage_(samples_(dropped|failed|pending)|queue_highest_sent_timestamp_seconds).*"
+		regex         = "up|alloy_(build_info|component_controller_running_components)|loki_process_custom_backup_size_bytes|loki_write_(dropped|sent)_entries_total|process_resident_memory_bytes|prometheus_remote_storage_(samples_(dropped|failed|pending)|queue_highest_sent_timestamp_seconds).*"
 		action        = "keep"
 	}
 

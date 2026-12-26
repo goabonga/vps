@@ -1,0 +1,6 @@
+# Until the owner gives the settings of the emails: the alerts arrive, and go nowhere. The alert
+# EmailOff of Prometheus says so.
+route:
+  receiver: none
+receivers:
+  - name: none
