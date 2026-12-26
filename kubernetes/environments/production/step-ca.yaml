@@ -24,5 +24,5 @@ spec:
       step_ca_root: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJnRENDQVNhZ0F3SUJBZ0lSQU5xbWppYVIwd3U2d0l2YVEvbTVEdlF3Q2dZSUtvWkl6ajBFQXdJd0hqRWMKTUJvR0ExVUVBeE1UZG5CeklIQnliMlIxWTNScGIyNGdjbTl2ZERBZUZ3MHlOakV5TWpNeU1UUTROVFJhRncwMApOakV5TVRneU1UUTROVFJhTUI0eEhEQWFCZ05WQkFNVEUzWndjeUJ3Y205a2RXTjBhVzl1SUhKdmIzUXdXVEFUCkJnY3Foa2pPUFFJQkJnZ3Foa2pPUFFNQkJ3TkNBQVJDSlFVbWxtME5HNHhoNTBRZDVvZGwxNEpQVHJZcW9LUmoKY0NwVTBMc2d4ZlllQlQvbEg1YTYvd1MwT1o3SGVqc3VBVm84ZjZLSVdSdU82WmJOd0xMZW8wVXdRekFPQmdOVgpIUThCQWY4RUJBTUNBUVl3RWdZRFZSMFRBUUgvQkFnd0JnRUIvd0lCQVRBZEJnTlZIUTRFRmdRVStHcVA0WHNhCnM5QXRidXBNbVdiWjdUOWRZVkl3Q2dZSUtvWkl6ajBFQXdJRFNBQXdSUUloQU9vZ1hMSHpVZnRFNEExZkwyRXMKUUlFK1NXbDlEcU1mem10cXZLSWorcVhTQWlBSUdINEFuNUM2ZmxzOGlZZDZTYjJUdkRtU29neTF2OG9acmNMUwpSVGJLTEE9PQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg== # noqa: yaml[line-length]
       # The domain of the devices of the VPN.
       step_ca_devices: vpn.goabonga.com
-      # The exact names that a browser opens inside of the VPN.
+      # The names that the gateway of the VPN may ask for: vpn_gateway_names, in gateway-vpn.yaml.
       step_ca_pages: '"grafana.goabonga.com"'
