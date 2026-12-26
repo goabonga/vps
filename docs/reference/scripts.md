@@ -536,6 +536,47 @@ Usage: scripts/kubernetes_pins.py
   Prints what it finds, and exits with 1 when there is a problem.
 ```
 
+### local-secrets.py
+
+[`scripts/local-secrets.py`](https://github.com/goabonga/vps/blob/main/scripts/local-secrets.py)
+
+```text
+Copies the secrets that this project keeps on your computer, and puts them back.
+
+It takes what its inventory names, and nothing else: "list" shows it. It never prints a
+secret, and never writes one in clear anywhere but in its place. gpg and pass ask for the
+passphrases themselves.
+
+  list    says what a copy would hold and what is missing. It reads no secret.
+  export  to a directory, such as a USB stick: one new file, goabonga-vps-<time>.tar.gpg,
+          always encrypted with a passphrase. The passphrase is asked once more at the end,
+          to open the file that was written and compare it.
+          to pass: one entry for each file, under goabonga-vps/.
+  check   opens a copy, compares it with this computer, and changes nothing.
+  import  puts back what is missing. When a file is already there with another content, it
+          writes nothing at all and says which one.
+
+Usage: scripts/local-secrets.py list
+       scripts/local-secrets.py export <directory>|pass [--vpn] [--replace] [--allow-remote]
+       scripts/local-secrets.py check <file>|pass
+       scripts/local-secrets.py import <file>|pass [--replace]
+  --without <name>  leaves an item out, or all the ones of a directory of the inventory such
+                    as "development". Can be repeated
+  --vpn             also takes the authority and the devices of the VPN, that only the server
+                    has, through SSH. They are never written in clear on this computer
+  --replace         import: replaces the files that differ, and keeps the previous ones in
+                    ~/.local/share/goabonga-vps/replaced/<time>/
+                    export to pass: replaces the entries that differ, and keeps the previous
+                    ones under goabonga-vps/replaced/<time>/
+  --allow-remote    writes in a store of pass that has a Git remote
+  VPS_HOST          the name or the address of the server, for its line of known_hosts and for
+                    --vpn
+
+It ends with 0 when all is done, 1 when something failed, 2 when a parameter is wrong, and 3
+when it is done but something required is missing or differs. It needs gpg and ssh-keygen,
+and pass or ssh when they are asked for.
+```
+
 ### main-state.sh
 
 [`scripts/main-state.sh`](https://github.com/goabonga/vps/blob/main/scripts/main-state.sh)

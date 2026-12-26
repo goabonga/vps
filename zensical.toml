@@ -49,6 +49,7 @@ nav = [
     "operations/vpn.md",
     "operations/certificates.md",
     "operations/backup.md",
+    "operations/local-secrets.md",
     "operations/ovhcloud.md",
     "operations/run-a-runbook.md",
   ] },
