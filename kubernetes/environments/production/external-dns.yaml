@@ -1,0 +1,23 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: external-dns
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: gateway-vpn
+    - name: step-issuer
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/external-dns
+  prune: true
+  wait: true
+  postBuild:
+    substitute:
+      # The webhook of the role dns, on the server: its dns_webhook_address.
+      external_dns_webhook_address: 10.8.0.1
