@@ -71,6 +71,20 @@ def test_the_role_accepts_the_values(collection, environment, role):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def substituted(environment, component):
+    path = ROOT / "kubernetes/environments" / environment.name / f"{component}.yaml"
+    return yaml.safe_load(path.read_text())["spec"]["postBuild"]["substitute"]
+
+
+@pytest.mark.parametrize("environment", ENVIRONMENTS, ids=lambda path: path.name)
+def test_step_ca_signs_the_pages_of_the_vpn_and_no_other(environment):
+    """Three components hold these names: a certificate would wait for ever, or more would be allowed."""
+    gateway, authority = substituted(environment, "gateway-vpn"), substituted(environment, "step-ca")
+    names = json.loads(gateway["vpn_gateway_names"])
+    assert names == json.loads(f"[{authority['step_ca_pages']}]")
+    assert names == json.loads(substituted(environment, "step-issuer")["step_issuer_pages"])
+
+
 @pytest.fixture
 def inventory(tmp_path):
     def write(**variables):
