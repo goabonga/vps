@@ -77,8 +77,8 @@ WARNINGS = {
     "k3s": """\
 > [!WARNING]
 > Applying it restarts k3s on the only node: its API and its controllers stop meanwhile. {silence}
-> The containers keep running. **Kubernetes does not support going back to an earlier minor**, and
-> **PostgreSQL and OpenBao have no backup today**: what the cluster loses is lost.
+> The containers keep running. **Kubernetes does not support going back to an earlier minor**:
+> check the last copies of PostgreSQL and OpenBao first. **Nothing else in the cluster has a backup.**
 
 Not tested: the real server, its load, the time that its API takes to return there, and an upgrade
 of its data. The ci of the pull request also runs every component of `kubernetes/` on this release.
