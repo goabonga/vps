@@ -174,6 +174,25 @@ Usage: scripts/check-manifests.sh
   Needs trivy, kubectl, helm, and python with PyYAML.
 ```
 
+### copy-database.py
+
+[`scripts/copy-database.py`](https://github.com/goabonga/vps/blob/main/scripts/copy-database.py)
+
+```text
+Copies the databases now, with the job of the backup, and keeps this copy as long as the daily ones.
+
+It ends with 0 once the copy is in the storage, and prints its name, that scripts/backup.py takes.
+Otherwise it ends with 1, and nothing that needs this copy may go on.
+
+With an environment and a commit, it is the gate of a deployment: it only makes the copy when the
+commit changes what migrates a database since the last deployment that was recorded. An
+environment whose backup_suspended is "true" has no copies: it says so, and lets the migration run.
+
+Usage: scripts/copy-database.py [<env> <commit>]
+  KUBECTL            how to reach the cluster, "kubectl" by default
+  GITHUB_STEP_SUMMARY  where to write the name of the copy too, if it is set
+```
+
 ### deployed_objects.py
 
 [`scripts/deployed_objects.py`](https://github.com/goabonga/vps/blob/main/scripts/deployed_objects.py)

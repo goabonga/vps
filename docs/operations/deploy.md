@@ -108,7 +108,8 @@ commit. The chart deploys the image of the same release. The digest is the one o
 registry: a test checks that both name the same thing.
 
 A release of the database (`bdd`) also releases the api and the worker, which embed its models. Name the charts of
-`vps-bdd` and of the services that need the new tables in the same commit: the migrations run first.
+`vps-bdd` and of the services that need the new tables in the same commit: the migrations run first, after
+[a copy of the database](migrations.md#the-copy-that-comes-first).
 
 When the page itself changed, the chart to deploy is the one of the ssr.
 
