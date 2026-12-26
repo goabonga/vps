@@ -106,6 +106,39 @@ def upgrade():
     assert tables(empty_database_url) == []
 
 
+@pytest.mark.parametrize("before", ["base", "first", "second", "third"])
+def test_going_back_ends_at_the_revision_from_anywhere(
+    alembic: Alembic, empty_database_url: str, tmp_path: Path, before: str
+) -> None:
+    """The two commands of the chart with `goBack`: also on a new server, or twice."""
+    versions = tmp_path / "versions"
+    versions.mkdir()
+    previous = None
+    for name in ("first", "second", "third"):
+        (versions / f"{name}.py").write_text(
+            f"from alembic import op\nrevision = {name!r}\n"
+            f"down_revision = {previous!r}\n"
+            f"def upgrade(): op.execute('CREATE TABLE {name} (id integer)')\n"
+            f"def downgrade(): op.execute('DROP TABLE {name}')\n"
+        )
+        previous = name
+    configuration = tmp_path / "alembic.ini"
+    configuration.write_text(
+        "[alembic]\nscript_location = vps_bdd:migrations\n"
+        f"path_separator = os\nversion_locations = {versions}\n"
+    )
+
+    def run(*arguments: str) -> None:
+        command = ("--config", str(configuration), *arguments)
+        finish(alembic(*command, DATABASE_URL=empty_database_url))
+
+    if before != "base":
+        run("upgrade", before)
+    run("upgrade", "second")
+    run("downgrade", "second")
+    assert tables(empty_database_url) == ["alembic_version", "first", "second"]
+
+
 def test_a_session_commits_at_the_end_or_not_at_all(database_url: str) -> None:
     sessions = create_sessions(create_engine({"DATABASE_URL": database_url}))
     with sessions.begin() as session:
