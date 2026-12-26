@@ -85,6 +85,21 @@ def test_step_ca_signs_the_pages_of_the_vpn_and_no_other(environment):
     assert names == json.loads(substituted(environment, "step-issuer")["step_issuer_pages"])
 
 
+@pytest.mark.parametrize("environment", ENVIRONMENTS, ids=lambda path: path.name)
+def test_the_dns_of_the_vpn_accepts_the_pages_of_the_cluster(environment):
+    """The role and the cluster each hold the address of the webhook, and the one of the gateway."""
+    listed = ansible("ansible-inventory", "-i", str(environment), "--list")
+    assert listed.returncode == 0, listed.stderr
+    (role,) = json.loads(listed.stdout)["_meta"]["hostvars"].values()
+    gateway, publisher = substituted(environment, "gateway-vpn"), substituted(environment, "external-dns")
+    assert role["dns_published_address"] == gateway["vpn_gateway_address"]
+    assert role["dns_webhook_address"] == publisher["external_dns_webhook_address"]
+    domain, devices = role["dns_published_domain"], f".{role['openvpn_domain']}"
+    names = json.loads(gateway["vpn_gateway_names"])
+    assert names
+    assert [name for name in names if not name.endswith(f".{domain}") or name.endswith(devices)] == []
+
+
 @pytest.fixture
 def inventory(tmp_path):
     def write(**variables):
