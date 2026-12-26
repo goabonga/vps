@@ -6,3 +6,8 @@ dns_local_domains:
 # Where the menu of the VPN writes the names of the devices.
 dns_hosts_directories:
   - /etc/openvpn/goabonga-vps/names
+# The cluster publishes the names of its pages for the VPN here, with external-dns: any name of
+# this domain but the ones of the devices, toward the gateway of the VPN (vpn_gateway_address).
+dns_published_domain: goabonga.com
+dns_published_address: 10.8.0.254
+dns_webhook_address: 10.8.0.1
