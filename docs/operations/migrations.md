@@ -14,7 +14,36 @@ database from one state to the next. Nobody changes a table by hand.
 
 **A migration only adds what the running services can ignore.** The previous api still runs while the tables
 change. So removing or renaming a column takes two releases: the first one stops using it, the second one removes
-it.
+it. The ci checks it, see below.
+
+## What the ci refuses
+
+`application/migration_checks.py` runs each migration on a real PostgreSQL, with rows in its tables, up, down and
+up again. It compares the catalog of the database before and after, so it also sees what a migration hides in a
+function or in Python. A new table, or a new column that may be empty or has a default, passes. What follows fails
+until the migration says why it is safe, in `breaks`:
+
+| It finds | What could happen to the release that still runs |
+| --- | --- |
+| `remove` a table, a column, an index... A new name is a removal too | it uses something that is gone |
+| `change` a type, a default, a view... | it reads or writes something else |
+| `add` a required column, a constraint or an index to a table in use | what it writes is refused, or waits |
+| `write the rows of` a table: an `UPDATE`, or a table that PostgreSQL writes again | it waits until the end of the migration |
+
+```python
+breaks = {"remove column link.title": "the api stopped reading it in 0.4.0"}
+loses = ["column link.note"]
+```
+
+- `loses` names the tables and the columns that `downgrade()` removes with their data. A list that is not exact
+  fails.
+- A migration that cannot be undone says why in `irreversible`, and its `downgrade()` raises.
+- A migration that makes a table comes with rows, in `application/bdd/tests/functional/rows/<revision>.sql`: a table
+  that stays empty fails.
+
+**What it does not see**: a lock that a migration takes by hand, how long a migration takes on the real tables, and a
+reason that is wrong. It does not run the previous api either: the api uses no table today, so that test would prove
+nothing. Add it with the first table.
 
 ## What happens in the cluster
 
