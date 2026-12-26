@@ -12,12 +12,17 @@
 # when the VM is. The disks are volumes of the libvirt storage pool below.
 #
 # Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
+#        scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
+#        scripts/dev-vm.sh reset
 #   up       create the VM and its network if needed, start them with 8 GB of memory
 #            and wait for SSH
 #   down     shut the VM down (its disk is kept)
 #   destroy  delete the VM, its disks and its network (the key and the image are kept)
 #   status   state of the VM
 #   ssh      open a shell (or run a command) on the VM
+#   deploy   run the whole stack in the VM from the working tree, or from a branch, and
+#            build the images of application/ from this code: see scripts/dev_deploy.py
+#   reset    follow main on GitHub again, and remove what deploy made
 
 set -euo pipefail
 
@@ -309,6 +314,7 @@ cmd_status() {
 }
 
 case "${1:-}" in
+  deploy | reset) DEV_VM_ADDRESS=$IP DEV_VM_KEY=$KEY exec python3 "${ROOT}/scripts/dev_deploy.py" "$@" ;;
   up) cmd_up ;;
   down) cmd_down ;;
   destroy) cmd_destroy ;;
