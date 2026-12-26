@@ -1,17 +1,12 @@
 {
   "version": 1,
-  "git_head": "a2f4aac955cb593051478354d9f61cabe9ec7568",
-  "git_head_short": "a2f4aac",
-  "timestamp": "2026-12-26T13:07:58Z",
+  "git_head": "63fae3b814f5bd78565c403fd3149802ad326978",
+  "git_head_short": "63fae3b",
+  "timestamp": "2026-12-26T15:06:11Z",
   "components": {
-    "auth": {
-      "version": "0.1.0",
-      "tag": "auth-v0.1.0",
-      "tag_sha": null
-    },
-    "chart-auth": {
-      "version": "0.1.0",
-      "tag": "chart-auth-v0.1.0",
+    "terragrunt-production": {
+      "version": "0.4.0",
+      "tag": "terragrunt-production-v0.4.0",
       "tag_sha": null
     }
   }
