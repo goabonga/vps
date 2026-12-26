@@ -1,5 +1,5 @@
 ---
-# Its own calls go to the two sources, not to the Internet.
+# Its own calls go to the two sources and to the accounts, not to the Internet.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -26,6 +26,26 @@ spec:
       ports:
         - port: 8443
           protocol: TCP
+---
+# Grafana calls the accounts through the gateway of the VPN: what a pod may reach is checked up to
+# the one that answers.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: grafana-accounts
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: auth
+            app.kubernetes.io/name: vps-auth
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
 ---
 # Only a gateway calls Grafana.
 apiVersion: cilium.io/v2

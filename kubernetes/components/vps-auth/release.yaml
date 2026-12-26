@@ -1,0 +1,114 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vps-auth
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: vps-auth
+  releaseName: vps-auth
+  targetNamespace: auth
+  storageNamespace: auth
+  install:
+    # The first pod may wait for the key that the owner makes: it starts by itself once it is
+    # there. The health checks of the environment say whether it runs.
+    disableWait: true
+  upgrade:
+    # A failed upgrade goes back to the previous release, and is not tried again until
+    # these files change.
+    remediation:
+      retries: 0
+      remediateLastFailure: true
+      strategy: rollback
+  # What the chart has no value for.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: auth
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: auth
+              spec:
+                # Two pods would hold twice the connections, and PostgreSQL has few. An update is
+                # an outage of less than a minute.
+                strategy:
+                  $patch: replace
+                  type: Recreate
+                template:
+                  spec:
+                    # The variables that Kubernetes makes for the service auth, such as AUTH_PORT, have
+                    # the names of settings of the program.
+                    enableServiceLinks: false
+                    volumes:
+                      # They start without emails until the owner gives a mail server.
+                      - name: smtp
+                        secret:
+                          optional: true
+          - target:
+              kind: Service
+              name: auth-internal
+            patch: |
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: auth-internal
+                annotations:
+                  prometheus.io/scrape: "true"
+                  prometheus.io/scheme: https
+  values:
+    # The service is auth.auth.svc, as its certificate says.
+    fullnameOverride: auth
+    # The applications check it in each token: it never changes.
+    issuer: https://${auth_name}
+    # The applications and their roles. Who has which role is data: a group gives it.
+    clients:
+      - id: grafana
+        name: Grafana
+        redirect_uris:
+          - https://${grafana_name}/login/generic_oauth
+        post_logout_redirect_uris:
+          - https://${grafana_name}/login
+        scopes:
+          - openid
+          - email
+          - roles
+        roles:
+          - admin
+          - editor
+          - viewer
+        # It is ours: nobody is asked whether it may know them.
+        first_party: true
+    secrets:
+      encryptionKeys: auth-keys
+      clients: auth-clients
+      smtp: auth-email
+    # PostgreSQL knows the accounts by the common name of the same certificate.
+    database:
+      mtls:
+        secretName: auth-tls
+    # Only a gateway calls the pages. It has no certificate to show: the network policy is what
+    # keeps everything else out.
+    mtls:
+      secretName: auth-tls
+      forGateway: true
+    # Alloy reads the measures.
+    internal:
+      enabled: true
+      allowedDnsNames:
+        - alloy.monitoring.svc
+      ingress:
+        - fromEndpoints:
+            - matchLabels:
+                k8s:io.kubernetes.pod.namespace: monitoring
+                app.kubernetes.io/name: alloy
+    console:
+      enabled: true
+      address: https://${auth_console_name}

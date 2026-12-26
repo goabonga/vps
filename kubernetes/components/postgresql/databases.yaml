@@ -1,0 +1,18 @@
+---
+# The accounts have a database of their own, that the application cannot open: see pg_hba in
+# cluster.yaml. It stays when this file goes away.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: auth
+  namespace: postgresql
+spec:
+  cluster:
+    name: postgresql
+  name: auth
+  owner: auth
+  template: template0
+  encoding: UTF8
+  localeProvider: builtin
+  builtinLocale: C.UTF-8
+  databaseReclaimPolicy: retain
