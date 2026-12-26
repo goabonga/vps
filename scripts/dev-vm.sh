@@ -25,6 +25,7 @@ NAME=vps-dev-01
 MAC=52:54:00:00:00:61
 CPUS=2
 MEMORY_MIB=8192
+SPARE_MIB=1024
 DISK_SIZE=20G
 NETWORK=vps-dev
 BRIDGE=virbr-vps-dev
@@ -84,6 +85,23 @@ ensure_image() {
       exit 1
     fi
     mv "${image}.part" "$image"
+  fi
+}
+
+# Says what is missing on this computer before anything is made.
+check_host() {
+  command -v virsh > /dev/null || fail "virsh is not installed: the VM needs libvirt"
+  virsh uri > /dev/null 2>&1 || fail "libvirt does not answer: is libvirtd running, and is your user in the group libvirt?"
+  virsh pool-info "$POOL" 2> /dev/null | grep '^State: *running' > /dev/null ||
+    fail "the storage pool ${POOL} of libvirt does not run: virsh -c qemu:///system pool-start ${POOL}"
+}
+
+check_memory() {
+  local free
+  if domain_running; then return 0; fi
+  free=$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
+  if [ "$free" -lt $((MEMORY_MIB + SPARE_MIB)) ]; then
+    fail "this computer has ${free} MiB of memory left, and the VM needs ${MEMORY_MIB} and ${SPARE_MIB} to spare"
   fi
 }
 
@@ -250,8 +268,10 @@ wait_for_ssh() {
 }
 
 cmd_up() {
+  check_host
   check_old_network
   check_network
+  check_memory
   remove_old_reservation
   ensure_key
   ensure_image
