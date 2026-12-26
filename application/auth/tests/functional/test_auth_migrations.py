@@ -8,6 +8,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from migration_checks import check_migrations
 from sqlalchemy import inspect, text
 
 from vps_auth.service import BOUNDS
@@ -41,16 +44,27 @@ def tables(url: str) -> list[str]:
     return sorted(inspect(create_engine({"DATABASE_URL": url})).get_table_names())
 
 
-def test_the_migrations_go_up_down_and_up_again(postgresql: Any) -> None:
+def test_each_migration_can_be_undone_and_spares_the_previous_release(
+    postgresql: Any,
+) -> None:
+    """See migration_checks.py. A migration that makes a table needs a file of rows."""
+
+    def run(url: str, *arguments: str) -> tuple[bool, str]:
+        process = start(url, *arguments)
+        output, _ = process.communicate(timeout=60)
+        return process.returncode == 0, output
+
+    def copy(url: str) -> str:
+        return str(postgresql.create(template=url.rpartition("/")[2]))
+
     url = postgresql.create()
-    finish(start(url, "upgrade", "head"))
-    migrated = tables(url)
-    assert "account" in migrated
-    finish(start(url, "check"))
-    finish(start(url, "downgrade", "base"))
-    assert tables(url) == ["alembic_version"]
-    finish(start(url, "upgrade", "head"))
-    assert tables(url) == migrated
+    scripts = ScriptDirectory.from_config(Config(DIRECTORY / "alembic.ini"))
+    check_migrations(scripts, url, run, copy, Path(__file__).parent / "rows")
+    assert "account" in tables(url)
+
+
+def test_the_models_and_the_migrations_agree(auth_database_url: str) -> None:
+    finish(start(auth_database_url, "check"))
 
 
 def test_runs_at_the_same_time_wait_for_each_other(postgresql: Any) -> None:
