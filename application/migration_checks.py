@@ -7,7 +7,8 @@ migration: they see what any SQL did. A migration names what they find in variab
 
 breaks        what the previous release of the services, which still runs, may not live with, and
               why it is safe: {"remove column link.title": "the api stopped reading it in 0.4.0"}.
-loses         what its downgrade removes with its data: ["column link.note"].
+loses         what its downgrade removes with its data: ["column link.note"]. Nothing is asked of
+              the first migration, whose downgrade leaves no table.
 irreversible  why it has no downgrade. Its downgrade() then raises.
 """
 
@@ -292,6 +293,6 @@ def check_migration(
     assert back.schema == before.schema, (
         f"{name}: with rows, its downgrade does not bring the tables back"
     )
-    assert lost(full, back) == set(loses), (
+    assert not script.down_revision or lost(full, back) == set(loses), (
         f"{name}: its downgrade loses the data of {sorted(lost(full, back))}: say it in `loses`"
     )
