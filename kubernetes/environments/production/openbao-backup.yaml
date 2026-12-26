@@ -27,7 +27,7 @@ spec:
   postBuild:
     substitute:
       # "false" once the buckets exist and OpenBao has their access.
-      backup_suspended: "true"
+      backup_suspended: "false"
       # The names of the buckets start with it: <bucket>-recent and <bucket>-daily.
       backup_bucket: infra-ovh-backup
       backup_region: gra
