@@ -207,7 +207,7 @@ it for each release. They run in one transaction: when one fails, the database s
 and so does the release. The previous api and worker still run meanwhile, so a migration only
 adds what they can ignore. What they use is removed by a later release, once nothing uses it.
 `migration_checks.py` checks it on a real PostgreSQL, for each migration, with its way back.
-`downgrade` is for development: a cluster only goes forward.
+A cluster only runs `downgrade` when somebody asks for it: see `docs/operations/migrations.md`.
 
 ## The page
 
