@@ -100,4 +100,6 @@ What nobody can promise:
 - A column that comes back with `downgrade()` is empty. Only a copy has its data.
 - `downgrade()` is tested with the rows of the tests, not with the ones of production.
 - That the previous api works with the new tables is a rule that the ci checks on the tables, not on the api.
-- It takes two deployments, so about an hour, and more than the 10 minutes that are accepted.
+- **A way back within 10 minutes, which is the objective.** The services alone take about 30 minutes. The services, then
+  the tables, take two deployments: about an hour, estimated. When it is urgent, go back with the services first, without
+  touching the database.

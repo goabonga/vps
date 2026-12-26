@@ -15,6 +15,10 @@
 It takes longer than the 10 minutes that are accepted: the [PCA](../continuity/business-continuity.md#what-is-accepted)
 says so. No faster way exists today.
 
+**When it is urgent, start with the previous services, and leave the database alone.** Their previous version works with
+the new tables, and nothing is lost. Even this takes about 30 minutes. The [tables](#the-tables) come after, only if they
+are the cause: that makes two deployments, about an hour in all, estimated.
+
 ## Check first
 
 - **Flux may have gone back already.** An upgrade of Cilium, of the api, the page or the worker that does not start
