@@ -60,6 +60,22 @@ For a clean start, make a new VM: `scripts/dev-vm.sh destroy`, then `deploy`. Th
 `~/.local/share/goabonga-vps/`. The authority is used again. OpenBao makes a new recovery key, and the old one
 gets the date in its name.
 
+## Open the pages of the VPN
+
+Grafana only answers to the devices of the VPN, in the VM as in production. To open it from this computer, without a
+device:
+
+```sh
+scripts/dev-vm.sh pages                # until Ctrl+C
+scripts/dev-vm.sh pages --password     # says the password of the user admin of Grafana too
+```
+
+It prints the line that `/etc/hosts` needs. The pages then open at their real names, which is what their certificates and
+their sign-in expect. The network of the VPN does not change: a tunnel of SSH goes from `127.0.0.2` on this computer to the
+VM, which calls the gateway itself. `sudo` is only for the port 443, and nothing stays once it stops.
+
+To try what a device does, [add one](../operations/vpn.md#give-access-to-someone) to the VPN of the VM instead.
+
 ## Step by step
 
 This is what `deploy` runs, but with Flux on `main`:
