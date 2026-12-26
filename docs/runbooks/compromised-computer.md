@@ -24,7 +24,7 @@ What this computer held, and what protects each one:
 | --- | --- |
 | `infra/.env`: it reads every state, with the credentials of every pipeline | nothing but the disk |
 | `~/.local/share/goabonga-vps/openbao/`: `seal.key`, `recovery.key` | nothing but the disk |
-| `~/.local/share/goabonga-vps/backup/`, once the copies are on: the key that reads every copy of the database, and an access to the buckets | nothing but the disk |
+| `~/.local/share/goabonga-vps/backup/`: the key that reads every copy of the database, and an access to the buckets | nothing but the disk |
 | `~/.local/share/goabonga-vps/step-ca/`: the root | its password |
 | `~/.ssh/ovh_vps` | its passphrase, if you gave one |
 | the GPG key | its passphrase |

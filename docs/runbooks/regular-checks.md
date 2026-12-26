@@ -57,13 +57,13 @@ What to look for:
 - The devices of the VPN that nobody uses: `ssh vpn@<server> list` shows when each was last seen.
 - The logins: `last -a | head -20`.
 - The space that each volume takes: [The disk fills up](alert-disk-almost-full.md#check-first).
-- Once the [copies of the data](../operations/backup.md#turn-it-on) are on: `scripts/backup.py restore production <name>
+- The [copies of the data](../operations/backup.md): `scripts/backup.py restore production <name>
   --dry-run`, for `postgresql` then `openbao`. It gets the last copy and checks it, and changes nothing.
 
 ### Each year
 
 - One [rehearsal of the PRA](../continuity/exercises.md), at least.
-- The copies of the keys: open them, and compare them with the real ones. `postgresql.key`, once it exists, is the one that
+- The copies of the keys: open them, and compare them with the real ones. `postgresql.key` is the one that
   nobody can make again.
 - The [private sheet](../continuity/private-sheet.md) and the envelope: are the names, addresses and codes still right?
 - New [SSH key](rotate-ssh-key.md) and [credentials of OVHcloud](rotate-ovhcloud-credentials.md).
