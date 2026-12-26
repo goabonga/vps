@@ -3,3 +3,4 @@
 postgresql/backup
 openbao/backup
 monitoring/alertmanager
+auth/auth
