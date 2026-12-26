@@ -14,7 +14,7 @@ from pathlib import Path
 import dev_deploy
 import pytest
 import yaml
-from dev_deploy import Failure, addresses, choose, describe, export, mismatch, parse, running, select
+from dev_deploy import Failure, addresses, choose, describe, export, mismatch, parse, published, running, select
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVICES = ["api", "bdd", "run", "ssr"]
@@ -228,10 +228,18 @@ def test_what_runs_is_compared_with_what_was_built(read):
 
 
 def test_the_addresses_tell_how_to_reach_them():
-    routes = [{"spec": {"hostnames": ["b.test", "a.test"]}}, {"spec": {}}, {"spec": {"hostnames": ["$(bad)"]}}]
-    text = addresses("192.0.2.1", routes)
-    assert "https://a.test" in text and "192.0.2.1 a.test b.test" in text
-    assert "bad" not in text
+    routes = [
+        {"spec": {"hostnames": ["b.test", "a.test"], "parentRefs": [{"name": "public"}]}},
+        {"spec": {}},
+        {"spec": {"hostnames": ["$(bad)"]}},
+        {"spec": {"hostnames": ["inside.test"], "parentRefs": [{"name": "vpn", "namespace": "gateway"}]}},
+    ]
+    names = published(routes)
+    assert names == {"public": ["a.test", "b.test"], "vpn": ["inside.test"]}
+    text = addresses("192.0.2.1", names, "198.51.100.254")
+    assert "https://a.test" in text and "  192.0.2.1 a.test b.test\n" in text
+    # Nothing answers to this name at the address of the VM.
+    assert "https://inside.test" in text and text.endswith("  198.51.100.254 inside.test")
 
 
 def test_the_playbook_only_reaches_the_vm(tmp_path, monkeypatch):
