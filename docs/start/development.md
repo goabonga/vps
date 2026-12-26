@@ -10,8 +10,6 @@ It needs libvirt with its system connection, your user in the group `libvirt`, a
 
 ```sh
 scripts/dev-vm.sh up        # create it the first time, start it, wait for SSH
-scripts/install-collection.sh local
-uv run ansible-playbook -i inventories/development goabonga.vps.site
 scripts/dev-vm.sh ssh       # a shell on it
 scripts/dev-vm.sh down      # shut it down ("destroy" deletes it)
 ```
@@ -24,6 +22,54 @@ computer already uses `10.34.61.0/24`, `up` says it: change the address in `inve
 and the network is the `/24` around it. Its SSH key and the image it comes from are made once in `.dev/`,
 which Git ignores.
 
+## Run the stack from your code
+
+One command does it all: the VM, the playbook, the keys, the images of `application/`, and Flux.
+
+```sh
+scripts/dev-vm.sh deploy                      # the working tree, with what is not committed
+scripts/dev-vm.sh deploy --branch <name>      # a branch, a tag or a commit, without a checkout
+scripts/dev-vm.sh deploy --build api,ssr      # build these services only, or "all"
+scripts/dev-vm.sh reset                       # go back to main on GitHub and the released images
+```
+
+It needs `uv sync` first, and the `step` command of Smallstep. The first time, it asks for the password of the
+root key of the environment, in the middle: stay near. At the end, it says what runs, the addresses to open, the
+line to add in `/etc/hosts`, and how long each step took: about ten minutes for a new VM, one or two after a change
+of a service, some seconds when nothing changed. When something fails, correct it and run the same command again:
+what is done is not done again.
+
+- **Flux follows a repository inside of the VM.** The files are committed there, signed by a key that is made in
+  the VM and that only the VM trusts. Nothing is pushed.
+- **Only what changed since `origin/main` is built**: a service, its chart, or what it embeds, such as the `bdd`
+  in the `api`. The others run the released images that `kubernetes/` names, so `main` runs only these. With
+  `--build`, a service that changed and is left out is named in a warning.
+- **The images are built in the VM** by BuildKit, as in the ci, and given to k3s. They are named
+  `localhost/vps-<service>:<version>-local-<content>`, and Kubernetes never looks for them in a registry. The
+  digest of what runs is compared with what was built, and the commit is in the label
+  `org.opencontainers.image.revision`, with `-dirty` for changes that are not committed. BuildKit only runs during
+  a build, with 2 GB of memory at most. What it keeps takes about 2 GB of the disk, until `reset`.
+- **The playbook only runs again when something that it reads changed.**
+- **Files that Git ignores are never sent**, nor new ones that are named as a secret, such as `.env` or `*.key`.
+
+> **The playbook of a branch runs on your computer, with your rights**, as every playbook. Read the code of somebody
+> else, or of a fork, before you give it to `--branch`.
+
+A branch may leave data that `main` does not know, such as a migration of the database: `reset` keeps the data.
+For a clean start, make a new VM: `scripts/dev-vm.sh destroy`, then `deploy`. The keys of the previous VM stay in
+`~/.local/share/goabonga-vps/`. The authority is used again. OpenBao makes a new recovery key, and the old one
+gets the date in its name.
+
+## Step by step
+
+This is what `deploy` runs, but with Flux on `main`:
+
+```sh
+scripts/dev-vm.sh up
+scripts/install-collection.sh local
+uv run ansible-playbook -i inventories/development goabonga.vps.site
+```
+
 The roles come from the working tree, not from a release: this is where a change is tried first.
 `scripts/install-collection.sh` puts the collection in `./collections`, so run it again after each change
 of a role.
@@ -32,11 +78,11 @@ of a role.
 
 ## The cluster of the VM
 
-The playbook also installs k3s, Cilium and Flux. **Flux then follows the branch `main` on GitHub**, not your
-files: it is a way to see what is merged, not to try a change of `kubernetes/`.
+The playbook also installs k3s, Cilium and Flux. **Without `deploy`, Flux follows the branch `main` on GitHub**, not
+your files.
 
 The network, cert-manager and the public gateway work at once. Redis, PostgreSQL, OpenBao, the monitoring and
-the application wait for step-ca, whose keys are not in Git. Make them once for each VM:
+the application wait for step-ca, whose keys are not in Git. `deploy` makes them. To do it yourself, once for each VM:
 
 ```sh
 export KUBECTL="ssh -i .dev/ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
@@ -48,7 +94,7 @@ unset KUBECTL
 Flux then goes on by itself, with nothing to commit. OpenBao also needs [its own
 keys](../operations/certificates.md#the-keys-of-openbao).
 
-**To try a change of `kubernetes/`, run the tests of its component.** They serve your files to Flux in the
+**To check a change of `kubernetes/`, run the tests of its component.** They serve your files to Flux in the
 VM, and make an authority for the time of the test.
 
 ## Tests
