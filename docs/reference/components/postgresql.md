@@ -9,7 +9,7 @@ The database of the application, one instance.
 | Runs | postgresql `18.7-minimal-trixie` |
 | Waits for | [`cloudnative-pg`](cloudnative-pg.md), [`step-issuer`](step-issuer.md) |
 | When its files go away | it stays in the cluster |
-| Files | [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/postgresql/certificate.yaml), [`cluster.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/postgresql/cluster.yaml), [`databases.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/postgresql/databases.yaml), [`policies.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/postgresql/policies.yaml) |
+| Files | [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/postgresql/certificate.yaml), [`cluster.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/postgresql/cluster.yaml), [`policies.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/postgresql/policies.yaml) |
 
 <!-- END -->
 

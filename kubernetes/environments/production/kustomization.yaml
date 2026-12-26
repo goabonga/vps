@@ -32,3 +32,4 @@ resources:
   - vps-api.yaml
   - vps-ssr.yaml
   - vps-run.yaml
+  - vps-auth.yaml

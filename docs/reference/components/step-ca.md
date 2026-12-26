@@ -14,7 +14,7 @@ The internal authority: it signs the certificates that the services prove themse
 | Setting | development | production |
 | --- | --- | --- |
 | `step_ca_devices` | `vpn.dev.goabonga.com` | `vpn.goabonga.com` |
-| `step_ca_pages` | set | `"grafana.goabonga.com", "auth.admin.goabonga.com"` |
+| `step_ca_pages` | `["grafana.dev.goabonga.com"]` | `["grafana.goabonga.com"]` |
 | `step_ca_root` | read in the cluster | set |
 
 <!-- END -->

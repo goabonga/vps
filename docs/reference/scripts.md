@@ -5,26 +5,6 @@ the ones of `infra/scripts/` from `infra/`.
 
 <!-- BEGIN scripts -->
 
-### accounts-email.py
-
-[`scripts/accounts-email.py`](https://github.com/goabonga/vps/blob/main/scripts/accounts-email.py)
-
-```text
-Gives the accounts the settings of the emails that they send: the links and the warnings.
-
-Nothing that is given is ever printed, nor kept on this computer: it goes to OpenBao. Until then
-the accounts run without emails: an invitation is a link that a command prints.
-
-  set    asks for the mail server, its port, the sender, the user and the password, and shows
-         none of them while they are typed. Without a terminal, reads them as JSON on the
-         standard input: host, port, from, username, password. Then restarts the accounts, which
-         do not answer for less than a minute. Call it again to change them: all are asked.
-
-Usage: scripts/accounts-email.py set
-  KUBECTL  how to reach the cluster, "kubectl" by default, for instance
-           "ssh <host> sudo k3s kubectl"
-```
-
 ### alert-email.py
 
 [`scripts/alert-email.py`](https://github.com/goabonga/vps/blob/main/scripts/alert-email.py)
@@ -34,9 +14,9 @@ Gives the cluster the settings of the emails that its alerts send, and tries the
 
 Nothing that is given is ever printed, nor kept on this computer: it goes to OpenBao.
 
-  set    asks for the mail server, its port, the sender, the user, the password and the
-         recipient, and shows none of them while they are typed. Without a terminal, reads them
-         as JSON on the standard input: host, port, from, username, password, to. Then restarts
+  set    asks for the mail server, its port, the sender, the recipient, the user and the
+         password, and shows none of them while they are typed. Without a terminal, reads them
+         as JSON on the standard input: host, port, from, to, username, password. Then restarts
          Alertmanager, which uses them. Call it again to change them: all of them are asked.
   test   has Alertmanager send an email that says that it is a test, then another one that says
          that it is over, and tells whether the mail server took the first one.
@@ -352,17 +332,6 @@ Usage: scripts/docs-reference.py [--check]
   --check  only say which pages are not up to date; exits with 1 when there are some
 ```
 
-### email_settings.py
-
-[`scripts/email_settings.py`](https://github.com/goabonga/vps/blob/main/scripts/email_settings.py)
-
-```text
-Asks for the settings of a mail server, and gives them to a program of the cluster.
-
-What the scripts that give a mail server share. Nothing that is given is ever
-printed, nor kept on this computer: it goes to OpenBao, and External Secrets copies it from there.
-```
-
 ### emails.py
 
 [`scripts/emails.py`](https://github.com/goabonga/vps/blob/main/scripts/emails.py)
@@ -663,12 +632,9 @@ OpenBao, nor its backups.
   put    writes a secret of an application: kv/<namespace>/<service>/<name>, in the field
          "value". It is asked for, or read from the standard input. The application must be
          in kubernetes/components/openbao/config/applications to read it.
-  make   writes 32 random bytes in base64 as such a secret, unless it exists: a key that is
-         replaced loses what it encrypted. Nobody sees them.
 
 Usage: scripts/openbao.py init <env> [--directory <path>]
        scripts/openbao.py put <namespace>/<service> <name>
-       scripts/openbao.py make <namespace>/<service> <name>
   KUBECTL  how to reach the cluster, "kubectl" by default, for instance
            "ssh <host> sudo k3s kubectl"
 ```
