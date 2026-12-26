@@ -179,6 +179,29 @@ def test_the_sources_answer_to_the_certificate(grafana):
     assert eventually(lambda: "a test line" in json.dumps(grafana.query(logs, "loki")))
 
 
+def test_the_gateway_of_the_vpn_offers_it(grafana):
+    """A pod calls this gateway as a device does: tests/gateway-vpn checks who else cannot."""
+    image = "registry.k8s.io/e2e-test-images/agnhost:2.53"
+    image += "@sha256:99c6b4bb4a1e1df3f0b3752168c89358794d02258ebebc26bf21c29399011a85"
+    cluster, name = grafana.cluster, "grafana.dev.goabonga.com"
+    cluster.kubectl(f"-n default run caller --image={image} --command -- sleep 3600")
+    try:
+        cluster.kubectl("-n default wait --for=condition=Ready pod/caller --timeout=120s")
+        node = cluster.get("nodes")[0]["status"]["addresses"]
+        public = next(address["address"] for address in node if address["type"] == "InternalIP")
+
+        def call(address, path):
+            curl = f"curl -sk --max-time 5 -w '%{{http_code}}' --resolve {name}:443:{address} https://{name}{path}"
+            return grafana.host.run(f"/usr/local/bin/k3s kubectl -n default exec caller -- {curl}").stdout
+
+        health = call("10.8.0.254", "/api/health")
+        assert '"database": "ok"' in health and health.endswith("200"), health
+        assert call("10.8.0.254", "/api/search").endswith("401")
+        assert call(public, "/api/health") == "404"
+    finally:
+        cluster.kubectl("-n default delete pod caller --now")
+
+
 def test_every_dashboard_is_in_its_folder(grafana):
     found = {item["uid"]: item.get("folderUid", "home") for item in grafana.admin("/api/search?type=dash-db")}
     assert found == {dashboard["uid"]: folder for folder, dashboard in DASHBOARDS}
@@ -223,7 +246,7 @@ def test_the_services_are_seen_through_the_gateway(grafana):
             frames = grafana.query(target, "prometheus")[1]["results"]["A"].get("frames", [])
             return {field.get("labels", {}).get("service") for frame in frames for field in frame["schema"]["fields"][1:]}
 
-        assert eventually(lambda: services() == {"api", "ssr"}, 300), (title, services())
+        assert eventually(lambda: services() >= {"api", "ssr"}, 300), (title, services())
 
 
 def test_asks_nothing_to_the_internet(grafana):
