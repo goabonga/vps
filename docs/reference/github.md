@@ -41,6 +41,7 @@ The steps that several workflows share are local actions:
 | Action | What it does | Used by |
 | --- | --- | --- |
 | [`.github/actions/setup-cosign`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-cosign) | Installs a pinned cosign release after checking its checksum. | `image-updates` |
+| [`.github/actions/setup-pass`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-pass) | Installs a pinned pass release after checking its checksum. | `ci` |
 | [`.github/actions/setup-terraform-docs`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-terraform-docs) | Installs a pinned terraform-docs release after checking its checksum. | `ci`, `provider-updates` |
 | [`.github/actions/setup-terragrunt`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-terragrunt) | Installs a pinned Terragrunt release after checking its checksum. | `ci`, `provider-updates`, `terragrunt-apply`, `terragrunt-plan` |
 | [`.github/actions/setup-trivy`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-trivy) | Installs a pinned Trivy release after checking its checksum. | `ci`, `image-updates`, `kubernetes-updates`, `release` |
