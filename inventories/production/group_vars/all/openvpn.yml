@@ -2,3 +2,7 @@
 # The VPN of the VPS. Its devices are managed with `ssh vpn@<address>`. They connect to
 # the address that the pipelines know (VPS_HOST).
 openvpn_host: "{{ ansible_host }}"
+# The devices have names under this domain, which step-ca signs too (step_ca_devices). They ask
+# the server for the ones of goabonga.com: see dns.yml.
+openvpn_domain: vpn.goabonga.com
+openvpn_dns_domain: goabonga.com

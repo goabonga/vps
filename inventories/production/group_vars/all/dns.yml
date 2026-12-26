@@ -1,0 +1,8 @@
+---
+# The DNS of the devices of the VPN of the VPS. It answers to nobody else.
+dns_interface: tun0
+dns_local_domains:
+  - "{{ openvpn_domain }}"
+# Where the menu of the VPN writes the names of the devices.
+dns_hosts_directories:
+  - /etc/openvpn/goabonga-vps/names
