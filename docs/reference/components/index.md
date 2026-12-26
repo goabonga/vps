@@ -25,7 +25,7 @@ components, with other settings.
 | [`postgresql`](postgresql.md) | The databases of the application and of the accounts, one instance. | postgresql `18.7-minimal-trixie` |
 | [`openbao`](openbao.md) | The secrets of the applications, each one read with the certificate of its application. | openbao `2.7.4` |
 | [`external-secrets`](external-secrets.md) | Copies the secrets of an application from OpenBao into its namespace. | external-secrets `3.0.0` |
-| [`postgresql-backup`](postgresql-backup.md) | A copy of the database every 5 minutes, encrypted for the owner and sent to a bucket. | postgresql `18.7-minimal-trixie`, rclone `1.76.1` |
+| [`postgresql-backup`](postgresql-backup.md) | A copy of the databases every 5 minutes, encrypted for the owner and sent to a bucket. | postgresql `18.7-minimal-trixie`, rclone `1.76.1` |
 | [`openbao-backup`](openbao-backup.md) | A snapshot of OpenBao every 5 minutes, sent to a bucket. | openbao `2.7.4`, rclone `1.76.1` |
 | [`monitoring`](monitoring.md) | The namespace of what measures the server and keeps its logs, closed by default. | none of its own |
 | [`alertmanager`](alertmanager.md) | Sends the alerts of Prometheus to the owner by email, once the owner has given a mail server. | alertmanager `v0.35.1` |

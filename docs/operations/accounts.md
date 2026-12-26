@@ -49,6 +49,17 @@ them.
 
 7. **The emails**, now or later: see below. Until then, a link comes from a command only.
 
+8. **The copies**, before the first real account. They are on in production, but the operator only opens a new database
+   to its owner. Open it to them, as soon as it exists:
+
+    ```sh
+    scripts/backup.py open production
+    ```
+
+    Until then, the copies of the application and of OpenBao go on, but each job of PostgreSQL fails: the alerts
+    `BackupFailed` and `BackupTooOld` come, and no [migration](migrations.md#the-copy-that-comes-first) is deployed. In
+    another environment, [turn the copies on](backup.md#turn-it-on): it opens the databases too.
+
 Step 3 can be done before the accounts exist. When it was forgotten, do it, and they start by themselves: run the failed
 job again.
 
@@ -120,4 +131,4 @@ in, and the applications cannot check a token. Who is signed in stays signed in.
 | Lost | What goes away |
 | --- | --- |
 | OpenBao, or `encryption-keys` | the keys that sign the tokens, and the authenticators. The accounts and their passwords stay |
-| The database `auth` | everything. **No copy of it is made yet**: [the backup](backup.md) only copies the database `vps` |
+| The database `auth` | everything, but for [the last copy](backup.md#restore-postgresql). The people who came or changed something after it do it again |

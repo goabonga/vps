@@ -1,6 +1,6 @@
 # postgresql-backup
 
-A copy of the database every 5 minutes, encrypted for the owner and sent to a bucket.
+A copy of the databases every 5 minutes, encrypted for the owner and sent to a bucket.
 
 <!-- BEGIN component postgresql-backup -->
 
@@ -31,5 +31,7 @@ sends it. See [Backup and recovery](../../operations/backup.md) to turn it on, a
 - The network only lets it reach the database, the DNS and the host of the buckets, on the port 443.
 - It gives way to a migration: `pg_dump` is stopped as soon as a session waits for one of its locks, and starts
   again 10 seconds later, up to 4 times.
+- **The databases of the application and of the accounts are copied one after the other**, in the same pod. One that
+  cannot be copied does not stop the other, but the job fails, and the alert `BackupFailed` says it.
 - Never two at once. One that is not over after 4 minutes is stopped, and counts as a failure.
 - `backup_host` is the host of `backup_endpoint`: change them together.
