@@ -54,4 +54,5 @@ projects:
   docker.io/grafana/loki: grafana/loki
   docker.io/library/redis: redis/redis
   docker.io/smallstep/step-ca: smallstep/certificates
+  registry.k8s.io/external-dns/external-dns: kubernetes-sigs/external-dns
   registry.k8s.io/kube-state-metrics/kube-state-metrics: kubernetes/kube-state-metrics
