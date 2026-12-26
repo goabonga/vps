@@ -17,7 +17,7 @@ A snapshot of OpenBao every 5 minutes, sent to a bucket.
 | `backup_endpoint` | `https://s3.gra.io.cloud.ovh.net` | `https://s3.gra.io.cloud.ovh.net` |
 | `backup_host` | `s3.gra.io.cloud.ovh.net` | `s3.gra.io.cloud.ovh.net` |
 | `backup_region` | `gra` | `gra` |
-| `backup_suspended` | `true` | `true` |
+| `backup_suspended` | `true` | `false` |
 
 <!-- END -->
 
