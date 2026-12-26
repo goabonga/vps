@@ -42,6 +42,19 @@ It prints each device, its address, and whether it is connected. `The VPN server
 4. **One device cannot connect**: its network may refuse UDP on the port 1194. Try from another one, such as a phone,
    before you change anything. Then `renew` it, and import its new profile.
 
+5. **The names do not answer, or a phone has no Internet while it is connected.** The phone works again as soon as
+   it leaves the VPN. On the server:
+
+    ```sh
+    sudo systemctl status goabonga-vps-dns
+    sudo journalctl -u goabonga-vps-dns --since -1h | tail -50
+    sudo systemctl restart goabonga-vps-dns
+    resolvectl query goabonga.com    # the other names come from here
+    ```
+
+    If the server answers but one device does not find our names, look at
+    [what this device needs](../operations/vpn.md#what-a-device-needs).
+
 ## It worked when
 
 `list` shows the device as `connected`, or does not show it anymore after a `remove`. From the device,
