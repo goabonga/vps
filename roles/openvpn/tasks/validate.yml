@@ -12,6 +12,14 @@
       openvpn_network an IPv4 network from /16 to /29.
     quiet: true
 
+- name: Check the names of the devices
+  ansible.builtin.assert:
+    that:
+      - openvpn_domain is match(openvpn_domain_pattern) or openvpn_domain == ''
+      - openvpn_reserved_names | reject('match', openvpn_domain_pattern) | list | length == 0
+    fail_msg: openvpn_domain and openvpn_reserved_names must be DNS names, in lower case.
+    quiet: true
+
 - name: Read the network
   ansible.builtin.command:
     argv:
