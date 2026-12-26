@@ -9,6 +9,7 @@ resources:
   - cert-manager.yaml
   - gateway.yaml
   - letsencrypt.yaml
+  - gateway-vpn.yaml
   - step-ca.yaml
   - step-issuer-definitions.yaml
   - step-issuer.yaml

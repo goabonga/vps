@@ -1,0 +1,16 @@
+---
+# No interface has this address: only Cilium answers for it, to the devices of the VPN, which
+# send there all that goes to their network. It is not the address of the server in the VPN,
+# where SSH and the API of the cluster are.
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: vpn
+spec:
+  blocks:
+    - start: ${vpn_gateway_address}
+      stop: ${vpn_gateway_address}
+  serviceSelector:
+    matchLabels:
+      io.kubernetes.service.namespace: gateway
+      io.kubernetes.service.name: cilium-gateway-vpn
