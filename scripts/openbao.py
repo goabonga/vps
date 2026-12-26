@@ -16,10 +16,13 @@ OpenBao, nor its backups.
          in kubernetes/components/openbao/config/applications to read it.
   make   writes 32 random bytes in base64 as such a secret, unless it exists: a key that is
          replaced loses what it encrypted. Nobody sees them.
+  share  writes one new random secret for two applications, that prove themselves to each other
+         with it. Nobody sees it. Call it again to replace it, then restart both.
 
 Usage: scripts/openbao.py init <env> [--directory <path>]
        scripts/openbao.py put <namespace>/<service> <name>
        scripts/openbao.py make <namespace>/<service> <name>
+       scripts/openbao.py share <namespace>/<service> <namespace>/<service> <name>
   KUBECTL  how to reach the cluster, "kubectl" by default, for instance
            "ssh <host> sudo k3s kubectl"
 """
@@ -135,14 +138,14 @@ def write(path, value):
     print(f"{path} is written.")
 
 
-def secret_path(options):
-    if not re.fullmatch(f"{NAME}/{NAME}", options.application) or not re.fullmatch(NAME, options.name):
+def secret_path(application, name):
+    if not re.fullmatch(f"{NAME}/{NAME}", application) or not re.fullmatch(NAME, name):
         fail("names are made of lowercase letters, digits and hyphens")
-    return f"kv/{options.application}/{options.name}"
+    return f"kv/{application}/{name}"
 
 
 def make(options):
-    path = secret_path(options)
+    path = secret_path(options.application, options.name)
     # OpenBao refuses the first version of what has one already, also when two ask together.
     script = (
         f"{LOGIN}if said=$(bao kv put -cas=0 {path} value=- 2>&1 > /dev/null); then echo made; "
@@ -152,8 +155,16 @@ def make(options):
     print(f"{path} is written." if said == "made" else f"{path} exists: it is kept.")
 
 
+def share(options):
+    paths = [secret_path(application, options.name) for application in (options.application, options.other)]
+    value = secrets.token_urlsafe(48)
+    # When the second one fails, both are written again by another call.
+    for path in paths:
+        write(path, value)
+
+
 def put(options):
-    path = secret_path(options)
+    path = secret_path(options.application, options.name)
     value = getpass.getpass(f"Value of {path}: ") if sys.stdin.isatty() else sys.stdin.read().removesuffix("\n")
     if not value:
         fail("the value is empty")
@@ -175,6 +186,11 @@ def main():
     action.add_argument("application", help="<namespace>/<service>")
     action.add_argument("name")
     action.set_defaults(run=make)
+    action = actions.add_parser("share")
+    action.add_argument("application", help="<namespace>/<service>")
+    action.add_argument("other", help="<namespace>/<service>")
+    action.add_argument("name")
+    action.set_defaults(run=share)
     options = parser.parse_args()
     os.umask(0o077)
     options.run(options)
