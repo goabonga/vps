@@ -72,6 +72,8 @@ Write the new value over the old one. External Secrets copies it within its inte
 scripts/openbao.py put <namespace>/<service> <name>
 ```
 
+**Not for `encryption-keys` of the accounts**: what the first key encrypted would be lost.
+
 ## Rotate the credentials of the pipelines
 
 | Secret | How |

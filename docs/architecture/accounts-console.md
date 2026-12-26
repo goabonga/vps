@@ -2,7 +2,7 @@
 
 The pages where an administrator adds applications, gives roles, changes accounts and reads who did what.
 They are a part of [the provider](accounts.md), on a port of their own. **They are off by default**, in the
-service and in its chart, and they are not deployed.
+service and in its chart. The cluster turns them on, at a name that only answers in the VPN.
 
 ## Who enters
 
