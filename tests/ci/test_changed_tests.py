@@ -105,7 +105,7 @@ def expected(*hosts, services=False, charts=False, infra=False):
         ("kubernetes/environments/development/flux.yaml", expected("flux", "kubernetes")),
         ("kubernetes/environments/production/kustomization.yaml", expected("kubernetes")),
         ("tests/k3s/test_k3s.py", expected("k3s")),
-        ("tests/served.py", expected("k3s", "flux", "kubernetes")),
+        ("tests/served.py", expected("dns", "k3s", "flux", "kubernetes")),
         ("tests/cluster.py", expected("k3s", "kubernetes")),
         ("scripts/kubernetes-wait.py", expected("kubernetes")),
         # Nothing to run for these ones.
