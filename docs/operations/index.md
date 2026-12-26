@@ -16,6 +16,7 @@
 | give someone access to the VPN | [VPN](vpn.md) |
 | make, renew or rotate keys, certificates and secrets | [Keys and certificates](certificates.md) |
 | know what to keep in a safe place | [Backup and recovery](backup.md) |
+| copy the secrets of my computer, or put them back | [Copy the local secrets](local-secrets.md) |
 | manage the server at OVHcloud and the state storage | [OVHcloud](ovhcloud.md) |
 
 In these pages, `<server>` is the address of the server, and `<env>` is `development` or
