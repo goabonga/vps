@@ -130,6 +130,7 @@ In this order. Nothing breaks when a step is late: without an access, only the c
       kubectl -n $name create job first --from=cronjob/$name-backup
       kubectl -n $name wait job/first --for=condition=Complete --timeout=240s
       scripts/backup.py restore production $name --dry-run
+      kubectl -n $name delete job first
     done
     ```
 
