@@ -50,6 +50,9 @@ The repository has no procedure to restore it: not verified.
 - **A migration does not wait.** It gives up when a table is used for 5 seconds, so a copy stops as soon as
   something waits for it, and starts again 10 seconds later.
 
+- **A migration gets a copy of its own**, made just before and kept for 35 days: see
+  [The copy that comes first](migrations.md#the-copy-that-comes-first).
+
 ### What a copy of the database does not hold
 
 - The roles, the settings and who may connect: they are in `kubernetes/components/postgresql/`, and the operator
