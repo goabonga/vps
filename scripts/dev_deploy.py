@@ -579,7 +579,7 @@ def check_images(vm, services):
         images[service.name] = (digests, labels["org.opencontainers.image.revision"])
     deadline = time.monotonic() + 120
     while True:
-        seen = running(json.loads(vm.kubectl("--namespace vps get pods --output=json"))["items"])
+        seen = running(json.loads(vm.kubectl("get pods --all-namespaces --output=json"))["items"])
         wrong = [mismatch(one, seen.get(one.name), images[one.name][0]) for one in services]
         if not any(wrong):
             break
