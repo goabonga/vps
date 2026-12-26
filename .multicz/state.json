@@ -1,12 +1,17 @@
 {
   "version": 1,
-  "git_head": "7ee57ab6ce2191cc140eb9366e949ac301bcfa14",
-  "git_head_short": "7ee57ab",
-  "timestamp": "2026-12-25T18:46:38Z",
+  "git_head": "a2f4aac955cb593051478354d9f61cabe9ec7568",
+  "git_head_short": "a2f4aac",
+  "timestamp": "2026-12-26T13:07:58Z",
   "components": {
-    "kubernetes": {
-      "version": "0.12.0",
-      "tag": "kubernetes-v0.12.0",
+    "auth": {
+      "version": "0.1.0",
+      "tag": "auth-v0.1.0",
+      "tag_sha": null
+    },
+    "chart-auth": {
+      "version": "0.1.0",
+      "tag": "chart-auth-v0.1.0",
       "tag_sha": null
     }
   }

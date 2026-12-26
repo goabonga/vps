@@ -3,7 +3,7 @@
 
 [project]
 name = "vps-auth"
-version = "0.0.0"
+version = "0.1.0"
 description = "Accounts of the applications: an OpenID provider."
 requires-python = ">=3.13"
 license = "MIT"
