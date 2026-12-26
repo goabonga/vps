@@ -175,7 +175,8 @@ bucket. Object lock keeps each version of a copy for `retention_days`: sending a
 name hides the first one, which can still be read. The mode is *governance*: an administrator of the
 OVHcloud account can still remove a copy before its time.
 
-**Not verified:** nobody ran this against OVHcloud yet. The rights come from
+Created in production on 26 December 2026. `scripts/backup.py init` then checked, against OVHcloud, that the
+accesses of the writers can add a copy, and neither read nor remove one. The rights come from
 [its documentation](https://docs.ovhcloud.com/en/guides/storage-and-backup/object-storage/s3-identity-and-access-management).
 
 The credentials are in the output `backup` of the state, which the credentials of `infra/.env` can read.
