@@ -46,7 +46,8 @@
             "*.postgresql.svc.cluster.local",
             "*.vps.svc",
             "*.vps.svc.cluster.local",
-            "*.${step_ca_devices}"
+            "*.${step_ca_devices}",
+            ${step_ca_pages}
           ]
         }
       }
