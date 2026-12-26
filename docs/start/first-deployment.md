@@ -11,7 +11,7 @@ The repository describes one server, with its names. To run your own, fork it, t
 
 | What | Where |
 | --- | --- |
-| The public names | `kubernetes/environments/production/`: `gateway.yaml`, `gateway-vpn.yaml`, `grafana.yaml`, `vps-api.yaml`, `vps-ssr.yaml`, `step-ca.yaml` |
+| The public names | `kubernetes/environments/production/`: `gateway.yaml`, `gateway-vpn.yaml`, `grafana.yaml`, `vps-api.yaml`, `vps-ssr.yaml`, `step-ca.yaml`. In the VPN: `openvpn.yml` and `dns.yml` in `inventories/<env>/group_vars/all/` |
 | The authority and its settings | `step-ca.yaml` and `step-issuer.yaml` of the same directory. Give `--domain` to `scripts/step-ca.py` |
 | The repository that Flux follows | `inventories/<env>/group_vars/all/flux.yml` |
 | The collection that production pins | `inventories/production/requirements.yml` |

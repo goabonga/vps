@@ -52,6 +52,14 @@ It prints each device, its address, and whether it is connected. `The VPN server
     resolvectl query goabonga.com    # the other names come from here
     ```
 
+    If only a page of the cluster has no name, look at who publishes it. The first minutes after a start are normal:
+
+    ```sh
+    cat /var/lib/goabonga-vps-dns/names/published
+    sudo journalctl -u goabonga-vps-dns-webhook -u goabonga-vps-dns-certificate --since -1h | tail -50
+    sudo k3s kubectl -n external-dns logs deployment/external-dns --all-containers --tail=50
+    ```
+
     If the server answers but one device does not find our names, look at
     [what this device needs](../operations/vpn.md#what-a-device-needs).
 

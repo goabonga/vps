@@ -88,7 +88,8 @@ The same steps, with the [gateway of the VPN](../reference/components/gateway-vp
 
 1. Choose a name under the domain of the root. Add it to `vpn_gateway_names` in
    `kubernetes/environments/<env>/gateway-vpn.yaml`, to `step_ca_pages` in `step-ca.yaml`, and to
-   `step_issuer_pages` in `step-issuer.yaml`: step-ca restarts. It needs no public DNS record.
+   `step_issuer_pages` in `step-issuer.yaml`: step-ca restarts. It needs no DNS record:
+   [external-dns](../reference/components/external-dns.md) gives it one in the VPN, once the route below exists.
 2. Give the namespace the label `vpn-gateway: allowed`, and not the one of the public gateway.
 3. Add an `HTTPRoute` with `parentRefs: [{name: vpn, namespace: gateway}]`, the network policy and the
    `BackendTLSPolicy`.
