@@ -94,13 +94,14 @@ No value is here: the repository is public. The [private sheet](private-sheet.md
 | `postgresql.key`, which reads the copies of the database | the computer, not encrypted | the encrypted copy | **no copy of the database can be read** |
 | `infra/.env` | the computer | the encrypted copy | new credentials, with the administrator login |
 | The GPG key and its passphrase | the keyring, the GitHub secrets | the encrypted copy | a new key: [Rotate the GPG key](../runbooks/rotate-gpg-key.md) |
-| The authority and the devices of the VPN | **the server only** | [a copy by hand](../operations/backup.md#keep-a-copy-of-these) | each device created again |
+| The authority and the devices of the VPN | **the server only** | the encrypted copy, when made with `--vpn` | each device created again |
 | The database, and what OpenBao holds | the server | two buckets in Gravelines, in the same OVHcloud account | lost |
 | The code | GitHub | any clone, with all the history | |
 | The images and charts of the application | `ghcr.io` | **none** but the disk of the server | built again from the code |
 
-The third column is what should exist. Whether these copies were made is not known here. **It is the first thing to
-check**, before any rehearsal.
+The third column is what should exist. *The encrypted copy* is the file that
+[`scripts/local-secrets.py`](../operations/local-secrets.md) makes, on a USB
+stick. Whether these copies were made is not known here. **It is the first thing to check**, before any rehearsal.
 
 ## What OVHcloud may keep
 
@@ -127,7 +128,7 @@ each one waits for and how long it may take:
 | 1 | [Decide](#decide), and warn the users | | 10 min, estimated |
 | 2 | Reinstall Ubuntu 26.04 with the SSH key, or [order a new server](#a-new-server) | the login of OVHcloud | 15 min, estimated. The delivery of a new one is not known |
 | 3 | Write the new host key in `VPS_KNOWN_HOSTS`, in four environments | 2 | 10 min, estimated |
-| 4 | Put back the copy of the VPN **before** Ansible, which only makes the keys that are missing. Not verified | 2 | 5 min, estimated |
+| 4 | [Put back the copy of the VPN](../operations/local-secrets.md#put-the-vpn-back) **before** Ansible, which only makes the keys that are missing. Not verified | 2 | 5 min, estimated |
 | 5 | `gh workflow run ansible-plan`, merge, approve | 3 | 5 min for the plan and 9 for the apply on the server that already runs, measured. Longer on an empty one |
 | 6 | `scripts/step-ca.py init production` | 5: the API of the cluster | 5 min, estimated |
 | 7 | `scripts/openbao.py init production`. If there is no copy of OpenBao, move `recovery.key` away first | 5 | 5 min, estimated |
@@ -234,8 +235,8 @@ the old copies.
 
 The site does not stop. [Your computer is lost or compromised](../runbooks/compromised-computer.md) has the steps.
 
-- **With the encrypted copies**: put them on a new computer, clone the repository, install the
-  [tools](../start/tools.md), then rotate every key.
+- **With the encrypted copies**: [put them on a new computer](../operations/local-secrets.md#on-a-new-computer), then
+  rotate every key.
 - **Without them**: the root of the authority and `seal.key` are lost. The services go on until the intermediate ends, in
   December 2028. OpenBao goes on until its Secret is lost.
 

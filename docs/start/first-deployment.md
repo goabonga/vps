@@ -87,4 +87,4 @@ Then call `scripts/openbao.py init production` once more, for the recovery key.
 - `https://<your name>` shows the page, and the page shows the version of the api.
 - Every line is ready in [`kubectl -n flux-system get kustomizations`](../operations/daily.md#is-everything-deployed).
 - Create your first device of the [VPN](../operations/vpn.md).
-- **Copy the keys to a safe place**: see [Backup](../operations/backup.md#keep-a-copy-of-these).
+- **Copy the keys to a safe place**: see [Copy the local secrets](../operations/local-secrets.md).
