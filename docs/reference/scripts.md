@@ -230,12 +230,45 @@ Ansible, created once, and the downloaded image, so neither is recreated
 when the VM is. The disks are volumes of the libvirt storage pool below.
 
 Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
+       scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
+       scripts/dev-vm.sh reset
   up       create the VM and its network if needed, start them with 8 GB of memory
            and wait for SSH
   down     shut the VM down (its disk is kept)
   destroy  delete the VM, its disks and its network (the key and the image are kept)
   status   state of the VM
   ssh      open a shell (or run a command) on the VM
+  deploy   run the whole stack in the VM from the working tree, or from a branch, and
+           build the images of application/ from this code: see scripts/dev_deploy.py
+  reset    follow main on GitHub again, and remove what deploy made
+```
+
+### dev_deploy.py
+
+[`scripts/dev_deploy.py`](https://github.com/goabonga/vps/blob/main/scripts/dev_deploy.py)
+
+```text
+Runs the whole stack in the development VM from the code of this computer.
+
+scripts/dev-vm.sh calls it, and tells it how to reach the VM. Nothing is pushed to GitHub
+nor to a registry: the VM holds a Git repository, whose commits are signed by a key made
+there, and Flux follows it. The images are built in the VM by BuildKit, as in the ci.
+
+  deploy  makes the VM run the files of the working tree, with the changes that are not
+          committed. It starts the VM, runs the playbook when what it reads changed, makes
+          the keys of step-ca and of OpenBao when the cluster has none, builds the services
+          of application/ that changed since main, and waits until everything is ready.
+          The other services run the images that kubernetes/ names.
+  reset   makes Flux follow main on GitHub again, with the released images, and removes
+          from the VM what deploy put there. The data stays: "scripts/dev-vm.sh destroy"
+          gives a new VM.
+
+Usage: scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
+       scripts/dev-vm.sh reset
+  --branch  a branch, a tag or a commit that this computer has, instead of the working
+            tree, which is left as it is. Its playbook runs on this computer, with your
+            rights: read the code of somebody else, or of a fork, before.
+  --build   the services to build, changed or not, or "all", instead of the changed ones
 ```
 
 ### docs-reference.py
