@@ -26,8 +26,11 @@ request.
 
 ## Network
 
-- **The VPN tells no name to its devices.** Each computer needs a line in `/etc/hosts` to open
+- **The DNS of the VPN only knows the names of the devices.** Each computer needs a line in `/etc/hosts` to open
   [a page of the VPN](operations/vpn.md#open-a-page-of-the-vpn), and a phone cannot open one.
+- **A phone on Android sends all its questions to the DNS of the server** while it is connected: the server and its
+  provider can see them. What each client does with this DNS is
+  [not tested](operations/vpn.md#what-a-device-needs), but for `openvpn` on Linux.
 - **No device gets a certificate of the internal authority yet**, although step-ca is ready to sign for them by ACME.
 - The gateway does not show a certificate to the services: Cilium 1.20 cannot. A network policy proves
   who calls.

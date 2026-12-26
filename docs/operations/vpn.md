@@ -17,6 +17,26 @@ ssh vpn@<server> remove phone              # cut at once
 
 The other devices stay connected whatever the command.
 
+## The names of the devices
+
+A new device has its own name under `vpn.goabonga.com`, or `vpn.dev.goabonga.com` in development. The other
+devices then find it without its address:
+
+```sh
+ssh vpn@<server> add laptop                # laptop.vpn.goabonga.com
+ssh vpn@<server> add phone camera          # phone.vpn.goabonga.com and camera.vpn.goabonga.com
+ssh vpn@<server> add guest --no-dns        # no name
+ssh vpn@<server> name laptop files         # one more name
+ssh vpn@<server> unname laptop files
+ssh vpn@<server> list                      # shows them
+```
+
+- **A device that was there before has no name.** `ssh vpn@<server> name <device>` gives it its own one.
+- `renew` keeps the names, `remove` takes them away. A change is seen at once, and needs no new profile.
+- A name is one word before the domain, and belongs to one device only. When the one of the device is taken,
+  or is not a DNS name because it ends with `-`, `add` refuses: choose another one, or add `--no-dns`.
+- **A name does not open a device**: its own firewall decides who enters.
+
 ## Give access to someone
 
 1. `add` one name per device, not per person: a lost phone is then removed alone.
