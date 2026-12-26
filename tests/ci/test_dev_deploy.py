@@ -270,7 +270,8 @@ def test_the_vm_reads_correct_commands(monkeypatch):
     dev_deploy.load(vm, [service])
     dev_deploy.commit(vm, Path())
     dev_deploy.stop_waiting(vm)
-    dev_deploy.make_accounts(vm)
+    dev_deploy.make_accounts(vm, [dev_deploy.ACCOUNTS_KEY, dev_deploy.GRAFANA_SECRET])
+    dev_deploy.restart_grafana(vm)
     dev_deploy.clean(vm)
     assert len(scripts) > 8
     for script in scripts:

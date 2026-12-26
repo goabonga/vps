@@ -73,6 +73,10 @@ FREE_MEMORY = 1024
 READY_SECONDS = 1800
 PODS_SECONDS = 300
 
+# What scripts/openbao.py makes for the accounts, and for Grafana, which knows people by them.
+ACCOUNTS_KEY = ("make", "auth/auth", "encryption-keys")
+GRAFANA_SECRET = ("share", "auth/auth", "monitoring/grafana", "grafana-client")
+
 # What the VM does not need.
 UNUSED = ("infra/", "docs/", "tests/", ".github/", "inventories/production/", "kubernetes/environments/production/")
 # Names of secrets. A file that Git does not know may have one without being ignored.
@@ -666,8 +670,8 @@ def make_openbao(vm):
         raise Failure("scripts/openbao.py init development failed: see above")
 
 
-def make_accounts(vm):
-    """The accounts wait for their key, which only an OpenBao that runs can keep."""
+def make_accounts(vm, commands):
+    """The accounts wait for what only an OpenBao that runs can keep."""
     script = f"""
 for _ in $(seq 1 {READY_SECONDS // 15}); do
   ! {KUBECTL} --namespace openbao get pod openbao-0 > /dev/null 2>&1 ||
@@ -679,8 +683,20 @@ exit 1
 """
     with hurried(vm):
         vm.root(script, what="waiting for OpenBao")
-    if not vm.script("openbao.py", "make", "auth/auth", "encryption-keys"):
-        raise Failure("scripts/openbao.py make auth/auth encryption-keys failed: see above")
+    for command in commands:
+        if not vm.script("openbao.py", *command):
+            raise Failure(f"scripts/openbao.py {shlex.join(command)} failed: see above")
+
+
+def restart_grafana(vm):
+    """It only reads its secret when it starts, and may have started before the secret was there."""
+    script = f"""
+kubectl="{KUBECTL} --namespace monitoring"
+$kubectl wait externalsecret/grafana-accounts --for=condition=Ready --timeout=360s > /dev/null
+$kubectl rollout restart deployment/grafana > /dev/null
+$kubectl rollout status deployment/grafana --timeout=180s
+"""
+    vm.root(script, what="starting Grafana again")
 
 
 def waiting(reason):
@@ -825,12 +841,18 @@ def deploy(vm, options, step):
         step("Make the key of OpenBao")
         set_aside(KEYS / "openbao" / "development")
         make_openbao(vm)
-    if "vps-auth" in has and not vm.exists("--namespace auth get secret auth-keys"):
-        step("Make the key of the accounts, once OpenBao runs")
-        make_accounts(vm)
+    # "share" replaces what exists: it is only called without it.
+    secrets = {"auth get secret auth-keys": ACCOUNTS_KEY, "monitoring get secret grafana-accounts": GRAFANA_SECRET}
+    lacking = [command for one, command in secrets.items() if "vps-auth" in has and not vm.exists(f"--namespace {one}")]
+    if lacking:
+        step("Make the keys of the accounts, once OpenBao runs")
+        make_accounts(vm, lacking)
 
     step("Wait until everything is ready")
     wait(vm, revision)
+    if GRAFANA_SECRET in lacking and vm.exists("--namespace monitoring get externalsecret grafana-accounts"):
+        step("Start Grafana again, with its secret")
+        restart_grafana(vm)
     if "openbao" in has and not (KEYS / "openbao" / "development" / "recovery.key").exists():
         step("Make the recovery key of OpenBao")
         make_openbao(vm)
