@@ -14,9 +14,12 @@ OpenBao, nor its backups.
   put    writes a secret of an application: kv/<namespace>/<service>/<name>, in the field
          "value". It is asked for, or read from the standard input. The application must be
          in kubernetes/components/openbao/config/applications to read it.
+  make   writes 32 random bytes in base64 as such a secret, unless it exists: a key that is
+         replaced loses what it encrypted. Nobody sees them.
 
 Usage: scripts/openbao.py init <env> [--directory <path>]
        scripts/openbao.py put <namespace>/<service> <name>
+       scripts/openbao.py make <namespace>/<service> <name>
   KUBECTL  how to reach the cluster, "kubectl" by default, for instance
            "ssh <host> sudo k3s kubectl"
 """
@@ -132,10 +135,25 @@ def write(path, value):
     print(f"{path} is written.")
 
 
-def put(options):
+def secret_path(options):
     if not re.fullmatch(f"{NAME}/{NAME}", options.application) or not re.fullmatch(NAME, options.name):
         fail("names are made of lowercase letters, digits and hyphens")
-    path = f"kv/{options.application}/{options.name}"
+    return f"kv/{options.application}/{options.name}"
+
+
+def make(options):
+    path = secret_path(options)
+    # OpenBao refuses the first version of what has one already, also when two ask together.
+    script = (
+        f"{LOGIN}if said=$(bao kv put -cas=0 {path} value=- 2>&1 > /dev/null); then echo made; "
+        'else case $said in *check-and-set*) echo kept;; *) echo "$said" >&2; exit 1;; esac; fi'
+    )
+    said = in_pod(script, content=base64.b64encode(secrets.token_bytes(32)).decode()).strip()
+    print(f"{path} is written." if said == "made" else f"{path} exists: it is kept.")
+
+
+def put(options):
+    path = secret_path(options)
     value = getpass.getpass(f"Value of {path}: ") if sys.stdin.isatty() else sys.stdin.read().removesuffix("\n")
     if not value:
         fail("the value is empty")
@@ -153,6 +171,10 @@ def main():
     action.add_argument("application", help="<namespace>/<service>")
     action.add_argument("name")
     action.set_defaults(run=put)
+    action = actions.add_parser("make")
+    action.add_argument("application", help="<namespace>/<service>")
+    action.add_argument("name")
+    action.set_defaults(run=make)
     options = parser.parse_args()
     os.umask(0o077)
     options.run(options)

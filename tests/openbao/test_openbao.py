@@ -195,6 +195,18 @@ def test_an_application_reads_its_secrets_only(openbao, client, written):
     assert VALUE not in logs
 
 
+def test_makes_a_key_once_that_nobody_sees(client, application, owner):
+    first = owner("make", "external-secrets/app", "made")
+    assert first.returncode == 0 and "is written" in first.stdout
+    key = read(client, "external-secrets/app/made").stdout
+    assert len(base64.b64decode(key, validate=True)) == 32
+    again = owner("make", "external-secrets/app", "made")
+    assert again.returncode == 0 and "it is kept" in again.stdout
+    assert read(client, "external-secrets/app/made").stdout == key
+    for run in (first, again):
+        assert key not in run.stdout + run.stderr
+
+
 def test_has_the_secrets_written_before_an_upgrade(client, application):
     assert read(client, "external-secrets/app/before").stdout == VALUE
 
