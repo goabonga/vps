@@ -24,6 +24,8 @@ IMAGE = (
 )
 KUBECTL = "/usr/local/bin/k3s kubectl"
 NAME, CONSOLE, VPN = "auth.dev.goabonga.com", "auth.admin.dev.goabonga.com", "10.8.0.254"
+GRAFANA = "grafana.dev.goabonga.com"
+SHARE = ("share", "auth/auth", "monitoring/grafana", "grafana-client")
 # scripts/accounts-email.py gives them, with email_settings.py.
 SETTINGS = {
     "host": "smtp.example.invalid",
@@ -32,6 +34,20 @@ SETTINGS = {
     "username": "sender",
     "password": "password of the test",
 }
+PASSWORD = "four words of the test"
+# The image of the accounts has Python, and every namespace has the root.
+BROWSER_POD = """
+apiVersion: v1
+kind: Pod
+metadata: {{name: browser, namespace: default}}
+spec:
+  containers:
+    - name: browser
+      image: {image}
+      command: [/usr/bin/python3, -c, "import time; time.sleep(86400)"]
+      volumeMounts: [{{name: ca, mountPath: /ca}}]
+  volumes: [{{name: ca, configMap: {{name: internal-ca}}}}]
+"""
 # What somebody could write by mistake: a way from the Internet.
 MISTAKE = """
 apiVersion: gateway.networking.k8s.io/v1
@@ -70,6 +86,64 @@ from vps_auth.service import connect
 address = os.environ["DATABASE_URL"].rsplit("/", 1)[0] + "/" + sys.argv[1]
 with connect({**os.environ, "DATABASE_URL": address}, 1)() as session:
     print(session.execute(text("select current_user || ' in ' || current_database()")).scalar())
+"""
+# A person with a browser, whose computer knows the names of the VPN and trusts the root.
+BROWSER = """
+import html.parser, http.cookiejar, json, socket, ssl, sys, urllib.error, urllib.parse, urllib.request
+
+found = socket.getaddrinfo
+socket.getaddrinfo = lambda name, *others, **more: found("{vpn}", *others, **more)
+
+
+class Form(html.parser.HTMLParser):
+    "The first form of a page: where it goes, and what it has already."
+
+    def __init__(self, page):
+        super().__init__()
+        self.action, self.fields, self.over = None, {{}}, False
+        self.feed(page)
+
+    def handle_starttag(self, tag, attributes):
+        attributes = dict(attributes)
+        if tag == "form" and self.action is None:
+            self.action = attributes["action"]
+        elif tag == "input" and self.action and not self.over and attributes.get("name"):
+            self.fields[attributes["name"]] = attributes.get("value") or ""
+
+    def handle_endtag(self, tag):
+        self.over = self.over or tag == "form"
+
+
+trusted = urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile="/ca/ca.crt"))
+cookies = urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+browser = urllib.request.build_opener(trusted, cookies, urllib.request.ProxyHandler({{}}))
+
+
+def visit(address, fields=None):
+    data = urllib.parse.urlencode(fields).encode() if fields else None
+    # The accounts refuse a form without it.
+    headers = {{"Origin": "/".join(address.split("/")[:3])}} if fields else {{}}
+    try:
+        with browser.open(urllib.request.Request(address, data, headers), timeout=20) as answer:
+            return answer.status, answer.url, answer.read().decode()
+    except urllib.error.HTTPError as error:
+        return error.code, error.url, error.read().decode()
+
+
+def send(page, **typed):
+    form = Form(page[2])
+    return visit(urllib.parse.urljoin(page[1], form.action), {{**form.fields, **typed}})
+
+
+email, password, link = sys.argv[1:4]
+if link != "-":
+    opened = send(visit(link), password=password)
+    assert opened[0] == 200, opened
+page = visit("https://{grafana}/login/generic_oauth")
+assert page[1].startswith("https://{name}/"), page
+page = send(page, email=email, password=password)
+status, _, orgs = visit("https://{grafana}/api/user/orgs")
+print(json.dumps({{"at": page[1], "status": status, "roles": [one["role"] for one in json.loads(orgs)] if status == 200 else []}}))
 """
 READ_SETTINGS = """
 import dataclasses, json, pathlib
@@ -110,6 +184,14 @@ class Accounts:
         said = self.host.run(f"{KUBECTL} -n default exec caller -- {curl} 'https://{name}:{port}{path}'").stdout
         page, _, status = said.rpartition("\n")
         return page, status
+
+    def browse(self, email, link="-"):
+        """Signs in to Grafana as a person does, and says where this led, and with which role."""
+        program = BROWSER.format(vpn=VPN, grafana=GRAFANA, name=NAME)
+        command = f"{KUBECTL} -n default exec -i browser -- /usr/bin/python3 - {email} '{PASSWORD}' '{link}'"
+        done = self.host.run(f"{command} <<'PYTHON'\n{program}\nPYTHON")
+        assert done.rc == 0, done.stderr
+        return json.loads(done.stdout)
 
     def answers(self):
         return self.call(VPN, path="/jwks.json")[1] == "200"
@@ -157,18 +239,18 @@ def accounts(cluster, shell, run_components, tmp_path_factory):
     over = threading.Event()
 
     def owner():
-        """Makes the key once the pod waits for it, as who did not know."""
+        """Makes the key and the secret of Grafana once the pod waits for them, as who did not know."""
         phases = "get pods -l app.kubernetes.io/name=vps-auth -o jsonpath='{.items[*].status.phase}'"
         while not over.wait(5):
             if host.run(f"{KUBECTL} -n auth {phases}").stdout.strip() == "Pending":
                 accounts.waited.append(host.run(f"{KUBECTL} -n auth get secret auth-keys").rc != 0)
-                if accounts.make_key().returncode == 0:
+                if accounts.make_key().returncode == accounts.script("openbao.py", *SHARE).returncode == 0:
                     return
 
     thread = threading.Thread(target=owner)
     thread.start()
     try:
-        with run_components("vps-auth", "openbao", "alloy", seconds=1200):
+        with run_components("vps-auth", "openbao", "grafana", "alloy", seconds=1200):
             cluster.kubectl(f"-n default run caller --image={IMAGE} --command -- sleep 86400")
             cluster.kubectl("-n default wait --for=condition=Ready pod/caller --timeout=120s")
             assert eventually(accounts.answers, 120), accounts.call(VPN, path="/jwks.json")
@@ -182,6 +264,7 @@ def accounts(cluster, shell, run_components, tmp_path_factory):
             "-n auth describe pods",
             "-n auth logs deployment/auth --all-containers --tail=60",
             "-n auth top pods --containers",
+            "-n monitoring logs deployment/grafana -c grafana --tail=60",
             "-n postgresql get databases -o yaml",
         ):
             print(host.run(f"{KUBECTL} {command}").stdout[-6000:])
@@ -250,6 +333,56 @@ def test_the_first_administrator_comes_by_a_command(accounts):
     link = next(word for word in said.split() if "://" in word)
     assert link.startswith(f"https://{NAME}/")
     assert accounts.call(VPN, path=link.removeprefix(f"https://{NAME}"))[1] == "200"
+
+
+@pytest.fixture(scope="module")
+def grafana(accounts):
+    """Grafana, which read the secret that it shares with the accounts, and a person with a browser."""
+    kubectl = accounts.cluster.kubectl
+    assert eventually(lambda: accounts.host.run(f"{KUBECTL} -n monitoring get secret grafana-accounts").rc == 0, 330)
+    kubectl("-n monitoring rollout restart deployment/grafana")
+    kubectl("-n monitoring rollout status deployment/grafana --timeout=180s")
+    image = accounts.pods()[0]["spec"]["containers"][0]["image"]
+    accounts.host.check_output(f"{KUBECTL} apply -f - <<'YAML'\n{BROWSER_POD.format(image=image)}\nYAML")
+    kubectl("-n default wait --for=condition=Ready pod/browser --timeout=120s")
+    assert eventually(lambda: accounts.call(VPN, GRAFANA, "/api/health")[1] == "200", 60)
+
+
+def test_nobody_enters_grafana_without_a_role(accounts, grafana):
+    link = next(word for word in accounts.admin("invite person@example.invalid").split() if "://" in word)
+    found = accounts.browse("person@example.invalid", link)
+    assert found["at"].startswith(f"https://{GRAFANA}/login")
+    assert (found["status"], found["roles"]) == (401, [])
+
+
+@pytest.mark.parametrize(("role", "there"), [("admin", "Admin"), ("editor", "Editor"), ("viewer", "Viewer")])
+def test_a_group_gives_the_role_of_grafana(accounts, grafana, role, there):
+    """The groups are data: a first installation has none."""
+    assert role not in accounts.admin("group list")
+    accounts.admin(f"group create {role}-group")
+    try:
+        accounts.admin(f"group give {role}-group grafana {role}")
+        accounts.admin(f"group add {role}-group person@example.invalid")
+        found = accounts.browse("person@example.invalid")
+        assert (found["status"], found["roles"]) == (200, [there]), found
+    finally:
+        accounts.admin(f"group delete {role}-group")
+
+
+def test_the_local_administrator_enters_without_the_accounts(accounts, grafana):
+    monitoring = f"{KUBECTL} -n monitoring exec deployment/grafana -c grafana --"
+    password = accounts.host.check_output(f"{monitoring} cat /run/secrets/grafana/admin-password")
+    accounts.kubectl("scale deployment/auth --replicas=0")
+    try:
+        assert eventually(lambda: not accounts.pods(), 60)
+        user = f"--user 'admin:{password}'"
+        curl = f"curl -sk --max-time 5 {user} --resolve {GRAFANA}:443:{VPN}"
+        said = accounts.host.run(f"{KUBECTL} -n default exec caller -- {curl} https://{GRAFANA}/api/user").stdout
+        assert json.loads(said)["login"] == "admin"
+    finally:
+        accounts.kubectl("scale deployment/auth --replicas=1")
+        accounts.kubectl("rollout status deployment/auth --timeout=180s")
+        assert eventually(accounts.answers, 60)
 
 
 def test_they_only_open_their_own_database(accounts):
