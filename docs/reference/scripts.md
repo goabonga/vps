@@ -1,0 +1,806 @@
+# Scripts
+
+What each script says of itself. The ones of `scripts/` are run from the root of the repository,
+the ones of `infra/scripts/` from `infra/`.
+
+<!-- BEGIN scripts -->
+
+### alert-email.py
+
+[`scripts/alert-email.py`](https://github.com/goabonga/vps/blob/main/scripts/alert-email.py)
+
+```text
+Gives the cluster the settings of the emails that its alerts send, and tries them.
+
+Nothing that is given is ever printed, nor kept on this computer: it goes to OpenBao.
+
+  set    asks for the mail server, its port, the sender, the recipient, the user and the
+         password, and shows none of them while they are typed. Without a terminal, reads them
+         as JSON on the standard input: host, port, from, to, username, password. Then restarts
+         Alertmanager, which uses them. Call it again to change them: all of them are asked.
+  test   has Alertmanager send an email that says that it is a test, then another one that says
+         that it is over, and tells whether the mail server took the first one.
+
+Usage: scripts/alert-email.py set|test
+  KUBECTL  how to reach the cluster, "kubectl" by default, for instance
+           "ssh <host> sudo k3s kubectl"
+```
+
+### ansible-check.sh
+
+[`scripts/ansible-check.sh`](https://github.com/goabonga/vps/blob/main/scripts/ansible-check.sh)
+
+```text
+Runs the site playbook of the installed collection in check mode, and writes
+what it would change to a file that two runs can compare (see
+scripts/callbacks/changes.py). The plan and the apply both use it, so that
+their checks are made the same way.
+
+The output holds diffs of the host: keep it out of the public logs.
+
+Usage: scripts/ansible-check.sh <env> <deployment version> <changes file>
+```
+
+### apply-environments.sh
+
+[`scripts/apply-environments.sh`](https://github.com/goabonga/vps/blob/main/scripts/apply-environments.sh)
+
+```text
+Creates or updates (by name) the GitHub environments defined in
+.github/environments/*.json: the branches allowed to use them and the users
+who must approve their jobs. Idempotent: an environment that already matches is
+left alone, and one without a file is never touched. The secrets are not
+managed here. Required reviewers need a public repository, or a plan that
+supports them on private ones.
+
+Usage: scripts/apply-environments.sh [--check] [owner/repo]
+  --check  only show the differences; exits with 1 when there are some
+```
+
+### apply-rulesets.sh
+
+[`scripts/apply-rulesets.sh`](https://github.com/goabonga/vps/blob/main/scripts/apply-rulesets.sh)
+
+```text
+Creates or updates (by name) the repository rulesets defined in
+.github/rulesets/*.json. Idempotent. Needs a plan that supports rulesets on
+private repositories, or a public repository.
+
+Usage: scripts/apply-rulesets.sh [owner/repo]
+```
+
+### backup.py
+
+[`scripts/backup.py`](https://github.com/goabonga/vps/blob/main/scripts/backup.py)
+
+```text
+Gives the backups of an environment what they need, and restores them.
+
+It never asks a question, and prints neither a secret nor what a copy holds. It ends with 0
+when all is done, 1 when something failed, 2 when a parameter is wrong. The names are the
+times of the copies, in UTC, such as 2026-12-24T101502Z.
+
+  init     reads the output "backup" of the bootstrap on its standard input. It makes the key
+           of the copies of PostgreSQL if there is none, checks that the accesses of the server
+           cannot read nor remove a copy, writes them in OpenBao, and lets the role of the copies
+           into the database. It keeps in the directory:
+           - postgresql.key, the only thing that reads these copies: keep it out of the server;
+           - storage.json, an access that only reads the buckets.
+           Call it again after a change of the accesses.
+  list     lists the copies that can be restored.
+  restore  postgresql: into another database, vps_restored, next to the live one, which is not
+           touched. With --replace, does "swap" afterwards.
+           openbao: replaces everything that OpenBao holds, so it asks for --replace. OpenBao
+           must run with the same seal.key.
+           The last copy, or the one of --name, or the last one --before a time. With
+           --dry-run, gets the copy and checks it, and changes nothing in the cluster.
+  swap     gives the name of the live database, vps, to a restored one. The old one stays under
+           the name vps_replaced_<time>, where nobody can connect.
+
+Usage: scripts/backup.py init <env> < backup.json
+       scripts/backup.py list <env> postgresql|openbao
+       scripts/backup.py restore <env> postgresql|openbao [--name <name> | --before <name>]
+                         [--database <database>] [--replace] [--dry-run]
+       scripts/backup.py swap <env> [--database <database>]
+  --directory    where the keys are, ~/.local/share/goabonga-vps/backup/<env> by default
+  --show-errors  prints what a command says when it fails. It may show data
+  KUBECTL        how to reach the cluster, "kubectl" by default, for instance
+                 "ssh <host> sudo k3s kubectl"
+
+It needs curl, openssl and kubectl.
+```
+
+### changes.py
+
+[`scripts/callbacks/changes.py`](https://github.com/goabonga/vps/blob/main/scripts/callbacks/changes.py)
+
+```text
+Writes what a check would change, as JSON that two runs can compare.
+
+One entry for each task (and item of a loop) that would change a host, that the
+check mode had to skip, or that failed: the host, the task, the item, the
+status, and the SHA-256 of its diff and arguments. The diffs may hold secrets:
+only that hash leaves them.
+
+Used by scripts/ansible-check.sh, which names the file in CHANGES_FILE.
+```
+
+### changed-tests.py
+
+[`scripts/changed-tests.py`](https://github.com/goabonga/vps/blob/main/scripts/changed-tests.py)
+
+```text
+Prints what the ci must test for the files that changed since a commit.
+
+`multicz changed` names the components that changed, and the ones that ship them: the web app
+releases the ssr, which releases its chart. This says whether to test:
+
+- services: the sources, the images and the stack of application/, when a component that
+  publishes an image changed;
+- charts: the charts of application/, when a component that publishes a chart changed;
+- infra: the modules and the wiring of infra/.
+
+multicz versions what is shipped: a file of these directories that belongs to no component
+(their tests, a lock) runs all the tests of its directory, but documentation runs none.
+
+For multicz, all the roles are one component, and so is the whole of kubernetes/. Their tests
+take minutes, each on its own runner, so `hosts` is more precise. It lists directories of
+tests/, named after a role or a component of kubernetes/, and tests/kubernetes/. A test runs
+when its own files changed, or something it uses: the roles it calls with run_role(), the
+components it calls with run_components() and what they wait for, the modules it imports, and
+the scripts it names. This is read in the tests and in the development environment, so there
+is no list to keep. tests/kubernetes/ runs for every change of kubernetes/.
+
+A file that this script does not know runs everything, and so does a call without a commit.
+
+Usage: uv run --only-group release scripts/changed-tests.py [commit]
+```
+
+### check-manifests.sh
+
+[`scripts/check-manifests.sh`](https://github.com/goabonga/vps/blob/main/scripts/check-manifests.sh)
+
+```text
+Checks what runs in the clusters against the rules of Trivy: rights of the containers,
+secrets in clear, limits... It looks at the objects that Flux applies in each environment,
+with the settings of the environment, at what the charts of application/ render, at the
+Dockerfiles, and at the modules of infra/.
+
+A finding of severity MEDIUM or more fails, unless .trivyignore.yaml says why it stays.
+Trivy uses the rules that it was built with (--skip-check-update): only a change of its
+version brings new ones.
+
+Usage: scripts/check-manifests.sh
+  Needs trivy, kubectl, helm, and python with PyYAML.
+```
+
+### deployed_objects.py
+
+[`scripts/deployed_objects.py`](https://github.com/goabonga/vps/blob/main/scripts/deployed_objects.py)
+
+```text
+Prints the objects that the cluster of an environment gets, without a cluster.
+
+scripts/kubernetes-render.py stops at what the repository holds: the name and the digest of a
+chart. This goes on, as Flux does: it downloads the charts and the files of the other projects,
+checks them against their digest, and makes their objects with the settings of the repository.
+
+What it downloads is not run, but Helm and Kustomize read it: use it in a job without secrets.
+It needs git, helm and kubectl, and no cluster. What it does not know how to make is an error.
+
+Usage: scripts/deployed_objects.py <env> [component...]
+```
+
+### deployment-request.sh
+
+[`scripts/deployment-request.sh`](https://github.com/goabonga/vps/blob/main/scripts/deployment-request.sh)
+
+```text
+The tracking issue and the pull request of a pending deployment. <deployment> is the branch
+that says what is deployed: ansible/<env>, kubernetes/<env> or terragrunt/<env>.
+
+Usage: scripts/deployment-request.sh open <deployment> <commit> <title> <summary> <details>
+         Opens or updates both. The files <summary> and <details> are in markdown: the issue
+         holds the first one, the pull request holds both, after the number of the issue.
+       scripts/deployment-request.sh close <deployment> <comment> [--merged]
+         Closes both: nothing is pending anymore. With --merged, an issue without an open pull
+         request stays: it is about a merged deployment, whose apply closes it.
+       scripts/deployment-request.sh deployed <deployment> <comment>
+         Closes the issue.
+  GH_TOKEN                          a token that may write the contents, the issues and the
+                                    pull requests
+  GPG_PRIVATE_KEY, GPG_PASSPHRASE   for open: see scripts/plan-branch.sh
+  ASSIGNEE                          for open: who both are assigned to, the owner of the
+                                    token by default
+  REVIEWER                          for open: who must review, the assignee by default
+```
+
+### dev-vm.sh
+
+[`scripts/dev-vm.sh`](https://github.com/goabonga/vps/blob/main/scripts/dev-vm.sh)
+
+```text
+Creates and drives the VM of the development environment on local KVM
+(libvirt, system connection): the same Ubuntu cloud image as the VPS, at the
+fixed address of inventories/development/hosts.yml.
+
+Everything generated lives in .dev/ (not committed): the SSH key pair used by
+Ansible, created once, and the downloaded image, so neither is recreated
+when the VM is. The disks are volumes of the libvirt storage pool below.
+
+Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
+  up       create the VM if needed, start it with 8 GB of memory and wait for SSH
+  down     shut the VM down (its disk is kept)
+  destroy  delete the VM and its disks (the key and the image are kept)
+  status   state of the VM
+  ssh      open a shell (or run a command) on the VM
+```
+
+### docs-reference.py
+
+[`scripts/docs-reference.py`](https://github.com/goabonga/vps/blob/main/scripts/docs-reference.py)
+
+```text
+Writes in the pages of docs/ what the sources already say.
+
+A page asks for a block with two comments, "BEGIN" with the name of the block and "END", and
+this script writes what is between them:
+
+  role <name>       the variables of a role, from its argument_specs
+  component <name>  the versions, the settings and the files of a component
+  components        the table of the components, with the first words of their page
+  environments      the GitHub environments
+  workflows         what starts each workflow
+  actions           the local actions, and the workflows that use them
+  versions          the components of multicz: when each is released, and what it publishes
+  scripts           the header of each script
+
+Usage: scripts/docs-reference.py [--check]
+  --check  only say which pages are not up to date; exits with 1 when there are some
+```
+
+### emails.py
+
+[`scripts/emails.py`](https://github.com/goabonga/vps/blob/main/scripts/emails.py)
+
+```text
+Compiles the emails of the cluster, from MJML to the HTML that their component reads.
+
+kubernetes/components/<component>/emails/<name>.mjml becomes config/<name>.html.tmpl of the same
+component. The result is committed, so that nothing on the server needs a compiler. It is still a
+template of Go, named vps.<name>.html: Alertmanager puts the values in when an email leaves, and
+escapes them.
+
+Usage: uv run scripts/emails.py [--check]
+  --check  writes nothing, and fails when a file is not the one of its source
+```
+
+### format-changelog.sh
+
+[`scripts/format-changelog.sh`](https://github.com/goabonga/vps/blob/main/scripts/format-changelog.sh)
+
+```text
+Cleans the changelogs written by multicz: the upstream-notes plugin prefixes
+the commit subjects of an upstream component with a bullet that the
+changelog already renders, which gave "- - feat: ...". Idempotent.
+
+Usage: scripts/format-changelog.sh <changelog.md>...
+```
+
+### go-back.sh
+
+[`scripts/go-back.sh`](https://github.com/goabonga/vps/blob/main/scripts/go-back.sh)
+
+```text
+Opens the pull request that puts a component of the cluster back as an earlier release of
+kubernetes/ had it. Its settings in kubernetes/environments/ stay: it says so when they changed.
+The commit is signed by the key that git is set to use.
+
+Usage: scripts/go-back.sh <component> <release>, from an up-to-date main with its tags
+  DRY_RUN   "true" only shows the files that would change
+  GH_TOKEN  a token that may push and open pull requests
+```
+
+### image-updates.py
+
+[`scripts/image-updates.py`](https://github.com/goabonga/vps/blob/main/scripts/image-updates.py)
+
+```text
+Finds the updates of the images that application/ pins, and proposes them.
+
+The images are read in the files that name them: the Dockerfiles, the compose files, the values
+of the charts. A new service is found by itself. An image that is not pinned by a tag and a
+digest, or a digest that nothing explains, is an error. An image that a chart deploys is also
+changed where kubernetes/ pins it. The other images of kubernetes/ have their own pipeline:
+PostgreSQL and Redis only follow here the version that the cluster runs.
+
+What is proposed:
+
+  version    a newer stable version with the same suffix, 7 days after its release. After 2 days,
+             when it corrects serious vulnerabilities of what the cluster runs. An image that only
+             builds or tests waits until its current version is 30 days old.
+  rebuild    the same tag, made again. At once when it corrects serious vulnerabilities of what
+             the cluster runs. Otherwise when it changes something and the pin is 30 days old.
+             Never when only another platform than linux/amd64 changed.
+  major      a version that may break, apart from the others.
+  decision   a version that needs another change first: an issue, without a pull request.
+
+Usage: scripts/image-updates.py pins
+         Prints each pin: its file and its line, what it is for, the image.
+       scripts/image-updates.py find <file.json> [--limit N] [--again]
+         Writes what to propose, N pull requests at most, 3 by default. It reads the registries and
+         GitHub, with trivy, cosign and gh, and runs nothing of the images. What is already open is
+         left out, unless --again.
+       scripts/image-updates.py apply <file.json> <id>
+         Changes the files of the working tree, to test an update.
+       scripts/image-updates.py publish <file.json> <results> [--dry-run] [--author <login>]
+         Writes the issues and the pull requests, from the files of main and the results of the
+         tests, <results>/result-<name>.json. See scripts/updates.py.
+  GH_TOKEN                 for find, a token that reads the issues; for publish, one that writes
+  RUN_URL                  for publish, the address of this run
+  GITHUB_REPOSITORY_OWNER  for find without --again: who the issues of the pipeline come from
+```
+
+### install-collection.sh
+
+[`scripts/install-collection.sh`](https://github.com/goabonga/vps/blob/main/scripts/install-collection.sh)
+
+```text
+Installs the goabonga.vps collection in ./collections, where ansible.cfg
+looks for collections:
+  - `local` (default): the collection of the working tree;
+  - `<env>`: the release pinned in inventories/<env>/requirements.yml. With
+    GH_TOKEN set, git authenticates with it for this command only (nothing is
+    written to any git config); a public repository does not need it.
+
+Usage: scripts/install-collection.sh [local|<env>]
+```
+
+### kubernetes-render.py
+
+[`scripts/kubernetes-render.py`](https://github.com/goabonga/vps/blob/main/scripts/kubernetes-render.py)
+
+```text
+Prints the objects that Flux applies in an environment, as a commit describes them.
+
+These are the files of kubernetes/environments/<env>/, then the ones of each component
+they name, with the settings of the environment. Two commits with the same output deploy
+the same thing. It needs kubectl, but no cluster.
+
+Usage: scripts/kubernetes-render.py <commit> <env>
+```
+
+### kubernetes-updates.py
+
+[`scripts/kubernetes-updates.py`](https://github.com/goabonga/vps/blob/main/scripts/kubernetes-updates.py)
+
+```text
+Looks for the updates of what kubernetes/ runs, tests them and proposes them.
+
+.github/kubernetes-updates.yaml holds what the files of the components do not say. The workflow
+kubernetes-updates runs these steps, each one in its own job:
+
+  find <plan> [name...]     writes the updates in <plan>/plan.json: for each one, the new tags
+                            with their digest, and what must be tested. Tells what it did not
+                            understand, and exits with 1 after that when there is something.
+                            With names, only looks at these ones, all in the same run.
+  rehearse <plan> <name=version...>
+                            first changes the files to older versions, that find then updates:
+                            the way to try the pipeline when nothing is new. It is only good for
+                            publish with --dry-run.
+  prepare <plan> [name]     commits the files of the rehearsal, if any, then the ones of the
+                            update, with the tables of docs/ about them. Only in a clone that is
+                            thrown away: HEAD~1 is then what runs, and HEAD the update.
+  compare <plan> <name> <results>
+                            compares these two commits, their objects and their images: they are
+                            downloaded and read, never run
+  tested <test> <status> <output> <results>
+                            keeps the result of a test that this script does not run
+  publish <plan> <results> [--dry-run]
+                            opens the issues and the pull requests. The files are made again
+                            from main: of what the other jobs give, only tags and digests are
+                            taken, and the registries are asked whether they belong together.
+
+It needs helm and kubectl for find and compare, and trivy for compare, never a cluster.
+  UPDATE_DAYS for find: how many days a version must be public, instead of the setting
+  GH_TOKEN    read by find to know what is already proposed, and by publish
+  GITHUB_REPOSITORY_OWNER   for find: who opens the issues of the updates
+  ASSIGNEE    for publish: who they are assigned to, the owner of the token by default
+  RUN_URL     for publish: the address of the run
+```
+
+### kubernetes-wait.py
+
+[`scripts/kubernetes-wait.py`](https://github.com/goabonga/vps/blob/main/scripts/kubernetes-wait.py)
+
+```text
+Waits until Flux runs in a cluster exactly what a commit describes.
+
+Flux is asked to read its repository at once, which is the only thing written in the
+cluster. Being ready is not enough, it may be about the previous commit: each object must
+also have applied the revision that its source gives now.
+
+Usage: scripts/kubernetes-wait.py <commit> [seconds]
+  KUBECTL  how to reach the cluster, "kubectl" by default. Its arguments hold nothing that
+           a shell changes, so that they can go through ssh.
+```
+
+### kubernetes_compare.py
+
+[`scripts/kubernetes_compare.py`](https://github.com/goabonga/vps/blob/main/scripts/kubernetes_compare.py)
+
+```text
+Compares what a cluster gets before and after an update, for scripts/kubernetes-updates.py.
+
+It gives three texts: what to look at first, the objects that change, and the known
+vulnerabilities of the images. The charts and the images are downloaded and read, never run.
+The texts hold words of other projects: who shows them must take them as such.
+```
+
+### kubernetes_pins.py
+
+[`scripts/kubernetes_pins.py`](https://github.com/goabonga/vps/blob/main/scripts/kubernetes_pins.py)
+
+```text
+Finds the versions that kubernetes/ pins, and replaces them without touching anything else.
+
+It reads every file, so a new component needs nothing here. It understands:
+
+- an OCIRepository with a tag and a digest, a GitRepository with a tag and a commit;
+- an image written name:tag@sha256:..., wherever it is;
+- in the values of a HelmRelease, a tag with a digest next to it, or tag@sha256:... The chart
+  gives the name of the image.
+
+Anything else that looks like a version is a problem, which is told and never ignored.
+
+Usage: scripts/kubernetes_pins.py
+  Prints what it finds, and exits with 1 when there is a problem.
+```
+
+### main-state.sh
+
+[`scripts/main-state.sh`](https://github.com/goabonga/vps/blob/main/scripts/main-state.sh)
+
+```text
+Says what the pipeline of main has to do with the commit that started it:
+
+  superseded  main moved on: the run of the newer push does the work
+  unsigned    commits since the last release of the collection have no signature, as after
+              "Rebase and merge": they must be signed first
+  ready       nothing else is needed before the tests and the release
+
+The records of the deployments (`chore(release)` commits, which start no pipeline) do not
+supersede a commit.
+
+With --sign, the unsigned commits are signed with the key that git is set to use, and main is
+moved with a lease. That push starts the pipeline again.
+
+Usage: scripts/main-state.sh <commit> [--sign]
+  GH_TOKEN           for gh, may push to main with --sign
+  GITHUB_REPOSITORY  owner/name
+Prints the state. The commits it read go to scan.txt.
+```
+
+### next-ansible-version.sh
+
+[`scripts/next-ansible-version.sh`](https://github.com/goabonga/vps/blob/main/scripts/next-ansible-version.sh)
+
+```text
+Prints the version the next deployment of an environment will get: the
+bump multicz plans for the ansible-<env> component, or a patch bump of its
+current version when none is pending (an apply is always recorded). The
+pipelines pass it to Ansible as `-e deployment_version=...` before the apply;
+multicz writes the same value back after a successful apply.
+
+Usage: scripts/next-ansible-version.sh <env>
+```
+
+### openbao.py
+
+[`scripts/openbao.py`](https://github.com/goabonga/vps/blob/main/scripts/openbao.py)
+
+```text
+Makes the keys of the OpenBao of an environment, and writes secrets in it.
+
+No secret is ever printed. What this computer keeps is not encrypted: move a copy of the
+directory to a safe place, out of the server. Without seal.key, nobody can read the data of
+OpenBao, nor its backups.
+
+  init   makes what is missing, and changes nothing that exists:
+         - seal.key, which unlocks OpenBao when it starts, and its Secret in the cluster;
+         - recovery.key, once OpenBao runs: it gives a root token to who has lost access.
+  put    writes a secret of an application: kv/<namespace>/<service>/<name>, in the field
+         "value". It is asked for, or read from the standard input. The application must be
+         in kubernetes/components/openbao/config/applications to read it.
+
+Usage: scripts/openbao.py init <env> [--directory <path>]
+       scripts/openbao.py put <namespace>/<service> <name>
+  KUBECTL  how to reach the cluster, "kubectl" by default, for instance
+           "ssh <host> sudo k3s kubectl"
+```
+
+### pending-plans.sh
+
+[`scripts/pending-plans.sh`](https://github.com/goabonga/vps/blob/main/scripts/pending-plans.sh)
+
+```text
+Prints the plan workflows that have something to look at, one per line: ansible-plan,
+kubernetes-plan, terragrunt-plan.
+
+A component ansible-<env>, kubernetes-<env> or terragrunt-<env> is what an environment runs,
+and the branch of the same name, with a slash, is what was last deployed there. Its workflow
+plans when `multicz changed` names it since that branch: something it ships changed, as its
+depends_on says. It keeps planning after each push until the deployment is done, so its pull
+request always shows the last state of main.
+
+Usage: scripts/pending-plans.sh
+  In a clone with the whole history, on the commit to plan.
+```
+
+### plan-branch.sh
+
+[`scripts/plan-branch.sh`](https://github.com/goabonga/vps/blob/main/scripts/plan-branch.sh)
+
+```text
+Makes the head of a deployment pull request: a branch with one commit on top of what is
+deployed, which holds the files of the commit to deploy.
+
+GitHub does not rebase a pull request of more than 100 commits, and main moves on by more
+between two deployments. One commit is enough: the merge is only the go signal, the apply
+then takes the signed commits of main. This one is signed as well, since the branches of
+the deployments refuse the others.
+
+Usage: scripts/plan-branch.sh <deployed branch> <branch> <commit> <message>
+  GH_TOKEN         a token that may push to the repository, for gh
+  GPG_PRIVATE_KEY  the key that signs, and GPG_PASSPHRASE. Without them, the key that git
+                   is set to use, if any.
+```
+
+### provider-updates.py
+
+[`scripts/provider-updates.py`](https://github.com/goabonga/vps/blob/main/scripts/provider-updates.py)
+
+```text
+Looks for new versions of the providers of infra/, tests them, and proposes them.
+
+A unit is a directory with a .terraform.lock.hcl. The modules that it uses say which versions
+they accept. Both are read in the files: a new module, unit or provider needs no change here.
+
+An update takes the units of a provider to one version. A version that may break (a new major
+one) is an update of its own, next to the one that may not.
+
+Usage: scripts/provider-updates.py find <days>
+         Prints, in JSON, the updates to the versions that are at least <days> days old, and the
+         ones that wait. Exits with 1 when a provider could not be read: "problems" says why.
+           GH_TOKEN   optional, a token for the releases of the providers on GitHub
+       scripts/provider-updates.py test <update>
+         Writes the update in the files, runs the checks of infra/ with the new provider,
+         compares its schema with the old one, and prints a report in JSON. It changes the
+         directory, and runs a program made by others: only in a copy, without any secret.
+       scripts/provider-updates.py publish <found> <directory> [--dry-run] [--author <login>]
+         Opens or updates the issue and the pull request of each update that find printed. The
+         directory holds the reports, in <name of the update>.json. They only say what
+         happened: the files are made again from the registry, and must be the tested ones.
+           GH_TOKEN   a token that may write the contents, the issues and the pull requests
+           ASSIGNEE   who both are assigned to, the owner of the token by default
+           RUN_URL    the address of the run
+```
+
+### registry.py
+
+[`scripts/registry.py`](https://github.com/goabonga/vps/blob/main/scripts/registry.py)
+
+```text
+Reads what the registries of images and GitHub publish, for the pipelines of the updates.
+
+It only reads, and nothing that it downloads is run. The content of an image or of a chart is
+checked against its digest. An account is never needed: a registry gives a token to anyone.
+
+  Registry    the tags, the digests and the files of an image or of a chart
+  GitHub      the releases of a project, and the commit of a tag
+  Tag         a tag cut in a version and what surrounds it
+  newer       the tags that follow another one
+  compare     what two reports of Trivy do not share
+
+Usage: scripts/registry.py <repository> <tag>
+  Prints the digest of a tag, such as docker.io/library/redis 8.12.2-alpine, and the newer tags.
+```
+
+### role-updates.py
+
+[`scripts/role-updates.py`](https://github.com/goabonga/vps/blob/main/scripts/role-updates.py)
+
+```text
+Proposes the new releases of the programs that the roles download.
+
+Nothing is listed here: a role says where its program comes from, in a comment right before the
+two variables that pin it, <name>_version or <name>_url, then <name>_checksum:
+
+  # Updates:
+  #   releases: k3s-io/k3s           the project on GitHub that publishes it
+  #   series: minor                  what is proposed apart, one step at a time: minor or major
+  #   checksums: sha256sum.txt       the file of the publisher that holds the SHA-256: its address,
+  #                                  or its name when it is next to the program
+  #   signature: none                the address of the signature of this file, or none
+  #   keys: https://...              with a signature: the public keys of the publisher
+  #   signer: 0123...                with a signature: the fingerprint of a key that may sign, once
+  #                                  for each key
+  #   channel: https://...#stable    when the publisher has one: nothing newer is proposed
+
+{file} is the name of the program, {version} its version. The command check fails when a role
+pins a download without this comment.
+
+What a new release publishes is only data here: nothing that is downloaded is run.
+
+Usage:
+  scripts/role-updates.py check
+    Names what the roles download.
+  scripts/role-updates.py find [--days 7] [--owner NAME]
+    Prints in JSON the updates to propose, once their programs are downloaded and compared: the
+    releases of some days and more. With who opens the issues, it leaves out the refused ones.
+  scripts/role-updates.py apply
+    Writes the update of $UPDATE in the files.
+  scripts/role-updates.py publish [--dry-run] [--owner NAME]
+    Writes the issues and the pull requests of $UPDATES, with the results of the jobs of this
+    run, or only prints them.
+```
+
+### runbook.py
+
+[`scripts/runbook.py`](https://github.com/goabonga/vps/blob/main/scripts/runbook.py)
+
+```text
+Runs a runbook of scripts/runbooks/ from the workflow `runbook`.
+
+Everything that somebody typed comes from the environment, and must be one of the values that the
+files allow. No command does: they are all in the files, and docs/runbooks/ shows the same ones.
+What is printed is public.
+
+  check  says whether this person may run this runbook, and what it needs. It needs no secret.
+  run    checks again, since GitHub can start one job again without the others, then runs it.
+         With DRY_RUN, it only reads, and prints what it would change.
+
+A file of scripts/runbooks/ holds the `page` of docs/runbooks/ that it automates, the values
+allowed for `component` with what they replace in the commands, `release: true` when it needs one,
+and either `steps` or a `script` that changes the repository. A step is a command to `read`, to
+`change`, or to `wait` for what was changed.
+
+Usage: scripts/runbook.py check|run
+  RUNBOOK, ENVIRONMENT, COMPONENT, RELEASE, DRY_RUN  what was asked for
+  RUNBOOK_OPERATORS  who may ask, besides the owner: logins, separated by commas
+  RUNBOOK_SSH        how to reach the server, such as "ssh ubuntu@<server>"
+  KUBECTL            instead of RUNBOOK_SSH: how to reach a cluster from here
+```
+
+### step-ca.py
+
+[`scripts/step-ca.py`](https://github.com/goabonga/vps/blob/main/scripts/step-ca.py)
+
+```text
+Makes the internal authority of an environment, that step-ca serves in its cluster.
+
+The key of the root stays on this computer, encrypted by a password that is asked for: back
+up its directory, and keep it out of the cluster. The cluster gets an intermediate, signed
+by the root, and the key that step-issuer proves itself with, each with a password made
+here that is never shown.
+
+  init   makes what is missing, and changes nothing that exists. It prints the settings of
+         kubernetes/environments/<env>/, which are public. When the environment reads them
+         in its cluster, as development does, it also puts them there.
+  renew  signs a new intermediate with the same root, and restarts step-ca. What the
+         previous one signed stays valid.
+
+Usage: scripts/step-ca.py init|renew <env> [--directory <path>] [--root-password-file <path>]
+  KUBECTL  how to reach the cluster, "kubectl" by default, for instance
+           "ssh <host> sudo k3s kubectl"
+  STEP     the command of Smallstep, "step-cli" or "step" by default
+```
+
+### summary.sh
+
+[`scripts/summary.sh`](https://github.com/goabonga/vps/blob/main/scripts/summary.sh)
+
+```text
+Appends a formatted job summary to $GITHUB_STEP_SUMMARY: a title, an alert
+matching the job status, an optional note and the tail of an output file in
+a collapsible block (open when the job failed).
+
+Usage: summary.sh <title> <status> [--note TEXT] [--file PATH] [--tail N]
+```
+
+### updates.py
+
+[`scripts/updates.py`](https://github.com/goabonga/vps/blob/main/scripts/updates.py)
+
+```text
+What the pipelines that propose updates share: which version to take, the release notes, and
+the issue and the pull request of each update. It knows nothing of what is updated.
+
+The scripts of the pipelines import it. Only the standard library: Publisher runs next to the
+GH_PAT token and the GPG key.
+
+An update has an id that never changes, <kind>/<name>. It gives the branch, update/<id>, and
+finds the issue and the pull request again: the first line of their bodies says which update
+they are about, to which version, and the commits that the pipeline pushed.
+
+- An issue closed as not planned, or a pull request closed without a merge, refuses this version:
+  only another one is proposed again.
+- A branch that holds something else than what the pipeline pushed is left alone.
+```
+
+### bootstrap.sh
+
+[`infra/scripts/bootstrap.sh`](https://github.com/goabonga/vps/blob/main/infra/scripts/bootstrap.sh)
+
+```text
+Creates the state storage (and the OAuth2 service account for the other
+units) with Terraform, then moves its own state into the bucket.
+
+  1. apply bootstrap/ (project, user, S3 credentials, policy, bucket,
+     OAuth2 client and its IAM policies)
+  2. write the new credentials into .env: AWS_ACCESS_KEY_ID,
+     AWS_SECRET_ACCESS_KEY and, if an OAuth2 client is configured,
+     OVH_CLIENT_ID, OVH_CLIENT_SECRET
+  3. migrate the local state into the bucket it just created
+  4. remove the local state files
+
+Needs ONE admin credential, in the environment or in .env (see README):
+OVH_ACCESS_TOKEN, or OVH_CLIENT_ID + OVH_CLIENT_SECRET, or
+OVH_APPLICATION_KEY + OVH_APPLICATION_SECRET + OVH_CONSUMER_KEY.
+
+Usage: scripts/bootstrap.sh [--yes] [--remote] [--migrate-only] [--write-env]
+  --yes           do not ask for confirmation before applying
+  --remote        the state is already in the bucket (bootstrap done once):
+                  apply against it, no migration. Needs the AWS_* variables.
+  --migrate-only  skip steps 1-2 (resume after an interrupted migration)
+  --write-env     only rewrite the credentials in .env from the bootstrap
+                  outputs, then exit. Reads the remote state when S3
+                  credentials are already available, the local one otherwise.
+```
+
+### env.sh
+
+[`infra/scripts/env.sh`](https://github.com/goabonga/vps/blob/main/infra/scripts/env.sh)
+
+```text
+To be sourced (bash/zsh): `source scripts/env.sh`
+Loads infra/.env and checks that the credentials are set:
+the S3 keys, and one OVHcloud method (OAuth2 client, access token or API
+keys).
+```
+
+### plan-digest.sh
+
+[`infra/scripts/plan-digest.sh`](https://github.com/goabonga/vps/blob/main/infra/scripts/plan-digest.sh)
+
+```text
+Prints what a plan would change, as JSON that two runs can compare: for each
+unit with changes, the address and the actions of each one, and the SHA-256
+of their content. The JSON plans hold the sensitive values in clear: only that
+hash leaves them.
+
+DIR is the --json-out-dir of `terragrunt run --all -- plan`.
+
+Usage: scripts/plan-digest.sh DIR
+```
+
+### push-secrets.sh
+
+[`infra/scripts/push-secrets.sh`](https://github.com/goabonga/vps/blob/main/infra/scripts/push-secrets.sh)
+
+```text
+Copies the credentials that the bootstrap created for the pipelines
+(bootstrap.ci_access in configs/<env>/config.yaml) into the secrets of the
+GitHub environments of the same name. The values are read from the remote
+state and sent to gh on its standard input: they are never displayed.
+
+Needs gh, jq and the AWS_* variables of .env (the credential of the bootstrap,
+which must not be used by the pipelines). ENV selects the configuration
+(default: production). The GitHub environments must exist already
+(scripts/apply-environments.sh at the root of the repository).
+
+Usage: scripts/push-secrets.sh [--check] [owner/repo]
+  --check  only list the secrets that would be written
+```
+
+<!-- END -->

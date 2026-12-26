@@ -1,0 +1,44 @@
+---
+apiVersion: 1
+# One provider for each directory of dashboards/. The uid keeps the address of a folder the same
+# in a new pod.
+providers:
+  - name: platform
+    folder: Platform
+    folderUid: platform
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /etc/grafana/dashboards/platform
+  - name: data
+    folder: Data
+    folderUid: data
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /etc/grafana/dashboards/data
+  - name: observability
+    folder: Observability
+    folderUid: observability
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /etc/grafana/dashboards/observability
+  - name: application
+    folder: Application
+    folderUid: application
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /etc/grafana/dashboards/application
+  # Above the folders: the page to read first.
+  - name: home
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /etc/grafana/dashboards/home

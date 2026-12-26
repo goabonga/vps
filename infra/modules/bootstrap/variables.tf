@@ -136,3 +136,30 @@ variable "ci_access" {
     error_message = "A prefix has at least two levels, ends with a slash, has no wildcard and is not the one of the bootstrap state (e.g. production/vps/)."
   }
 }
+
+variable "backup" {
+  description = <<-EOT
+    Creates the buckets of the backups, `<bucket_prefix>-<name>` for each name of
+    `retention_days`: how many days a copy is locked, then kept. Each of `writers` gets a
+    credential that may only add copies under `<writer>/`, and "restore" one that may only
+    read them. Null creates nothing. Object lock is armed when a bucket is created: a
+    retention can change later, but the lock cannot go away.
+  EOT
+  type = object({
+    bucket_prefix  = string
+    region         = string
+    writers        = set(string)
+    retention_days = map(number)
+  })
+  default = null
+
+  validation {
+    condition     = var.backup == null || try(alltrue([for days in values(var.backup.retention_days) : days >= 1]), false)
+    error_message = "A copy is kept at least one day."
+  }
+
+  validation {
+    condition     = var.backup == null || try(alltrue([for name in var.backup.writers : can(regex("^[a-z][a-z0-9-]*$", name)) && name != "restore"]), false)
+    error_message = "A writer is named with lowercase letters, digits and hyphens, and is not \"restore\"."
+  }
+}

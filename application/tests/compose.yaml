@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# The whole application, for the tests of tests/integration/ and for ZAP: the images that
+# `make images` builds, with the rights that their charts give them. As in the cluster, the page
+# and the api have an address each, and the browser calls the api itself.
+#
+# The mutual TLS of the cluster is not here: run/tests/functional/ tests the one of Redis, and
+# the tests of vps-api and of vps-ssr in a cluster the one of the gateway.
+name: vps-tests
+
+x-service: &service
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+  # Reached from this machine only, and by ZAP.
+  networks: [default, scan]
+
+services:
+  api:
+    <<: *service
+    image: vps-api:test
+    environment:
+      CORS_ORIGINS: http://127.0.0.1:8001
+      DATABASE_URL: &database postgresql://vps@postgresql:5432/vps
+    ports: ["127.0.0.1:8000:8000"]
+    # As in the cluster, the migrations come first.
+    depends_on:
+      bdd:
+        condition: service_completed_successfully
+
+  bdd:
+    <<: *service
+    image: vps-bdd:test
+    environment:
+      DATABASE_URL: *database
+    networks: [default]
+    depends_on:
+      postgresql:
+        condition: service_healthy
+
+  ssr:
+    <<: *service
+    image: vps-ssr:test
+    environment:
+      API_URL: http://127.0.0.1:8000
+    ports: ["127.0.0.1:8001:8000"]
+
+  run:
+    <<: *service
+    image: vps-run:test
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    networks: [default]
+    depends_on: [redis]
+
+  redis:
+    extends:
+      file: ../compose.yaml
+      service: redis
+
+  postgresql:
+    extends:
+      file: ../compose.yaml
+      service: postgresql
+    healthcheck:
+      # On its address: while it makes its files, it only listens on a socket.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=vps"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  # Only started by name: `make zap-page zap-api`.
+  zap:
+    profiles: [zap]
+    image: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    # The copy of tests/zap/ that make gives it, where it writes its reports.
+    volumes: ["../.zap:/zap/wrk"]
+    networks: [scan]
+
+volumes:
+  postgresql:
+
+networks:
+  # No way out: ZAP attacks what it is given, and can only be given the containers above.
+  scan:
+    internal: true

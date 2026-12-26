@@ -1,0 +1,8 @@
+---
+# The operator and the database share it: the operator has no right on the others.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: postgresql
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

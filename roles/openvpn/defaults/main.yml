@@ -1,0 +1,14 @@
+---
+# The name or the address that the devices connect to, such as vpn.example.com.
+# Empty, the role leaves the host untouched.
+openvpn_host: ""
+
+# The UDP port of the server.
+openvpn_port: 1194
+
+# The network of the VPN. The server has its first address.
+openvpn_network: 10.8.0.0/24
+
+# The public SSH keys that can manage the devices with `ssh vpn@<host>`. Empty,
+# the ones of the account that Ansible connects with.
+openvpn_admin_keys: []

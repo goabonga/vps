@@ -1,0 +1,17 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - certificate.yaml
+  - secret.yaml
+  - job.yaml
+  - policies.yaml
+configMapGenerator:
+  - name: openbao-backup
+    namespace: openbao
+    files:
+      - files/snapshot.sh
+    options:
+      annotations:
+        # Flux would take the variables of the script for its own.
+        kustomize.toolkit.fluxcd.io/substitute: disabled

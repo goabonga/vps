@@ -1,0 +1,163 @@
+# Measures, and the alerts that they must raise. Everything else must stay quiet.
+rule_files:
+  - rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: a healthy server
+    interval: 1m
+    input_series:
+      - series: node_memory_MemAvailable_bytes
+        values: 50x60
+      - series: node_memory_MemTotal_bytes
+        values: 100x60
+      - series: node_filesystem_avail_bytes{fstype="ext4", mountpoint="/"}
+        values: 50x60
+      - series: node_filesystem_size_bytes{fstype="ext4", mountpoint="/"}
+        values: 100x60
+      - series: certmanager_certificate_renewal_timestamp_seconds{name="a"}
+        values: 7200x60
+      - series: gotk_resource_info{name="a", ready="True"}
+        values: 1x60
+      - series: gotk_resource_info{name="b", ready="False", suspended="true"}
+        values: 1x60
+      # A copy every 5 minutes, that takes 20 seconds.
+      - series: kube_cronjob_created{cronjob="a-backup"}
+        values: 0x60
+      - series: kube_cronjob_status_last_successful_time{cronjob="a-backup"}
+        values: 0x4 300x4 600x4 900x4 1200x4 1500x4 1800x4 2100x4 2400x4 2700x4 3000x4 3300x5
+      - series: kube_cronjob_spec_suspend{cronjob="a-backup"}
+        values: 0x60
+      - series: kube_job_status_start_time{job_name="a-backup-1"}
+        values: 0x60
+      - series: kube_job_status_completion_time{job_name="a-backup-1"}
+        values: 20x60
+      - series: loki_process_custom_backup_size_bytes{namespace="a"}
+        values: 20000x60
+      # Not started yet, on purpose.
+      - series: kube_cronjob_created{cronjob="b-backup"}
+        values: 0x60
+      - series: kube_cronjob_spec_suspend{cronjob="b-backup"}
+        values: 1x60
+      - series: up{job="alertmanager"}
+        values: 1x60
+      - series: prometheus_notifications_errors_total{alertmanager="a"}
+        values: 0x60
+      - series: alertmanager_integrations
+        values: 1x60
+      # Refused once, then taken.
+      - series: alertmanager_notification_requests_failed_total{integration="email"}
+        values: 0x30 1x30
+    promql_expr_test:
+      - expr: count(ALERTS)
+        eval_time: 1h
+        exp_samples: []
+      - expr: count(ALERTS{alertstate="firing"})
+        eval_time: 41m
+        exp_samples: []
+  - name: a server in trouble
+    interval: 1m
+    input_series:
+      - series: node_memory_MemAvailable_bytes
+        values: 5x240
+      - series: node_memory_MemTotal_bytes
+        values: 100x240
+      - series: node_filesystem_avail_bytes{fstype="ext4", mountpoint="/"}
+        values: 10x240
+      - series: node_filesystem_size_bytes{fstype="ext4", mountpoint="/"}
+        values: 100x240
+      - series: certmanager_certificate_renewal_timestamp_seconds{name="a"}
+        values: 0x240
+      - series: gotk_resource_info{name="a", ready="False"}
+        values: 1x240
+      - series: gotk_resource_info{name="b"}
+        values: 1x240
+      - series: up{job="alertmanager"}
+        values: 1x240
+      - series: prometheus_notifications_errors_total{alertmanager="a"}
+        values: 0+1x240
+      - series: alertmanager_integrations
+        values: 0x240
+      - series: alertmanager_notification_requests_failed_total{integration="email"}
+        values: 0+1x240
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 3h
+        exp_samples:
+          - labels: '{alertname="MemoryAlmostFull"}'
+            value: 1
+          - labels: '{alertname="DiskAlmostFull"}'
+            value: 1
+          - labels: '{alertname="CertificateNotRenewed"}'
+            value: 1
+          - labels: '{alertname="FluxNotReady"}'
+            value: 2
+          - labels: '{alertname="AlertmanagerUnreachable"}'
+            value: 1
+          - labels: '{alertname="EmailFailing"}'
+            value: 1
+          - labels: '{alertname="EmailOff"}'
+            value: 1
+  - name: backups in trouble
+    interval: 1m
+    input_series:
+      - series: node_memory_MemAvailable_bytes
+        values: 50x60
+      - series: up{job="alertmanager"}
+        values: 1x60
+      # Its last copy was made at the start, and the next one failed.
+      - series: kube_cronjob_created{cronjob="late-backup"}
+        values: 0x60
+      - series: kube_cronjob_status_last_successful_time{cronjob="late-backup"}
+        values: 0x60
+      - series: kube_cronjob_spec_suspend{cronjob="late-backup"}
+        values: 0x60
+      - series: kube_job_failed{job_name="late-backup-2", condition="true"}
+        values: 1x60
+      # Never succeeded.
+      - series: kube_cronjob_created{cronjob="never-backup"}
+        values: 0x60
+      - series: kube_cronjob_spec_suspend{cronjob="never-backup"}
+        values: 0x60
+      # Too big, in jobs that follow each other.
+      - series: kube_job_status_start_time{job_name="big-backup-1"}
+        values: 0x9 _x50
+      - series: kube_job_status_completion_time{job_name="big-backup-1"}
+        values: 90x9 _x50
+      - series: kube_job_status_start_time{job_name="big-backup-2"}
+        values: _x9 600x50
+      - series: kube_job_status_completion_time{job_name="big-backup-2"}
+        values: _x9 700x50
+      - series: loki_process_custom_backup_size_bytes{namespace="big"}
+        values: 200000000x60
+    promql_expr_test:
+      # Before 20 minutes of data can be lost.
+      - expr: count by (alertname, cronjob) (ALERTS{alertstate="firing", alertname="BackupTooOld"})
+        eval_time: 14m
+        exp_samples:
+          - labels: '{alertname="BackupTooOld", cronjob="late-backup"}'
+            value: 1
+          - labels: '{alertname="BackupTooOld", cronjob="never-backup"}'
+            value: 1
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 40m
+        exp_samples:
+          - labels: '{alertname="BackupTooOld"}'
+            value: 2
+          - labels: '{alertname="BackupFailed"}'
+            value: 1
+          - labels: '{alertname="BackupSlow"}'
+            value: 1
+          - labels: '{alertname="BackupLarge"}'
+            value: 1
+  - name: nothing is measured
+    interval: 1m
+    input_series: []
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 30m
+        exp_samples:
+          - labels: '{alertname="MeasuresMissing"}'
+            value: 1
+          # Its measures are missing too. The email only says the first one.
+          - labels: '{alertname="AlertmanagerUnreachable"}'
+            value: 1

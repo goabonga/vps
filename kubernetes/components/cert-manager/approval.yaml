@@ -1,0 +1,27 @@
+---
+# A policy only counts for those who may use it. cert-manager writes the requests of every
+# Certificate: nobody else can have one approved.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certificate-policies
+rules:
+  - apiGroups:
+      - policy.cert-manager.io
+    resources:
+      - certificaterequestpolicies
+    verbs:
+      - use
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: certificate-policies
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: certificate-policies
+subjects:
+  - kind: ServiceAccount
+    name: cert-manager
+    namespace: cert-manager

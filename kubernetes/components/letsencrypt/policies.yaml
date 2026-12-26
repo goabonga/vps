@@ -1,0 +1,36 @@
+---
+# cert-manager calls Let's Encrypt, and first asks for the page of the challenge itself: it
+# only calls Let's Encrypt once this works. The name may still point somewhere else.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: letsencrypt
+  namespace: cert-manager
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: cert-manager
+  egress:
+    - toFQDNs:
+        - matchName: acme-v02.api.letsencrypt.org
+        - matchName: acme-staging-v02.api.letsencrypt.org
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEntities:
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # Through the gateway, what a pod may reach is checked again up to the one that answers.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: gateway
+            acme.cert-manager.io/http01-solver: "true"
+      toPorts:
+        - ports:
+            - port: "8089"
+              protocol: TCP

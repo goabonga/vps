@@ -1,0 +1,36 @@
+---
+argument_specs:
+  main:
+    short_description: Run an OpenVPN server managed over SSH
+    description:
+      - Installs an OpenVPN server that gives access to the host only. The traffic of
+        the devices to the Internet does not go through it.
+      - The devices are not in the inventory. They are managed on the host, with the
+        menu of C(ssh vpn@<host>), and the role never changes them.
+      - With the default values the role does nothing.
+    options:
+      openvpn_host:
+        type: str
+        default: ""
+        description:
+          - The name or the address that the devices connect to.
+          - Emptying it leaves the server of a previous run in place.
+      openvpn_port:
+        type: int
+        default: 1194
+        description:
+          - The UDP port of the server.
+      openvpn_network:
+        type: str
+        default: 10.8.0.0/24
+        description:
+          - The IPv4 network of the VPN, from C(/16) to C(/29). The server has its first
+            address.
+          - Do not change it once devices exist, they keep the address they were given.
+      openvpn_admin_keys:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The public SSH keys, without options, that can manage the devices.
+          - Empty, the ones of the account that Ansible connects with.

@@ -1,0 +1,83 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""The only program that the vpn account can run over SSH.
+
+It has no privilege: it understands a few commands and passes them to
+openvpn-admin, which checks the names again.
+"""
+
+import os
+import readline
+import shlex
+import subprocess
+import sys
+
+ADMIN = "/usr/local/sbin/openvpn-admin"
+HELP = """\
+  list            the devices, and which ones are connected
+  add <name>      allow a new device
+  show <name>     print its .ovpn profile
+  renew <name>    give it a new key, the previous one is refused
+  remove <name>   cut its access
+  help            this text
+  exit            leave"""
+# The number of names each command takes.
+COMMANDS = {"list": 0, "add": 1, "show": 1, "renew": 1, "remove": 1}
+CONFIRMED = {
+    "renew": "The device will be disconnected until it gets its new profile.",
+    "remove": "The device will be disconnected.",
+}
+
+
+def confirm(consequence):
+    return input(f"{consequence} Continue? [y/N] ").strip().lower() in ("y", "yes")
+
+
+def run(line, interactive=False):
+    try:
+        words = shlex.split(line)
+    except ValueError as error:
+        print(f"Not understood: {error}.", file=sys.stderr)
+        return 2
+    if not words:
+        return 0
+    command, *names = words
+    if command == "help":
+        print(HELP)
+        return 0
+    # A name that starts with - would be read as an option.
+    if command not in COMMANDS or len(names) != COMMANDS[command] or any(name.startswith("-") for name in names):
+        print(f"Not understood. The commands are:\n{HELP}", file=sys.stderr)
+        return 2
+    if interactive and command in CONFIRMED and not confirm(CONFIRMED[command]):
+        return 1
+    # Away from the terminal, that sudo would empty: what is pasted in advance is for
+    # the menu.
+    command_line = ["/usr/bin/sudo", "-n", ADMIN, command, *names]
+    return subprocess.run(command_line, stdin=subprocess.DEVNULL, start_new_session=True, check=False).returncode
+
+
+def main():
+    line = os.environ.get("SSH_ORIGINAL_COMMAND")
+    if line is not None:
+        return run(line)
+    words = [*COMMANDS, "help", "exit"]
+    readline.set_completer(lambda text, state: ([w for w in words if w.startswith(text)] + [None])[state])
+    readline.parse_and_bind("tab: complete")
+    print(f"Devices of the VPN. The commands are:\n{HELP}")
+    while True:
+        try:
+            line = input("vpn> ").strip()
+            if line in ("exit", "quit"):
+                return 0
+            run(line, interactive=True)
+        except EOFError:
+            print()
+            return 0
+        except KeyboardInterrupt:
+            print()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

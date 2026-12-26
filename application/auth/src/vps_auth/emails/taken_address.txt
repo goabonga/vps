@@ -1,0 +1,9 @@
+{% set subject %}This address already has an account at {{ product }}{% endset %}
+{% set preview %}Nothing changed.{% endset %}
+{% set reason %}
+You receive this email because somebody asked to use this address for another account.
+If it was not you, there is nothing to do.
+{%- endset %}
+Somebody asked to use this address for another account at {{ product }}. An address has one
+account: nothing changed.
+{% include "layout/footer.txt" %}

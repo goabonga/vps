@@ -1,0 +1,26 @@
+---
+# What the api proves itself with to the gateway and to PostgreSQL.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: api
+  namespace: vps
+spec:
+  secretName: api-tls
+  duration: 24h
+  renewBefore: 8h
+  commonName: api.vps.svc
+  dnsNames:
+    - api.vps.svc
+    - api.vps.svc.cluster.local
+  usages:
+    - server auth
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal

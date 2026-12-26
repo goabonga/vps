@@ -1,0 +1,56 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ssr
+  namespace: vps
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - ${ssr_name}
+  rules:
+    - backendRefs:
+        - name: ssr
+          port: 8000
+---
+# The page has one address, the only origin that the api accepts: its other name leads there.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ssr-redirect
+  namespace: vps
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - ${ssr_redirected_name}
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            # No scheme: Cilium 1.20 would then only redirect the calls in the other one.
+            hostname: ${ssr_name}
+            statusCode: 301
+---
+# The gateway calls the ssr in TLS, and checks its name and its authority.
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: ssr
+  namespace: vps
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: ssr
+  validation:
+    hostname: ssr.vps.svc
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: internal-ca

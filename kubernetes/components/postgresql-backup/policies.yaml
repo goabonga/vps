@@ -1,0 +1,55 @@
+---
+# A copy only reaches the database and the bucket, by their names.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: backup
+  namespace: postgresql
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgresql-backup
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchName: postgresql.postgresql.svc.cluster.local
+              - matchName: ${backup_host}
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: postgresql
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: ${backup_host}
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: backup-source
+  namespace: postgresql
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: postgresql
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: postgresql-backup
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP

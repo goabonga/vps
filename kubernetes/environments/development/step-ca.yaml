@@ -1,0 +1,29 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: step-ca
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: cilium
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/step-ca
+  # Its database would go away with it.
+  prune: false
+  wait: true
+  postBuild:
+    substitute:
+      # The domain of the devices of the VPN.
+      step_ca_devices: vpn.dev.goabonga.com
+    # step_ca_root: each VM has its own authority, and "scripts/step-ca.py init development"
+    # puts its public root there. step-ca does not start before.
+    substituteFrom:
+      - kind: ConfigMap
+        name: step-ca-settings
+        optional: true

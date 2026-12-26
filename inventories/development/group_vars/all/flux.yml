@@ -1,0 +1,17 @@
+---
+# Flux runs in the cluster of the development VM, and applies what main describes. The
+# role installs it in a new cluster, from the same files.
+flux_enabled: true
+flux_files: "{{ inventory_dir }}/../../kubernetes/components/flux"
+flux_url: "{{ (lookup('ansible.builtin.file', flux_files ~ '/source.yaml') | from_yaml).spec.url }}"
+flux_digest: "{{ (lookup('ansible.builtin.file', flux_files ~ '/source.yaml') | from_yaml).spec.ref.digest }}"
+flux_patches: "{{ (lookup('ansible.builtin.file', flux_files ~ '/release.yaml') | from_yaml).spec.patches }}"
+
+flux_repository: https://github.com/goabonga/vps
+flux_path: kubernetes/environments/development
+flux_branch: main
+
+# The public half of the key with which the pipelines sign the commits of main:
+# 588ED0DFE205A43D, also at https://github.com/goabonga.gpg
+flux_public_keys:
+  - "{{ lookup('ansible.builtin.file', inventory_dir ~ '/../signing-key.asc') }}"

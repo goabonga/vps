@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: k3s
+  author: Chris
+  description: Runs a k3s cluster of one node, without a network, for another program to provide it.
+  license: MIT
+  min_ansible_version: "2.18"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - resolute
+  galaxy_tags:
+    - k3s
+    - kubernetes
+dependencies: []

@@ -1,0 +1,19 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vps
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: cilium
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/vps
+  # Removing the namespace would remove the application.
+  prune: false
+  wait: true

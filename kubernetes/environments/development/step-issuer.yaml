@@ -1,0 +1,31 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: step-issuer
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: cert-manager
+    - name: step-ca
+    - name: step-issuer-definitions
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/step-issuer
+  # Without the issuer, no service could renew its certificate.
+  prune: false
+  wait: true
+  healthCheckExprs:
+    - apiVersion: trust.cert-manager.io/v1alpha1
+      kind: Bundle
+      current: "status.conditions.exists(c, c.type == 'Synced' && c.status == 'True')"
+  postBuild:
+    # step_ca_root and step_ca_key_id, that "scripts/step-ca.py init development" puts there.
+    # Nothing is signed before.
+    substituteFrom:
+      - kind: ConfigMap
+        name: step-ca-settings

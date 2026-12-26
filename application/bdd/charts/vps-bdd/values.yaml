@@ -1,0 +1,73 @@
+image:
+  repository: ghcr.io/goabonga/vps-bdd
+  pullPolicy: IfNotPresent
+  # Defaults to the appVersion of the chart.
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# How many times a migration that fails is tried again, and how long all of it may take. The
+# timeout of the release must be longer.
+backoffLimit: 2
+activeDeadlineSeconds: 240
+
+# The PostgreSQL that holds the tables, and the role that owns them.
+database:
+  host: postgresql.postgresql.svc
+  port: 5432
+  name: vps
+  user: vps
+
+# Mutual TLS with PostgreSQL. The secret holds tls.crt, tls.key and ca.crt, the authority of
+# PostgreSQL, which knows its client by the common name of the certificate: there is no
+# password.
+mtls:
+  enabled: false
+  secretName: vps-bdd-tls
+
+# A CiliumNetworkPolicy for the pod (it needs the Cilium CNI). Once
+# enabled, only the traffic listed here is allowed, beside the DNS of the
+# cluster. Nothing may call the migrations.
+ciliumNetworkPolicy:
+  enabled: false
+  # Cilium egress rules (toEndpoints, toFQDNs, toCIDR...): PostgreSQL by default.
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: postgresql
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+
+# The image runs as a fixed nonroot user (65532).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# The migrations do not talk to the Kubernetes API.
+automountServiceAccountToken: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 192Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

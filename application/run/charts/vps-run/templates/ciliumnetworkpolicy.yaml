@@ -1,0 +1,31 @@
+{{- if .Values.ciliumNetworkPolicy.enabled -}}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "vps-run.fullname" . }}
+  labels:
+    {{- include "vps-run.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "vps-run.selectorLabels" . | nindent 6 }}
+  ingress:
+    # Nothing calls the worker.
+    - {}
+  egress:
+    # Names are resolved by the DNS of the cluster.
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": kube-system
+            "k8s:k8s-app": kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    {{- if .Values.database.enabled }}
+    {{- toYaml .Values.database.egress | nindent 4 }}
+    {{- end }}
+    {{- with .Values.ciliumNetworkPolicy.egress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}

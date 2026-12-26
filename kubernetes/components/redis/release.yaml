@@ -1,0 +1,119 @@
+---
+# One Redis, for the queue of the worker: plain files, since a chart would add what one server
+# does not need.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: redis
+spec:
+  selector:
+    app.kubernetes.io/name: redis
+  ports:
+    - name: tls
+      port: 6379
+      targetPort: tls
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: redis
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: redis
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The probes check the name of the certificate, and stay in the container.
+      hostAliases:
+        - ip: 127.0.0.1
+          hostnames:
+            - redis.redis.svc
+      securityContext:
+        runAsNonRoot: true
+        # The user "redis" of the image.
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+          # Without the entrypoint of the image, which loads modules that nothing uses.
+          command:
+            - redis-server
+            - /etc/redis/redis.conf
+          ports:
+            - name: tls
+              containerPort: 6379
+          # Not ready while it reads its file.
+          startupProbe:
+            exec:
+              command: &probe
+                - sh
+                - /etc/redis/probe.sh
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 90
+          readinessProbe:
+            exec:
+              command: *probe
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - /etc/redis/probe.sh
+                - reload
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /etc/redis
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: config
+          configMap:
+            name: redis-config
+        - name: tls
+          secret:
+            secretName: redis-tls
+            defaultMode: 288 # 0440
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi

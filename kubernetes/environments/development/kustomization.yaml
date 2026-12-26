@@ -1,0 +1,32 @@
+---
+# What runs in the cluster of this environment, one file each.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - flux.yaml
+  - gateway-api.yaml
+  - cilium.yaml
+  - cert-manager.yaml
+  - gateway.yaml
+  - letsencrypt.yaml
+  - step-ca.yaml
+  - step-issuer-definitions.yaml
+  - step-issuer.yaml
+  - redis.yaml
+  - cloudnative-pg.yaml
+  - postgresql.yaml
+  - openbao.yaml
+  - external-secrets.yaml
+  - postgresql-backup.yaml
+  - openbao-backup.yaml
+  - monitoring.yaml
+  - alertmanager.yaml
+  - prometheus.yaml
+  - loki.yaml
+  - alloy.yaml
+  - grafana.yaml
+  - vps.yaml
+  - vps-bdd.yaml
+  - vps-api.yaml
+  - vps-ssr.yaml
+  - vps-run.yaml

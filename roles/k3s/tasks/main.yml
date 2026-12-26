@@ -1,0 +1,13 @@
+---
+- name: Manage the cluster
+  when: k3s_enabled | bool
+  become: true
+  block:
+    - name: Check the variables
+      ansible.builtin.include_tasks: validate.yml
+
+    - name: Install the cluster
+      ansible.builtin.include_tasks: install.yml
+
+    - name: Run the cluster
+      ansible.builtin.include_tasks: service.yml

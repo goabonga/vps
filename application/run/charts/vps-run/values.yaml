@@ -1,0 +1,95 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/goabonga/vps-run
+  pullPolicy: IfNotPresent
+  # Defaults to the appVersion of the chart.
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# How many tasks at the same time, each in a process of its own.
+concurrency: 1
+
+# The Redis that holds the queue and the results.
+redis:
+  host: redis.redis.svc
+  port: 6379
+  database: 0
+  # A secret that holds the whole address (REDIS_URL), instead of the values above: when
+  # Redis wants a password. With mtls, the address starts with rediss://.
+  existingSecret:
+    name: ""
+    key: redis-url
+
+# The PostgreSQL of the tasks. Enable it for a task that reads or writes the database.
+database:
+  enabled: false
+  host: postgresql.postgresql.svc
+  port: 5432
+  name: vps
+  user: vps
+  # What ciliumNetworkPolicy lets through for it, once enabled.
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: postgresql
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+
+# Mutual TLS with Redis and PostgreSQL. The secret holds tls.crt, tls.key and ca.crt, the
+# authority of both. The worker is only a client: it accepts no connection, so it has no list of
+# allowed names. A renewed secret is used at the next connection, without a restart: the
+# ones that are open stay open.
+mtls:
+  enabled: false
+  secretName: vps-run-tls
+
+# A CiliumNetworkPolicy for the pods (it needs the Cilium CNI). Once
+# enabled, only the traffic listed here is allowed, beside the DNS of the
+# cluster. Nothing may call the worker.
+ciliumNetworkPolicy:
+  enabled: false
+  # Cilium egress rules (toEndpoints, toFQDNs, toCIDR...): Redis by default.
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: redis
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP
+
+# The image runs as a fixed nonroot user (65532).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# The worker does not talk to the Kubernetes API.
+automountServiceAccountToken: false
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 160Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

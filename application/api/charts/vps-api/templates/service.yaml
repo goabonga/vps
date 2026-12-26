@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "vps-api.fullname" . }}
+  labels:
+    {{- include "vps-api.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ ternary "https" "http" .Values.mtls.enabled }}
+      protocol: TCP
+      name: {{ ternary "https" "http" .Values.mtls.enabled }}
+  selector:
+    {{- include "vps-api.selectorLabels" . | nindent 4 }}

@@ -1,0 +1,17 @@
+---
+# The firewall of the development VM: SSH, the web and the VPN are open to everyone.
+# What comes through the VPN or from the containers of the cluster (lxc*) is not filtered.
+firewall_enabled: true
+firewall_tcp_ports:
+  - 22
+  - 80
+  - 443
+# The web only: SSH and the VPN are never limited.
+firewall_limited_tcp_ports:
+  - 80
+  - 443
+firewall_udp_ports:
+  - 1194
+firewall_trusted_interfaces:
+  - tun0
+  - lxc*

@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: ssh
+  author: Chris
+  description: Manages the settings of the SSH server, and puts the previous ones back when they prevent a new connection.
+  license: MIT
+  min_ansible_version: "2.18"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - resolute
+  galaxy_tags:
+    - ssh
+    - security
+dependencies: []

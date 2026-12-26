@@ -1,0 +1,3 @@
+#!/bin/sh
+# Ansible managed. Run by OpenVPN, which gives the name of the device.
+touch "{{ openvpn_seen_directory }}/${common_name:?}"

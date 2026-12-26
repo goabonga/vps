@@ -1,0 +1,34 @@
+---
+# step-ca does not know which namespace asks: this is what keeps a namespace from getting the
+# name of a service of another one.
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: internal
+spec:
+  allowed:
+    commonName:
+      validations:
+        - rule: &name self.matches('^[a-z0-9-]+[.]' + cr.namespace + '[.]svc([.]cluster[.]local)?$')
+          message: &message only <service>.<namespace>.svc is allowed, in the namespace of the request
+    dnsNames:
+      required: true
+      validations:
+        - rule: *name
+          message: *message
+    usages:
+      - digital signature
+      - key encipherment
+      - server auth
+      - client auth
+  constraints:
+    maxDuration: 24h
+    privateKey:
+      algorithm: ECDSA
+      minSize: 256
+      maxSize: 256
+  selector:
+    issuerRef:
+      group: certmanager.step.sm
+      kind: StepClusterIssuer
+      name: internal

@@ -1,0 +1,77 @@
+---
+argument_specs:
+  main:
+    short_description: Close the ports of the host
+    description:
+      - Filters what enters the host, over IPv4 and IPv6, in an nftables table of its
+        own. The tables of other programs are not touched.
+      - What the host starts itself, ICMP and DHCP always pass. What comes from an
+        interface that is not trusted is not routed to another one.
+      - After a change, a new connection must succeed. Otherwise the host puts the
+        previous rules back by itself after C(firewall_rollback_delay) seconds. The
+        rules are only kept for the next boot once the connection succeeded.
+      - With the default values the role does nothing.
+    options:
+      firewall_enabled:
+        type: bool
+        default: false
+        description:
+          - Whether the role manages the firewall.
+          - Setting it back to false leaves the rules of a previous run in place.
+      firewall_tcp_ports:
+        type: list
+        elements: int
+        default: [22]
+        description:
+          - The TCP ports open to everyone.
+          - Without the port that Ansible connects to, the change is undone, unless the
+            connection comes from a trusted interface.
+      firewall_udp_ports:
+        type: list
+        elements: int
+        default: []
+        description:
+          - The UDP ports open to everyone.
+      firewall_limited_tcp_ports:
+        type: list
+        elements: int
+        default: []
+        description:
+          - The ports of C(firewall_tcp_ports) that limit the new connections of one address.
+            In IPv6 the limit is for the /64 network of the address.
+          - The port 22 and the one that Ansible connects to are refused here. What comes from
+            the host or from a trusted interface is not limited, and an open connection is
+            never cut.
+          - An empty list removes the limit.
+      firewall_limit_burst:
+        type: int
+        default: 300
+        description:
+          - How many new connections one address can make at once. The ones over the limit get
+            no answer, and a browser tries again by itself.
+          - An office or a mobile operator may put many people behind one address.
+      firewall_limit_rate:
+        type: int
+        default: 10
+        description:
+          - How many new connections an address gets back in each second, up to
+            C(firewall_limit_burst).
+      firewall_limit_callers:
+        type: int
+        default: 16384
+        description:
+          - How many addresses are followed at the same time, for each of IPv4 and IPv6. It
+            bounds the memory of the kernel. The next addresses are not limited.
+      firewall_trusted_interfaces:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The interfaces whose traffic is not filtered. They may not exist yet.
+          - A final C(*) matches every name that starts the same way.
+      firewall_rollback_delay:
+        type: int
+        default: 120
+        description:
+          - How long the host waits, in seconds, before it puts the previous rules back
+            by itself.

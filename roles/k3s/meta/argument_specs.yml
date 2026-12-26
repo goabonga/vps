@@ -1,0 +1,36 @@
+---
+argument_specs:
+  main:
+    short_description: Run a k3s cluster of one node
+    description:
+      - Installs the given release of k3s, checked with its SHA-256, and runs it.
+      - The parts of k3s that give the cluster its network and its entrances are
+        off (flannel, kube-proxy, the network policies, ServiceLB, Traefik and the
+        Gateway API). The node is not ready until another program provides them.
+      - CoreDNS, the local storage and metrics-server are kept. The secrets of the
+        cluster are encrypted on the disk.
+      - With the default values the role does nothing.
+    options:
+      k3s_enabled:
+        type: bool
+        default: false
+        description:
+          - Whether the role runs the cluster.
+          - Setting it back to false leaves a running cluster in place.
+      k3s_version:
+        type: str
+        default: v1.37.4+k3s1
+        description:
+          - The release of k3s. The containers keep running while it changes.
+      k3s_checksum:
+        type: str
+        default: ad6b0a993104a25431e33689048daa021c446e0dbe084da22ab3efe4cea65107
+        description:
+          - The SHA-256 of the C(k3s) file of this release, for amd64.
+      k3s_api_names:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The names and addresses that the API is reached at, besides the ones of the
+            host, added to its certificate.

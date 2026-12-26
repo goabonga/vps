@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Sign out?{% endblock %}
+{% block content %}
+<p>You will be signed out of this browser, and of the applications that you opened with this account.</p>
+<form method="post" action="/logout/answer">
+{{ form.hidden(csrf) }}
+<input type="hidden" name="logout" value="{{ carried }}">
+<button>Sign out</button>
+</form>
+<nav aria-label="Other choices"><a href="/account">Stay signed in</a></nav>
+{% endblock %}

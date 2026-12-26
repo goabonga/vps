@@ -1,0 +1,49 @@
+---
+# The certificates that prometheus and kube-state-metrics show, and that they ask for.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: prometheus
+spec:
+  secretName: prometheus-tls
+  duration: 24h
+  renewBefore: 8h
+  commonName: prometheus.monitoring.svc
+  dnsNames:
+    - prometheus.monitoring.svc
+    - prometheus.monitoring.svc.cluster.local
+  usages:
+    - server auth
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kube-state-metrics
+spec:
+  secretName: kube-state-metrics-tls
+  duration: 24h
+  renewBefore: 8h
+  commonName: kube-state-metrics.monitoring.svc
+  dnsNames:
+    - kube-state-metrics.monitoring.svc
+    - kube-state-metrics.monitoring.svc.cluster.local
+  usages:
+    - server auth
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal

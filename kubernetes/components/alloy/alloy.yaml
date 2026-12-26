@@ -1,0 +1,130 @@
+---
+# Plain files instead of the chart: it brings definitions, rights and a second container
+# that are not needed here, and gives the host to the pod to read its logs.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: alloy
+  namespace: monitoring
+spec:
+  serviceName: alloy
+  # One server: a second one would collect everything twice.
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alloy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alloy
+    spec:
+      serviceAccountName: alloy
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # The user "alloy" of the image.
+        runAsUser: 473
+        runAsGroup: 473
+        # The group "adm" of Debian and Ubuntu, which systemd lets read the journal.
+        supplementalGroups:
+          - 4
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: alloy
+          image: docker.io/grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+          args:
+            - run
+            - /etc/alloy/config.alloy
+            - --storage.path=/var/lib/alloy
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --server.http.enable-pprof=false
+            - --server.http.disable-support-bundle
+            # Nothing is sent to the vendor.
+            - --disable-reporting
+          env:
+            - name: GOMEMLIMIT
+              value: 250MiB
+            - name: NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          ports:
+            - name: http
+              containerPort: 12345
+          startupProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            # Its data (GOMEMLIMIT) and its program, about 180 MiB. With less, the kernel drops
+            # the program and reads it from the disk again and again.
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+            - name: tls
+              mountPath: /tls
+            - name: data
+              mountPath: /var/lib/alloy
+            - name: journal
+              mountPath: /var/log/journal
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: alloy
+        - name: tls
+          projected:
+            sources:
+              - secret:
+                  name: alloy-tls
+                  items:
+                    - key: tls.crt
+                      path: tls.crt
+                    - key: tls.key
+                      path: tls.key
+              - configMap:
+                  name: internal-ca
+        - name: journal
+          persistentVolumeClaim:
+            claimName: journal
+            readOnly: true
+  # What it read already, and the measures that Prometheus did not take yet.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi

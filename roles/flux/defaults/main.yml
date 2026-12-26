@@ -1,0 +1,28 @@
+---
+# Runs Flux in the k3s cluster of the host. While it is false, the role leaves the
+# cluster untouched.
+flux_enabled: false
+
+# What to install in a cluster that does not have Flux: the address of its files, such as
+# oci://ghcr.io/fluxcd/flux-manifests, their digest, such as sha256:..., and the Kustomize
+# patches to apply to them.
+flux_url: ""
+flux_digest: ""
+flux_patches: []
+
+# Installs these files again over a Flux that does not work anymore. Only for one run, on
+# the command line: -e flux_repair=true
+flux_repair: false
+
+# The public repository and the directory that describe what the cluster runs. Without a
+# repository, Flux runs and applies nothing.
+flux_repository: ""
+flux_path: ""
+
+# What Flux follows in the repository: a branch, or a tag when there is one.
+flux_branch: main
+flux_tag: ""
+
+# The public PGP keys that sign the commits, required with a repository: Flux refuses
+# files whose commit is not signed by one of them.
+flux_public_keys: []

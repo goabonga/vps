@@ -1,0 +1,19 @@
+---
+# Internal: not meant to be overridden.
+
+# sshd keeps the first value it reads for a keyword, in the order of the names:
+# this file must come before the ones of the image (50-cloud-init.conf...).
+ssh_config_file: /etc/ssh/sshd_config.d/00-goabonga-vps.conf
+
+ssh_rollback_directory: /run/goabonga-vps-ssh
+ssh_rollback_unit: goabonga-vps-ssh-rollback
+
+# Refused: the blocks and files that the role cannot verify, what the socket unit
+# decides instead of sshd, and what would lock Ansible out.
+ssh_refused_settings:
+  - include
+  - match
+  - port
+  - listenaddress
+  - addressfamily
+  - pubkeyauthentication

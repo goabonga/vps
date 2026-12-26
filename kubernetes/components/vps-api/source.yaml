@@ -1,0 +1,17 @@
+---
+# The chart of the api, which deploys the image of the same release. The digest is what is
+# installed, the tag tells which release it is: change them together.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: vps-api
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: oci://ghcr.io/goabonga/charts/vps-api
+  ref:
+    tag: 0.3.0
+    digest: sha256:ae93ac1c0da52c9f6f106ab2437a4c2c08bf9aa8cc18b6658cda63912c08e495
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy

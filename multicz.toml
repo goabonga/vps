@@ -1,36 +1,28 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
-# multicz.toml - per-component versioning, changelogs and tags for the
-# goabonga.vps Ansible collection. Driven by Conventional Commits.
+# Per-component versioning, changelogs and tags, driven by Conventional Commits.
 # Docs: https://goabonga.github.io/multicz/
 #
-# Two kinds of components:
+# This file holds the rules of the project and the Ansible collection, whose files are at the
+# root. Every other component is described next to its files, by a multicz.component.toml whose
+# paths are relative to its own directory (a file name starts with `/`, or it is taken at any
+# depth):
 #
-# - `collection`: the reusable content (roles, playbooks, plugins,
-#   galaxy.yml). A library - released on every push to `main` that touches
-#   its paths (every component whose name does NOT start with `ansible-`).
-# - `ansible-<env>`: what is actually applied on an environment
-#   (inventories/<env>/). Deployed state, not a library - excluded from that
-#   automatic release and bumped only after a successful apply. `depends_on`
-#   lists what the deploy ships, so the `upstream-notes` plugin pulls those
-#   commits into its changelog.
+# - inventories/: what is applied on an environment (`ansible-<env>`);
+# - infra/: Terragrunt, the Terraform modules (`module-<name>`) and `terragrunt-<env>`;
+# - kubernetes/: what Flux applies in the clusters, and `kubernetes-<env>`;
+# - application/<service>/: each service, and its Helm chart (`chart-<service>`).
 #
-# The version of a deployment is the `deployment_version` variable of
-# inventories/<env>/group_vars/all/ansible.yml: the pipelines compute the next
-# one before the apply, pass it to Ansible with `-e deployment_version=...` and
-# multicz writes the same value back after a successful apply. The changelog
-# of what a deployment shipped lives next to it, in inventories/<env>/.
+# There are two kinds of components:
 #
-# The `infra/` directory (Terragrunt and Terraform) follows the same split:
-# `infra` (the Terragrunt wiring and the state storage unit) and one
-# `module-<name>` per Terraform module are libraries released on every push
-# to `main`; `terragrunt-<env>` (infra/configs/<env>/) is the state applied on
-# an environment, bumped only after a successful terragrunt apply.
+# - a library is released on every push to `main` that touches its paths;
+# - a deployment, whose name starts with `ansible-`, `terragrunt-` or `kubernetes-`, is the
+#   state of an environment. It is left out of that release, and bumped only after a successful
+#   apply. `depends_on` lists what it ships: the `upstream-notes` plugin pulls those commits into
+#   its changelog, and `multicz changed` says when it has something to deploy.
 #
-# Adding an environment: create inventories/<env>/ (hosts.yml and
-# group_vars/all/{main,ansible}.yml), copy the ansible-production component
-# below and create a `ansible/<env>` branch from `main`.
+# `multicz config` prints the whole configuration, and `multicz config --source` its files.
 
 [project]
 commit_convention = "conventional"
@@ -78,14 +70,25 @@ types = ["perf"]
 max_commits = 30
 include_prereleases = false
 
-# --- collection: roles, playbooks, plugins - the reusable content -------
+[[component.path]]
+path = "application/*"
+
+[[component.path]]
+path = "infra"
+
+[[component.path]]
+path = "inventories"
+
+[[component.path]]
+path = "kubernetes"
+
+# --- collection: roles, playbooks - the reusable content ----------------
 [components.collection]
 paths = [
     "galaxy.yml",
     "meta/**",
     "roles/**",
     "playbooks/**",
-    "plugins/**",
 ]
 bump_files = [
     { file = "galaxy.yml", key = "version" },
@@ -99,63 +102,3 @@ changelog = "CHANGELOG.md"
 mirrors = [
     { file = "inventories/production/requirements.yml", key = "regex:version:\\s*collection-v(\\S+)" },
 ]
-
-# --- ansible-production: deployed state, not a library -------------------
-# Bumped only after a successful apply, never by the generic release.
-[components.ansible-production]
-paths = ["inventories/production/**"]
-# Written by multicz itself: not part of what a deployment ships.
-exclude_paths = [
-    "inventories/production/CHANGELOG.md",
-    "inventories/production/group_vars/all/ansible.yml",
-]
-bump_files = [
-    { file = "inventories/production/group_vars/all/ansible.yml", key = "deployment_version" },
-]
-changelog = "inventories/production/CHANGELOG.md"
-post_bump = ["scripts/format-changelog.sh inventories/production/CHANGELOG.md"]
-depends_on = ["collection"]
-
-# --- infra: the Terragrunt wiring and the state storage unit -------------
-[components.infra]
-paths = [
-    "infra/ovh/**",
-    "infra/bootstrap/**",
-    "infra/scripts/**",
-    "infra/Makefile",
-    "infra/README.md",
-    "infra/CHANGELOG.md",
-]
-bump_files = [
-    { file = "infra/README.md", key = "regex:\\| version (\\S+)" },
-]
-changelog = "infra/CHANGELOG.md"
-
-# --- module-*: the Terraform modules, libraries like the collection ------
-[components.module-vps]
-paths = ["infra/modules/vps/**"]
-bump_files = [
-    { file = "infra/modules/vps/README.md", key = "regex:\\| version (\\S+)" },
-]
-changelog = "infra/modules/vps/CHANGELOG.md"
-
-[components.module-bootstrap]
-paths = ["infra/modules/bootstrap/**"]
-bump_files = [
-    { file = "infra/modules/bootstrap/README.md", key = "regex:\\| version (\\S+)" },
-]
-changelog = "infra/modules/bootstrap/CHANGELOG.md"
-
-# --- terragrunt-production: applied state, not a library ----------------
-# Bumped only after a successful terragrunt apply, never by the generic
-# release. The bootstrap is run by hand and is not part of what it ships.
-[components.terragrunt-production]
-paths = ["infra/configs/production/**"]
-# Written by multicz itself: not part of what a deployment ships.
-exclude_paths = ["infra/configs/production/CHANGELOG.md"]
-bump_files = [
-    { file = "infra/configs/production/config.yaml", key = "version" },
-]
-changelog = "infra/configs/production/CHANGELOG.md"
-post_bump = ["scripts/format-changelog.sh infra/configs/production/CHANGELOG.md"]
-depends_on = ["infra", "module-vps"]

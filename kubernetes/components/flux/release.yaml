@@ -1,0 +1,94 @@
+---
+# Flux itself: the flux role installed it, and Flux then upgrades itself.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: flux-controllers
+  namespace: flux-system
+spec:
+  interval: 1h
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: OCIRepository
+    name: flux
+  path: ./
+  # Flux must never remove itself.
+  prune: false
+  wait: true
+  patches:
+    # Without it, the version of a chart gets its digest: Cilium would restart when Flux
+    # takes it over, for a new label only.
+    - target:
+        kind: Deployment
+        name: helm-controller
+      patch: |
+        - op: add
+          path: /spec/template/spec/containers/0/args/-
+          value: --feature-gates=DisableChartDigestTracking=true
+    # The notification-controller is not installed: a controller that sends it its events
+    # waits about 15 seconds for each one.
+    - target:
+        kind: Deployment
+        name: (source-controller|kustomize-controller|helm-controller)
+      patch: |
+        - op: test
+          path: /spec/template/spec/containers/0/args/0
+          value: --events-addr=http://notification-controller.$(RUNTIME_NAMESPACE).svc.cluster.local./
+        - op: remove
+          path: /spec/template/spec/containers/0/args/0
+    # What reads the repository, applies its files and installs charts: the rest is unused.
+    - target:
+        kind: Deployment
+        name: (notification-controller|image-reflector-controller|image-automation-controller|source-watcher)
+      patch: |
+        $patch: delete
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: unused
+    - target:
+        kind: ServiceAccount
+        name: (notification-controller|image-reflector-controller|image-automation-controller|source-watcher)
+      patch: |
+        $patch: delete
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: unused
+    - target:
+        kind: Service
+        name: (notification-controller|webhook-receiver|source-watcher)
+      patch: |
+        $patch: delete
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: unused
+    - target:
+        kind: CustomResourceDefinition
+        name: .*\.(notification|image)\.toolkit\.fluxcd\.io
+      patch: |
+        $patch: delete
+        apiVersion: apiextensions.k8s.io/v1
+        kind: CustomResourceDefinition
+        metadata:
+          name: unused
+    - target:
+        kind: CustomResourceDefinition
+        name: .*\.source\.extensions\.fluxcd\.io
+      patch: |
+        $patch: delete
+        apiVersion: apiextensions.k8s.io/v1
+        kind: CustomResourceDefinition
+        metadata:
+          name: unused
+    - target:
+        kind: NetworkPolicy
+        name: allow-webhooks
+      patch: |
+        $patch: delete
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: unused

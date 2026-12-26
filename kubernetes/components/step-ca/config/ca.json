@@ -1,0 +1,81 @@
+{
+  "root": "/config/root/ca.crt",
+  "crt": "/config/intermediate/tls.crt",
+  "key": "/config/intermediate/tls.key",
+  "address": ":9000",
+  "dnsNames": [
+    "step-ca.step-ca.svc",
+    "step-ca.step-ca.svc.cluster.local"
+  ],
+  "logger": {
+    "format": "json"
+  },
+  "db": {
+    "type": "badgerv2",
+    "dataSource": "/data/db",
+    "badgerFileLoadingMode": "FileIO"
+  },
+  "tls": {
+    "minVersion": 1.3,
+    "maxVersion": 1.3
+  },
+  "authority": {
+    "claims": {
+      "minTLSCertDuration": "5m",
+      "defaultTLSCertDuration": "24h",
+      "maxTLSCertDuration": "24h",
+      "disableRenewal": true
+    },
+    "policy": {
+      "x509": {
+        "allow": {
+          "dns": [
+            "*.cert-manager.svc",
+            "*.cert-manager.svc.cluster.local",
+            "*.step-ca.svc",
+            "*.step-ca.svc.cluster.local",
+            "*.openbao.svc",
+            "*.openbao.svc.cluster.local",
+            "*.external-secrets.svc",
+            "*.external-secrets.svc.cluster.local",
+            "*.monitoring.svc",
+            "*.monitoring.svc.cluster.local",
+            "*.redis.svc",
+            "*.redis.svc.cluster.local",
+            "*.postgresql.svc",
+            "*.postgresql.svc.cluster.local",
+            "*.vps.svc",
+            "*.vps.svc.cluster.local",
+            "*.${step_ca_devices}"
+          ]
+        }
+      }
+    },
+    "provisioners": [
+      {
+        "type": "JWK",
+        "name": "services",
+        "key": @key@,
+        "encryptedKey": "@encrypted-key@",
+        "options": {
+          "x509": {
+            "templateFile": "/config/files/service.tpl"
+          }
+        }
+      },
+      {
+        "type": "ACME",
+        "name": "devices",
+        "challenges": [
+          "http-01",
+          "tls-alpn-01"
+        ],
+        "options": {
+          "x509": {
+            "templateFile": "/config/files/device.tpl"
+          }
+        }
+      }
+    ]
+  }
+}

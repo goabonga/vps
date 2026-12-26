@@ -1,0 +1,56 @@
+---
+# Has step-ca sign the requests of cert-manager.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: step-issuer
+  namespace: cert-manager
+spec:
+  replicas: 1
+  # Only one at a time: it does not elect a leader.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: step-issuer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: step-issuer
+    spec:
+      serviceAccountName: step-issuer
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: step-issuer
+          image: docker.io/smallstep/step-issuer:0.12.1@sha256:a94eed2d919a817526d2c440b628c7105e2399e5a37c493b6ae0e67c384d81a6
+          env:
+            - name: GOMEMLIMIT
+              value: 80MiB
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          volumeMounts:
+            - name: password
+              mountPath: /password
+              readOnly: true
+      volumes:
+        # Made by scripts/step-ca.py.
+        - name: password
+          secret:
+            secretName: step-issuer-password
+            defaultMode: 288 # 0440: YAML reads an octal number in two ways

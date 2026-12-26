@@ -1,0 +1,31 @@
+---
+# Closes every port of the host but the ones below. While it is false, the role
+# leaves the host untouched.
+firewall_enabled: false
+
+# The ports open to everyone, over IPv4 and IPv6.
+firewall_tcp_ports:
+  - 22
+firewall_udp_ports: []
+
+# Which of the TCP ports above limit the new connections of one address, or of one /64
+# network of IPv6. An open connection is never cut, and no other port is limited: neither SSH,
+# nor what comes from a trusted interface.
+firewall_limited_tcp_ports: []
+
+# How many new connections one address can make at once, then how many in each second. It is
+# for a whole office or a mobile operator, which share one address.
+firewall_limit_burst: 300
+firewall_limit_rate: 10
+
+# How many addresses are followed at the same time, for each of IPv4 and IPv6. The next ones
+# are not limited.
+firewall_limit_callers: 16384
+
+# The interfaces whose traffic is not filtered, such as the one of a VPN. A final *
+# matches every name that starts the same way.
+firewall_trusted_interfaces: []
+
+# How long the host waits for a new connection to succeed, in seconds, before it
+# puts the previous rules back by itself.
+firewall_rollback_delay: 120

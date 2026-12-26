@@ -1,0 +1,10 @@
+---
+# Settings of the SSH server, by sshd_config keyword, for example:
+#   PasswordAuthentication: false
+#   MaxAuthTries: 3
+# Empty, the role leaves the host untouched.
+ssh_settings: {}
+
+# How long the host waits for a new connection to succeed, in seconds, before it
+# puts the previous settings back by itself.
+ssh_rollback_delay: 120

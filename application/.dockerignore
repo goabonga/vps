@@ -1,0 +1,25 @@
+# Everything is ignored but what the images are built from.
+*
+!pyproject.toml
+!uv.lock
+!api/
+api/tests/
+api/Dockerfile
+!auth/
+auth/tests/
+auth/Dockerfile
+!bdd/
+bdd/tests/
+bdd/Dockerfile
+!ssr/
+ssr/tests/
+ssr/Dockerfile
+!web/
+web/tests/
+web/node_modules/
+web/dist/
+!run/
+run/tests/
+run/Dockerfile
+**/__pycache__/
+**/multicz.component.toml

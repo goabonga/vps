@@ -1,0 +1,35 @@
+---
+# Everything is checked before the cluster is touched.
+- name: Check what to install
+  ansible.builtin.assert:
+    that:
+      - flux_url is match('^oci://[A-Za-z0-9.:-]+/[A-Za-z0-9._/-]+\\Z')
+      - flux_digest is match('^sha256:[0-9a-f]{64}\\Z')
+    fail_msg: >-
+      flux_url must be the address of the files of Flux, such as oci://..., and
+      flux_digest must be the digest of the files of Flux, such as sha256:...
+    quiet: true
+
+- name: Check the repository
+  ansible.builtin.assert:
+    that:
+      - flux_repository is match('^https?://[A-Za-z0-9.:-]+/[A-Za-z0-9._/-]+\\Z')
+      - flux_branch is match('^[A-Za-z0-9][A-Za-z0-9._/-]*\\Z')
+      - flux_tag is match('^([A-Za-z0-9][A-Za-z0-9._/-]*)?\\Z')
+      - flux_path is match('^[A-Za-z0-9][A-Za-z0-9._/-]*\\Z')
+      - "'..' not in flux_path"
+    fail_msg: >-
+      flux_repository must be an HTTP address without credentials, flux_branch and
+      flux_tag the names of a branch and of a tag, and flux_path a directory of the repository.
+    quiet: true
+  when: flux_repository | length > 0
+
+# A key that signs is a secret: it must never reach the cluster.
+- name: Check the keys
+  ansible.builtin.assert:
+    that:
+      - flux_public_keys | length > 0
+      - flux_public_keys | reject('match', '^\\s*-----BEGIN PGP PUBLIC KEY BLOCK-----') | length == 0
+    fail_msg: flux_public_keys must hold the public PGP keys that sign the commits of the repository.
+    quiet: true
+  when: flux_repository | length > 0

@@ -1,0 +1,85 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgresql
+  namespace: postgresql
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:ab3f69f6704b134a409636e74c0f7f6c6550826511687d9ae720ff0488612da0
+  # The superuser only works from inside of the pod.
+  enableSuperuserAccess: false
+  bootstrap:
+    initdb:
+      database: vps
+      owner: vps
+      encoding: UTF8
+      localeProvider: builtin
+      builtinLocale: C.UTF-8
+      dataChecksums: true
+  certificates:
+    serverTLSSecret: postgresql-tls
+    serverCASecret: postgresql-tls
+    clientCASecret: postgresql-tls
+    # For a second instance, that does not exist: the operator wants one.
+    replicationTLSSecret: postgresql-tls
+  managed:
+    roles:
+      # What copies the database: it reads everything, and writes nothing.
+      - name: backup
+        ensure: present
+        login: true
+        connectionLimit: 5
+        inRoles:
+          - pg_read_all_data
+    services:
+      disabledDefaultServices:
+        - ro
+        - r
+      additional:
+        - selectorType: rw
+          serviceTemplate:
+            metadata:
+              name: postgresql
+            spec:
+              type: ClusterIP
+  postgresql:
+    # A client is known by the common name of its certificate, never by a password: the one
+    # that the operator makes for the owner is refused too.
+    pg_hba:
+      - hostssl vps vps all cert map=application
+      - hostssl vps backup all cert map=application
+      - host all all all reject
+    pg_ident:
+      - application api.vps.svc vps
+      - application bdd.vps.svc vps
+      - application run.vps.svc vps
+      - application backup.postgresql.svc backup
+      - cnpg_streaming_replica postgresql.postgresql.svc streaming_replica
+    parameters:
+      ssl_min_protocol_version: TLSv1.3
+      # What fits in the memory of the pod, with 30 connections.
+      max_connections: "30"
+      shared_buffers: 64MB
+      effective_cache_size: 160MB
+      work_mem: 2MB
+      maintenance_work_mem: 32MB
+      max_worker_processes: "4"
+      max_parallel_workers: "2"
+      max_parallel_workers_per_gather: "1"
+      autovacuum_max_workers: "2"
+      # Neither a second instance nor a copy follows the log.
+      wal_level: replica
+      min_wal_size: 80MB
+      max_wal_size: 512MB
+  # A budget would keep the only instance from ever being moved.
+  enablePDB: false
+  storage:
+    storageClass: local-path
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 352Mi

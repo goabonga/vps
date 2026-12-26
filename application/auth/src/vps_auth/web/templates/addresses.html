@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Your email addresses{% endblock %}
+{% block width %} class="wide"{% endblock %}
+{% block content %}
+{{ form.problem(error) }}
+{% if message %}<p class="message" role="status">{{ message }}</p>
+{% endif %}
+{% if not recent %}<p class="message">To change them, <a href="/sign-in">sign in again</a>.</p>
+{% endif %}
+<p>With each of them, you can sign in and choose a new password. Whoever reads the emails of one can choose a new password too: only add a mailbox that is yours alone. What happens to the account is told to all of them.</p>
+<ul class="rows">
+{% for item in used %}
+<li>
+<div><strong>{{ item.email }}</strong>
+<span class="help">Added {{ item.added_at.strftime("%Y-%m-%d") }}{% if item.email in new %}. It can choose a new password from {{ (item.added_at + regret).strftime("%Y-%m-%d %H:%M") }} UTC{% endif %}</span></div>
+{% if item.email == default %}
+<span class="tag">Default</span>
+{% elif recent %}
+<form method="post" action="/account/addresses/default">{{ form.hidden(csrf) }}<button class="small" name="email" value="{{ item.email }}" aria-label="Make default: {{ item.email }}">Make default</button></form>
+<details>
+<summary aria-label="Remove {{ item.email }}">Remove</summary>
+<form method="post" action="/account/addresses/remove">
+{{ form.hidden(csrf) }}
+<input type="hidden" name="email" value="{{ item.email }}">
+{% if item.email in new %}
+<p>It cannot sign in any more, nor choose a new password: it was added less than {{ regret.days }} days ago.</p>
+{% else %}
+{% set number = loop.index %}
+<p>It cannot sign in any more. For {{ regret.days }} days, it can still take the account back with a new password. This protects you if somebody else removed it.</p>
+<label class="choice"><input type="checkbox" name="at_once" value="yes" aria-describedby="at-once-{{ number }}"{% if not can_forget %} disabled{% endif %}> End that at once</label>
+<p class="help" id="at-once-{{ number }}">For a mailbox that you lost, or that somebody else reads. It cannot help you afterwards.{% if not can_forget %} This needs a second factor that you added more than {{ regret.days }} days ago, and a sign-in with it.{% endif %}</p>
+{% endif %}
+<button class="danger">Remove this address</button>
+</form>
+</details>
+{% endif %}
+</li>
+{% endfor %}
+{% for item in asked %}
+<li>
+<div><strong>{{ item.email }}</strong>
+<span class="help">Not confirmed: open the link that was sent to it, before {{ item.expires_at.strftime("%H:%M") }} UTC</span></div>
+{% if recent %}
+<form method="post" action="/account/addresses">{{ form.hidden(csrf) }}<button class="small" name="email" value="{{ item.email }}" aria-label="Send again to {{ item.email }}">Send again</button></form>
+<form method="post" action="/account/addresses/remove">{{ form.hidden(csrf) }}<button class="small" name="email" value="{{ item.email }}" aria-label="Cancel {{ item.email }}">Cancel</button></form>
+{% endif %}
+</li>
+{% endfor %}
+</ul>
+<p>The applications see the default one only. To replace it, add the new one, make it the default, then remove the old one.</p>
+
+{% if recent and mail %}
+<section aria-labelledby="add">
+<h2 id="add">Add an address</h2>
+{% if room %}
+<form method="post" action="/account/addresses">
+{{ form.hidden(csrf) }}
+{{ form.field("email", "Email address", "email", autocomplete="email", help="A link is sent to it. Open it in this browser.") }}
+<button class="second">Send the link</button>
+</form>
+{% else %}
+<p>An account has {{ most }} addresses at most: remove one first.</p>
+{% endif %}
+</section>
+{% endif %}
+
+{% if former %}
+<section aria-labelledby="former">
+<h2 id="former">Former addresses</h2>
+<p>Each one can still take the account back, with a new password. This protects you if somebody else removed it.</p>
+<ul class="rows">
+{% for item in former %}
+<li><div><strong>{{ item.email }}</strong> <span class="help">until {{ (item.left_at + regret).strftime("%Y-%m-%d %H:%M") }} UTC</span></div></li>
+{% endfor %}
+</ul>
+{% if recent and can_forget %}
+<form method="post" action="/account/former-addresses/remove">{{ form.hidden(csrf) }}<button class="second">End it now</button></form>
+{% else %}
+<p class="help">If somebody else reads one of them, you can end it at once after a recent sign-in with a second factor. The account needs one that is older than {{ regret.days }} days. Without it, ask who runs the service.</p>
+{% endif %}
+</section>
+{% endif %}
+<nav aria-label="Other pages"><a href="/account">Your account</a></nav>
+{% endblock %}

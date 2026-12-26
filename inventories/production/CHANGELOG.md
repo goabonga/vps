@@ -2,6 +2,96 @@
 
 All notable changes to this component are documented here.
 
+## [0.7.1] - 2026-12-24
+
+### Upstream: collection (v0.8.0 → v0.8.1)
+
+- refactor(collection): list what the archive holds (6de1296)
+- fix(k3s): fetch the images of the cluster over ipv4 (c5e1f53)
+
+## [0.7.0] - 2026-12-23
+
+### Added
+
+- **production**: make Flux follow the deployed releases (`5385cf9`)
+
+## [0.6.0] - 2026-12-23
+
+### Added
+
+- **cilium**: install what the kubernetes directory describes (`61ef538`)
+- **flux**: install it once and leave its upgrades to Flux (`bbd08ee`)
+
+### Upstream: collection (v0.7.0 → v0.8.0)
+
+- feat(kubernetes): describe Flux and the network of the clusters (1719f73)
+- feat(cilium): install what the kubernetes directory describes (61ef538)
+- feat(flux): install it once and leave its upgrades to Flux (bbd08ee)
+
+## [0.5.0] - 2026-12-23
+
+### Added
+
+- **production**: configure the flux role (`422f4ed`)
+
+### Upstream: collection (v0.6.0 → v0.7.0)
+
+- feat(flux): add role applying what a repository describes (5533dc7)
+- feat(flux): apply role in the site playbook (8bc7452)
+
+## [0.4.0] - 2026-12-23
+
+### Added
+
+- **production**: configure the k3s role (`8f4bd50`)
+- **production**: open the firewall to the web and the containers (`3482364`)
+- **production**: set the kernel parameter that Cilium locks (`45ec8e7`)
+- **production**: configure the cilium role (`af492b5`)
+
+### Upstream: collection (v0.4.0 → v0.6.0)
+
+- feat(k3s): add role running a cluster of one node (4bec2ff)
+- feat(k3s): apply role in the site playbook (4ba51da)
+- feat(cilium): add role giving the cluster its network (85a3f15)
+- feat(cilium): apply role in the site playbook (74ab0b2)
+
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- **production**: configure the firewall role (`9480e70`)
+
+### Upstream: collection (v0.3.1 → v0.4.0)
+
+- feat(firewall): add role closing the ports of the host (3989470)
+- feat(firewall): apply role in the site playbook (96ff4b8)
+
+## [0.2.1] - 2026-12-22
+
+### Upstream: collection (v0.3.0 → v0.3.1)
+
+- fix(openvpn): do without the acceleration of the kernel (5f40ad0)
+
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- **production**: configure the ssh role (`2917c68`)
+- **production**: configure the openvpn role (`a3d8697`)
+
+### Upstream: collection (v0.2.0 → v0.3.0)
+
+- feat(openvpn): add role running a VPN managed over SSH (f06afd6)
+- feat(openvpn): apply role in the site playbook (bc92c4e)
+
+## [0.1.1] - 2026-12-22
+
+### Upstream: collection (v0.1.0 → v0.2.0)
+
+- test(sysctl): run the role case by case on a real kernel (82c482e)
+- feat(ssh): add role managing the settings of the SSH server (4be2c45)
+- feat(ssh): apply role in the site playbook (c090bc1)
+
 ## [0.1.0] - 2026-11-03
 
 ### Added

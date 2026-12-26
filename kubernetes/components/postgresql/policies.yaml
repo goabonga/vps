@@ -1,0 +1,42 @@
+---
+# The database calls nobody but the API server, which the operator needs too.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: database
+  namespace: postgresql
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: postgresql
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: cloudnative-pg
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: vps
+          matchExpressions:
+            - key: app.kubernetes.io/name
+              operator: In
+              values:
+                - vps-api
+                - vps-bdd
+                - vps-run
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    # Its measures, in clear: they only hold counts, and only alloy reads them.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: alloy
+      toPorts:
+        - ports:
+            - port: "9187"
+              protocol: TCP

@@ -1,0 +1,508 @@
+// Collects the logs and the measures of the server, and sends them to Loki and Prometheus.
+//
+// It only keeps what a dashboard or an alert can use: each other series would cost memory
+// here, and memory and disk in Prometheus.
+
+logging {
+	level  = "warn"
+	format = "logfmt"
+}
+
+// ---- Where everything goes -------------------------------------------------------------
+
+// The files are read again at each connection: a renewed certificate needs no restart.
+prometheus.remote_write "prometheus" {
+	endpoint {
+		url = "https://prometheus.monitoring.svc:9090/api/v1/write"
+
+		tls_config {
+			ca_file   = "/tls/ca.crt"
+			cert_file = "/tls/tls.crt"
+			key_file  = "/tls/tls.key"
+		}
+
+		// What Prometheus does not take waits on the disk, for two hours at least.
+		queue_config {
+			capacity             = 2500
+			max_shards           = 2
+			max_samples_per_send = 1000
+			retry_on_http_429    = true
+		}
+
+		metadata_config {
+			send = false
+		}
+	}
+}
+
+loki.write "loki" {
+	endpoint {
+		url = "https://loki.monitoring.svc:3100/loki/api/v1/push"
+
+		tls_config {
+			ca_file   = "/tls/ca.crt"
+			cert_file = "/tls/tls.crt"
+			key_file  = "/tls/tls.key"
+		}
+
+		// Without an end: while Loki is away, Alloy stops reading after a dozen batches, and
+		// the logs wait where they are, in the files of the kubelet and in the journal.
+		max_backoff_period  = "30s"
+		max_backoff_retries = 0
+	}
+}
+
+// ---- Logs ------------------------------------------------------------------------------
+
+discovery.kubernetes "pods" {
+	role = "pod"
+}
+
+discovery.relabel "logs" {
+	targets = discovery.kubernetes.pods.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_namespace"]
+		target_label  = "namespace"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_container_name"]
+		target_label  = "container"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_name"]
+		target_label  = "pod"
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "pods"
+	}
+}
+
+// Through the API: the files of these logs can only be read by root.
+loki.source.kubernetes "pods" {
+	targets    = discovery.relabel.logs.output
+	forward_to = [loki.process.pods.receiver]
+}
+
+// The name of a pod changes all the time: Loki keeps it next to the line, not as a label.
+loki.process "pods" {
+	forward_to = [loki.write.loki.receiver]
+
+	// The API gives each line with its end.
+	stage.replace {
+		expression = "(\\n)$"
+		replace    = ""
+	}
+
+	stage.structured_metadata {
+		values = {
+			pod = "",
+		}
+	}
+
+	stage.label_drop {
+		values = ["instance", "pod"]
+	}
+
+	// The size of the last copy of a backup, which only its logs tell.
+	stage.match {
+		selector = "{namespace=~\"postgresql|openbao\", container=~\"dump|snapshot\"}"
+
+		stage.regex {
+			expression = "^copied bytes=(?P<bytes>\\d+)$"
+		}
+
+		stage.metrics {
+			metric.gauge {
+				name              = "backup_size_bytes"
+				description       = "Size of the last copy"
+				source            = "bytes"
+				action            = "set"
+				max_idle_duration = "1h"
+			}
+		}
+	}
+}
+
+discovery.relabel "journal" {
+	targets = []
+
+	// The units that systemd makes for one session or one command would be too many labels.
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		regex         = "([a-zA-Z0-9_-]+)(@.*)?\\.service"
+		target_label  = "unit"
+	}
+
+	rule {
+		source_labels = ["unit"]
+		regex         = "run-.*"
+		target_label  = "unit"
+		replacement   = ""
+	}
+
+	rule {
+		source_labels = ["__journal__transport"]
+		regex         = "kernel"
+		target_label  = "unit"
+		replacement   = "kernel"
+	}
+
+	rule {
+		source_labels = ["__journal_priority_keyword"]
+		target_label  = "level"
+	}
+}
+
+loki.source.journal "system" {
+	path          = "/var/log/journal"
+	max_age       = "24h"
+	labels        = {job = "journal"}
+	relabel_rules = discovery.relabel.journal.rules
+	forward_to    = [loki.write.loki.receiver]
+}
+
+// ---- Measures of the server ------------------------------------------------------------
+
+// Read in the /proc and /sys of its own container, which show the whole server for these
+// ones. Its volume is on the disk of the server, and tells how full it is.
+prometheus.exporter.unix "server" {
+	set_collectors = ["cpu", "diskstats", "filesystem", "loadavg", "meminfo", "pressure", "stat", "vmstat"]
+
+	filesystem {
+		mount_points_exclude = "^/(dev|etc|proc|run|sys|tls|tmp|var/log|var/run)($|/)"
+	}
+}
+
+discovery.relabel "server" {
+	targets = prometheus.exporter.unix.server.targets
+
+	rule {
+		target_label = "instance"
+		replacement  = sys.env("NODE_NAME")
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "server"
+	}
+}
+
+prometheus.scrape "server" {
+	targets         = discovery.relabel.server.output
+	scrape_interval = "60s"
+	forward_to      = [prometheus.relabel.server.receiver]
+}
+
+prometheus.relabel "server" {
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|node_(boot_time_seconds|context_switches_total|cpu_seconds_total|disk_(io_time_seconds|read_bytes|reads_completed|written_bytes|writes_completed)_total|filesystem_(avail|size)_bytes|filesystem_files(_free)?|filesystem_readonly|load(1|5|15)|memory_(Buffers|Cached|MemAvailable|MemFree|MemTotal|SReclaimable|SwapFree|SwapTotal)_bytes|pressure_.*_total|procs_(blocked|running)|vmstat_(oom_kill|pgmajfault|pswpin|pswpout))"
+		action        = "keep"
+	}
+
+	// The disk of the server, whatever the place where it is seen.
+	rule {
+		source_labels = ["__name__"]
+		regex         = "node_filesystem_.*"
+		target_label  = "mountpoint"
+		replacement   = "/"
+	}
+
+	rule {
+		source_labels = ["__name__", "device"]
+		regex         = "node_disk_.*;(loop|ram|sr|zram).*"
+		action        = "drop"
+	}
+}
+
+// ---- Measures of the containers --------------------------------------------------------
+
+// The kubelet shows a certificate of the cluster, and wants a token of the cluster.
+prometheus.scrape "kubelet" {
+	targets = [
+		{
+			__address__ = sys.env("NODE_IP") + ":10250",
+			instance    = sys.env("NODE_NAME"),
+			job         = "kubelet",
+		},
+		{
+			__address__      = sys.env("NODE_IP") + ":10250",
+			__metrics_path__ = "/metrics/cadvisor",
+			instance         = sys.env("NODE_NAME"),
+			job              = "containers",
+		},
+	]
+	scheme            = "https"
+	scrape_interval   = "60s"
+	scrape_timeout    = "30s"
+	bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+	tls_config {
+		ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+	}
+	forward_to = [prometheus.relabel.kubelet.receiver]
+}
+
+prometheus.relabel "kubelet" {
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|container_(cpu_usage_seconds_total|cpu_cfs_throttled_seconds_total|memory_working_set_bytes|network_(receive|transmit)_bytes_total|oom_events_total|spec_memory_limit_bytes|start_time_seconds)|kubelet_running_(containers|pods)|kubelet_volume_stats_(available|capacity|used)_bytes"
+		action        = "keep"
+	}
+
+	// The sums of each pod and of each group of the system: only the containers and the whole
+	// server ("/") are kept. The network belongs to a pod, not to a container.
+	rule {
+		source_labels = ["__name__", "container", "id"]
+		regex         = "container_(cpu|memory|oom|spec|start).*;;/.+"
+		action        = "drop"
+	}
+
+	rule {
+		source_labels = ["__name__", "interface"]
+		regex         = "container_network.*;(lo|lxc.*|cilium.*)"
+		action        = "drop"
+	}
+
+	// The network of the server has the name that every dashboard knows. Alloy cannot read it
+	// itself: it only sees the network of its own pod.
+	rule {
+		source_labels = ["__name__", "id"]
+		regex         = "container_network_((receive|transmit)_bytes_total);/"
+		target_label  = "__name__"
+		replacement   = "node_network_$1"
+	}
+
+	rule {
+		source_labels = ["__name__", "interface"]
+		regex         = "node_network_.*;(.+)"
+		target_label  = "device"
+	}
+
+	rule {
+		regex  = "id|image|name"
+		action = "labeldrop"
+	}
+}
+
+// ---- Measures of the services ----------------------------------------------------------
+
+// A Service with the annotations prometheus.io/scrape: "true" and prometheus.io/scheme: https
+// is read on its port, or on the one of prometheus.io/port, with the certificate of Alloy. It
+// must accept alloy.monitoring.svc, and its network policy must let Alloy in.
+discovery.kubernetes "services" {
+	role = "service"
+}
+
+discovery.relabel "services" {
+	targets = discovery.kubernetes.services.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_service_annotation_prometheus_io_scrape", "__meta_kubernetes_service_annotation_prometheus_io_scheme"]
+		regex         = "true;https"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_service_annotation_prometheus_io_port", "__meta_kubernetes_service_port_number"]
+		regex         = "(\\d+);\\d+|;(\\d+)"
+		target_label  = "__port"
+		replacement   = "$1$2"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_service_name", "__meta_kubernetes_namespace", "__port"]
+		regex         = "(.+);(.+);(.+)"
+		target_label  = "__address__"
+		replacement   = "$1.$2.svc:$3"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_service_annotation_prometheus_io_path"]
+		regex         = "(.+)"
+		target_label  = "__metrics_path__"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_namespace"]
+		target_label  = "namespace"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_service_name"]
+		target_label  = "job"
+	}
+}
+
+prometheus.scrape "services" {
+	targets         = discovery.relabel.services.output
+	scheme          = "https"
+	scrape_interval = "60s"
+	sample_limit    = 3000
+
+	tls_config {
+		ca_file   = "/tls/ca.crt"
+		cert_file = "/tls/tls.crt"
+		key_file  = "/tls/tls.key"
+	}
+	forward_to = [prometheus.relabel.services.receiver]
+}
+
+prometheus.relabel "services" {
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "(go|promhttp|scrape)_.*"
+		action        = "drop"
+	}
+
+	// These have hundreds of series about themselves, or thousands: a few are enough.
+	rule {
+		source_labels = ["job"]
+		regex         = "alertmanager|loki|prometheus"
+		target_label  = "__useless"
+		replacement   = "yes"
+	}
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|process_.*|alertmanager_(alerts|build_info|config_last_reload_successful|integrations|silences)|loki_(build_info|discarded_samples_total|distributor_(bytes|lines)_received_total|ingester_(memory_streams|wal_disk_full_failures_total)|panic_total|request_duration_seconds_count)|prometheus_(build_info|config_last_reload_successful|http_requests_total|notifications_(dropped|errors)_total|rule_evaluation_failures_total|tsdb_(compactions_failed_total|head_(samples_appended_total|series)|storage_blocks_bytes|wal_corruptions_total|wal_storage_size_bytes))"
+		target_label  = "__useless"
+		replacement   = ""
+	}
+
+	// It has them for each way to send an alert: only one is used.
+	rule {
+		source_labels = ["__name__", "integration"]
+		regex         = "alertmanager_notification_requests_(failed_)?total;email"
+		target_label  = "__useless"
+		replacement   = ""
+	}
+
+	rule {
+		source_labels = ["__useless"]
+		regex         = "yes"
+		action        = "drop"
+	}
+}
+
+// ---- Measures that are served in clear -------------------------------------------------
+
+// Flux, cert-manager, Cilium and PostgreSQL cannot ask for a certificate: a policy only lets Alloy
+// in. The DNS of the cluster cannot either, and any pod may read its counters.
+discovery.relabel "clear" {
+	targets = discovery.kubernetes.pods.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_phase"]
+		regex         = "Running"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_port_name"]
+		regex         = "flux-system;http-prom|cert-manager;(http-)?metrics|kube-system;(prometheus|envoy-metrics|metrics)|postgresql;metrics"
+		action        = "keep"
+	}
+
+	// The operator of PostgreSQL is in the same namespace: only the database is measured.
+	rule {
+		source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_name"]
+		regex         = "postgresql;manager"
+		action        = "drop"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_namespace"]
+		target_label  = "namespace"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_container_name"]
+		target_label  = "job"
+	}
+
+	// The containers of Flux all have the same name.
+	rule {
+		source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app"]
+		regex         = "flux-system;(.+)"
+		target_label  = "job"
+	}
+
+	rule {
+		target_label = "instance"
+		replacement  = sys.env("NODE_NAME")
+	}
+}
+
+prometheus.scrape "clear" {
+	targets         = discovery.relabel.clear.output
+	scrape_interval = "60s"
+	forward_to      = [prometheus.relabel.clear.receiver]
+}
+
+prometheus.relabel "clear" {
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+
+	// The empty databases that PostgreSQL copies to make a new one.
+	rule {
+		source_labels = ["datname"]
+		regex         = "template[01]"
+		action        = "drop"
+	}
+
+	// The gateway also times the calls to its own administration.
+	rule {
+		source_labels = ["__name__", "envoy_cluster_name"]
+		regex         = "envoy_cluster_upstream_rq_time_bucket;/envoy-admin"
+		action        = "drop"
+	}
+
+	// The name of a setting of PostgreSQL is in a label: the only one that is kept is its limit
+	// of connections.
+	rule {
+		source_labels = ["__name__", "name"]
+		regex         = "cnpg_pg_settings_setting;max_connections|(up|controller_runtime_reconcile_(errors_)?total|gotk_reconcile_duration_seconds_(bucket|count|sum)|workqueue_depth|certmanager_certificate_.*|certmanager_controller_sync_error_count|certmanager_approverpolicy_certificaterequests_approval|certmanager_http_acme_client_request_count|cnpg_(backends_(max_tx_duration_seconds|total|waiting_total)|collector_(last_collection_error|up)|pg_(database_size_bytes|postmaster_start_time|stat_database_(blks_hit|blks_read|deadlocks|xact_commit|xact_rollback)))|cilium_(bpf_map_pressure|controllers_failing|drop_(bytes|count)_total|endpoint_state|errors_warnings_total|forward_(bytes|count)_total|policy|unreachable_nodes)|cilium_operator_errors_warnings_total|coredns_(cache_(hits|misses)_total|dns_(request_duration_seconds_(bucket|count|sum)|responses_total)|panics_total)|envoy_http_downstream_rq_xx|envoy_cluster_upstream_(rq_time_bucket|rq_xx|cx_connect_fail));.*"
+		action        = "keep"
+	}
+}
+
+// ---- Its own measures: what it could not send ------------------------------------------
+
+prometheus.exporter.self "alloy" { }
+
+prometheus.scrape "alloy" {
+	targets         = prometheus.exporter.self.alloy.targets
+	scrape_interval = "60s"
+	forward_to      = [prometheus.relabel.alloy.receiver]
+}
+
+prometheus.relabel "alloy" {
+	forward_to = [prometheus.remote_write.prometheus.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|alloy_(build_info|component_controller_running_components)|loki_process_custom_backup_size_bytes|loki_write_(dropped|sent)_entries_total|process_resident_memory_bytes|prometheus_remote_storage_(samples_(dropped|failed|pending)|queue_highest_sent_timestamp_seconds).*"
+		action        = "keep"
+	}
+
+	rule {
+		target_label = "instance"
+		replacement  = sys.env("NODE_NAME")
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "alloy"
+	}
+}

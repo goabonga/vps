@@ -1,0 +1,41 @@
+---
+# Let's Encrypt checks a name by asking a page over HTTP, through the public gateway: it
+# needs no access to the DNS provider. The accounts have no email address.
+#
+# Its test service: browsers refuse the certificates, and its limits are high.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: letsencrypt-staging
+  namespace: gateway
+spec:
+  acme:
+    server: ${letsencrypt_staging_server}
+    privateKeySecretRef:
+      name: letsencrypt-staging-account
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - name: public
+                namespace: gateway
+                sectionName: http
+---
+# The one that browsers trust.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: letsencrypt-production
+  namespace: gateway
+spec:
+  acme:
+    server: ${letsencrypt_production_server}
+    privateKeySecretRef:
+      name: letsencrypt-production-account
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - name: public
+                namespace: gateway
+                sectionName: http

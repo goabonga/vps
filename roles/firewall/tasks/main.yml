@@ -1,0 +1,26 @@
+---
+- name: Manage the firewall
+  when: firewall_enabled | bool
+  block:
+    - name: Check the variables
+      ansible.builtin.include_tasks: validate.yml
+
+    - name: Install nftables
+      become: true
+      ansible.builtin.apt:
+        name: nftables
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Compare the rules with the ones of the host
+      ansible.builtin.include_tasks: compare.yml
+
+    - name: Load the rules
+      ansible.builtin.include_tasks: load.yml
+      when:
+        - firewall_change_needed
+        - not ansible_check_mode
+
+    - name: Keep the rules for the next boot
+      ansible.builtin.include_tasks: persist.yml

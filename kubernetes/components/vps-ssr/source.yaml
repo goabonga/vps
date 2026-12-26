@@ -1,0 +1,17 @@
+---
+# The chart of the ssr, which deploys the image of the same release. The digest is what is
+# installed, the tag tells which release it is: change them together.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: vps-ssr
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: oci://ghcr.io/goabonga/charts/vps-ssr
+  ref:
+    tag: 0.2.1
+    digest: sha256:35a3eddbf03de06ad0cf8d3dd423a049e1e4320b8160942d57f263575c91048b
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy

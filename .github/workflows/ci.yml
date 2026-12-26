@@ -3,14 +3,15 @@ name: ci
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  # On a push to main, by main.yml, once its commits are signed.
+  workflow_call: {}
+  # Everything, every week: a vulnerability is published, or a download disappears, without any
+  # change here.
+  schedule:
+    - cron: "41 4 * * 1"
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # On main too: when resign-main replaces unsigned commits, the run of the
-  # replaced head is useless and would start a second release and plan chain.
-  cancel-in-progress: true
+# No concurrency group: nothing is cancelled and nothing waits. Each push gets the result of its
+# own commit, and a new one starts at once, whatever the previous one is still testing.
 
 permissions:
   contents: read
@@ -19,6 +20,7 @@ jobs:
   lint:
     name: lint
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -27,19 +29,28 @@ jobs:
         with:
           enable-cache: true
           cache-suffix: ${{ github.job }}
-      - run: uv sync --frozen
+      # multicz too: it says what the ci must test.
+      - run: uv sync --frozen --group release --group ci --group docs
       - name: ansible-lint
         shell: bash
         run: uv run --no-sync ansible-lint 2>&1 | tee ansible-lint.txt
+      - name: Analyse the scripts and the tests
+        shell: bash
+        run: uv run --no-sync ruff check . 2>&1 | tee -a ansible-lint.txt
+      - name: Test what the ci chooses to run
+        run: uv run --no-sync pytest tests/ci -q
+      - name: Build the documentation, whose links must all lead somewhere
+        run: uv run --no-sync zensical build --strict
       - name: Summary
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "ansible-lint" "$JOB_STATUS" --file ansible-lint.txt
+        run: scripts/summary.sh "ansible-lint and ruff" "$JOB_STATUS" --file ansible-lint.txt
 
   syntax:
     name: syntax
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -61,6 +72,12 @@ jobs:
             echo "== ${playbook}"
             uv run --no-sync ansible-playbook -i inventories/production "$playbook" --syntax-check
           done 2>&1 | tee syntax.txt
+      - name: Check the values of each environment
+        shell: bash
+        run: |
+          # Production reads the versions of its components in the branch that Flux follows.
+          git fetch --quiet --depth 1 origin '+refs/heads/kubernetes/*:refs/remotes/origin/kubernetes/*'
+          uv run --no-sync pytest tests/environments -q 2>&1 | tee -a syntax.txt
       - name: Summary
         if: always()
         env:
@@ -70,6 +87,7 @@ jobs:
   collection:
     name: collection
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -86,6 +104,8 @@ jobs:
           uv run --no-sync ansible-galaxy collection install dist/*.tar.gz -p "$RUNNER_TEMP/collections"
           echo "Content of the tarball:"
           tar tzf dist/*.tar.gz
+      - name: Test what the collection holds
+        run: uv run --no-sync pytest tests/collection -q
       - name: Summary
         if: always()
         env:
@@ -95,51 +115,68 @@ jobs:
           tar tzf dist/*.tar.gz >> collection.txt 2>/dev/null || true
           scripts/summary.sh "collection build" "$JOB_STATUS" --file collection.txt --tail 40
 
-  discover-roles:
-    name: discover-roles
+  changes:
+    name: changes
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
-      roles: ${{ steps.list.outputs.roles }}
+      roles: ${{ steps.decide.outputs.roles }}
+      kubernetes: ${{ steps.decide.outputs.kubernetes }}
+      services: ${{ steps.decide.outputs.services }}
+      charts: ${{ steps.decide.outputs.charts }}
+      infra: ${{ steps.decide.outputs.infra }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - id: list
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+      - name: Install multicz
+        run: uv sync --frozen --only-group release
+      - name: Ask multicz what changed, and choose what to test
+        id: decide
         shell: bash
+        env:
+          # Empty on main and every week, where every test runs.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          # A role is tested when it has a tests/<role>/test_<role>.py.
-          tested=()
+          set -euo pipefail
+          decision=$(uv run --no-sync scripts/changed-tests.py "$BASE_SHA")
+          # One runner for each role, or component of kubernetes/; tests/kubernetes/ has its job.
+          jq -r '"roles=\(.hosts - ["kubernetes"] | tojson)",
+            "kubernetes=\(.hosts | index("kubernetes") != null)",
+            (del(.hosts) | to_entries[] | "\(.key)=\(.value)")' <<< "$decision" | tee -a "$GITHUB_OUTPUT"
           {
-            echo "## discover-roles"
+            echo "## What this change must test"
             echo
-            echo "| Role | Tests |"
-            echo "| --- | --- |"
-          } >> "$GITHUB_STEP_SUMMARY"
-          for dir in roles/*/; do
-            role=$(basename "$dir")
-            if [ -f "tests/${role}/test_${role}.py" ]; then
-              tested+=("$role")
-              echo "| \`${role}\` | \`tests/${role}/\` |" >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "| \`${role}\` | none |" >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$BASE_SHA" ]; then
+              echo "Components that changed, for multicz:"
+              echo
+              uv run --no-sync multicz changed --since "$BASE_SHA" --output json \
+                | jq -r '.changed[] | "- `\(.)`"'
+              echo
             fi
-          done
-          if [ "${#tested[@]}" -eq 0 ]; then
-            echo "::error::no role has tests"
-            exit 1
-          fi
-          echo "roles=$(printf '%s\n' "${tested[@]}" | jq -R . | jq -sc .)" | tee -a "$GITHUB_OUTPUT"
+            echo "| Tests | |"
+            echo "| --- | --- |"
+            jq -r '"| hosts | \(.hosts | map("`\(.)`") | join(", ")) |",
+              (del(.hosts) | to_entries[] | "| \(.key) | \(if .value then "yes" else "not needed" end) |")' <<< "$decision"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   role:
     name: role (${{ matrix.role }})
-    needs: [discover-roles]
+    needs: [changes]
+    if: needs.changes.outputs.roles != '[]'
     strategy:
       fail-fast: false
       matrix:
-        role: ${{ fromJson(needs.discover-roles.outputs.roles) }}
+        role: ${{ fromJson(needs.changes.outputs.roles) }}
     # The tests really change their host: each role has its own runner, a
     # virtual machine thrown away afterwards.
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -164,22 +201,31 @@ jobs:
   # The required check of main: its name stays the same whatever the roles.
   roles:
     name: roles
-    needs: [discover-roles, role]
+    needs: [changes, role]
     # GitHub takes a skipped check for a success: always run, and look.
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Check that every role passed its tests
         env:
-          DISCOVERED: ${{ needs.discover-roles.result }}
+          CHANGES: ${{ needs.changes.result }}
           TESTED: ${{ needs.role.result }}
+          ROLES: ${{ needs.changes.outputs.roles }}
         run: |
-          echo "discover-roles: ${DISCOVERED}, role: ${TESTED}" | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$DISCOVERED" = "success" ] && [ "$TESTED" = "success" ]
+          echo "changes: ${CHANGES}, role: ${TESTED}, to test: ${ROLES}" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$CHANGES" = "success" ] || exit 1
+          if [ "$ROLES" = "[]" ]; then exit 0; fi
+          [ "$TESTED" = "success" ]
 
-  workflows:
-    name: workflows
+  kubernetes:
+    name: kubernetes
+    # Flux applies kubernetes/ to a cluster that this runner really runs. Skipped, it counts
+    # as passed: the roles check fails when changes did.
+    needs: [changes]
+    if: needs.changes.outputs.kubernetes == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -188,12 +234,121 @@ jobs:
         with:
           enable-cache: true
           cache-suffix: ${{ github.job }}
+      - run: uv sync --frozen
+      - name: Apply the directory to a new cluster
+        shell: bash
+        run: uv run --no-sync pytest tests/kubernetes --target runner -v 2>&1 | tee kubernetes.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "kubernetes" "$JOB_STATUS" --file kubernetes.txt --tail 60
+
+  application-sources:
+    name: application (sources)
+    # The sources of every service of application/, and its charts. The jobs of application/ run
+    # code that they download: they have no secret and publish nothing.
+    needs: [changes]
+    if: needs.changes.outputs.services == 'true' || needs.changes.outputs.charts == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+          cache-dependency-glob: application/uv.lock
+      - name: Check and test the sources
+        if: needs.changes.outputs.services == 'true'
+        shell: bash
+        run: |
+          make -C application install
+          make -C application format-check lint typecheck test 2>&1 | tee application.txt
+      - name: Check the charts
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: make -C application chart-lint 2>&1 | tee -a application.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "application (sources)" "$JOB_STATUS" --file application.txt --tail 40
+
+  application-images:
+    name: application (images)
+    # The images as they are published: each one alone, then all of them together.
+    needs: [changes]
+    if: needs.changes.outputs.services == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+          cache-dependency-glob: application/uv.lock
+      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
+      - uses: ./.github/actions/test-images # zizmor: ignore[self-repository]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: zap
+          path: application/.zap/*.html
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "application (images)" "$JOB_STATUS" --file images.txt --tail 60
+
+  application:
+    name: application
+    needs: [changes, application-sources, application-images]
+    # GitHub takes a skipped check for a success: always run, and look.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check that the application passed its tests
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SERVICES: ${{ needs.changes.outputs.services }}
+          CHARTS: ${{ needs.changes.outputs.charts }}
+          SOURCES_RESULT: ${{ needs.application-sources.result }}
+          IMAGES_RESULT: ${{ needs.application-images.result }}
+        run: |
+          echo "sources: ${SOURCES_RESULT}, images: ${IMAGES_RESULT}" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$CHANGES" = "success" ]
+          if [ "$SERVICES" = "true" ]; then [ "$IMAGES_RESULT" = "success" ]; fi
+          if [ "$SERVICES" = "true" ] || [ "$CHARTS" = "true" ]; then [ "$SOURCES_RESULT" = "success" ]; fi
+
+  workflows:
+    name: workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+      - run: uv sync --frozen --only-group ci
       - name: actionlint
         shell: bash
-        run: uvx --from actionlint-py actionlint 2>&1 | tee workflows.txt
+        run: uv run --no-sync actionlint 2>&1 | tee workflows.txt
       - name: zizmor
         shell: bash
-        run: uvx zizmor --no-progress --offline .github/workflows 2>&1 | tee -a workflows.txt
+        run: uv run --no-sync zizmor --no-progress --offline .github/workflows 2>&1 | tee -a workflows.txt
       - name: Summary
         if: always()
         env:
@@ -202,29 +357,60 @@ jobs:
 
   audit:
     name: audit
+    # Each step looks for something else: they all run, whatever the others find.
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: 0 # secrets are looked for in the history
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           enable-cache: true
           cache-suffix: ${{ github.job }}
-      - name: pip-audit
+      - run: uv sync --frozen --group ci
+      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
+      - name: Look for secrets in the history
+        shell: bash
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar xzf gitleaks.tar.gz gitleaks
+          # Nothing that it finds is printed: the log is public.
+          ./gitleaks git --log-opts=HEAD --redact --no-banner --no-color --verbose . 2>&1 | tee audit.txt
+      - name: Look for known vulnerabilities in the Python packages
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
-          uv export --frozen --no-emit-project --no-hashes -o requirements.txt
-          uvx pip-audit -r requirements.txt --no-deps --disable-pip 2>&1 | tee audit.txt
+          # Every group: multicz (release) runs next to the GH_PAT token and the
+          # GPG key.
+          uv export --frozen --no-emit-project --no-hashes --all-groups -o requirements.txt
+          uv run --no-sync pip-audit -r requirements.txt --no-deps --disable-pip 2>&1 | tee -a audit.txt
+          uv export --project application --frozen --all-packages --no-emit-workspace --no-hashes -o application.txt
+          uv run --no-sync pip-audit -r application.txt --no-deps --disable-pip 2>&1 | tee -a audit.txt
+      - name: Look for known vulnerabilities in the npm packages
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: npm --prefix application/web audit --package-lock-only 2>&1 | tee -a audit.txt
+      - name: Check the rights and the settings of what is deployed
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: uv run --no-sync scripts/check-manifests.sh 2>&1 | tee -a audit.txt
       - name: Summary
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "dependency audit (pip-audit)" "$JOB_STATUS" --file audit.txt
+        run: scripts/summary.sh "audit" "$JOB_STATUS" --file audit.txt
 
   multicz:
     name: multicz
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -250,7 +436,10 @@ jobs:
 
   infra-fmt:
     name: infra-fmt
+    needs: [changes]
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -271,7 +460,10 @@ jobs:
 
   infra-test:
     name: infra-test
+    needs: [changes]
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -291,22 +483,15 @@ jobs:
 
   infra-docs:
     name: infra-docs
+    needs: [changes]
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Install terraform-docs
-        shell: bash
-        env:
-          VERSION: v0.24.0
-          SHA256: 9005daf969de0b50134493a2c00078b49f5f5b39d021cda7c89bf4d4f3d776d3
-        run: |
-          curl -sSfL -o terraform-docs.tar.gz \
-            "https://github.com/terraform-docs/terraform-docs/releases/download/${VERSION}/terraform-docs-${VERSION}-linux-amd64.tar.gz"
-          echo "${SHA256}  terraform-docs.tar.gz" | sha256sum -c -
-          tar xzf terraform-docs.tar.gz terraform-docs
-          sudo install -m 755 terraform-docs /usr/local/bin/terraform-docs
+      - uses: ./.github/actions/setup-terraform-docs # zizmor: ignore[self-repository]
       - name: Check that the module docs are up to date
         shell: bash
         run: make -C infra docs-check 2>&1 | tee infra-docs.txt

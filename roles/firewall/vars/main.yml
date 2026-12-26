@@ -1,0 +1,14 @@
+---
+# Internal: not meant to be overridden.
+
+# The only table that the role changes: the ones of other programs stay as they are.
+firewall_table: inet goabonga_vps
+firewall_file: /etc/goabonga-vps-firewall.nft
+firewall_unit: goabonga-vps-firewall.service
+
+# How long an address is remembered, in seconds: longer than what it needs to get its whole
+# burst back, or forgetting it would give more than the limit.
+firewall_limit_memory: "{{ [60, 2 * (firewall_limit_burst // firewall_limit_rate + 1)] | max }}"
+
+firewall_rollback_directory: /run/goabonga-vps-firewall
+firewall_rollback_unit: goabonga-vps-firewall-rollback

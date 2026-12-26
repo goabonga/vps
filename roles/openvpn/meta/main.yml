@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: openvpn
+  author: Chris
+  description: Runs an OpenVPN server, whose devices are managed from a small menu over SSH.
+  license: MIT
+  min_ansible_version: "2.18"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - resolute
+  galaxy_tags:
+    - openvpn
+    - vpn
+    - security
+dependencies: []

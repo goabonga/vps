@@ -1,0 +1,17 @@
+---
+# The chart of the migrations, which runs the image of the same release. The digest is what
+# is installed, the tag tells which release it is: change them together.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: vps-bdd
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: oci://ghcr.io/goabonga/charts/vps-bdd
+  ref:
+    tag: 0.1.0
+    digest: sha256:da41c7bea8ca566cd40e467ad8861e0c4b2a0009fa868e7d9c1029c22814c242
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy

@@ -1,0 +1,12 @@
+# Opens the pull request that puts a component back as an earlier release had it. Nothing is
+# deployed: the usual path does it, with its checks and its approval. What keeps data in a format
+# that may have changed is not here.
+page: go-back
+component:
+  alloy: {}
+  grafana: {}
+  vps-api: {}
+  vps-run: {}
+  vps-ssr: {}
+release: true
+script: scripts/go-back.sh

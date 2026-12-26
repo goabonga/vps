@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# What the services need on a development machine: the queue of the worker, which keeps
+# nothing, and the database, which stays in a volume. They are reached from this machine only,
+# without any certificate or password.
+services:
+  postgresql:
+    image: docker.io/library/postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_USER: vps
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - postgresql:/var/lib/postgresql
+  redis:
+    image: docker.io/library/redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    command: ["redis-server", "--save", ""]
+    ports:
+      - 127.0.0.1:6379:6379
+
+volumes:
+  postgresql:

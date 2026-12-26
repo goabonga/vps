@@ -1,0 +1,5 @@
+{{ .Chart.Name }} {{ .Chart.AppVersion }} is deployed as {{ include "vps-run.fullname" . }}.
+
+It is ready once it listens to its queue in Redis:
+
+  kubectl --namespace {{ .Release.Namespace }} rollout status deployment/{{ include "vps-run.fullname" . }}

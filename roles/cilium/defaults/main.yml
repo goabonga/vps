@@ -1,0 +1,15 @@
+---
+# Gives the k3s cluster of the host its network and its entrances. While it is false,
+# the role leaves the cluster untouched.
+cilium_enabled: false
+
+# What to install in a cluster that does not have Cilium: the address of its chart, such
+# as oci://quay.io/cilium/charts/cilium, its digest, such as sha256:..., and its values.
+cilium_url: ""
+cilium_digest: ""
+cilium_values: {}
+
+# The Git repository of the Gateway API, and its commit whose definitions this release of
+# Cilium supports.
+cilium_gateway_api_url: ""
+cilium_gateway_api_commit: ""

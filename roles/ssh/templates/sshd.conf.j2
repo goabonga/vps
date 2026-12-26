@@ -1,0 +1,7 @@
+# Ansible managed
+# Collection: goabonga.vps
+# Role: ssh
+
+{% for name, value in ssh_wanted | dictsort %}
+{{ name }} {{ value }}
+{% endfor %}

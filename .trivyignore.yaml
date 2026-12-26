@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# What scripts/check-manifests.sh accepts, and why. An exception names its files, unless the rule
+# itself does not fit this repository.
+misconfigurations:
+  - id: KSV-0125
+    statement: >-
+      Its list of trusted registries has neither docker.io nor ghcr.io. The images of other
+      projects are pinned by digest: the registry cannot change what runs.
+  - id: KSV-0022
+    paths: ["*/step-ca.yaml"]
+    statement: >-
+      The program of the image asks for NET_BIND_SERVICE and does not start without it. All the
+      other capabilities are dropped.
+  - id: KSV-0109
+    paths: ["*/grafana.yaml"]
+    statement: grafana.ini names the file that holds the password, not the password.
+  - id: KSV-01010
+    paths: ["*/grafana.yaml"]
+    statement: grafana.ini names the files that hold the keys, not the keys.
+  - id: KSV-0109
+    paths: ["*/redis.yaml"]
+    statement: The word is in a comment, which says that there is no password.
+  - id: KSV-01010
+    paths: ["*/openbao.yaml"]
+    statement: The configuration names the file that holds the key, not the key.

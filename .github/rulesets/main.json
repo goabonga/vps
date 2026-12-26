@@ -55,6 +55,12 @@
             "context": "roles"
           },
           {
+            "context": "kubernetes"
+          },
+          {
+            "context": "application"
+          },
+          {
             "context": "workflows"
           },
           {

@@ -6,3 +6,8 @@ sysctl_profiles:
   - network
   - memory
   - filesystem
+
+# Cilium sets it to 1, which only a reboot undoes: the 2 of the security profile would
+# be refused.
+sysctl_parameters:
+  kernel.unprivileged_bpf_disabled: 1

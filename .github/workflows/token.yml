@@ -27,6 +27,7 @@ jobs:
   token:
     name: token
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       issues: write # opens, updates and closes the renewal issue
     steps:
@@ -119,7 +120,7 @@ jobs:
             echo "   \`\`\`sh"
             echo "   gh secret set GH_PAT --repo ${GH_REPO}"
             echo "   \`\`\`"
-            echo "3. Re-run the workflows that failed, \`resign-main\` first."
+            echo "3. Re-run the workflows that failed, \`main\` first."
             echo
             echo "The next \`token\` run closes this issue (\`gh workflow run token\` to run it now)."
           } > issue.md
