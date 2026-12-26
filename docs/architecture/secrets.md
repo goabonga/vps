@@ -11,7 +11,7 @@ No secret is in Git, not even encrypted. Where each kind lives:
 | Key of the copies of PostgreSQL | the computer only | `scripts/backup.py` |
 | Keys of the VPN | the server only | the `openvpn` role |
 | Certificates of the services | the cluster | cert-manager |
-| Secrets of the applications | OpenBao | `scripts/openbao.py put`, or `make` for a key that nobody sees |
+| Secrets of the applications | OpenBao | `scripts/openbao.py put`, `make` for a key that nobody sees, or `share` for a secret of two applications |
 
 ## The secrets of an application
 

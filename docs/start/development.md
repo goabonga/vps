@@ -93,7 +93,8 @@ unset KUBECTL
 
 Flux then goes on by itself, with nothing to commit. OpenBao also needs [its own
 keys](../operations/certificates.md#the-keys-of-openbao). With the same
-`KUBECTL`, the accounts need theirs, once OpenBao runs: `scripts/openbao.py make auth/auth encryption-keys`.
+`KUBECTL`, the accounts need theirs, once OpenBao runs: `scripts/openbao.py make auth/auth encryption-keys`, then the
+secret of Grafana: `scripts/openbao.py share auth/auth monitoring/grafana grafana-client`.
 [Their first administrator](../operations/accounts.md#start-them-the-first-time) comes by a command.
 
 **To check a change of `kubernetes/`, run the tests of its component.** They serve your files to Flux in the

@@ -665,10 +665,13 @@ OpenBao, nor its backups.
          in kubernetes/components/openbao/config/applications to read it.
   make   writes 32 random bytes in base64 as such a secret, unless it exists: a key that is
          replaced loses what it encrypted. Nobody sees them.
+  share  writes one new random secret for two applications, that prove themselves to each other
+         with it. Nobody sees it. Call it again to replace it, then restart both.
 
 Usage: scripts/openbao.py init <env> [--directory <path>]
        scripts/openbao.py put <namespace>/<service> <name>
        scripts/openbao.py make <namespace>/<service> <name>
+       scripts/openbao.py share <namespace>/<service> <namespace>/<service> <name>
   KUBECTL  how to reach the cluster, "kubectl" by default, for instance
            "ssh <host> sudo k3s kubectl"
 ```

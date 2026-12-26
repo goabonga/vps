@@ -29,6 +29,7 @@ kubectl -n auth logs deployment/auth -c auth --tail=50
     | What you see | What to do |
     | --- | --- |
     | `auth-keys` is not ready, or the pod waits for this Secret | OpenBao is closed, or the key was never made: [OpenBao](openbao.md), then step 2 |
+    | `auth-clients` is not ready, or the pod waits for this Secret | the secret of an application is missing: [make it](../operations/accounts.md#replace-the-secret-of-grafana) |
     | `auth-tls` is not ready | [Internal certificates](internal-authority.md) |
     | the container `migrations` failed | read its log: `kubectl -n auth logs deployment/auth -c migrations`. The previous version is not running meanwhile: [go back](go-back.md) to it |
     | the log speaks of PostgreSQL | [PostgreSQL is down](postgresql-down.md) |

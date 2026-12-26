@@ -5,7 +5,8 @@ in the VPN: **nobody reaches them from the Internet**, and no outside pentest wa
 
 ## Start them the first time
 
-The order matters: the deployment waits for the key, and fails after 15 minutes without it.
+The order matters: the deployment waits for the key and for the secret of Grafana, and fails after 15 minutes without
+them.
 
 1. **The VPN**: your computer is [a device](vpn.md#give-access-to-someone), and
    [trusts the root](vpn.md#trust-the-pages-of-the-vpn). It finds the names of the accounts as
@@ -21,6 +22,12 @@ The order matters: the deployment waits for the key, and fails after 15 minutes 
     scripts/openbao.py make auth/auth encryption-keys
     ```
 
+    Then **the secret of Grafana**, for both sides:
+
+    ```sh
+    scripts/openbao.py share auth/auth monitoring/grafana grafana-client
+    ```
+
 4. **The deployment**: [merge and approve](deploy.md#merge-and-approve) it.
 
 5. **The first administrator**. The command prints a link, to open once from the VPN:
@@ -33,7 +40,14 @@ The order matters: the deployment waits for the key, and fails after 15 minutes 
     The link gives an administrator: send it to nobody. Choose a password, then add a passkey or an authenticator:
     without a second factor, the console stays closed.
 
-6. **The emails**, now or later: see below. Until then, a link comes from a command only.
+6. **Grafana**: give yourself its role `admin`, see [below](#let-somebody-in-grafana). If Grafana started before its
+   secret was there, start it again:
+
+    ```sh
+    ssh ubuntu@<server> sudo k3s kubectl -n monitoring rollout restart deployment/grafana
+    ```
+
+7. **The emails**, now or later: see below. Until then, a link comes from a command only.
 
 Step 3 can be done before the accounts exist. When it was forgotten, do it, and they start by themselves: run the failed
 job again.
@@ -56,6 +70,35 @@ arrives, or the alert `AccountsEmailFailing` starts.
 A first installation has one account, and **no group and no role**. The applications and their roles come from Git, or
 from the console. The groups are data: an administrator makes them in the console, or with a command. A person gets the
 roles of their groups.
+
+## Let somebody in Grafana
+
+Its roles are `admin`, `editor` and `viewer`. In the console, make a group, give it a role in Grafana, and add people. Or
+with the commands, for the first administrator:
+
+```sh
+admin="ssh ubuntu@<server> sudo k3s kubectl -n auth exec deployment/auth -c auth -- /usr/bin/python3 -m vps_auth.admin"
+$admin group create administrators
+$admin group give administrators grafana admin
+$admin group add administrators <email>
+```
+
+The name of a group is free: only its roles count. To take the role back, remove the person from the group.
+
+## Replace the secret of Grafana
+
+When it leaked, or once a year. Both sides read it when they start, so nobody enters Grafana with the accounts meanwhile:
+
+```sh
+scripts/openbao.py share auth/auth monitoring/grafana grafana-client
+```
+
+Wait 5 minutes, for External Secrets to copy it, then restart both:
+
+```sh
+kubectl -n auth rollout restart deployment/auth
+kubectl -n monitoring rollout restart deployment/grafana
+```
 
 ## The commands
 
