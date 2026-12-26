@@ -27,30 +27,7 @@ spec:
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
-        - name: bdd
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
-          securityContext:
-            {{- toYaml .Values.securityContext | nindent 12 }}
-          env:
-            - name: DATABASE_URL
-              value: {{ printf "postgresql://%s@%s:%v/%s" .Values.database.user .Values.database.host .Values.database.port .Values.database.name | quote }}
-            {{- if .Values.mtls.enabled }}
-            - name: DATABASE_TLS_CA_FILE
-              value: /tls/ca.crt
-            - name: DATABASE_TLS_CERT_FILE
-              value: /tls/tls.crt
-            - name: DATABASE_TLS_KEY_FILE
-              value: /tls/tls.key
-            {{- end }}
-          resources:
-            {{- toYaml .Values.resources | nindent 12 }}
-          {{- if .Values.mtls.enabled }}
-          volumeMounts:
-            - name: tls
-              mountPath: /tls
-              readOnly: true
-          {{- end }}
+        {{- include "vps-bdd.alembic" (dict "root" . "name" "bdd") | nindent 8 }}
       {{- if .Values.mtls.enabled }}
       volumes:
         - name: tls
