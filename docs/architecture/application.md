@@ -17,7 +17,7 @@ flowchart LR
 | --- | --- |
 | `api` | FastAPI: `/api/health`, `/api/ready` (does the database answer?), `/api/version` and its documentation on `/api/docs` |
 | `ssr` | sends the page, with its configuration. It never calls the api: the browser does |
-| `auth` | the accounts of the applications: [an OpenID provider](accounts.md). It is not deployed yet |
+| `auth` | the accounts of the applications: [an OpenID provider](accounts.md), for the VPN only. No application uses it yet |
 | `run` | a Celery worker with one task, which gives its version |
 
 The page is a React app, `application/web/`. It has no image of its own: the image of the ssr holds its

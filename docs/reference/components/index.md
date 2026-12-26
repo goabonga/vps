@@ -22,7 +22,7 @@ components, with other settings.
 | [`external-dns`](external-dns.md) | Gives the pages of the VPN their names, in the DNS of the server. | external-dns `v0.24.0`, ghostunnel `v1.12.0-distroless` |
 | [`redis`](redis.md) | The queue of the worker of the application. | redis `8.12.2-alpine` |
 | [`cloudnative-pg`](cloudnative-pg.md) | The operator that runs PostgreSQL, limited to the namespace `postgresql`. | cloudnative-pg `0.30.0` |
-| [`postgresql`](postgresql.md) | The database of the application, one instance. | postgresql `18.7-minimal-trixie` |
+| [`postgresql`](postgresql.md) | The databases of the application and of the accounts, one instance. | postgresql `18.7-minimal-trixie` |
 | [`openbao`](openbao.md) | The secrets of the applications, each one read with the certificate of its application. | openbao `2.7.4` |
 | [`external-secrets`](external-secrets.md) | Copies the secrets of an application from OpenBao into its namespace. | external-secrets `3.0.0` |
 | [`postgresql-backup`](postgresql-backup.md) | A copy of the database every 5 minutes, encrypted for the owner and sent to a bucket. | postgresql `18.7-minimal-trixie`, rclone `1.76.1` |
@@ -38,6 +38,7 @@ components, with other settings.
 | [`vps-api`](vps-api.md) | The api of the application, behind the public gateway. | vps-api `0.3.0` |
 | [`vps-ssr`](vps-ssr.md) | The page of the application, behind the public gateway, and the server that renders it. | vps-ssr `0.2.1` |
 | [`vps-run`](vps-run.md) | The worker of the application, which takes its tasks from the queue. | vps-run `0.1.0` |
+| [`vps-auth`](vps-auth.md) | The accounts of the applications: an OpenID provider and its console, for the devices of the VPN only. | vps-auth `0.1.0` |
 
 <!-- END -->
 

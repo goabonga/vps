@@ -54,5 +54,11 @@ Two gates protect a signature, as for the services:
 The gateway does not use ACME: step-ca would then have to find each name and call it, and the names that
 it gives by ACME are the ones of the devices.
 
-A device must [trust the root](../../operations/vpn.md#trust-the-pages-of-the-vpn) of the environment, and
+**One name is different**: `vpn_public_name`, the one of [the accounts](vps-auth.md). It never changes, and may be public
+one day, so in production its certificate comes from [Let's Encrypt](letsencrypt.md), and every device trusts it. In
+development it comes from step-ca, as the others. With Let's Encrypt, its public record must lead to the server, because
+the proof goes through the port 80 there. This name is then in the public DNS and in the logs of the certificates, and a stranger learns that it
+answers 404. While the certificate waits, the other names answer.
+
+For the other names, a device must [trust the root](../../operations/vpn.md#trust-the-pages-of-the-vpn) of the environment, and
 [find the address](../../operations/vpn.md#open-a-page-of-the-vpn) of the gateway.

@@ -62,7 +62,9 @@ kubectl -n openbao logs openbao-0 -c openbao --tail=50
     ```
 
     Then write each secret again with `scripts/openbao.py put <namespace>/<service> <name>`. The list is in
-    `kubernetes/components/openbao/config/applications`: it is empty today.
+    `kubernetes/components/openbao/config/applications`. The key of the accounts cannot be written again, nobody has it:
+    `scripts/openbao.py make auth/auth encryption-keys` makes another, and
+    [what the first one encrypted is lost](../operations/accounts.md#what-is-lost-with-what).
 
 ## It worked when
 
