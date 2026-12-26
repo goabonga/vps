@@ -5,6 +5,26 @@ the ones of `infra/scripts/` from `infra/`.
 
 <!-- BEGIN scripts -->
 
+### accounts-email.py
+
+[`scripts/accounts-email.py`](https://github.com/goabonga/vps/blob/main/scripts/accounts-email.py)
+
+```text
+Gives the accounts the settings of the emails that they send: the links and the warnings.
+
+Nothing that is given is ever printed, nor kept on this computer: it goes to OpenBao. Until then
+the accounts run without emails: an invitation is a link that a command prints.
+
+  set    asks for the mail server, its port, the sender, the user and the password, and shows
+         none of them while they are typed. Without a terminal, reads them as JSON on the
+         standard input: host, port, from, username, password. Then restarts the accounts, which
+         do not answer for less than a minute. Call it again to change them: all are asked.
+
+Usage: scripts/accounts-email.py set
+  KUBECTL  how to reach the cluster, "kubectl" by default, for instance
+           "ssh <host> sudo k3s kubectl"
+```
+
 ### alert-email.py
 
 [`scripts/alert-email.py`](https://github.com/goabonga/vps/blob/main/scripts/alert-email.py)
