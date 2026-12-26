@@ -38,6 +38,8 @@
             "*.openbao.svc.cluster.local",
             "*.external-secrets.svc",
             "*.external-secrets.svc.cluster.local",
+            "*.external-dns.svc",
+            "*.external-dns.svc.cluster.local",
             "*.monitoring.svc",
             "*.monitoring.svc.cluster.local",
             "*.redis.svc",
