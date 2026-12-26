@@ -39,6 +39,6 @@ It is better to know where the trust is:
 - the controller of External Secrets may read and write the Secrets of every namespace;
 - the state of the bootstrap, in the private bucket, holds the credentials of every pipeline. Only the
   credentials of the owner's computer can read it;
-- the certificate of `backup.postgresql.svc`, in the namespace `postgresql`, reads the whole database;
+- the certificate of `backup.postgresql.svc`, in the namespace `postgresql`, reads every database;
 - the plans of a deployment may show what is on the server. They are in the same bucket, never in a
   pull request, and are deleted after 7 days.
