@@ -3,40 +3,50 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 #
 # Creates and drives the VM of the development environment on local KVM
-# (libvirt, system connection): the same Ubuntu cloud image as the VPS, at the
-# fixed address of inventories/development/hosts.yml.
+# (libvirt, system connection): the same Ubuntu cloud image as the VPS, alone on
+# a network of its own, at the fixed address of inventories/development/hosts.yml.
+# The network is the /24 of this address: change it there if something else uses it.
 #
 # Everything generated lives in .dev/ (not committed): the SSH key pair used by
 # Ansible, created once, and the downloaded image, so neither is recreated
 # when the VM is. The disks are volumes of the libvirt storage pool below.
 #
 # Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
-#   up       create the VM if needed, start it with 8 GB of memory and wait for SSH
+#   up       create the VM and its network if needed, start them with 8 GB of memory
+#            and wait for SSH
 #   down     shut the VM down (its disk is kept)
-#   destroy  delete the VM and its disks (the key and the image are kept)
+#   destroy  delete the VM, its disks and its network (the key and the image are kept)
 #   status   state of the VM
 #   ssh      open a shell (or run a command) on the VM
 
 set -euo pipefail
 
 NAME=vps-dev-01
-IP=192.168.122.61
 MAC=52:54:00:00:00:61
 CPUS=2
 MEMORY_MIB=8192
 DISK_SIZE=20G
-NETWORK=default
+NETWORK=vps-dev
+BRIDGE=virbr-vps-dev
 POOL=images
 IMAGE_URL=https://cloud-images.ubuntu.com/releases/resolute/release
 IMAGE_FILE=ubuntu-26.04-server-cloudimg-amd64.img
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+IP=$(awk '$1 == "ansible_host:" { print $2 }' "${ROOT}/inventories/development/hosts.yml")
+SUBNET=${IP%.*}
 STATE="${ROOT}/.dev"
 KEY="${STATE}/ssh/id_ed25519"
 SYSTEM_VOLUME="${NAME}-system.qcow2"
 SEED_VOLUME="${NAME}-seed.iso"
 
-virsh() { command virsh -c qemu:///system "$@"; }
+fail() {
+  echo "dev-vm.sh: $1" >&2
+  exit 1
+}
+
+# Its output is read with "grep > /dev/null": -q stops early, which pipefail takes for a failure.
+virsh() { LC_ALL=C command virsh -c qemu:///system "$@"; }
 
 SSH_EXTRA=()
 
@@ -77,12 +87,88 @@ ensure_image() {
   fi
 }
 
-ensure_network_lease() {
-  if ! virsh net-dumpxml "$NETWORK" | grep -q "mac='${MAC}'"; then
-    virsh net-update "$NETWORK" add-last ip-dhcp-host \
-      "<host mac='${MAC}' name='${NAME}' ip='${IP}'/>" --live --config > /dev/null
-    echo "reserved ${IP} on the ${NETWORK} network"
+network_exists() { virsh net-info "$NETWORK" > /dev/null 2>&1; }
+# The address of the VM is reserved for it in the network that this script made.
+network_is_ours() { virsh net-dumpxml "$NETWORK" | grep "mac='${MAC}'" > /dev/null; }
+
+# The VM used to be on the network named "default", which other VMs may share: only the
+# reservation of its address is removed there.
+remove_old_reservation() {
+  local reservation scope=(--config)
+  reservation=$(virsh net-dumpxml default 2> /dev/null | grep -o "<host mac='${MAC}'.*/>" || true)
+  if [ -z "$reservation" ]; then return 0; fi
+  if virsh net-info default | grep '^Active: *yes' > /dev/null; then scope+=(--live); fi
+  virsh net-update default delete ip-dhcp-host "$reservation" "${scope[@]}" > /dev/null
+  echo "removed the reservation of ${NAME} on the network default"
+}
+
+check_old_network() {
+  if domain_exists && ! virsh domiflist "$NAME" | awk '{ print $3 }' | grep -x "$NETWORK" > /dev/null; then
+    fail "this VM was made before it had a network of its own. Make a new one: scripts/dev-vm.sh destroy, then up"
   fi
+}
+
+# Neither a route of this computer nor another network of libvirt may have these addresses.
+check_free_range() {
+  local range="${SUBNET}.0/24" used other
+  used=$({ ip -4 route show root "$range"; ip -4 route show match "$range"; } |
+    grep -vE '^(default|0\.0\.0\.0/1|128\.0\.0\.0/1) ' || true)
+  if [ -n "$used" ]; then
+    fail "${range} is already used on this computer (${used%%$'\n'*}): change ansible_host in inventories/development/hosts.yml"
+  fi
+  if ip link show "$BRIDGE" > /dev/null 2>&1; then
+    fail "an interface named ${BRIDGE} already exists, and this script did not make it"
+  fi
+  for other in $(virsh net-list --all --name); do
+    if virsh net-dumpxml "$other" | grep -E "<ip address='${SUBNET//./\\.}\.|<bridge name='${BRIDGE}'" > /dev/null; then
+      fail "the network ${other} of libvirt already uses ${range} or ${BRIDGE}: change ansible_host in inventories/development/hosts.yml"
+    fi
+  done
+}
+
+define_network() {
+  virsh net-define /dev/stdin > /dev/null << XML
+<network xmlns:dnsmasq='http://libvirt.org/schemas/network/dnsmasq/1.0'>
+  <name>${NETWORK}</name>
+  <forward mode='nat'/>
+  <bridge name='${BRIDGE}' stp='on' delay='0'/>
+  <dns enable='no'/>
+  <ip address='${SUBNET}.1' netmask='255.255.255.0'>
+    <dhcp>
+      <host mac='${MAC}' name='${NAME}' ip='${IP}'/>
+    </dhcp>
+  </ip>
+  <dnsmasq:options>
+    <dnsmasq:option value='dhcp-option=option:dns-server,1.1.1.1,9.9.9.9'/>
+  </dnsmasq:options>
+</network>
+XML
+}
+
+check_network() {
+  if ! network_exists; then
+    check_free_range
+  elif ! network_is_ours; then
+    fail "a network named ${NETWORK} already exists, and this script did not make it"
+  elif ! virsh net-dumpxml "$NETWORK" | grep "ip='${IP}'" > /dev/null; then
+    fail "the network ${NETWORK} was made for another address than ${IP}: scripts/dev-vm.sh destroy, then up"
+  fi
+}
+
+ensure_network() {
+  if ! network_exists; then
+    define_network
+    echo "made the network ${NETWORK}, ${SUBNET}.0/24"
+  fi
+  if ! virsh net-info "$NETWORK" | grep '^Active: *yes' > /dev/null; then
+    virsh net-start "$NETWORK" > /dev/null || fail "the network ${NETWORK} does not start"
+  fi
+}
+
+remove_network() {
+  if ! network_exists || ! network_is_ours; then return 0; fi
+  if virsh net-info "$NETWORK" | grep '^Active: *yes' > /dev/null; then virsh net-destroy "$NETWORK" > /dev/null; fi
+  virsh net-undefine "$NETWORK" > /dev/null
 }
 
 # Uploads a file into a new volume of the pool.
@@ -164,9 +250,12 @@ wait_for_ssh() {
 }
 
 cmd_up() {
+  check_old_network
+  check_network
+  remove_old_reservation
   ensure_key
   ensure_image
-  ensure_network_lease
+  ensure_network
   ensure_volumes
   domain_exists || define_domain
   if ! domain_running; then
@@ -186,6 +275,8 @@ cmd_destroy() {
   for volume in "$SYSTEM_VOLUME" "$SEED_VOLUME"; do
     if volume_exists "$volume"; then virsh vol-delete --pool "$POOL" "$volume" > /dev/null; fi
   done
+  remove_network
+  remove_old_reservation
   rm -rf "${STATE}/seed" "${STATE}/seed.iso"
 }
 
