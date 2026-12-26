@@ -27,15 +27,17 @@ follows:
 # Proposed as a draft that stays one, whatever the tests say.
 draft:
   openbao: >-
-    OpenBao has no backup. A new version may change its storage, and an older one may then refuse
-    it: going back is not possible. Copy its volume and its keys first.
+    A new version may change the storage of OpenBao, and an older one may then refuse it: the only
+    way back is a copy. Check the last one first, with
+    `scripts/backup.py restore production openbao --dry-run`.
   postgresql: >-
-    PostgreSQL has no backup. A new major version changes the files of the database, and an older
-    one refuses them: going back is not possible. Make a dump first.
+    A new major version changes the files of the database, and an older one refuses them: the only
+    way back is a copy. Check the last one first, with
+    `scripts/backup.py restore production postgresql --dry-run`.
 
 # What to know before the merge, next to what the pipeline finds.
 warnings:
-  cloudnative-pg: The operator holds the database, which has no backup.
+  cloudnative-pg: The operator holds the database. Check its last copy first.
   loki: The format of its data only changes with a new entry in schema_config, for a day to come.
   redis: It restarts. The worker waits, then connects again.
   step-ca: It restarts. Its database is on its volume, which has no backup.
