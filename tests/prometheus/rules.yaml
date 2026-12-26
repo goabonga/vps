@@ -31,6 +31,11 @@ tests:
         values: 0x60
       - series: kube_job_status_completion_time{job_name="a-backup-1"}
         values: 20x60
+      # A job that is not one of the copies, such as one started by hand, may take its time.
+      - series: kube_job_status_start_time{job_name="first"}
+        values: 0x60
+      - series: kube_job_status_completion_time{job_name="first"}
+        values: 90x60
       - series: loki_process_custom_backup_size_bytes{namespace="a"}
         values: 20000x60
       # Not started yet, on purpose.
