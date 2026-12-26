@@ -25,4 +25,4 @@ spec:
       # The domain of the devices of the VPN.
       step_ca_devices: vpn.goabonga.com
       # The names that the gateway of the VPN may ask for: vpn_gateway_names, in gateway-vpn.yaml.
-      step_ca_pages: '"grafana.goabonga.com"'
+      step_ca_pages: '"grafana.goabonga.com", "auth.admin.goabonga.com"'

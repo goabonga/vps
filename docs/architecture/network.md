@@ -39,8 +39,8 @@ flowchart LR
 | Inside the cluster | what the network policies open, service by service |
 
 **A page of the VPN is not on the Internet with a password: it does not answer there.** Its gateway has another
-address, takes other routes, and refuses the calls that do not come from the VPN or from a pod. Grafana is the only
-page there: see [gateway-vpn](../reference/components/gateway-vpn.md).
+address, takes other routes, and refuses the calls that do not come from the VPN or from a pod. Grafana and the
+accounts are there: see [gateway-vpn](../reference/components/gateway-vpn.md).
 
 ## The host
 
@@ -85,6 +85,7 @@ The steps to publish a service are in
 | `goabonga.com` | the page |
 | `www.goabonga.com` | leads to the page |
 | `api.goabonga.com` | the api |
+| `auth.goabonga.com` | the accounts, in the VPN only. Its public record leads to a 404 |
 | the ones of `vpn_gateway_names` | the pages of the VPN. No public DNS has them |
 | `<name>.vpn.goabonga.com` | a device of the VPN, for the other devices only |
 

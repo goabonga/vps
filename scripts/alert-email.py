@@ -6,9 +6,9 @@
 
 Nothing that is given is ever printed, nor kept on this computer: it goes to OpenBao.
 
-  set    asks for the mail server, its port, the sender, the recipient, the user and the
-         password, and shows none of them while they are typed. Without a terminal, reads them
-         as JSON on the standard input: host, port, from, to, username, password. Then restarts
+  set    asks for the mail server, its port, the sender, the user, the password and the
+         recipient, and shows none of them while they are typed. Without a terminal, reads them
+         as JSON on the standard input: host, port, from, username, password, to. Then restarts
          Alertmanager, which uses them. Call it again to change them: all of them are asked.
   test   has Alertmanager send an email that says that it is a test, then another one that says
          that it is over, and tells whether the mail server took the first one.
@@ -18,90 +18,25 @@ Usage: scripts/alert-email.py set|test
            "ssh <host> sudo k3s kubectl"
 """
 
-import getpass
 import json
-import os
-import re
-import shlex
-import subprocess
 import sys
 import time
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from functools import partial
 
-KUBECTL = shlex.split(os.environ.get("KUBECTL", "kubectl"))
-NAMESPACE = "--namespace=monitoring"
-SECRET = "externalsecret/alertmanager-email"  # noqa: S105 - its name
-POD = "--selector=app.kubernetes.io/name=alertmanager"
-ADDRESS = (r"[^\s@<>,;{}]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]+", "an address such as alerts@example.invalid")
-# What is asked, what it looks like, and what to say when it does not.
-SETTINGS = {
-    "host": ("Mail server", r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+", "a name such as smtp.example.invalid"),
-    "port": ("Port, 465 or 587", r"465|587", "465 or 587: the network of the cluster opens no other one"),
-    "from": ("Sender", *ADDRESS),
-    "to": ("Recipient", *ADDRESS),
-    "username": ("User", r".+", "not empty"),
-    "password": ("Password", r".+", "not empty"),
-}
+import email_settings
+from email_settings import eventually, fail
+
+NAMESPACE = "monitoring"
+SECRET = "alertmanager-email"  # noqa: S105 - its name
+SETTINGS = {**email_settings.SENDING, "to": ("Recipient", *email_settings.ADDRESS)}
 COUNTERS = '{__name__=~"alertmanager_notification_requests_(failed_)?total", integration="email"}[5m]'
-
-
-def fail(message):
-    sys.exit(f"alert-email.py: {message}")
-
-
-def kubectl(*arguments):
-    # Quoted, as ssh gives the command to a shell.
-    quoted = map(shlex.quote, arguments) if Path(KUBECTL[0]).name == "ssh" else arguments
-    run = subprocess.run([*KUBECTL, NAMESPACE, *quoted], stdout=subprocess.PIPE, text=True, check=False)
-    if run.returncode:
-        fail(f"kubectl {' '.join(arguments[:2])} failed")
-    return run.stdout
-
-
-def eventually(check, seconds):
-    """What the check gives, as soon as it gives something."""
-    end = time.monotonic() + seconds
-    while not (found := check()) and time.monotonic() < end:
-        time.sleep(3)
-    return found
-
-
-def ask():
-    if not sys.stdin.isatty():
-        try:
-            given = json.load(sys.stdin)
-            return {name: str(given[name]) for name in SETTINGS}
-        except (ValueError, KeyError, TypeError):
-            fail(f"the standard input is not JSON with {', '.join(SETTINGS)}")
-    print("Nothing is shown while you type.")
-    return {name: getpass.getpass(f"{question}: ") for name, (question, _, _) in SETTINGS.items()}
+kubectl = partial(email_settings.kubectl, NAMESPACE)
 
 
 def store():
-    settings = ask()
-    for name, (question, shape, wanted) in SETTINGS.items():
-        # Without the value: it would stay on the screen.
-        if not re.fullmatch(shape, settings[name]):
-            fail(f"{question}: this must be {wanted}")
-    script = Path(__file__).resolve().with_name("openbao.py")
-    command = [script, "put", "monitoring/alertmanager", "email"]
-    if subprocess.run(command, input=json.dumps(settings), text=True, check=False).returncode:
-        fail("the settings are not in OpenBao: nothing changed")
-    # External Secrets copies them within 5 minutes: at once when it is asked.
-    status = ("get", SECRET, "--output=jsonpath={.status.refreshTime} {.status.conditions[?(@.type=='Ready')].status}")
-    before = kubectl(*status).split(" ")[0]
-    # Two copies in the same second would look like one.
-    time.sleep(1)
-    kubectl("annotate", SECRET, f"force-sync={time.time_ns()}", "--overwrite")
-
-    def copied():
-        at, _, ready = kubectl(*status).partition(" ")
-        return at != before and ready == "True"
-
-    if not eventually(copied, 120):
-        fail(f"External Secrets did not copy the settings: kubectl {NAMESPACE} describe {SECRET} says why")
-    kubectl("delete", "pod", POD)
+    email_settings.give("monitoring/alertmanager", SETTINGS, NAMESPACE, SECRET)
+    kubectl("delete", "pod", "--selector=app.kubernetes.io/name=alertmanager")
     kubectl("rollout", "status", "deployment/alertmanager", "--timeout=120s")
     print("Alertmanager uses the settings. Try them: scripts/alert-email.py test")
 
@@ -163,7 +98,7 @@ def test():
     if tried > failed:
         print("The mail server took the email. Look for it, also in the spam. The one that says that it is over follows.")
         return
-    why = f'kubectl {NAMESPACE} logs deployment/alertmanager | grep -i "notify"'
+    why = f'kubectl --namespace={NAMESPACE} logs deployment/alertmanager | grep -i "notify"'
     fail(f"{'the email was refused' if tried else 'the mail server does not answer'}. This says why, and may show the addresses: {why}")
 
 

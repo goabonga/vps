@@ -1,7 +1,7 @@
 # Rotate the seal key
 
 **First: are there secrets in OpenBao? If the list of
-`kubernetes/components/openbao/config/applications` is empty, as today, start again from nothing: this page. If it is
+`kubernetes/components/openbao/config/applications` is empty, start again from nothing: this page. If it is
 not, stop: a rotation is not possible today.**
 
 | | |

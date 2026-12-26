@@ -6,6 +6,8 @@ tests:
   - name: a healthy server
     interval: 1m
     input_series:
+      - series: up{job="auth-internal"}
+        values: 1x200
       - series: node_memory_MemAvailable_bytes
         values: 50x60
       - series: node_memory_MemTotal_bytes
@@ -62,6 +64,8 @@ tests:
   - name: a server in trouble
     interval: 1m
     input_series:
+      - series: up{job="auth-internal"}
+        values: 1x200
       - series: node_memory_MemAvailable_bytes
         values: 5x240
       - series: node_memory_MemTotal_bytes
@@ -105,6 +109,8 @@ tests:
   - name: backups in trouble
     interval: 1m
     input_series:
+      - series: up{job="auth-internal"}
+        values: 1x200
       - series: node_memory_MemAvailable_bytes
         values: 50x60
       - series: up{job="alertmanager"}
@@ -165,4 +171,78 @@ tests:
             value: 1
           # Its measures are missing too. The email only says the first one.
           - labels: '{alertname="AlertmanagerUnreachable"}'
+            value: 1
+  - name: quiet accounts
+    interval: 1m
+    input_series:
+      - series: node_memory_MemAvailable_bytes
+        values: 50x60
+      - series: node_memory_MemTotal_bytes
+        values: 100x60
+      - series: up{job="alertmanager"}
+        values: 1x60
+      - series: up{job="auth-internal"}
+        values: 1x200
+      # Signs that were seen before, and that are over.
+      - series: vps_auth_attacks{sign="list-tried"}
+        values: 0x60
+      - series: vps_auth_attacks{sign="crowd"}
+        values: 0x60
+      - series: vps_auth_free_places{line="known"}
+        values: 4x60
+      # Another line may be full: who is known goes on.
+      - series: vps_auth_free_places{line="pages"}
+        values: 0x60
+      # What failed at the start, long ago.
+      - series: vps_auth_events_total{kind="mail-failed"}
+        values: 3x60
+      - series: vps_auth_events_total{kind="sign-in"}
+        values: 0+5x60
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 40m
+        exp_samples: []
+  - name: attacked accounts
+    interval: 1m
+    input_series:
+      - series: node_memory_MemAvailable_bytes
+        values: 50x60
+      - series: node_memory_MemTotal_bytes
+        values: 100x60
+      - series: up{job="alertmanager"}
+        values: 1x60
+      - series: up{job="auth-internal"}
+        values: 1x40 0x20
+      - series: vps_auth_attacks{sign="password-known"}
+        values: 0x9 1x50
+      - series: vps_auth_attacks{sign="crowd"}
+        values: 0x9 1x50
+      - series: vps_auth_free_places{line="known"}
+        values: 4x9 0x50
+      # The first ones ever: the counts did not exist before.
+      - series: vps_auth_events_total{kind="mail-failed"}
+        values: _x9 1x50
+      - series: vps_auth_events_total{kind="unreadable"}
+        values: _x9 1x50
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 17m
+        exp_samples:
+          - labels: '{alertname="AccountsAttacked"}'
+            value: 1
+          - labels: '{alertname="AccountsStrained"}'
+            value: 2
+          - labels: '{alertname="AccountsBroken"}'
+            value: 1
+          - labels: '{alertname="AccountsEmailFailing"}'
+            value: 1
+      # They ask for nothing once it is told. The attack goes on, and the accounts stop.
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 55m
+        exp_samples:
+          - labels: '{alertname="AccountsAttacked"}'
+            value: 1
+          - labels: '{alertname="AccountsStrained"}'
+            value: 2
+          - labels: '{alertname="AccountsDown"}'
             value: 1

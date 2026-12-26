@@ -11,7 +11,7 @@ No secret is in Git, not even encrypted. Where each kind lives:
 | Key of the copies of PostgreSQL | the computer only | `scripts/backup.py` |
 | Keys of the VPN | the server only | the `openvpn` role |
 | Certificates of the services | the cluster | cert-manager |
-| Secrets of the applications | OpenBao | `scripts/openbao.py put` |
+| Secrets of the applications | OpenBao | `scripts/openbao.py put`, or `make` for a key that nobody sees |
 
 ## The secrets of an application
 
@@ -26,9 +26,10 @@ flowchart LR
 An application can only read what is under its own name: OpenBao compares the path with the certificate.
 External Secrets has no access of its own. It uses the certificate of the application each time.
 
-**No service of the application uses this path today.** The list `components/openbao/config/applications` only has
-the two [backups](../operations/backup.md), whose access to the buckets comes this way, and
-[Alertmanager](../reference/components/alertmanager.md), for the settings of its emails.
+The list `components/openbao/config/applications` only has
+the two [backups](../operations/backup.md), whose access to the buckets comes this way,
+[Alertmanager](../reference/components/alertmanager.md), for the settings of its emails, and
+[the accounts](../reference/components/vps-auth.md), for their key and their emails.
 
 ## Who can read everything
 
