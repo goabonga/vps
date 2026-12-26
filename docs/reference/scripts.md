@@ -103,25 +103,28 @@ times of the copies, in UTC, such as 2026-12-24T101502Z.
   init     reads the output "backup" of the bootstrap on its standard input. It makes the key
            of the copies of PostgreSQL if there is none, checks that the accesses of the server
            cannot read nor remove a copy, writes them in OpenBao, and lets the role of the copies
-           into the database. It keeps in the directory:
+           into the databases. It keeps in the directory:
            - postgresql.key, the only thing that reads these copies: keep it out of the server;
            - storage.json, an access that only reads the buckets.
            Call it again after a change of the accesses.
+  open     only lets the role of the copies into the databases: after a database that is new.
   list     lists the copies that can be restored.
   restore  postgresql: into another database, vps_restored, next to the live one, which is not
            touched. With --replace, does "swap" afterwards.
+           accounts: the same for the database of the accounts, auth, into auth_restored.
            openbao: replaces everything that OpenBao holds, so it asks for --replace. OpenBao
            must run with the same seal.key.
            The last copy, or the one of --name, or the last one --before a time. With
            --dry-run, gets the copy and checks it, and changes nothing in the cluster.
-  swap     gives the name of the live database, vps, to a restored one. The old one stays under
-           the name vps_replaced_<time>, where nobody can connect.
+  swap     gives the name of the live database, vps or auth, to a restored one. The old one stays
+           under the name <database>_replaced_<time>, where nobody can connect.
 
 Usage: scripts/backup.py init <env> < backup.json
-       scripts/backup.py list <env> postgresql|openbao
-       scripts/backup.py restore <env> postgresql|openbao [--name <name> | --before <name>]
+       scripts/backup.py open <env>
+       scripts/backup.py list <env> postgresql|accounts|openbao
+       scripts/backup.py restore <env> postgresql|accounts|openbao [--name <name> | --before <name>]
                          [--database <database>] [--replace] [--dry-run]
-       scripts/backup.py swap <env> [--database <database>]
+       scripts/backup.py swap <env> [postgresql|accounts] [--database <database>]
   --directory    where the keys are, ~/.local/share/goabonga-vps/backup/<env> by default
   --show-errors  prints what a command says when it fails. It may show data
   KUBECTL        how to reach the cluster, "kubectl" by default, for instance

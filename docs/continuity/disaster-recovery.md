@@ -40,7 +40,7 @@ the ci measured:
 - The 10 minutes are still missed: a server is rebuilt by hand, and this was never measured.
 
 The data lost is easy to accept today, since the database `vps` has no table. **It stops being so with the first
-account**: their database has [no copy](../operations/accounts.md#what-is-lost-with-what) at all. What would close the gap is in [Reach the targets](#reach-the-targets).
+account**: see [what would be lost](../operations/accounts.md#what-is-lost-with-what). What would close the gap is in [Reach the targets](#reach-the-targets).
 
 ## Decide
 

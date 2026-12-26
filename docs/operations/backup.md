@@ -30,7 +30,7 @@ scripts/local-secrets.py export <directory of the stick> --vpn
 
 | | PostgreSQL | OpenBao |
 | --- | --- | --- |
-| Copy | `pg_dump` of the database `vps` | snapshot of the storage |
+| Copy | `pg_dump` of the databases `vps` and `auth`, one after the other | snapshot of the storage |
 | Encrypted by | the pod, for the public key of the owner | OpenBao itself, with `seal.key` |
 | Component | [postgresql-backup](../reference/components/postgresql-backup.md) | [openbao-backup](../reference/components/openbao-backup.md) |
 | Starts | every 5 minutes | every 5 minutes |
@@ -61,7 +61,7 @@ scripts/local-secrets.py export <directory of the stick> --vpn
 
 ### When the database grows
 
-A copy reads the whole database. `BackupSlow` warns when it takes more than a minute, `BackupLarge` when it is
+A copy reads the two databases. `BackupSlow` warns when it takes more than a minute, `BackupLarge` when it is
 bigger than 100 MiB. Then the next step is to archive the log of PostgreSQL, with the
 [Barman Cloud plugin](https://cloudnative-pg.io/plugin-barman-cloud/), the only way that CloudNativePG supports
 from its version 1.32. It was not chosen now:
@@ -122,8 +122,9 @@ Nothing breaks when a step is late: without an access, only the copies fail.
     ```
 
     It first checks that the accesses of the server can neither read nor remove a copy, and stops if they can. It
-    also lets the role `backup` into the database, which the operator only opens to its owner: call it again if
-    you ever start over with an empty database, without a restoration.
+    also lets the role `backup` into the databases, which the operator only opens to their owners. When one of them is
+    new, or empty again without a restoration, call `scripts/backup.py open production`: until then it has no copy, and
+    the alert `BackupFailed` says it.
 
 4. [Copy the new key](local-secrets.md) to a safe place.
 5. After 5 minutes, the time for the accesses to arrive, try one copy of each and restore it in dry run:
@@ -167,7 +168,19 @@ The old database stays under the name `vps_replaced_<time>`. Remove it once you 
 `drop database`, in the same `psql`.
 
 When the whole volume is lost, Flux makes a new, empty database by itself. Then
-`scripts/backup.py restore production postgresql --replace` does both steps at once.
+`scripts/backup.py restore production postgresql --replace` does both steps at once, and so does
+`scripts/backup.py restore production accounts --replace`.
+
+**The accounts** have their own database, `auth`, whose copies are made at the same time. The same commands bring it back,
+without a change of the application:
+
+```sh
+scripts/backup.py restore production accounts                 # the last one, into auth_restored
+scripts/backup.py swap production accounts
+```
+
+What the accounts encrypted needs the key that [OpenBao](#restore-openbao) holds: after the loss of the server, restore
+both. A person whose account was removed after the copy is there again: remove it again.
 
 After an intrusion, choose a copy from before it, with `--before`: a thief cannot remove a copy, but can send
 false ones.
@@ -235,5 +248,5 @@ what each one waits for.
 5. `scripts/openbao.py init production` puts the same `seal.key` back. Once OpenBao runs,
    [restore it](#restore-openbao). Without a copy, move the old `recovery.key` away instead, since it belongs to the
    lost one, call the script again for a new one, and write the secrets of the applications again.
-6. [Restore PostgreSQL](#restore-postgresql), with `--replace`.
+6. [Restore PostgreSQL](#restore-postgresql), then the accounts, with `--replace`.
 7. Create the devices of the VPN again.
