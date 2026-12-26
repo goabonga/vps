@@ -207,6 +207,24 @@ def test_makes_a_key_once_that_nobody_sees(client, application, owner):
         assert key not in run.stdout + run.stderr
 
 
+def test_two_applications_share_a_secret_that_nobody_sees(openbao, client, application, owner):
+    """The second one is of an application that reads nothing here: only its version shows."""
+
+    def versions(path):
+        login = "export BAO_TOKEN=$(bao login -method=cert -token-only name=admin)"
+        asked = f"{login}; bao kv metadata get -format=json kv/{path}/shared"
+        return json.loads(openbao.kubectl(f"-n openbao exec openbao-0 -c configure -- sh -c '{asked}'"))["data"]["current_version"]
+
+    seen = []
+    for version in (1, 2):
+        run = owner("share", "external-secrets/app", "vps/api", "shared")
+        assert run.returncode == 0
+        seen.append(read(client, "external-secrets/app/shared").stdout)
+        assert len(seen[-1]) == 64 and seen[-1] not in run.stdout + run.stderr
+        assert versions("external-secrets/app") == versions("vps/api") == version
+    assert seen[0] != seen[1]
+
+
 def test_has_the_secrets_written_before_an_upgrade(client, application):
     assert read(client, "external-secrets/app/before").stdout == VALUE
 
