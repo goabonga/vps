@@ -65,8 +65,9 @@ def deployment(clone, tmp_path):
     return run
 
 
-def test_a_release_that_migrates_waits_for_a_kept_copy(deployment):
-    deployment.release("kubernetes-v0.2.0", vps_bdd="two")
+@pytest.mark.parametrize("component", ["vps_bdd", "vps_auth"])
+def test_a_release_that_migrates_waits_for_a_kept_copy(deployment, component):
+    deployment.release("kubernetes-v0.2.0", **{component: "two"})
     done = deployment("production", "HEAD")
     assert done.returncode == 0, done.stdout + done.stderr
     created = json.loads(next(content for arguments, content in done.calls if "--filename=-" in arguments))
