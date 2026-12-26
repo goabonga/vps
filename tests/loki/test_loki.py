@@ -214,7 +214,8 @@ def test_keeps_what_is_recent_and_deletes_the_rest(loki, repository, sent):
         f" -e 's/retention_delete_delay: .*/retention_delete_delay: 1s/' {config}"
     )
     repository.commit_all()
-    assert eventually(lambda: loki.kubectl(POD).stdout not in ("", before), 180)
+    # Flux looks for the commit, then the pod of before has a minute to end.
+    assert eventually(lambda: loki.kubectl(POD).stdout not in ("", before), 300)
     assert eventually(lambda: loki.lines("recent", sent) == ["hello"], 120)
 
     loki.push("expired", "goodbye", sent - 20 * DAY)
