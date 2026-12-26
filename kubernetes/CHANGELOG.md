@@ -2,6 +2,27 @@
 
 All notable changes to this component are documented here.
 
+## [0.13.0] - 2026-12-26
+
+### Added
+
+- **kubernetes**: let step-ca sign the pages of the vpn (`47771ae`)
+- **kubernetes**: add a gateway that only answers in the vpn (`2ac69b6`)
+- **kubernetes**: run the gateway of the vpn in production (`2e51374`)
+- **kubernetes**: open grafana to the devices of the vpn (`b2b7c5a`)
+- **kubernetes**: keep a copy of the database on demand (`a044f44`)
+- **production**: copy postgresql and openbao every 5 minutes (`b46fa81`)
+- **kubernetes**: let step-ca sign the services of external-dns (`3714c2d`)
+- **kubernetes**: add external-dns for the pages of the vpn (`e1065cb`)
+- **kubernetes**: publish the pages of the vpn in development (`cae6b9a`)
+- **kubernetes**: publish the pages of the vpn in production (`3fe1163`)
+
+## [0.12.1] - 2026-12-26
+
+### Fixed
+
+- **kubernetes**: only call slow a copy, not every job (`03609d9`)
+
 ## [0.12.0] - 2026-12-25
 
 ### Added

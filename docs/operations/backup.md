@@ -1,7 +1,7 @@
 # Backup and recovery
 
-PostgreSQL and OpenBao can be copied every 5 minutes into two buckets of OVHcloud, in Gravelines. The server is
-in Strasbourg. **In production this is off**: [turn it on](#turn-it-on) says what is left to do. Nothing else is
+In production, PostgreSQL and OpenBao are copied every 5 minutes into two buckets of OVHcloud, in Gravelines. The
+server is in Strasbourg. For another environment, see [Turn it on](#turn-it-on). Nothing else is
 copied automatically: this page also says what a lost server would cost, and what to copy by hand.
 
 ## Keep a copy of these
@@ -17,15 +17,14 @@ copied automatically: this page also says what a lost server would cost, and wha
 | SSH key of the server | `~/.ssh/ovh_vps` | the rescue mode of OVHcloud |
 | Authority and devices of the VPN | `/etc/openvpn/goabonga-vps`, on the server | create every device again |
 
-Encrypt the copies, and keep them out of both the server and the computer.
-
-A copy of the VPN, from your computer. It holds private keys:
+Keep the copies out of both the server and the computer. One command makes one of all these files, encrypted, on a USB
+stick, and another one checks it: see [Copy the local secrets](local-secrets.md). The passwords and the passphrases are
+not in it.
 
 ```sh
-ssh -i ~/.ssh/ovh_vps ubuntu@<server> sudo tar -C /etc/openvpn -cz goabonga-vps > vpn.tar.gz
+export VPS_HOST=<server>
+scripts/local-secrets.py export <directory of the stick> --vpn
 ```
-
-The repository has no procedure to restore it: not verified.
 
 ## How the copies are made
 
@@ -49,6 +48,9 @@ The repository has no procedure to restore it: not verified.
   counted. OpenBao checks its snapshot. The ci restores one each time that these files change, and each week.
 - **A migration does not wait.** It gives up when a table is used for 5 seconds, so a copy stops as soon as
   something waits for it, and starts again 10 seconds later.
+
+- **A migration gets a copy of its own**, made just before and kept for 35 days: see
+  [The copy that comes first](migrations.md#the-copy-that-comes-first).
 
 ### What a copy of the database does not hold
 
@@ -103,7 +105,8 @@ The copy of 285 MiB took 37 seconds to make and send. Another one had to give wa
 
 ## Turn it on
 
-In this order. Nothing breaks when a step is late: without an access, only the copies fail.
+Done in production on 26 December 2026, and to do again for a new environment, or after a lost key. In this order.
+Nothing breaks when a step is late: without an access, only the copies fail.
 
 1. Merge and deploy the two components. They are suspended: nothing is copied yet.
 2. Create the buckets, which [costs money](ovhcloud.md#what-the-backups-cost): see
@@ -122,7 +125,7 @@ In this order. Nothing breaks when a step is late: without an access, only the c
     also lets the role `backup` into the database, which the operator only opens to its owner: call it again if
     you ever start over with an empty database, without a restoration.
 
-4. Copy `~/.local/share/goabonga-vps/backup/production/` to a safe place.
+4. [Copy the new key](local-secrets.md) to a safe place.
 5. After 5 minutes, the time for the accesses to arrive, try one copy of each and restore it in dry run:
 
     ```sh
@@ -130,11 +133,12 @@ In this order. Nothing breaks when a step is late: without an access, only the c
       kubectl -n $name create job first --from=cronjob/$name-backup
       kubectl -n $name wait job/first --for=condition=Complete --timeout=240s
       scripts/backup.py restore production $name --dry-run
+      kubectl -n $name delete job first
     done
     ```
 
 6. Set `backup_suspended` to `"false"` in the two files `*-backup.yaml` of `kubernetes/environments/production/`,
-   change this page, and deploy.
+   and deploy.
 
 ## Restore PostgreSQL
 
@@ -205,7 +209,7 @@ take the directory of the keys with `--directory`. The choice is yours, and noth
 
 ## What is lost with the server
 
-- PostgreSQL and OpenBao: everything, until [the copies are on](#turn-it-on). Then what is newer than the last one.
+- PostgreSQL and OpenBao: what is newer than the last copy.
   The settings of the [emails](alerts.md) are in OpenBao, and can be given again.
 - The VPN: its authority and its devices, but for your own copy.
 - Redis: the tasks that wait.

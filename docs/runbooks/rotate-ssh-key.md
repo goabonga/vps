@@ -39,6 +39,7 @@
 3. Check it with a plan, which changes nothing: `gh workflow run ansible-plan`. Its success proves only the first
    environment.
 4. Remove the old line of `~/.ssh/authorized_keys` on the server, then rename the new files on your computer.
+   [Copy them](../operations/local-secrets.md) to your safe place.
 5. The menu of the VPN copies the keys of `ubuntu` at each deployment of Ansible. The plan of step 3, started again,
    shows it: deploy it.
 

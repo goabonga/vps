@@ -14,6 +14,7 @@ from served import eventually
 
 ROOT = Path(__file__).resolve().parents[2]
 DEVICES = "vpn.dev.goabonga.com"
+PAGE = "page.dev.goabonga.com"
 REQUEST = "--csr --no-password --insecure --force"
 HEALTH = "curl -sS --max-time 5 --cacert /root-ca/ca.crt https://step-ca.step-ca.svc/health"
 RELEASE = ROOT / "kubernetes" / "components" / "step-ca" / "release.yaml"
@@ -91,7 +92,7 @@ class Client:
 
 @pytest.fixture(scope="module")
 def authority(cluster, run_components, internal_authority):
-    with run_components("step-ca"):
+    with run_components("step-ca", settings={"step-ca": {"step_ca_pages": f'"{PAGE}"'}}):
         authority = Client(cluster, internal_authority)
         root = internal_authority.settings()["step-ca"]["step_ca_root"]
         for namespace in ("cert-manager", "default"):
@@ -127,6 +128,19 @@ def test_refuses_a_name_that_no_service_has(authority, name):
     run = authority.ask(name)
     assert run.rc != 0
     assert "not allowed" in run.stderr or "is allowed" in run.stderr or "forbidden" in run.stderr.lower(), run.stderr
+
+
+def test_the_name_of_a_page_only_serves(authority):
+    """Exact names, that no service can be called with, nor mix with its own."""
+    run = authority.ask(PAGE)
+    assert run.rc == 0, run.stderr
+    found = authority.certificate()
+    assert found["extensions"]["extended_key_usage"] == {"server_auth": True}
+    assert found["extensions"]["subject_alt_name"]["dns_names"] == [PAGE]
+    # The intermediate may sign it for who trusts the root.
+    assert authority.run("step certificate verify tls.crt --roots /root-ca/ca.crt").rc == 0
+    for names in ([PAGE, "api.vps.svc"], ["api.vps.svc", PAGE], [f"a.{PAGE}"], ["other.dev.goabonga.com"]):
+        assert authority.ask(*names).rc != 0, names
 
 
 @pytest.mark.parametrize("common", ["grafana.monitoring.svc", "openbao.openbao.svc", "www.example.com", "streaming_replica"])
@@ -225,7 +239,7 @@ def device(authority):
         },
     }
     authority.apply(policy)
-    names = [f"pc.{DEVICES}", "api.vps.svc"]
+    names = [f"pc.{DEVICES}", "api.vps.svc", PAGE]
     patch = {"spec": {"template": {"spec": {"hostAliases": [{"ip": address, "hostnames": names}]}}}}
     authority.cluster.kubectl(f"-n step-ca patch statefulset step-ca -p '{json.dumps(patch)}'")
     authority.ready()
@@ -247,10 +261,10 @@ def test_a_device_only_gets_its_own_name(authority, device):
     assert run.rc == 0, run.stderr
     assert authority.certificate()["extensions"]["extended_key_usage"] == {"server_auth": True}
     assert authority.certificate()["subject"] == {"common_name": [f"pc.{DEVICES}"]}
-    refused = device("api.vps.svc")
-    assert refused.rc != 0
+    for name in ("api.vps.svc", PAGE):
+        assert device(name).rc != 0, name
     logs = authority.cluster.kubectl("-n step-ca logs step-ca-0 -c step-ca")
-    assert "only the name of a device is allowed" in logs
+    assert logs.count("only the name of a device is allowed") >= 2
     for common in ("api.vps.svc", "www.example.com", "streaming_replica"):
         assert device(f"pc.{DEVICES}", common=common).rc != 0, "a device got the identity of a service"
 

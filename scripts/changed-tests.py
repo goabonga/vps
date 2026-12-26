@@ -48,7 +48,7 @@ ELSEWHERE = re.compile(
     | scripts/(?!changed-tests\.py).*
     | \.github/(?!workflows/ci\.yml|actions/).*
     | \.gitleaks\.toml | \.trivyignore\.yaml
-    | ansible\.cfg | galaxy\.yml | pyproject\.toml | uv\.lock | \.python-version | \.gitignore
+    | ansible\.cfg | galaxy\.yml | requirements\.yml | pyproject\.toml | uv\.lock | \.python-version | \.gitignore
     """,
     re.VERBOSE,
 )

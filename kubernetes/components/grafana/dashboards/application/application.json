@@ -28,7 +28,7 @@
     {
       "type": "stat",
       "title": "Requests, 24 h",
-      "description": "What the public gateway answered over HTTPS.",
+      "description": "What the gateways answered over HTTPS, to the Internet and to the VPN.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -383,7 +383,7 @@
     {
       "type": "timeseries",
       "title": "Answers by code",
-      "description": "Of all the services. 4xx: the request was wrong. 5xx: we were.",
+      "description": "Of all the services, Grafana included. 4xx: the request was wrong. 5xx: we were.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

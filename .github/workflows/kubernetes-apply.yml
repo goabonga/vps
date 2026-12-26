@@ -155,6 +155,19 @@ jobs:
             origin "${BEFORE}:refs/heads/${GITHUB_REF_NAME}"
           echo "replan=true" >> "$GITHUB_OUTPUT"
 
+      # A copy or no migration: without it, Flux keeps what it runs. To try again, run this job again.
+      - name: Copy the database before its migrations
+        env:
+          ENV: ${{ needs.resolve-env.outputs.env }}
+          COMMIT: ${{ steps.choose.outputs.commit }}
+          CURRENT: ${{ steps.choose.outputs.current }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -euo pipefail
+          if [ "$CURRENT" = "$COMMIT" ]; then echo "Flux already follows this release: its copy was made."; exit 0; fi
+          export KUBECTL="ssh -i ${HOME}/.ssh/ovh_vps -o BatchMode=yes -o ConnectTimeout=10 ubuntu@${VPS_HOST} sudo /usr/local/bin/k3s kubectl"
+          uv run --no-sync python scripts/copy-database.py "$ENV" "$COMMIT"
+
       - name: Move the branch that Flux follows to the release
         env:
           COMMIT: ${{ steps.choose.outputs.commit }}

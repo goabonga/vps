@@ -1,0 +1,9 @@
+---
+# What the goabonga.vps collection needs. It comes from GitHub, at a fixed commit, and not from
+# Ansible Galaxy: when Galaxy is down, no test nor deployment could run.
+# To upgrade: change the commit and the version, with the ones of
+# https://github.com/ansible-collections/ansible.posix/tags.
+collections:
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c  # 2.2.2

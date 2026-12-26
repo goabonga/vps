@@ -47,12 +47,14 @@ def repository(clone, keyring, tmp_path):
         calls = tmp_path / "calls"
         calls.write_text("")
         path = {**keyring.environment, "GH_CALLS": str(calls)}
+        asked = {"ENVIRONMENT": "production", "LOSE_DATA": "true"}
         path["PATH"] = f"{tmp_path / 'bin'}:{path['PATH']}"
-        done = clone(str(SCRIPT), component, tag, check=False, DRY_RUN=dry, **path)
+        done = clone(str(SCRIPT), component, tag, check=False, DRY_RUN=dry, **asked, **path)
         done.calls = [json.loads(line) for line in calls.read_text().splitlines()]
         return done
 
     go_back.git = lambda *arguments: clone("git", *arguments, **keyring.environment)
+    go_back.root = clone.directory
     return go_back
 
 
@@ -100,3 +102,26 @@ def test_never_writes_over_a_branch(repository):
     done = repository()
     assert done.returncode == 1 and "exists already" in done.stdout
     assert not done.calls
+
+
+def test_the_tables_go_back_with_their_last_image(repository):
+    """Its source stays: only what database-back.py wrote is in the pull request."""
+    root = repository.root
+    (root / "scripts").mkdir()
+    (root / "scripts/database-back.py").write_text(
+        "import os, pathlib, sys\nprint(*sys.argv[1:], os.environ['LOSE_DATA'])\n"
+        "if os.environ['DRY_RUN'] == 'false':\n    pathlib.Path('kubernetes/components/vps-bdd/release.yaml').write_text('back')\n"
+    )
+    for tag, content in (("kubernetes-v1.0.0", "one"), ("kubernetes-v1.1.0", "two")):
+        (root / "kubernetes/components/vps-bdd").mkdir(exist_ok=True)
+        (root / "kubernetes/components/vps-bdd/release.yaml").write_text(content)
+        (root / "kubernetes/components/vps-bdd/source.yaml").write_text(content)
+        repository.git("add", "--all")
+        repository.git("commit", "--quiet", "-m", tag)
+        repository.git("tag", tag)
+    done = repository("vps-bdd", "kubernetes-v1.0.0", dry="true")
+    assert done.returncode == 0 and "production kubernetes-v1.0.0 true" in done.stdout and not done.calls
+    done = repository("vps-bdd", "kubernetes-v1.0.0")
+    assert done.returncode == 0, done.stdout + done.stderr
+    changed = repository.git("diff", "--name-only", "main", "go-back/vps-bdd")
+    assert changed == "kubernetes/components/vps-bdd/release.yaml" and len(done.calls) == 1

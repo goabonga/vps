@@ -105,7 +105,7 @@ def expected(*hosts, services=False, charts=False, infra=False):
         ("kubernetes/environments/development/flux.yaml", expected("flux", "kubernetes")),
         ("kubernetes/environments/production/kustomization.yaml", expected("kubernetes")),
         ("tests/k3s/test_k3s.py", expected("k3s")),
-        ("tests/served.py", expected("k3s", "flux", "kubernetes")),
+        ("tests/served.py", expected("dns", "k3s", "flux", "kubernetes")),
         ("tests/cluster.py", expected("k3s", "kubernetes")),
         ("scripts/kubernetes-wait.py", expected("kubernetes")),
         # Nothing to run for these ones.
@@ -136,7 +136,7 @@ def test_runs_everything_for_what_is_shared_or_unknown(decide, path):
     assert decide("roles/ssh/tasks/main.yml", path) == ALL
 
 
-@pytest.mark.parametrize("path", ["tests/conftest.py", "scripts/install-collection.sh", "uv.lock"])
+@pytest.mark.parametrize("path", ["tests/conftest.py", "scripts/install-collection.sh", "requirements.yml", "uv.lock"])
 def test_runs_every_test_of_a_host_for_what_they_share(decide, path):
     assert decide(path) == expected(*HOSTS)
 
