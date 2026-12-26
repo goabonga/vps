@@ -47,7 +47,7 @@ Whoever has `seal.key` **and** a copy of the data can read them. The key alone o
     ```
 
 4. Once `openbao-0` is ready, call `scripts/openbao.py init production` again: it makes the recovery key.
-5. Copy both keys to your safe place, and delete `production.old` everywhere.
+5. [Copy both keys](../operations/local-secrets.md) to your safe place, and delete `production.old` everywhere.
 
 ### Once OpenBao holds secrets
 

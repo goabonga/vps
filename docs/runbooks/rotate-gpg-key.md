@@ -50,6 +50,7 @@ kubectl -n flux-system patch gitrepository cluster --type=merge -p '{"spec":{"su
 5. Release and deploy a change of `kubernetes/`. The branch `kubernetes/production` then ends with a commit of the new
    key.
 6. Only then remove the old key: export the new one alone in the same file, and deploy Ansible again.
+   [Copy the new key](../operations/local-secrets.md) to your safe place.
 
 ## It worked when
 

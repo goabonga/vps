@@ -63,8 +63,8 @@ What to look for:
 ### Each year
 
 - One [rehearsal of the PRA](../continuity/exercises.md), at least.
-- The copies of the keys: open them, and compare them with the real ones. `postgresql.key` is the one that
-  nobody can make again.
+- The copies of the keys: [open them, and compare them](../operations/local-secrets.md#check-a-copy) with the real
+  ones. `postgresql.key` is the one that nobody can make again.
 - The [private sheet](../continuity/private-sheet.md) and the envelope: are the names, addresses and codes still right?
 - New [SSH key](rotate-ssh-key.md) and [credentials of OVHcloud](rotate-ovhcloud-credentials.md).
 - The invoices of OVHcloud, the domain name and its renewal: a card that ends stops everything.
