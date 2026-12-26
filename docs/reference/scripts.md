@@ -294,7 +294,7 @@ there, and Flux follows it. The images are built in the VM by BuildKit, as in th
 
   deploy  makes the VM run the files of the working tree, with the changes that are not
           committed. It starts the VM, runs the playbook when what it reads changed, makes
-          the keys of step-ca and of OpenBao when the cluster has none, builds the services
+          the keys of step-ca, OpenBao and the accounts that it lacks, builds the services
           of application/ that changed since main, and waits until everything is ready.
           The other services run the images that kubernetes/ names.
   reset   makes Flux follow main on GitHub again, with the released images, and removes

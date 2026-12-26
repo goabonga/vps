@@ -262,6 +262,7 @@ def test_the_vm_reads_correct_commands(monkeypatch):
 
     monkeypatch.setattr(vm, "root", root)
     monkeypatch.setattr(vm, "try_root", root)
+    monkeypatch.setattr(vm, "script", lambda *arguments: True)
     monkeypatch.setattr(dev_deploy, "pack", lambda tree, *names: b"")
     service = dev_deploy.Service("api", "vps-api", Path("chart"), "1.0.0-local-0123456789ab", "1.0.0-local-0123456789ab")
     dev_deploy.prepare_repository(vm)
@@ -269,6 +270,7 @@ def test_the_vm_reads_correct_commands(monkeypatch):
     dev_deploy.load(vm, [service])
     dev_deploy.commit(vm, Path())
     dev_deploy.stop_waiting(vm)
+    dev_deploy.make_accounts(vm)
     dev_deploy.clean(vm)
     assert len(scripts) > 8
     for script in scripts:
