@@ -50,3 +50,13 @@ argument_specs:
         default: []
         description:
           - The full names under C(openvpn_domain) that no device can take.
+      openvpn_dns_domain:
+        type: str
+        default: ""
+        description:
+          - The domain whose names the devices ask to the server, at its address in the VPN.
+            The role does not run this DNS server.
+          - A device that cannot choose by domain, such as Android, asks it for every name. It
+            must then answer for the Internet too.
+          - The server restarts when it changes, and the devices connect again.
+          - Empty, the devices keep their own DNS server.

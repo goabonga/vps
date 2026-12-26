@@ -19,3 +19,7 @@ openvpn_domain: ""
 
 # The names under this domain that no device can take.
 openvpn_reserved_names: []
+
+# The domain whose names the devices ask to the server, at its address in the VPN. A DNS
+# server must answer there. Empty, the devices keep their own.
+openvpn_dns_domain: ""
