@@ -11,7 +11,7 @@ down every question that leaves the server.
 import pytest
 import vpn as shared
 from served import eventually
-from vpn import DEVICE, VPN, Vpn
+from vpn import VPN, Vpn
 
 SERVICE = "goabonga-vps-dns.service"
 DOMAIN = "vpn.example.com"
@@ -41,15 +41,8 @@ class Dns:
         self.vpn = vpn
         self.host = vpn.host
 
-    def ask(self, name, kind="A", server=VPN, caller=DEVICE, options=""):
-        """The status of the answer and what it holds. No status without an answer."""
-        command = f"dig @{server} {name} {kind} +time=2 +tries=1 +noall +comments +answer {options}"
-        output = self.host.run(f"ip netns exec {caller} {command}").stdout
-        # Shown by pytest when a test fails.
-        print(output)
-        status = output.partition("status: ")[2].partition(",")[0]
-        found = [line.split()[4] for line in output.splitlines() if line and not line.startswith(";")]
-        return status, found
+    def ask(self, *question, **options):
+        return shared.ask(self.host, *question, **options)
 
     def left(self, name):
         """Whether a question about this name left the server."""
