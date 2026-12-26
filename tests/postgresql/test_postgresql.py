@@ -90,22 +90,6 @@ def client_pod(name, application):
     }
 
 
-def upgraded(cluster):
-    """Whether the database runs with its image and the one of the operator.
-
-    The operator replaces the pod after Flux is done: until then, the old one is still ready.
-    """
-    (operator,) = cluster.get("-n postgresql deployments")
-    pods = cluster.get("-n postgresql pods -l cnpg.io/cluster=postgresql,cnpg.io/podRole=instance")
-    wanted = {operator["spec"]["template"]["spec"]["containers"][0]["image"], specification("cluster.yaml", "Cluster")["imageName"]}
-    running = [
-        {container["image"] for container in pod["spec"]["initContainers"] + pod["spec"]["containers"]}
-        for pod in pods
-        if any(c["type"] == "Ready" and c["status"] == "True" for c in pod["status"].get("conditions", []))
-    ]
-    return running == [wanted]
-
-
 @pytest.fixture(scope="module")
 def database(cluster, run_components, psql):
     def prepare():
@@ -119,7 +103,7 @@ def database(cluster, run_components, psql):
         assert run.rc == 0, run.stderr
 
     with run_components("postgresql", seconds=600, started=prepare):
-        assert eventually(lambda: upgraded(cluster), 600), cluster.kubectl("-n postgresql describe pods,clusters")
+        assert eventually(cluster.postgresql_upgraded, 600), cluster.kubectl("-n postgresql describe pods,clusters")
         yield cluster
 
 

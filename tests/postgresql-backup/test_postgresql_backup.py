@@ -38,6 +38,7 @@ def storage(target, cluster, shell, run_components, tmp_path_factory, pytestconf
     assert storage.script("openbao.py", "init", "development", "--directory", storage.directory / "openbao").returncode == 0
     # Everything is ready without any access to a storage: a missing one stops nothing else.
     with run_components("postgresql-backup", settings={"postgresql-backup": SETTINGS}, seconds=900):
+        assert eventually(cluster.postgresql_upgraded, 600), cluster.kubectl("-n postgresql describe pods,clusters")
         assert cluster.host.run(f"{KUBECTL} -n postgresql get secret backup-storage").rc != 0
         storage.reach("postgresql")
         yield storage
@@ -49,7 +50,7 @@ def sql(storage):
 
     def run(command, database="vps"):
         # Once its pod is gone, the operator may give it another name.
-        pod = storage.cluster.kubectl("-n postgresql get pod -l cnpg.io/cluster=postgresql,cnpg.io/instanceRole=primary -o name")
+        pod = storage.cluster.kubectl("-n postgresql get pod -l cnpg.io/cluster=postgresql,cnpg.io/podRole=instance -o name")
         psql = f"psql --no-psqlrc --tuples-only --no-align --set=ON_ERROR_STOP=1 --dbname={database}"
         return storage.host.run(f"{KUBECTL} -n postgresql exec -i {pod} -c postgres -- {psql} <<'SQL'\n{command}\nSQL")
 
