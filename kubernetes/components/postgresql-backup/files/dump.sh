@@ -51,10 +51,12 @@ openssl cms -encrypt -binary -stream -aes-256-gcm -outform DER -in "$plain" -out
   -recip /certificate/tls.crt -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
 rm "$plain"
 
-# The first ones after 03:00 are kept for longer: three, in case one fails.
-if [[ "$(date -u +%H%M)" =~ ^030|^031[0-4] ]]; then
+# The first ones after 03:00 are kept for longer: three, in case one fails. So are the ones that
+# scripts/copy-database.py asks for, and reads the name of.
+if [ "${KEEP:-}" ] || [[ "$(date -u +%H%M)" =~ ^030|^031[0-4] ]]; then
   mkdir -p "/work/copy/$BUCKET-daily/postgresql"
   ln "$recent/$name" "/work/copy/$BUCKET-daily/postgresql/$name"
+  echo "kept ${name%%.*}"
 fi
 # Alloy reads the size in this line.
 echo "copied bytes=$(stat --format=%s "$recent/$name")"
