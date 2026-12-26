@@ -44,8 +44,8 @@ kubectl -n openbao logs openbao-0 -c openbao --tail=50
     kubectl -n openbao get pods --watch              # until it is ready, then Ctrl-C
     ```
 
-4. Its volume is lost, and OpenBao starts empty. **With a copy**, which only exists once
-   [the copies are on](../operations/backup.md#turn-it-on), restore it. The old recovery key comes back with it, so do not
+4. Its volume is lost, and OpenBao starts empty. **With a
+   [copy](../operations/backup.md#restore-openbao)**, restore it. The old recovery key comes back with it, so do not
    move `recovery.key`:
 
     ```sh

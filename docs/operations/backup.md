@@ -1,7 +1,7 @@
 # Backup and recovery
 
-PostgreSQL and OpenBao can be copied every 5 minutes into two buckets of OVHcloud, in Gravelines. The server is
-in Strasbourg. **In production this is off**: [turn it on](#turn-it-on) says what is left to do. Nothing else is
+In production, PostgreSQL and OpenBao are copied every 5 minutes into two buckets of OVHcloud, in Gravelines. The
+server is in Strasbourg. For another environment, see [Turn it on](#turn-it-on). Nothing else is
 copied automatically: this page also says what a lost server would cost, and what to copy by hand.
 
 ## Keep a copy of these
@@ -106,7 +106,8 @@ The copy of 285 MiB took 37 seconds to make and send. Another one had to give wa
 
 ## Turn it on
 
-In this order. Nothing breaks when a step is late: without an access, only the copies fail.
+Done in production on 26 December 2026, and to do again for a new environment, or after a lost key. In this order.
+Nothing breaks when a step is late: without an access, only the copies fail.
 
 1. Merge and deploy the two components. They are suspended: nothing is copied yet.
 2. Create the buckets, which [costs money](ovhcloud.md#what-the-backups-cost): see
@@ -138,7 +139,7 @@ In this order. Nothing breaks when a step is late: without an access, only the c
     ```
 
 6. Set `backup_suspended` to `"false"` in the two files `*-backup.yaml` of `kubernetes/environments/production/`,
-   change this page, and deploy.
+   and deploy.
 
 ## Restore PostgreSQL
 
@@ -209,7 +210,7 @@ take the directory of the keys with `--directory`. The choice is yours, and noth
 
 ## What is lost with the server
 
-- PostgreSQL and OpenBao: everything, until [the copies are on](#turn-it-on). Then what is newer than the last one.
+- PostgreSQL and OpenBao: what is newer than the last copy.
   The settings of the [emails](alerts.md) are in OpenBao, and can be given again.
 - The VPN: its authority and its devices, but for your own copy.
 - Redis: the tasks that wait.

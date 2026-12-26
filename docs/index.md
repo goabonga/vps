@@ -28,7 +28,7 @@ flowchart LR
 | building your own | [First deployment](start/first-deployment.md) |
 | looking for one variable, version or script | [Reference](reference/index.md) |
 
-Read also what is [missing today](limits.md): the backup is not turned on, the alerts wait for a mail server, and nothing
+Read also what is [missing today](limits.md): only PostgreSQL and OpenBao are copied, the alerts wait for a mail server, and nothing
 watches the server from outside.
 
 ## What is where

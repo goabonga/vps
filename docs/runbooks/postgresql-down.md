@@ -1,7 +1,7 @@
 # PostgreSQL is down
 
-**First: do not delete anything. Neither the object `Cluster` nor its volume: this loses the database, and in production
-its copies are [off until somebody turns them on](../operations/backup.md#turn-it-on).**
+**First: do not delete anything. Neither the object `Cluster` nor its volume: this loses the database, but
+for its [last copy](../operations/backup.md#restore-postgresql).**
 
 | | |
 | --- | --- |
@@ -44,8 +44,8 @@ kubectl -n postgresql logs postgresql-1 -c postgres --tail=50
 5. The logs speak of a damaged file (`invalid page`, `could not read block`, `PANIC`): **stop here**. Copy the
    volume before any attempt, while nothing writes in it: start the server in
    [rescue mode](ssh-lost.md#rescue-mode), and copy the directory `*_postgresql_*` of
-   `/mnt/var/lib/rancher/k3s/storage` to another computer. It is the only way back while the copies are off. Once they are
-   on, it still has what was written after the last one.
+   `/mnt/var/lib/rancher/k3s/storage` to another computer. It has what was written after
+   the last copy, which nothing else has.
 
 ## It worked when
 
@@ -64,9 +64,8 @@ A restart has nothing to undo. A new major version of PostgreSQL is **not** undo
 
 The data is lost, or does not open anymore.
 
-- **The copies are on**: [restore the last one](../operations/backup.md#restore-postgresql), from the computer that has
+- [Restore the last copy](../operations/backup.md#restore-postgresql), from the computer that has
   `postgresql.key`. What is newer than it is lost: about 5 minutes, or 10 when one copy failed. In the ci, a lost volume
   took 20 seconds to come back.
-- **They are off**, as in production until somebody [turns them on](../operations/backup.md#turn-it-on): nothing of this
-  repository can bring the data back. Look at
+- **No copy can be read**: nothing of this repository can bring the data back. Look at
   [what OVHcloud may keep](../continuity/disaster-recovery.md#what-ovhcloud-may-keep), which restores the whole server.
