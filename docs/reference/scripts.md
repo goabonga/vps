@@ -643,9 +643,12 @@ OpenBao, nor its backups.
   put    writes a secret of an application: kv/<namespace>/<service>/<name>, in the field
          "value". It is asked for, or read from the standard input. The application must be
          in kubernetes/components/openbao/config/applications to read it.
+  make   writes 32 random bytes in base64 as such a secret, unless it exists: a key that is
+         replaced loses what it encrypted. Nobody sees them.
 
 Usage: scripts/openbao.py init <env> [--directory <path>]
        scripts/openbao.py put <namespace>/<service> <name>
+       scripts/openbao.py make <namespace>/<service> <name>
   KUBECTL  how to reach the cluster, "kubectl" by default, for instance
            "ssh <host> sudo k3s kubectl"
 ```
