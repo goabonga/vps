@@ -13,6 +13,7 @@ resources:
   - step-ca.yaml
   - step-issuer-definitions.yaml
   - step-issuer.yaml
+  - external-dns.yaml
   - redis.yaml
   - cloudnative-pg.yaml
   - postgresql.yaml
