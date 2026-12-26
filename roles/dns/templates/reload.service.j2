@@ -1,0 +1,13 @@
+# Ansible managed
+# Collection: goabonga.vps
+# Role: dns
+
+# The webhook has no right over the server: it writes a file, and this follows.
+[Unit]
+Description=Has the DNS of the VPN read which questions stay on the host
+After={{ dns_unit }}
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl try-reload-or-restart {{ dns_unit }}

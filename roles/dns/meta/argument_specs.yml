@@ -38,3 +38,34 @@ argument_specs:
         description:
           - The IPv4 addresses of the servers that answer for every other name. By default, the
             resolver of the host.
+      dns_published_domain:
+        type: str
+        default: ""
+        description:
+          - The domain where the cluster of this host can publish names, with external-dns. It
+            can take any name of this domain, the public ones too, and the domain itself. The
+            devices are then led to C(dns_published_address).
+          - The names of C(dns_local_domains) stay out of its reach.
+          - Empty, nothing listens for external-dns. Emptying it takes the names away, and
+            leaves what a previous run installed in place.
+      dns_published_address:
+        type: str
+        default: ""
+        description:
+          - The only IPv4 address that these names can lead to.
+      dns_webhook_address:
+        type: str
+        default: ""
+        description:
+          - The IPv4 address of the host that external-dns calls. It may not exist yet.
+      dns_webhook_port:
+        type: int
+        default: 9853
+        description:
+          - The TCP port that external-dns calls.
+      dns_webhook_network:
+        type: str
+        default: 10.42.0.0/16
+        description:
+          - The only IPv4 network that can call this port, the one of the pods. The caller must
+            also show the certificate of external-dns.

@@ -5,5 +5,9 @@
     - name: Check the variables
       ansible.builtin.include_tasks: validate.yml
 
+    - name: Let the cluster publish names
+      ansible.builtin.include_tasks: webhook.yml
+      when: dns_published_domain | length > 0
+
     - name: Install the server
       ansible.builtin.include_tasks: server.yml

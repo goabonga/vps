@@ -1,0 +1,15 @@
+# Ansible managed
+# Collection: goabonga.vps
+# Role: dns
+
+[Unit]
+Description=Looks for the certificate of the webhook of the DNS
+
+[Timer]
+OnActiveSec=1s
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

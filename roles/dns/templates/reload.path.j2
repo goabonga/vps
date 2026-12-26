@@ -1,0 +1,13 @@
+# Ansible managed
+# Collection: goabonga.vps
+# Role: dns
+
+[Unit]
+Description=Looks for the names that the webhook of the DNS changes
+
+[Path]
+PathChanged={{ dns_webhook_directory }}/servers
+TriggerLimitIntervalSec=0
+
+[Install]
+WantedBy=paths.target

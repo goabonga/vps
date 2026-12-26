@@ -13,3 +13,15 @@ dns_hosts_directories: []
 # The servers that answer for every other name: the resolver of the host.
 dns_upstreams:
   - 127.0.0.53
+
+# The domain where the cluster of this host can publish names here, with external-dns: any name,
+# but the ones of dns_local_domains. Empty, it can publish none, and nothing listens for it.
+dns_published_domain: ""
+
+# The only address that these names lead to, such as the one of a gateway.
+dns_published_address: ""
+
+# Where external-dns calls: an address of the host and a port, for the network of the pods only.
+dns_webhook_address: ""
+dns_webhook_port: 9853
+dns_webhook_network: 10.42.0.0/16
