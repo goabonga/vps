@@ -42,3 +42,5 @@ spec:
       auth_name: auth.goabonga.com
       # One of vpn_gateway_names.
       auth_console_name: auth.admin.goabonga.com
+      # As in grafana.yaml.
+      grafana_name: grafana.goabonga.com

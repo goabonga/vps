@@ -68,8 +68,27 @@ spec:
     fullnameOverride: auth
     # The applications check it in each token: it never changes.
     issuer: https://${auth_name}
+    # The applications and their roles. Who has which role is data: a group gives it.
+    clients:
+      - id: grafana
+        name: Grafana
+        redirect_uris:
+          - https://${grafana_name}/login/generic_oauth
+        post_logout_redirect_uris:
+          - https://${grafana_name}/login
+        scopes:
+          - openid
+          - email
+          - roles
+        roles:
+          - admin
+          - editor
+          - viewer
+        # It is ours: nobody is asked whether it may know them.
+        first_party: true
     secrets:
       encryptionKeys: auth-keys
+      clients: auth-clients
       smtp: auth-email
     # PostgreSQL knows the accounts by the common name of the same certificate.
     database:
