@@ -24,6 +24,17 @@ INSTALLED = [
 ]
 
 
+def ask(host, name, kind="A", server=VPN, caller=DEVICE, options=""):
+    """The status of the answer of a DNS server and what it holds. No status without an answer."""
+    command = f"dig @{server} {name} {kind} +time=2 +tries=1 +noall +comments +answer {options}"
+    output = host.run(f"ip netns exec {caller} {command}").stdout
+    # Shown by pytest when a test fails.
+    print(output)
+    status = output.partition("status: ")[2].partition(",")[0]
+    found = [line.split()[4] for line in output.splitlines() if line and not line.startswith(";")]
+    return status, found
+
+
 class Vpn:
     def __init__(self, host):
         self.host = host
