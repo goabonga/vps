@@ -5,8 +5,8 @@ as the server, with the same user `ubuntu`.
 
 ## The virtual machine
 
-It needs libvirt with its system connection, your user in the group `libvirt`, a network named `default`
-and a storage pool named `images`. The VM has 8 GB of memory, as the server, and 2 processors.
+It needs libvirt with its system connection, your user in the group `libvirt`, and a storage pool named
+`images`. The VM has 8 GB of memory, as the server, and 2 processors.
 
 ```sh
 scripts/dev-vm.sh up        # create it the first time, start it, wait for SSH
@@ -16,9 +16,12 @@ scripts/dev-vm.sh ssh       # a shell on it
 scripts/dev-vm.sh down      # shut it down ("destroy" deletes it)
 ```
 
-A VM made before with less memory gets the 8 GB when it starts again: `down`, then `up` once it is off.
+A VM made before with less memory gets the 8 GB when it starts again: `down`, then `up` once it is off. A VM
+made before it had this network must be made again: `destroy`, then `up`.
 
-It always answers at `192.168.122.61`. Its SSH key and the image it comes from are made once in `.dev/`,
+It always answers at `10.34.61.10`, alone on a network of libvirt that `up` makes, `vps-dev`. If this
+computer already uses `10.34.61.0/24`, `up` says it: change the address in `inventories/development/hosts.yml`,
+and the network is the `/24` around it. Its SSH key and the image it comes from are made once in `.dev/`,
 which Git ignores.
 
 The roles come from the working tree, not from a release: this is where a change is tried first.
@@ -37,7 +40,7 @@ the application wait for step-ca, whose keys are not in Git. Make them once for 
 
 ```sh
 export KUBECTL="ssh -i .dev/ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-  ubuntu@192.168.122.61 sudo k3s kubectl"
+  ubuntu@10.34.61.10 sudo k3s kubectl"
 scripts/step-ca.py init development
 unset KUBECTL
 ```
