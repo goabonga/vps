@@ -10,11 +10,15 @@ from typing import Any
 
 import pytest
 import trustme
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from migration_checks import check_migrations
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import OperationalError
 
 from vps_bdd.engine import create_engine, create_sessions
 
+DIRECTORY = Path(__file__).resolve().parents[2]
 Alembic = Callable[..., subprocess.Popen[str]]
 
 
@@ -29,18 +33,23 @@ def tables(url: str) -> list[str]:
     return sorted(inspect(create_engine({"DATABASE_URL": url})).get_table_names())
 
 
-def test_the_migrations_go_up_down_and_up_again(
-    alembic: Alembic, empty_database_url: str
+def test_each_migration_can_be_undone_and_spares_the_previous_release(
+    alembic: Alembic, postgresql: Any, empty_database_url: str
 ) -> None:
-    url = {"DATABASE_URL": empty_database_url}
+    """See migration_checks.py. A migration that makes a table needs a file of rows."""
 
-    finish(alembic("upgrade", "head", **url))
-    migrated = tables(empty_database_url)
-    assert "alembic_version" in migrated
-    finish(alembic("downgrade", "base", **url))
-    assert tables(empty_database_url) == ["alembic_version"]
-    finish(alembic("upgrade", "head", **url))
-    assert tables(empty_database_url) == migrated
+    def run(url: str, *arguments: str) -> tuple[bool, str]:
+        process = alembic(*arguments, DATABASE_URL=url)
+        output, _ = process.communicate(timeout=60)
+        return process.returncode == 0, output
+
+    def copy(url: str) -> str:
+        return str(postgresql.create(template=url.rpartition("/")[2]))
+
+    scripts = ScriptDirectory.from_config(Config(DIRECTORY / "alembic.ini"))
+    rows = Path(__file__).parent / "rows"
+    check_migrations(scripts, empty_database_url, run, copy, rows)
+    assert "alembic_version" in tables(empty_database_url)
 
 
 def test_the_models_and_the_migrations_agree(
