@@ -36,10 +36,12 @@ loses = ["column link.note"]
 ```
 
 - `loses` names the tables and the columns that `downgrade()` removes with their data. A list that is not exact
-  fails.
+  fails. The first migration needs none: its `downgrade()` leaves no table.
 - A migration that cannot be undone says why in `irreversible`, and its `downgrade()` raises.
 - A migration that makes a table comes with rows, in `application/bdd/tests/functional/rows/<revision>.sql`: a table
   that stays empty fails.
+- The migrations of the accounts, in `application/auth/`, pass the same checks, with their rows in
+  `application/auth/tests/functional/rows/`.
 
 **What it does not see**: a lock that a migration takes by hand, how long a migration takes on the real tables, and a
 reason that is wrong. It does not run the previous api either: the api uses no table today, so that test would prove
