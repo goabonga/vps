@@ -8,6 +8,7 @@ Any other one has less than 6 hours left.**
 | Identifier | `RB-alert-certificate-not-renewed` |
 | Use it when | the alert `CertificateNotRenewed` is on, or a `Certificate` is not ready |
 | Who, access | the owner, with SSH on the server. The computer that keeps the root, if the authority is the cause |
+| Pipeline | by hand: the cause decides which certificate to ask for, and one too many can reach the limits of Let's Encrypt |
 | Impact | none before the end of the certificate. Then the service refuses, or is refused |
 | Duration | 10 minutes for one service, estimated |
 | Last verified | deduced from the code. The command of step 3 is the one of `tests/loki` |

@@ -8,6 +8,7 @@ close every session.**
 | Identifier | `RB-compromised-computer` |
 | Use it when | the computer of the owner is stolen, lost, or ran something hostile |
 | Who, access | the owner, with the second factors and the [private sheet](../continuity/private-sheet.md) |
+| Pipeline | by hand: nothing that the computer reached can be trusted, GitHub neither |
 | Impact | none for the visitors, if nobody uses what it held |
 | Duration | a day, estimated |
 | Last verified | never |

@@ -101,7 +101,8 @@ jobs:
         shell: bash
         run: |
           uv run --no-sync ansible-galaxy collection build --output-path dist
-          uv run --no-sync ansible-galaxy collection install dist/*.tar.gz -p "$RUNNER_TEMP/collections"
+          uv run --no-sync ansible-galaxy collection install -r requirements.yml --offline -p "$RUNNER_TEMP/collections"
+          uv run --no-sync ansible-galaxy collection install dist/*.tar.gz --offline -p "$RUNNER_TEMP/collections"
           echo "Content of the tarball:"
           tar tzf dist/*.tar.gz
       - name: Test what the collection holds

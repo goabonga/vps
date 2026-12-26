@@ -7,6 +7,7 @@
 | Identifier | `RB-alert-backup-large` |
 | Use it when | the alert `BackupLarge` is on: a copy of PostgreSQL or of OpenBao is over 100 MiB for 15 minutes |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | by hand: what to do with the data is a decision |
 | Impact | none for the visitors. The storage costs more, and the copies become slower |
 | Duration | 10 minutes to read, estimated |
 | Last verified | that the alert starts: `tests/prometheus`. The rest is deduced from the code |

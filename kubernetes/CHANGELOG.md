@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.12.1] - 2026-12-26
+
+### Fixed
+
+- **kubernetes**: only call slow a copy, not every job (`03609d9`)
+
 ## [0.12.0] - 2026-12-25
 
 ### Added

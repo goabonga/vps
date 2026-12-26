@@ -8,6 +8,7 @@ deployed to the cluster.**
 | Identifier | `RB-rotate-gpg-key` |
 | Use it when | the signing key ends on **12 July 2030**, or leaked |
 | Who, access | the owner, with both keys, GitHub, and the right to approve |
+| Pipeline | by hand: the private key comes from the computer of the owner |
 | Impact | none for the visitors. A mistake blocks the deployments, not what runs |
 | Duration | half a day, estimated: two deployments of Ansible and one of Kubernetes |
 | Last verified | that Flux refuses the other keys: `tests/flux`. The rotation was never done |

@@ -287,6 +287,20 @@ changelog already renders, which gave "- - feat: ...". Idempotent.
 Usage: scripts/format-changelog.sh <changelog.md>...
 ```
 
+### go-back.sh
+
+[`scripts/go-back.sh`](https://github.com/goabonga/vps/blob/main/scripts/go-back.sh)
+
+```text
+Opens the pull request that puts a component of the cluster back as an earlier release of
+kubernetes/ had it. Its settings in kubernetes/environments/ stay: it says so when they changed.
+The commit is signed by the key that git is set to use.
+
+Usage: scripts/go-back.sh <component> <release>, from an up-to-date main with its tags
+  DRY_RUN   "true" only shows the files that would change
+  GH_TOKEN  a token that may push and open pull requests
+```
+
 ### image-updates.py
 
 [`scripts/image-updates.py`](https://github.com/goabonga/vps/blob/main/scripts/image-updates.py)
@@ -338,6 +352,7 @@ looks for collections:
   - `<env>`: the release pinned in inventories/<env>/requirements.yml. With
     GH_TOKEN set, git authenticates with it for this command only (nothing is
     written to any git config); a public repository does not need it.
+What it needs is installed first, from requirements.yml. Ansible Galaxy is never called.
 
 Usage: scripts/install-collection.sh [local|<env>]
 ```
@@ -629,6 +644,33 @@ Usage:
   scripts/role-updates.py publish [--dry-run] [--owner NAME]
     Writes the issues and the pull requests of $UPDATES, with the results of the jobs of this
     run, or only prints them.
+```
+
+### runbook.py
+
+[`scripts/runbook.py`](https://github.com/goabonga/vps/blob/main/scripts/runbook.py)
+
+```text
+Runs a runbook of scripts/runbooks/ from the workflow `runbook`.
+
+Everything that somebody typed comes from the environment, and must be one of the values that the
+files allow. No command does: they are all in the files, and docs/runbooks/ shows the same ones.
+What is printed is public.
+
+  check  says whether this person may run this runbook, and what it needs. It needs no secret.
+  run    checks again, since GitHub can start one job again without the others, then runs it.
+         With DRY_RUN, it only reads, and prints what it would change.
+
+A file of scripts/runbooks/ holds the `page` of docs/runbooks/ that it automates, the values
+allowed for `component` with what they replace in the commands, `release: true` when it needs one,
+and either `steps` or a `script` that changes the repository. A step is a command to `read`, to
+`change`, or to `wait` for what was changed.
+
+Usage: scripts/runbook.py check|run
+  RUNBOOK, ENVIRONMENT, COMPONENT, RELEASE, DRY_RUN  what was asked for
+  RUNBOOK_OPERATORS  who may ask, besides the owner: logins, separated by commas
+  RUNBOOK_SSH        how to reach the server, such as "ssh ubuntu@<server>"
+  KUBECTL            instead of RUNBOOK_SSH: how to reach a cluster from here
 ```
 
 ### step-ca.py

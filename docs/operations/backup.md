@@ -130,6 +130,7 @@ In this order. Nothing breaks when a step is late: without an access, only the c
       kubectl -n $name create job first --from=cronjob/$name-backup
       kubectl -n $name wait job/first --for=condition=Complete --timeout=240s
       scripts/backup.py restore production $name --dry-run
+      kubectl -n $name delete job first
     done
     ```
 
@@ -221,7 +222,7 @@ Not verified as a whole: no test does it from end to end. The parts are known, a
 what each one waits for.
 
 1. Reinstall Ubuntu 26.04 from the control panel of OVHcloud, with the same SSH key.
-2. Change `VPS_KNOWN_HOSTS` in the three GitHub environments: the host key is new. If the address
+2. Change `VPS_KNOWN_HOSTS` in the four GitHub environments: the host key is new. If the address
    changed, change `VPS_HOST` and the DNS records too.
 3. Run `ansible-plan` by hand (`gh workflow run ansible-plan`), merge and approve its deployment. The
    server gets k3s, Cilium and Flux, which starts to apply the release of `kubernetes/production`.

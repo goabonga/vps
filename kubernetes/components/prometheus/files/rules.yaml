@@ -72,7 +72,8 @@ groups:
       # A fifth of the time between two copies: see what to do in docs/operations/backup.md.
       - alert: BackupSlow
         expr: >-
-          max by (cronjob) (label_replace(kube_job_status_completion_time - kube_job_status_start_time,
+          max by (cronjob) (label_replace(
+          kube_job_status_completion_time{job_name=~".+-backup-.+"} - kube_job_status_start_time,
           "cronjob", "$1", "job_name", "(.+-backup)-.+")) > 60
         for: 15m
         labels:

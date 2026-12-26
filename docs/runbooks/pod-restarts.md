@@ -12,6 +12,7 @@ kubectl -n <namespace> logs <pod> --all-containers --previous --tail=50
 | Identifier | `RB-pod-restarts` |
 | Use it when | the column `RESTARTS` grows, or a pod is `CrashLoopBackOff`, `OOMKilled`, `ImagePullBackOff` or `Pending` |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | [`restart`](../operations/run-a-runbook.md), with an approval |
 | Impact | the service of this pod stops each time: there is only one of each |
 | Duration | 5 minutes to know why, estimated. A repair in the files takes [about 30 minutes](go-back.md) to deploy |
 | Last verified | memory limits were corrected this way on 24 December 2026 ([#88](https://github.com/goabonga/vps/pull/88)). The rest is deduced |
@@ -40,7 +41,21 @@ To start a pod again at once, instead of waiting for its delay, which grows up t
 kubectl -n <namespace> delete pod <pod>
 ```
 
-It keeps its data: the volumes stay. **Never delete a `PersistentVolumeClaim` nor the `Cluster` of PostgreSQL:
+To restart a whole component, with the kind and the name of what runs it, such as `deployment/api`:
+
+```sh
+kubectl -n <namespace> get <workload>
+kubectl -n <namespace> rollout restart <workload>
+kubectl -n <namespace> rollout status <workload> --timeout=300s
+```
+
+Or from GitHub, for the components that [`restart`](../operations/run-a-runbook.md) knows:
+
+```sh
+gh workflow run runbook -f runbook=restart -f environment=production -f component=api -f dry_run=false
+```
+
+Both keep the data: the volumes stay. **Never delete a `PersistentVolumeClaim` nor the `Cluster` of PostgreSQL:
 their data would go away.**
 
 ## It worked when

@@ -14,6 +14,7 @@ ls /var/run/reboot-required 2>/dev/null
 | Identifier | `RB-update-ubuntu` |
 | Use it when | each month, or at once for a serious vulnerability of the kernel, of OpenSSH or of OpenVPN |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | by hand: somebody must read what changes, and be there after |
 | Impact | a few seconds for the VPN when `openvpn` changes. A [restart](restart-server.md) for a new kernel |
 | Duration | 10 minutes, estimated, and the restart |
 | Last verified | deduced. Whether `unattended-upgrades` runs in production is not known: write it here once you have looked |

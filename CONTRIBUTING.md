@@ -43,7 +43,7 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   one that proposes the updates of its providers, and what they need to run.
 - `github`: the GitHub repository settings, the ci and main workflows, and what several
   workflows share (`.github/rulesets/`, `.github/environments/`, `.github/actions/`, branch
-  protection, `ci.yml`, `main.yml`, the scripts that they run and their tests in `tests/ci/`,
+  protection, `ci.yml`, `main.yml`, `runbook.yml`, the scripts that they run and their tests in `tests/ci/`,
   the settings of the security checks).
 
 ### Environments
@@ -67,6 +67,9 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
   documentation, and the workflow that proposes the updates of its images.
 - `api`: the HTTP API (`application/api/`, without its chart).
 - `chart-api`: the Helm chart of the api (`application/api/charts/`).
+- `auth`: the accounts of the applications, an OpenID provider (`application/auth/`, without its
+  chart).
+- `chart-auth`: the Helm chart of auth (`application/auth/charts/`).
 - `bdd`: the database of the application, its models and its migrations (`application/bdd/`,
   without its chart).
 - `chart-bdd`: the Helm chart that runs the migrations (`application/bdd/charts/`).

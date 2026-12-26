@@ -41,6 +41,9 @@ request.
 - The api has no function but its health and its version. The worker has one task, and nothing sends it.
 - The api connects to PostgreSQL, but there is no table yet. The worker does not use it.
 - No service of the application uses OpenBao.
+- The [accounts](architecture/accounts.md) are not deployed, no application uses them, and they are
+  [weaker than a well known server](architecture/accounts-threats.md#weaker-than-a-well-known-server) in
+  some ways.
 - A new release of a service is not deployed by itself: its version is
   [changed by hand](operations/deploy.md#deploy-a-new-version-of-the-application) in `kubernetes/`.
 

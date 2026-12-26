@@ -7,6 +7,7 @@
 | Identifier | `RB-alert-email-failing` |
 | Use it when | the alert `EmailFailing` is on: the mail server refuses the emails of the alerts, or does not answer, for 10 minutes |
 | Who, access | the owner, with SSH on the server, and the account that sends the emails |
+| Pipeline | by hand: the mail server, the addresses and the password never go to GitHub |
 | Impact | none for the visitors. The alerts are only seen in Prometheus and in Grafana |
 | Duration | 10 to 20 minutes, estimated |
 | Last verified | that the alert starts: `tests/prometheus`. The rest is deduced from the code |
