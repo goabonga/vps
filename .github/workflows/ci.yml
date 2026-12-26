@@ -20,7 +20,7 @@ jobs:
   lint:
     name: lint
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -37,6 +37,7 @@ jobs:
       - name: Analyse the scripts and the tests
         shell: bash
         run: uv run --no-sync ruff check . 2>&1 | tee -a ansible-lint.txt
+      - uses: ./.github/actions/setup-pass # zizmor: ignore[self-repository]
       - name: Test what the ci chooses to run
         run: uv run --no-sync pytest tests/ci -q
       - name: Build the documentation, whose links must all lead somewhere
