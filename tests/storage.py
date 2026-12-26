@@ -92,10 +92,16 @@ class Storage:
         assert run.returncode == 0, run.stdout + run.stderr
         return run.stdout
 
+    def answers(self):
+        """Whether something serves the address. An access is not needed to know it."""
+        return subprocess.run(["curl", "--silent", "--output", "/dev/null", "--max-time", "5", ENDPOINT], check=False).returncode == 0
+
     def start(self):
         """Starts the server, and makes the buckets with the rights that OVHcloud must give."""
         self.apply(SERVER)
         self.cluster.kubectl("-n storage rollout status deployment/storage --timeout=180s")
+        # The pod is ready before the network of the host knows the address of its service.
+        assert eventually(self.answers, 60), "the storage does not answer"
         root = f"-a root -s {ROOT_ACCESS['secret_access_key']} -r gra --er http://127.0.0.1:7070"
         for access in self.accesses.values():
             create = f"create-user -a {access['access_key_id']} -s {access['secret_access_key']} -r user"
