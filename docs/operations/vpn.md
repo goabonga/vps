@@ -34,7 +34,7 @@ certificate.
 Some pages only answer in the VPN, at the address `10.8.0.254`, such as [Grafana](daily.md#open-grafana). A
 computer needs two things, once: to find them, and to trust their certificate.
 
-The VPN gives no name to the devices yet, so tell the computer where each page is. The file is `/etc/hosts`, or
+The DNS of the VPN does not know the pages yet, so tell the computer where each one is. The file is `/etc/hosts`, or
 `C:\Windows\System32\drivers\etc\hosts` on Windows:
 
 ```text
@@ -84,6 +84,36 @@ menus change with the versions.
 - Each environment has its own root. Only install the one of development on the computer that needs it.
 
 Remove the root from a device that does not need these pages anymore.
+
+## What a device needs
+
+Nothing new: a device keeps its profile. When it connects, the server tells it which DNS to ask,
+[its own](../reference/roles/dns.md). What it sends there depends on the client:
+
+| Device | Which questions go to the server |
+| --- | --- |
+| Android | all of them while the VPN is on |
+| iOS, macOS, Windows, with a recent OpenVPN Connect | the ones about our domain |
+| Linux, with OpenVPN 2.7 or NetworkManager | the ones about our domain, with `systemd-resolved` |
+| Linux, with an older `openvpn` alone | none: it needs a script, such as the one of the package `openvpn-systemd-resolved` |
+
+The tests check what the server says and answers, with the `openvpn` of Linux. This table comes from the
+documentation of the clients and is not tested.
+
+Two settings of a device go around the DNS of the VPN, and our names then do not exist for it:
+
+- the "secure DNS" of a browser, also called DNS over HTTPS;
+- on Android, a "Private DNS" with the name of a provider. The automatic choice works.
+
+To check, on a device that is connected:
+
+```sh
+nslookup goabonga.com 10.8.0.1   # the server answers
+nslookup goabonga.com            # and the device asks it, if the first lines say 10.8.0.1
+```
+
+**To go back**, empty `openvpn_dns_domain` in `inventories/<env>/group_vars/all/openvpn.yml`, and deploy. The
+devices connect again, and keep their own DNS. A phone that has no Internet anymore only has to leave the VPN.
 
 ## Who may manage the devices
 

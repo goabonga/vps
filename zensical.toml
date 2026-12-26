@@ -115,6 +115,7 @@ nav = [
       "reference/roles/sysctl.md",
       "reference/roles/ssh.md",
       "reference/roles/firewall.md",
+      "reference/roles/dns.md",
       "reference/roles/openvpn.md",
       "reference/roles/k3s.md",
       "reference/roles/cilium.md",
