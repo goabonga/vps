@@ -10,7 +10,7 @@ there, and Flux follows it. The images are built in the VM by BuildKit, as in th
 
   deploy  makes the VM run the files of the working tree, with the changes that are not
           committed. It starts the VM, runs the playbook when what it reads changed, makes
-          the keys of step-ca and of OpenBao when the cluster has none, builds the services
+          the keys of step-ca, OpenBao and the accounts that it lacks, builds the services
           of application/ that changed since main, and waits until everything is ready.
           The other services run the images that kubernetes/ names.
   reset   makes Flux follow main on GitHub again, with the released images, and removes
@@ -666,6 +666,23 @@ def make_openbao(vm):
         raise Failure("scripts/openbao.py init development failed: see above")
 
 
+def make_accounts(vm):
+    """The accounts wait for their key, which only an OpenBao that runs can keep."""
+    script = f"""
+for _ in $(seq 1 {READY_SECONDS // 15}); do
+  ! {KUBECTL} --namespace openbao get pod openbao-0 > /dev/null 2>&1 ||
+    ! {KUBECTL} --namespace openbao wait pod/openbao-0 --for=condition=Ready --timeout=10s > /dev/null 2>&1 || exit 0
+  sleep 5
+done
+{KUBECTL} --namespace flux-system get kustomizations
+exit 1
+"""
+    with hurried(vm):
+        vm.root(script, what="waiting for OpenBao")
+    if not vm.script("openbao.py", "make", "auth/auth", "encryption-keys"):
+        raise Failure("scripts/openbao.py make auth/auth encryption-keys failed: see above")
+
+
 def waiting(reason):
     """A command that names the Kustomizations of Flux that are in a state."""
     fields = '{range .items[*]}{.metadata.name} {.status.conditions[?(@.type=="Ready")].reason}{"\\n"}{end}'
@@ -796,22 +813,25 @@ def deploy(vm, options, step):
         load(vm, missing)
         revision = commit(vm, tree)
         stop_waiting(vm)
-        has_step_ca, has_openbao = ((tree / ENVIRONMENT / f"{name}.yaml").exists() for name in ("step-ca", "openbao"))
+        has = {name for name in ("step-ca", "openbao", "vps-auth") if (tree / ENVIRONMENT / f"{name}.yaml").exists()}
 
-    if has_step_ca and not (
+    if "step-ca" in has and not (
         vm.exists("--namespace step-ca get secret step-ca-provisioner")
         and vm.exists("--namespace flux-system get configmap step-ca-settings")
     ):
         step("Make the keys of step-ca")
         make_step_ca(vm)
-    if has_openbao and not vm.exists("--namespace openbao get secret openbao-seal"):
+    if "openbao" in has and not vm.exists("--namespace openbao get secret openbao-seal"):
         step("Make the key of OpenBao")
         set_aside(KEYS / "openbao" / "development")
         make_openbao(vm)
+    if "vps-auth" in has and not vm.exists("--namespace auth get secret auth-keys"):
+        step("Make the key of the accounts, once OpenBao runs")
+        make_accounts(vm)
 
     step("Wait until everything is ready")
     wait(vm, revision)
-    if has_openbao and not (KEYS / "openbao" / "development" / "recovery.key").exists():
+    if "openbao" in has and not (KEYS / "openbao" / "development" / "recovery.key").exists():
         step("Make the recovery key of OpenBao")
         make_openbao(vm)
 
