@@ -53,6 +53,7 @@ flowchart LR
   cert-manager --> gateway --> letsencrypt
   gateway --> gateway-vpn --> grafana
   step-issuer --> gateway-vpn
+  gateway-vpn --> external-dns
   cilium --> step-ca --> step-issuer
   cert-manager --> step-issuer
   step-issuer --> redis --> vps-run

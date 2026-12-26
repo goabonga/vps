@@ -26,8 +26,8 @@ request.
 
 ## Network
 
-- **The DNS of the VPN only knows the names of the devices.** Each computer needs a line in `/etc/hosts` to open
-  [a page of the VPN](operations/vpn.md#open-a-page-of-the-vpn), and a phone cannot open one.
+- **The cluster can take any name of `goabonga.com` in the DNS of the VPN**, the public ones too:
+  see [who can do what](architecture/network.md#the-names-of-the-vpn). Nothing warns when it does.
 - **A phone on Android sends all its questions to the DNS of the server** while it is connected: the server and its
   provider can see them. What each client does with this DNS is
   [not tested](operations/vpn.md#what-a-device-needs), but for `openvpn` on Linux.

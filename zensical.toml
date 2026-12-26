@@ -130,6 +130,7 @@ nav = [
       "reference/components/gateway.md",
       "reference/components/letsencrypt.md",
       "reference/components/gateway-vpn.md",
+      "reference/components/external-dns.md",
       "reference/components/step-ca.md",
       "reference/components/step-issuer-definitions.md",
       "reference/components/step-issuer.md",

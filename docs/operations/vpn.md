@@ -51,17 +51,18 @@ certificate.
 
 ## Open a page of the VPN
 
-Some pages only answer in the VPN, at the address `10.8.0.254`, such as [Grafana](daily.md#open-grafana). A
-computer needs two things, once: to find them, and to trust their certificate.
+Some pages only answer in the VPN, at the address `10.8.0.254`, such as [Grafana](daily.md#open-grafana). The
+device finds them by their name, as [what it needs](#what-a-device-needs) says. It only has to trust their
+certificate, once.
 
-The DNS of the VPN does not know the pages yet, so tell the computer where each one is. The file is `/etc/hosts`, or
+A computer whose client ignores the DNS of the VPN can have the names in `/etc/hosts`, or in
 `C:\Windows\System32\drivers\etc\hosts` on Windows:
 
 ```text
 10.8.0.254 <name of the page>
 ```
 
-A phone has no such file: it does not open these pages yet.
+If a computer has such a line from before, remove it: it would hide a change of the server.
 
 ## Trust the pages of the VPN
 

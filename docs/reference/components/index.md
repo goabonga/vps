@@ -19,6 +19,7 @@ components, with other settings.
 | [`step-ca`](step-ca.md) | The internal authority: it signs the certificates that the services prove themselves with, for 24 hours at most. | step-ca `0.31.0` |
 | [`step-issuer-definitions`](step-issuer-definitions.md) | The definitions of the issuers of step-issuer. | step-issuer `v0.12.1` |
 | [`step-issuer`](step-issuer.md) | The issuer `internal`: it has step-ca sign the requests of cert-manager, for each namespace its own names. | step-issuer `0.12.1` |
+| [`external-dns`](external-dns.md) | Gives the pages of the VPN their names, in the DNS of the server. | external-dns `v0.24.0`, ghostunnel `v1.12.0-distroless` |
 | [`redis`](redis.md) | The queue of the worker of the application. | redis `8.12.2-alpine` |
 | [`cloudnative-pg`](cloudnative-pg.md) | The operator that runs PostgreSQL, limited to the namespace `postgresql`. | cloudnative-pg `0.30.0` |
 | [`postgresql`](postgresql.md) | The database of the application, one instance. | postgresql `18.7-minimal-trixie` |

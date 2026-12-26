@@ -95,13 +95,20 @@ no public DNS knows.
 ### The names of the VPN
 
 The [dns](../reference/roles/dns.md) role answers the devices, at `10.8.0.1`. The Internet and the pods get no
-answer there, and the public DNS does not know these names.
+answer there, and the public DNS does not know these names. The menu of the VPN gives the ones of the devices,
+[external-dns](../reference/components/external-dns.md) the ones of the pages.
 
 | Who | What they can do with a name |
 | --- | --- |
 | Whoever has a key of the [menu](../operations/vpn.md#who-may-manage-the-devices) | give any free name of the domain to a device |
 | A device, stolen or not | ask for the names it knows or guesses, and answer under the ones it was given. It cannot give itself one, nor take the one of another device |
+| Who can write a route in a namespace with the label `vpn-gateway: allowed` | take any name of `goabonga.com` for the devices, `www.goabonga.com` included, toward the gateway of the VPN. Not the one of a device |
+| Another pod | nothing: the webhook only accepts the certificate of external-dns |
 | The provider of the server | see the other names that a phone on Android asks, as it forwards them |
 
 A stolen device keeps its names until it is [removed](../runbooks/vpn.md). Until then, who opens one of them
 reaches the thief: a name says where a device is, only a certificate or a key says who it is.
+
+A page that takes a public name still needs a certificate for it. step-ca only signs the exact names of
+`step_ca_pages`, so a browser warns. Who has taken the whole cluster has more:
+[what this trust gives](../operations/vpn.md#what-this-trust-gives).
