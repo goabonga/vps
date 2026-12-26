@@ -80,10 +80,24 @@ deployment is not recorded: see [Flux did not finish](failures.md#flux-did-not-f
 [A migration failed](../runbooks/failed-migration.md) has the steps. A failure, then its repair by a commit, are tested in
 a real cluster (`tests/vps-bdd/`). Not verified in production.
 
-## Only go forward
+## The ways back
 
-Once a newer release has changed the tables, do not deploy a previous release of `vps-bdd`: its image does not
-know the newer migrations, and its job fails. When Flux goes back by itself after a failure, it runs no migration.
+| What is wrong | The way back | What is lost |
+| --- | --- | --- |
+| The migration fails | nothing to do: it is one transaction, see above | nothing |
+| The new api is wrong, the tables are not | [go back](../runbooks/go-back.md) with the api only: it works with the new tables | nothing |
+| The new tables are wrong | the services first, then [the tables](../runbooks/go-back.md#the-tables), with `downgrade()` | what was written in what the migration added: its `loses` |
+| The migration removed or changed data that is needed | [restore the copy next to the live database](backup.md#restore-postgresql), by hand, and take what is missing | what changed since the copy, for what you take from it |
+| The whole database is wrong | [restore a copy](backup.md#restore-postgresql) in its place, by hand | everything written since the copy |
 
-To undo a change, write a new migration that undoes it. It does not bring back the data that the first one
-removed: they are only in a [copy](backup.md#restore-postgresql) made before it. `downgrade` is for development only.
+**The tables go back with the last image**, never with a previous release of `vps-bdd`: its image does not know the newer
+migrations, and its job fails. So `goBack`, in the values of the chart, names the revision to stay at. Flux cannot
+migrate forward again, since Git says so. The next version of the chart ignores this value, and goes forward. When Flux
+goes back by itself after a failure, it runs no migration.
+
+What nobody can promise:
+
+- A column that comes back with `downgrade()` is empty. Only a copy has its data.
+- `downgrade()` is tested with the rows of the tests, not with the ones of production.
+- That the previous api works with the new tables is a rule that the ci checks on the tables, not on the api.
+- It takes two deployments, so about an hour, and more than the 10 minutes that are accepted.
