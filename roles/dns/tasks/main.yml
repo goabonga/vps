@@ -1,0 +1,9 @@
+---
+- name: Manage the DNS server
+  when: dns_interface | length > 0
+  block:
+    - name: Check the variables
+      ansible.builtin.include_tasks: validate.yml
+
+    - name: Install the server
+      ansible.builtin.include_tasks: server.yml

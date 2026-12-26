@@ -1,0 +1,29 @@
+# Ansible managed
+# Collection: goabonga.vps
+# Role: dns
+
+# Only the questions that arrive by this interface, which may come and go. The address
+# alone would not be enough: a container can reach it too.
+interface={{ dns_interface }}
+except-interface=lo
+bind-dynamic
+
+# The names of the files, read again as soon as one of them changes.
+no-hosts
+{% for directory in dns_hosts_directories %}
+hostsdir={{ directory }}
+{% endfor %}
+{% for domain in dns_local_domains %}
+local=/{{ domain }}/
+{% endfor %}
+
+# Every other name.
+no-resolv
+{% for address in dns_upstreams %}
+server={{ address }}
+{% endfor %}
+domain-needed
+bogus-priv
+
+user={{ dns_user }}
+pid-file=/run/{{ dns_unit | splitext | first }}/dnsmasq.pid

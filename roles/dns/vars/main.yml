@@ -1,0 +1,7 @@
+---
+# Internal: not meant to be overridden.
+dns_unit: goabonga-vps-dns.service
+dns_config_file: /etc/goabonga-vps-dns/dnsmasq.conf
+dns_user: goabonga-dns
+
+dns_domain_pattern: '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]([a-z0-9-]{0,61}[a-z0-9])?\Z'

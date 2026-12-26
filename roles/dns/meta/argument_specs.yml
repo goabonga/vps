@@ -1,0 +1,40 @@
+---
+argument_specs:
+  main:
+    short_description: Run a DNS server for the devices of a VPN
+    description:
+      - Runs dnsmasq for the questions that come from one interface. It has its own unit and
+        its own account, without the service of the package. The host keeps its own DNS.
+      - It reads the names in files, again as soon as one changes. It forwards the questions
+        about other names, and keeps no log of them.
+      - With the default values the role does nothing.
+    options:
+      dns_interface:
+        type: str
+        default: ""
+        description:
+          - The interface that the questions come from. It may not exist yet.
+          - A question that comes from another one gets no answer, even at the same address.
+          - Emptying it leaves the server of a previous run in place.
+      dns_local_domains:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The domains that are only answered from the files. A name that is not there does
+            not exist, whatever the public DNS says.
+      dns_hosts_directories:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The directories of the files that give the names, in the format of C(/etc/hosts).
+            The role creates the missing ones, which only root can then write to.
+          - The files whose name starts with a dot are not read.
+      dns_upstreams:
+        type: list
+        elements: str
+        default: [127.0.0.53]
+        description:
+          - The IPv4 addresses of the servers that answer for every other name. By default, the
+            resolver of the host.
