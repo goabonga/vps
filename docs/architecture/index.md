@@ -52,6 +52,7 @@ flowchart LR
   cilium --> cert-manager
   cert-manager --> gateway --> letsencrypt
   letsencrypt --> gateway-vpn --> grafana
+  external-secrets --> grafana
   step-issuer --> gateway-vpn --> vps-auth
   gateway-vpn --> external-dns
   external-secrets --> vps-auth

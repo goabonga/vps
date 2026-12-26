@@ -22,7 +22,8 @@ OpenBao answers only to a certificate of the internal authority. The certificate
 
 - **`config/applications` lists the applications.** A change there gives or takes back the access,
   and restarts OpenBao for a few seconds. Today it has the two backups, for their access to the buckets,
-  [alertmanager](alertmanager.md), for the settings of its emails, and [vps-auth](vps-auth.md), for its key and its emails.
+  [alertmanager](alertmanager.md), for the settings of its emails, and [vps-auth](vps-auth.md), for its key, its emails and the
+  secrets of its applications, one of which is [grafana](grafana.md).
 - **The certificate of `backup.openbao.svc` also takes snapshots**, which are encrypted with `seal.key`, and does
   nothing else: see [openbao-backup](openbao-backup.md).
 - **There is no root token, no password and no user interface.** The pod manages OpenBao with its

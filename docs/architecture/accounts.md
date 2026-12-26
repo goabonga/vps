@@ -1,7 +1,7 @@
 # Accounts
 
 `application/auth/` is the OpenID provider of the applications: they send their users to it, and get
-tokens that say who signed in. **No application uses it yet**, and it only answers
+tokens that say who signed in. **Grafana is its only application**, and it only answers
 in the VPN: see [how to start it](../operations/accounts.md).
 
 ```mermaid

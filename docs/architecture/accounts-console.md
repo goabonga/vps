@@ -46,8 +46,8 @@ to an address that somebody typed.
 ### Grafana
 
 `application/auth/examples/grafana.ini` has the settings for Grafana 13.4. A group gives `admin`, `editor` or
-`viewer` in the application `grafana`; without one of them, nobody enters. The Grafana that is deployed does
-not use it.
+`viewer` in the application `grafana`; without one of them, nobody enters. The Grafana that is
+deployed [does the same](../reference/components/grafana.md#who-enters).
 
 ## The scopes of a service
 

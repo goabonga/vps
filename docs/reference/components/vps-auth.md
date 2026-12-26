@@ -15,6 +15,7 @@ The accounts of the applications: an OpenID provider and its console, for the de
 | --- | --- | --- |
 | `auth_console_name` | `auth.admin.dev.goabonga.com` | `auth.admin.goabonga.com` |
 | `auth_name` | `auth.dev.goabonga.com` | `auth.goabonga.com` |
+| `grafana_name` | `grafana.dev.goabonga.com` | `grafana.goabonga.com` |
 
 <!-- END -->
 
@@ -26,6 +27,8 @@ what the owner makes by hand.
 - `auth_name` is the issuer. **It never changes**: the applications check it in each token.
 - Its key comes from [openbao](openbao.md) through [external-secrets](external-secrets.md). Without it the pod waits.
   Without a mail server, only the emails are off.
+- **Its applications are in `release.yaml`**: today [grafana](grafana.md), with its three roles. Each one proves itself with
+  a secret from OpenBao, and the pod waits for all of them.
 - The keys that sign the tokens are in its database, encrypted with this key.
 - It has a database of its own in [postgresql](postgresql.md), and at most 8 connections. **An update stops the old pod
   first**: less than a minute without an answer.
