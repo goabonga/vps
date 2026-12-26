@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+# yamllint disable rule:line-length
+
+# The inventory of the assets. Needs of confidentiality (c), integrity (i) and availability (d),
+# from 1 (low) to 4 (vital). It is a proposal, to be validated.
+assets:
+  - {id: AST-01, kind: Information, name: Keys of the internal authority, where: "root kept offline by the owner; intermediate in the cluster", owner: owner, class: confidential, c: 4, i: 4, d: 3}
+  - {id: AST-02, kind: Information, name: OpenBao keys (unseal and recovery), where: "kept by the owner; the first one also in the cluster", owner: owner, class: confidential, c: 4, i: 4, d: 4}
+  - {id: AST-03, kind: Information, name: GPG key that signs the commits, where: "kept by the owner; GitHub secrets", owner: owner, class: confidential, c: 4, i: 4, d: 3}
+  - {id: AST-04, kind: Information, name: SSH key of the server, where: "kept by the owner; GitHub environments", owner: owner, class: confidential, c: 4, i: 4, d: 3}
+  - {id: AST-05, kind: Information, name: GH_PAT token of the pipelines, where: GitHub secrets, owner: owner, class: confidential, c: 4, i: 4, d: 2}
+  - {id: AST-06, kind: Information, name: Access to OVHcloud and to the storage of the states, where: "kept by the owner; GitHub environments", owner: owner, class: confidential, c: 4, i: 4, d: 3}
+  - {id: AST-07, kind: Information, name: OpenTofu states and plans, where: "OVHcloud object storage, Gravelines", owner: owner, class: confidential, c: 4, i: 4, d: 2}
+  - {id: AST-08, kind: Information, name: vps database, where: "server; without a table today", owner: owner, class: internal, c: 2, i: 3, d: 3}
+  - {id: AST-09, kind: Information, name: Secrets of the applications (OpenBao), where: "server; none today", owner: owner, class: confidential, c: 4, i: 4, d: 3}
+  - {id: AST-10, kind: Information, name: Logs and measures, where: "server, 14 and 15 days", owner: owner, class: internal, c: 3, i: 3, d: 2}
+  - {id: AST-11, kind: Information, name: Authority and devices of the VPN, where: server only, owner: owner, class: confidential, c: 4, i: 4, d: 2}
+  - {id: AST-12, kind: Information, name: "Code, versions and history", where: "GitHub, public; clones", owner: owner, class: public, c: 1, i: 4, d: 3}
+  - {id: AST-13, kind: Information, name: Documents and records of the ISMS, where: "this repository and its releases", owner: owner, class: public, c: 3, i: 3, d: 2}
+  - {id: AST-20, kind: Hardware, name: "VPS server, 4 processors, 8 GB, 75 GB", where: "OVHcloud, Strasbourg", owner: owner, class: internal, c: 4, i: 4, d: 4}
+  - {id: AST-21, kind: Hardware, name: Administration computer, where: with the owner, owner: owner, class: confidential, c: 4, i: 4, d: 3}
+  - {id: AST-22, kind: Hardware, name: VPN devices, where: "list on the server, not recorded", owner: owner, class: internal, c: 3, i: 3, d: 1}
+  - {id: AST-30, kind: Software, name: "System: Ubuntu 26.04, SSH, firewall, OpenVPN", where: server, owner: owner, class: internal, c: 3, i: 4, d: 4}
+  - {id: AST-31, kind: Software, name: "Cluster: k3s, Cilium, Flux", where: server, owner: owner, class: internal, c: 3, i: 4, d: 4}
+  - {id: AST-32, kind: Software, name: "Identity: step-ca, cert-manager, OpenBao, External Secrets", where: server, owner: owner, class: internal, c: 4, i: 4, d: 3}
+  - {id: AST-33, kind: Software, name: "Monitoring: Alloy, Loki, Prometheus, Grafana", where: server, owner: owner, class: internal, c: 3, i: 3, d: 2}
+  - {id: AST-34, kind: Software, name: "Application: page, api, worker, migrations", where: server, owner: owner, class: public, c: 1, i: 3, d: 3}
+  - {id: AST-35, kind: Software, name: Development tools and automation, where: "use the owner's account", owner: owner, class: internal, c: 4, i: 4, d: 1}
+  - {id: AST-40, kind: Service, name: OVHcloud account, where: OVHcloud, owner: owner, class: confidential, c: 4, i: 4, d: 4}
+  - {id: AST-41, kind: Service, name: "GitHub account, repository and pipelines", where: GitHub, owner: owner, class: confidential, c: 3, i: 4, d: 3}
+  - {id: AST-42, kind: Service, name: Domain name and DNS of goabonga.com, where: supplier to complete, owner: owner, class: internal, c: 1, i: 4, d: 4}
+  - {id: AST-43, kind: Service, name: Registries of images and charts, where: "ghcr.io, docker.io, quay.io, gcr.io, registry.k8s.io", owner: owner, class: public, c: 1, i: 4, d: 2}
+  - {id: AST-44, kind: Service, name: Let's Encrypt, where: Internet, owner: owner, class: public, c: 1, i: 4, d: 2}
+  - {id: AST-50, kind: Person, name: "The owner, alone to decide and to act", where: "-", owner: owner, class: internal, c: 4, i: 4, d: 4}

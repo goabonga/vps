@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# --- isms: the documents of the information security management system ----
+# Only what changes the documents counts: not the programs that build and check them. No
+# deployment depends on it.
+[components.isms]
+paths = [
+    "/register.yaml",
+    "/toolchain.yaml",
+    "data/**",
+    "documents/**",
+    "lib/**",
+]
+bump_files = [
+    { file = "register.yaml", key = "edition" },
+]
+changelog = "CHANGELOG.md"
+
+# The PDF files, in the GitHub release of this tag. Before 1.0.0, a pre-release.
+[[components.isms.artifacts]]
+type = "documents"
+ref = "isms-v{version}"

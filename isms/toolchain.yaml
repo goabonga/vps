@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# The program that makes the PDF files. Its version and its checksums change together:
+# they are the digests that GitHub shows on the page of the release.
+typst:
+  version: 0.15.1
+  url: https://github.com/typst/typst/releases/download/v{version}/typst-{platform}.tar.xz
+  sha256:
+    x86_64-unknown-linux-musl: a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+    aarch64-unknown-linux-musl: 5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee
+
+pdf:
+  # PDF/A-2a: a file for the archives, with the structure that a screen reader needs.
+  standards: a-2a
+
+timestamp:
+  # A server of RFC 3161: it receives a SHA-256, never a document. The same company offers a
+  # qualified one in the sense of eIDAS, at http://timestamp.sectigo.com/qualified: read its
+  # conditions, which may include a price, before you use it.
+  url: http://timestamp.sectigo.com

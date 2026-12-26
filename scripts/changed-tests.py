@@ -10,7 +10,8 @@ releases the ssr, which releases its chart. This says whether to test:
 - services: the sources, the images and the stack of application/, when a component that
   publishes an image changed;
 - charts: the charts of application/, when a component that publishes a chart changed;
-- infra: the modules and the wiring of infra/.
+- infra: the modules and the wiring of infra/;
+- isms: the documents of isms/, and the programs that build and check them.
 
 multicz versions what is shipped: a file of these directories that belongs to no component
 (their tests, a lock) runs all the tests of its directory, but documentation runs none.
@@ -41,7 +42,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # What changes no test: documentation and its site, versions.
 DOCUMENTATION = re.compile(r".*\.md|docs/.*|zensical\.toml|LICENSE|(.*/)?multicz(\.component)?\.toml|\.multicz/.*")
 
-# What neither application/ nor infra/ uses.
+# What application/, infra/ and isms/ do not use.
 ELSEWHERE = re.compile(
     r"""
     (?:roles|playbooks|meta|kubernetes|inventories|tests)/.*
@@ -56,7 +57,7 @@ ELSEWHERE = re.compile(
 # What the tests of a host do not use.
 UNUSED = re.compile(
     r"""
-    application/.* | infra/.* | inventories/.*
+    application/.* | infra/.* | isms/.* | inventories/.*
     | playbooks/.* | roles/version/.*
     | \.gitleaks\.toml | \.trivyignore\.yaml
     | \.github/(?!workflows/ci\.yml).*
@@ -141,7 +142,7 @@ def select(root, files):
 
 
 def publishes(config, components):
-    """The types of the artifacts of these components: docker, helm."""
+    """The types of the artifacts of these components: docker, helm, documents."""
     return {artifact.type for name in components for artifact in config.components[name].artifacts}
 
 
@@ -157,7 +158,7 @@ def decide(root, files, changed):
         for path, owner in owners.items():
             if owner or DOCUMENTATION.fullmatch(path) or ELSEWHERE.fullmatch(path):
                 continue
-            if path.startswith(f"{directory}/") or not path.startswith(("application/", "infra/")):
+            if path.startswith(f"{directory}/") or not path.startswith(("application/", "infra/", "isms/")):
                 return True
         return unknown
 
@@ -168,6 +169,7 @@ def decide(root, files, changed):
         "services": "docker" in published or shared("application"),
         "charts": "helm" in published or shared("application"),
         "infra": infra or shared("infra"),
+        "isms": "documents" in published or shared("isms"),
     }
 
 
@@ -182,7 +184,7 @@ def main():
         changed = json.loads(output(ROOT, "multicz", "changed", "--since", base, "--output", "json"))["changed"]
         decision = decide(ROOT, files, changed)
     else:
-        decision = {"hosts": sorted(suites(ROOT)), "services": True, "charts": True, "infra": True}
+        decision = {"hosts": sorted(suites(ROOT)), "services": True, "charts": True, "infra": True, "isms": True}
     print(json.dumps(decision))
 
 

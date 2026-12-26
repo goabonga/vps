@@ -80,6 +80,11 @@ A scope is a module, in kebab-case. Only these exist, and `feat`, `fix`, `docs` 
 - `run`: the background worker (`application/run/`, without its chart).
 - `chart-run`: the Helm chart of the worker (`application/run/charts/`).
 
+### Security management
+
+- `isms`: the `isms/` directory: the documents of the information security management system, their
+  data, and what builds, checks and approves them.
+
 ### Infrastructure
 
 - `infra`: the `infra/` directory: the Terragrunt wiring (`infra/ovh/`), the
@@ -148,8 +153,8 @@ A pull request only runs the tests that its files need: the ones of the changed 
 the ones that use it (the tests of `cilium` also run `k3s` and `firewall`).
 `scripts/changed-tests.py` reads this in the tests, so there is nothing to declare.
 `multicz changed` names the other components that changed, and the ones that ship them: the
-images of `application/` are only built when one of them would be released, and `infra/` is only
-tested when one of its components changed. A file that nothing knows, such as `uv.lock`, runs
+images of `application/` are only built when one of them would be released, `infra/` is only
+tested when one of its components changed, and so are the documents of `isms/`. A file that nothing knows, such as `uv.lock`, runs
 everything, and so do `main` before a release and the run of every week. To see what the commits
 of a branch run:
 

@@ -92,6 +92,7 @@ GitHub made the merge commit, and Flux refuses what the key of the pipelines did
 | `kubernetes/` | a release, then a Kubernetes deployment when an object of production changes |
 | `infra/configs/production/`, `infra/ovh/`, `infra/modules/` | a Terragrunt deployment |
 | `application/` | releases of images and charts. **Nothing is deployed** |
+| `isms/` | a release with the PDF files of the documents. **Nothing is deployed** |
 | documentation, tests, ci | nothing |
 
 A commit whose type gives no version (`docs`, `test`, `ci`, `chore`...) makes no release.

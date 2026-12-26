@@ -1,0 +1,288 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+# yamllint disable rule:line-length
+
+# The register of nonconformities and corrective actions.
+# severity: major (a requirement, or a target of the owner, is not met), minor (partly met) or
+# observation. finding: the finding of the technical self-assessment.
+# status: open, in progress, to verify, closed. A closure needs "closed_on" and "evidence".
+nonconformities:
+  - id: NC-01
+    title: No backup of the production data
+    severity: major
+    origin: technical self-assessment
+    finding: FND-01
+    opened_on: "2026-12-24"
+    reference: [A.8.13, "rule: 20 minutes of loss at most"]
+    observation: PostgreSQL, OpenBao and the authority of the VPN only exist on the server. The published pages of the project say so.
+    cause: The components went into production from 22 to 24 December 2026, before their backups.
+    correction: Copy by hand the authority of the VPN and the keys that the owner keeps, right now.
+    actions: [TA-01, TA-03]
+    status: in progress
+  - id: NC-02
+    title: The target of 10 minutes of interruption cannot be met
+    severity: major
+    origin: writing of the ISMS
+    opened_on: "2026-12-24"
+    reference: [A.5.30, A.8.14, "rule: 10 minutes of interruption at most"]
+    observation: The proposed disaster recovery plan, which is not merged, estimates 3 to 4 hours to rebuild the server. Nothing was measured.
+    cause: A single server, and a manual rebuild that was never exercised.
+    correction: None; decide between a standby server and another target.
+    actions: [TA-08, TA-19]
+    status: open
+  - id: NC-03
+    title: Nobody is told of a failure or of an alert
+    severity: major
+    origin: technical self-assessment
+    finding: FND-02
+    opened_on: "2026-12-24"
+    reference: [A.8.16, "9.1"]
+    observation: Five rules are evaluated, none is sent. Nothing watches from outside.
+    cause: The sending was postponed when the monitoring was set up.
+    correction: Look at Grafana every day in the meantime.
+    actions: [TA-02]
+    status: open
+  - id: NC-04
+    title: Deployments approved without a certain human reading
+    severity: major
+    origin: writing of the ISMS
+    finding: FND-03
+    opened_on: "2026-12-24"
+    reference: [A.5.3, A.8.2, A.8.32, "rule: only the owner acts on production"]
+    observation: Automation works with the owner's account and may have been allowed to merge and approve. GitHub shows the same account in every case, so its records do not prove that a person read the plan.
+    cause: The automation has no identity of its own.
+    correction: Say whether automation may merge or approve, with which limit and until when.
+    actions: [TA-04]
+    status: open
+  - id: NC-05
+    title: The copy of the keys of OpenBao is not encrypted
+    severity: major
+    origin: technical self-assessment
+    finding: FND-09
+    opened_on: "2026-12-24"
+    reference: [A.8.24, A.5.17]
+    observation: The program that makes these keys does not encrypt them, and says so. Nothing records that they were encrypted since. OpenBao has no secret yet.
+    cause: The encryption of the copies was left to the person, without a check.
+    correction: Encrypt the keys before the first secret is written, and record the date.
+    actions: [TA-03, TA-11]
+    status: open
+  - id: NC-06
+    title: GitHub protections not all enabled
+    severity: minor
+    origin: technical self-assessment
+    finding: FND-04
+    opened_on: "2026-12-24"
+    reference: [A.8.8, A.8.12, A.6.8]
+    observation: The repository did not use all the protections that GitHub offers, and nothing in the code sets them.
+    cause: Default settings, outside the code.
+    correction: Secret scanning, push protection, Dependabot alerts and private vulnerability reporting were enabled on 24 December 2026, and read back through the API. Their effect is still to be verified.
+    actions: [TA-05, TA-23]
+    status: to verify
+  - id: NC-07
+    title: The administrator and the pipeline token bypass the protections
+    severity: minor
+    origin: technical self-assessment
+    finding: FND-05
+    opened_on: "2026-12-24"
+    reference: [A.8.2, A.8.4]
+    observation: The branch rules and the approvals of the environments can be bypassed by the administrator.
+    cause: The pipelines write on the main branch with the token of an administrator.
+    correction: None without changing the pipelines.
+    actions: [TA-06]
+    status: open
+  - id: NC-08
+    title: Updates of the host system neither described nor followed
+    severity: minor
+    origin: technical self-assessment
+    finding: FND-08
+    opened_on: "2026-12-24"
+    reference: [A.8.8]
+    observation: No role sets the updates of Ubuntu. Their state on the server was not recorded.
+    cause: The follow-up was limited to what the repository installs.
+    correction: Record the state of the updates on the server.
+    actions: [TA-07]
+    status: open
+  - id: NC-09
+    title: Logs only on the server
+    severity: minor
+    origin: technical self-assessment
+    finding: FND-07
+    opened_on: "2026-12-24"
+    reference: [A.8.15, A.5.28]
+    observation: The logs last 14 days, on the machine that they describe. The code does not enable the audit of the cluster API.
+    cause: A single server, and a limited memory.
+    correction: None.
+    actions: [TA-09]
+    status: open
+  - id: NC-10
+    title: No rule protects the version tags
+    severity: minor
+    origin: technical self-assessment
+    finding: FND-06
+    opened_on: "2026-12-24"
+    reference: [A.8.4, A.5.33]
+    observation: The rules protect the branches, not the tags, although a version is named by its tag.
+    cause: The rules only target the branches.
+    correction: Add a rule for the tags.
+    actions: [TA-06]
+    status: open
+  - id: NC-11
+    title: No document of the ISMS is approved
+    severity: major
+    origin: writing of the ISMS
+    opened_on: "2026-12-24"
+    reference: ["5.1", "5.2", "7.5", A.5.1]
+    observation: The system was written on 24 December 2026. The policy, the scope, the roles and the objectives wait for the owner.
+    cause: First version.
+    correction: Complete, decide, then approve.
+    actions: []
+    status: open
+  - id: NC-12
+    title: No risk is validated or accepted
+    severity: major
+    origin: writing of the ISMS
+    opened_on: "2026-12-24"
+    reference: ["6.1.2", "6.1.3", "8.2", "8.3"]
+    observation: The levels and the treatment plan are proposals.
+    cause: First version.
+    correction: Read the register again and decide for each risk.
+    actions: []
+    status: open
+  - id: NC-13
+    title: No internal audit took place
+    severity: major
+    origin: writing of the ISMS
+    opened_on: "2026-12-24"
+    reference: ["9.2", A.5.35]
+    observation: A programme is written. The technical self-assessment is not an independent audit.
+    cause: The system has just been written, and a person alone cannot audit themselves.
+    correction: None before a few months of operation.
+    actions: [TA-17]
+    status: open
+  - id: NC-14
+    title: No management review took place
+    severity: major
+    origin: writing of the ISMS
+    opened_on: "2026-12-24"
+    reference: ["9.3"]
+    observation: An agenda is written, no review was held.
+    cause: The system has just been written.
+    correction: Hold a first short review after the approval.
+    actions: [TA-17]
+    status: open
+  - id: NC-15
+    title: No supplier is evaluated
+    severity: minor
+    origin: writing of the ISMS
+    opened_on: "2026-12-24"
+    reference: [A.5.19, A.5.20, A.5.22]
+    observation: The suppliers are listed. There is no evidence, no analysis of the terms and no exit plan.
+    cause: The services were chosen for their use, without a record of the decision.
+    correction: Start with OVHcloud, GitHub and the DNS supplier.
+    actions: [TA-13]
+    status: open
+  - id: NC-16
+    title: Competence and awareness without a record
+    severity: minor
+    origin: writing of the ISMS
+    opened_on: "2026-12-24"
+    reference: ["7.2", "7.3", A.6.3]
+    observation: No training and no experience are recorded.
+    cause: A person alone does not think of proving what they know.
+    correction: The owner records what they followed, and what they lack.
+    actions: []
+    status: open
+  - id: NC-17
+    title: No access review, and an unknown list of devices
+    severity: minor
+    origin: writing of the ISMS
+    opened_on: "2026-12-24"
+    reference: [A.5.18, A.5.9]
+    observation: No review is recorded. The list of the VPN devices only exists on the server.
+    cause: Only one person has accesses.
+    correction: Do a first review, with the list of the devices.
+    actions: [TA-16]
+    status: open
+  - id: NC-18
+    title: Time of the server not checked
+    severity: observation
+    origin: technical self-assessment
+    finding: FND-13
+    opened_on: "2026-12-24"
+    reference: [A.8.17]
+    observation: Nothing in the code sets or verifies the synchronisation. The default setting of Ubuntu was not recorded.
+    cause: A function that the system was supposed to provide.
+    correction: Record the state on the server.
+    actions: [TA-21]
+    status: open
+  - id: NC-19
+    title: Origin of the images not verified before they run
+    severity: observation
+    origin: technical self-assessment
+    finding: FND-10
+    opened_on: "2026-12-24"
+    reference: [A.5.21]
+    observation: The attestations exist, nothing verifies them. The digest written in the repository is still verified.
+    cause: Next step, not done yet.
+    correction: None.
+    actions: [TA-10]
+    status: open
+  - id: NC-20
+    title: Weekly checks never run yet by their schedule
+    severity: observation
+    origin: technical self-assessment
+    finding: FND-11
+    opened_on: "2026-12-24"
+    reference: [A.8.8, A.8.9, "9.1"]
+    observation: Only the daily check of the token ran by its schedule. The others have not reached their first Monday yet.
+    cause: The schedules are recent.
+    correction: Verify that they ran after the first Monday.
+    actions: []
+    status: to verify
+  - id: NC-21
+    title: Part of the history signed by a key absent from the repository
+    severity: observation
+    origin: technical self-assessment
+    finding: FND-12
+    opened_on: "2026-12-24"
+    reference: [A.8.4, A.5.33]
+    observation: 87 commits of 3 November 2026 are signed by a subkey that the key published in the repository does not hold. GitHub verifies them.
+    cause: Another subkey was used at the start.
+    correction: Publish the complete key, or say in the repository where to find it.
+    actions: []
+    status: open
+  - id: NC-22
+    title: Every GitHub action is allowed
+    severity: observation
+    origin: technical self-assessment
+    finding: FND-14
+    opened_on: "2026-12-24"
+    reference: [A.5.21]
+    observation: The repository accepts any action. Ours are pinned by commit, but nothing enforces it.
+    cause: Default setting.
+    correction: Only allow the publishers that are used, with a complete commit.
+    actions: [TA-06]
+    status: open
+  - id: NC-23
+    title: The plans use production credentials without an approval
+    severity: minor
+    origin: technical self-assessment
+    finding: FND-15
+    opened_on: "2026-12-24"
+    reference: [A.5.18, A.8.2]
+    observation: The environment "ansible-production-plan" has no reviewer, and its job uses the same key as the apply, with the same rights.
+    cause: The plan compares the code with the server, and a single key serves both.
+    correction: None without changing the pipelines.
+    actions: [TA-06]
+    status: open
+  - id: NC-24
+    title: A check that the code requires was not required on GitHub
+    severity: minor
+    origin: writing of the ISMS
+    opened_on: "2026-12-24"
+    reference: [A.8.9, A.8.32]
+    observation: The rules of the main branch in the repository name 13 checks. GitHub enforced 12 of them, without the one of the application, which ran all the same.
+    cause: The settings of GitHub are applied by hand, and nothing compares them with the code afterwards.
+    correction: The rules of the repository were applied again on 24 December 2026, and read back through the API. The main branch requires the 13 checks, and the four sets of rules agree with the code.
+    actions: [TA-23]
+    status: to verify

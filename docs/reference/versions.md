@@ -29,6 +29,7 @@ a `multicz.component.toml`.
 | `ansible-production` | [`inventories/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/inventories/multicz.component.toml) | after an apply that worked | `collection` | nothing |
 | `kubernetes` | [`kubernetes/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/kubernetes/multicz.component.toml) | on `main` | nothing | nothing |
 | `kubernetes-production` | [`kubernetes/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/kubernetes/multicz.component.toml) | after an apply that worked | `kubernetes` | nothing |
+| `isms` | [`isms/multicz.component.toml`](https://github.com/goabonga/vps/blob/main/isms/multicz.component.toml) | on `main` | nothing | `isms-v<version>` |
 
 <!-- END -->
 

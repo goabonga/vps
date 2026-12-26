@@ -19,3 +19,7 @@ generated_*.tf
 *.tfstate.*
 infra/.env
 infra/modules/**/.terraform.lock.hcl
+
+# isms: the program that makes the documents, and the documents
+isms/.tools/
+isms/build/

@@ -138,7 +138,8 @@ releases the ssr, which releases its chart. This says whether to test:
 - services: the sources, the images and the stack of application/, when a component that
   publishes an image changed;
 - charts: the charts of application/, when a component that publishes a chart changed;
-- infra: the modules and the wiring of infra/.
+- infra: the modules and the wiring of infra/;
+- isms: the documents of isms/, and the programs that build and check them.
 
 multicz versions what is shipped: a file of these directories that belongs to no component
 (their tests, a lock) runs all the tests of its directory, but documentation runs none.

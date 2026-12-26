@@ -40,6 +40,13 @@ release = [
 docs = [
     "zensical==0.1.7",
 ]
+# The documents of isms/: their checks, their build and their tests.
+isms = [
+    "pypdf>=6",
+    "pytest>=8",
+    "ruamel-yaml>=0.18",
+    { include-group = "release" },
+]
 
 [tool.uv]
 package = false
@@ -71,3 +78,4 @@ ignore = [
     "S108", # the paths of these machines
     "S310", # the addresses are written in the tests
 ]
+"isms/tests/**" = ["S101"]
