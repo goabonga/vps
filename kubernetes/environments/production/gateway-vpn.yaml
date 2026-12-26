@@ -9,7 +9,7 @@ spec:
   retryInterval: 1m
   timeout: 15m
   dependsOn:
-    - name: gateway
+    - name: letsencrypt
     - name: step-issuer
   sourceRef:
     kind: GitRepository
@@ -17,10 +17,22 @@ spec:
   path: ./kubernetes/components/gateway-vpn
   prune: true
   wait: true
+  # The public name may wait for its record: the rest does not.
+  healthCheckExprs:
+    - apiVersion: cert-manager.io/v1
+      kind: Certificate
+      current: >-
+        metadata.name == 'vpn-public'
+        || status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')
   postBuild:
     substitute:
       # The network of the role openvpn. The devices take its first addresses.
       vpn_network: 10.8.0.0/24
       vpn_gateway_address: 10.8.0.254
       # The names of its pages. step-ca only signs the ones of step_ca_pages, in step-ca.yaml.
-      vpn_gateway_names: '["grafana.goabonga.com"]'
+      vpn_gateway_names: '["grafana.goabonga.com", "auth.admin.goabonga.com"]'
+      # The one name that a public authority signs. Its record points at the public address.
+      vpn_public_name: auth.goabonga.com
+      vpn_public_issuer: '{"group": "cert-manager.io", "kind": "Issuer", "name": "letsencrypt-vpn"}'
+      # What is asked for: Let's Encrypt decides.
+      vpn_public_duration: 2160h

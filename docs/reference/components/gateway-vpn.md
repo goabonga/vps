@@ -7,15 +7,18 @@ The entrance for the devices of the VPN, at an address of its own that nobody el
 |  |  |
 | --- | --- |
 | Runs | none of its own |
-| Waits for | [`gateway`](gateway.md), [`step-issuer`](step-issuer.md) |
+| Waits for | [`letsencrypt`](letsencrypt.md), [`step-issuer`](step-issuer.md) |
 | When its files go away | it is removed |
 | Files | [`address.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/gateway-vpn/address.yaml), [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/gateway-vpn/certificate.yaml), [`gateway.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/gateway-vpn/gateway.yaml) |
 
 | Setting | development | production |
 | --- | --- | --- |
 | `vpn_gateway_address` | `10.8.0.254` | `10.8.0.254` |
-| `vpn_gateway_names` | `["grafana.dev.goabonga.com"]` | `["grafana.goabonga.com"]` |
+| `vpn_gateway_names` | `["grafana.dev.goabonga.com", "auth.admin.dev.goabonga.com"]` | `["grafana.goabonga.com", "auth.admin.goabonga.com"]` |
 | `vpn_network` | `10.8.0.0/24` | `10.8.0.0/24` |
+| `vpn_public_duration` | `24h` | `2160h` |
+| `vpn_public_issuer` | set | set |
+| `vpn_public_name` | `auth.dev.goabonga.com` | `auth.goabonga.com` |
 
 <!-- END -->
 
