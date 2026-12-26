@@ -12,3 +12,10 @@ openvpn_network: 10.8.0.0/24
 # The public SSH keys that can manage the devices with `ssh vpn@<host>`. Empty,
 # the ones of the account that Ansible connects with.
 openvpn_admin_keys: []
+
+# The domain under which each new device has a name, such as vpn.example.com. Empty, they have
+# none.
+openvpn_domain: ""
+
+# The names under this domain that no device can take.
+openvpn_reserved_names: []

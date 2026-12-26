@@ -34,3 +34,19 @@ argument_specs:
         description:
           - The public SSH keys, without options, that can manage the devices.
           - Empty, the ones of the account that Ansible connects with.
+      openvpn_domain:
+        type: str
+        default: ""
+        description:
+          - The domain under which each new device has its own name, such as C(vpn.example.com).
+            A device that exists gets none by itself.
+          - The names are managed in the menu, and written in C(/etc/openvpn/goabonga-vps/names),
+            in the format of C(/etc/hosts). They are only useful once a DNS server reads them.
+          - Empty, a device cannot have a name.
+          - After a change, the names are written again at the next change of a device.
+      openvpn_reserved_names:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The full names under C(openvpn_domain) that no device can take.

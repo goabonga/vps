@@ -29,6 +29,7 @@
   loop:
     - path: "{{ openvpn_directory }}"
     - path: "{{ openvpn_directory }}/allowed"
+    - path: "{{ openvpn_directory }}/names"
     - path: "{{ openvpn_directory }}/devices"
       mode: "0700"
     - path: "{{ openvpn_seen_directory | dirname }}"
@@ -54,6 +55,8 @@
       directory: "{{ openvpn_directory }}"
       seen: "{{ openvpn_seen_directory }}"
       socket: "{{ openvpn_socket }}"
+      domain: "{{ openvpn_domain }}"
+      reserved: "{{ openvpn_reserved_names }}"
 
 - name: Install the program that manages the devices
   become: true
