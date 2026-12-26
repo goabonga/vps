@@ -136,7 +136,7 @@ def test_runs_everything_for_what_is_shared_or_unknown(decide, path):
     assert decide("roles/ssh/tasks/main.yml", path) == ALL
 
 
-@pytest.mark.parametrize("path", ["tests/conftest.py", "scripts/install-collection.sh", "uv.lock"])
+@pytest.mark.parametrize("path", ["tests/conftest.py", "scripts/install-collection.sh", "requirements.yml", "uv.lock"])
 def test_runs_every_test_of_a_host_for_what_they_share(decide, path):
     assert decide(path) == expected(*HOSTS)
 
