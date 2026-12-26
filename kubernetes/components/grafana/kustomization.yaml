@@ -7,6 +7,7 @@ resources:
   - deployment.yaml
   - policies.yaml
   - route.yaml
+  - secret.yaml
 # The name of a ConfigMap follows its content: a change of a file starts a new pod.
 configMapGenerator:
   - name: grafana
