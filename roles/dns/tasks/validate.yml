@@ -7,8 +7,24 @@
       - dns_local_domains | reject('match', dns_domain_pattern) | list | length == 0
       - dns_hosts_directories | reject('match', '^(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+\\Z') | list | length == 0
       - dns_upstreams | length > 0
-      - dns_upstreams | reject('match', '^([0-9]{1,3}[.]){3}[0-9]{1,3}\\Z') | list | length == 0
+      - dns_upstreams | reject('match', dns_address_pattern) | list | length == 0
     fail_msg: >-
       dns_interface must be the name of an interface, dns_local_domains DNS names in lower case,
       dns_hosts_directories absolute paths, and dns_upstreams at least one IPv4 address.
     quiet: true
+
+- name: Check what the cluster can publish
+  ansible.builtin.assert:
+    that:
+      - dns_published_domain is match(dns_domain_pattern)
+      - dns_published_domain not in dns_local_domains
+      - dns_published_address is match(dns_address_pattern)
+      - dns_webhook_address is match(dns_address_pattern)
+      - dns_webhook_port | int > 0
+      - dns_webhook_port | int < 65536
+      - dns_webhook_network is match('^([0-9]{1,3}[.]){3}[0-9]{1,3}/[0-9]{1,2}\\Z')
+    fail_msg: >-
+      dns_published_domain must be a DNS name in lower case that is not in dns_local_domains, with
+      the IPv4 addresses dns_published_address and dns_webhook_address, a port and an IPv4 network.
+    quiet: true
+  when: dns_published_domain | length > 0

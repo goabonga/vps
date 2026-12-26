@@ -1,0 +1,266 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""Lets external-dns publish the names of the services in the DNS of the VPN.
+
+It is a provider of the webhook of external-dns, version 1 of its media type:
+
+  GET  /                  the domain where it may publish
+  GET  /records           the names that are published
+  POST /adjustendpoints   what it wants to publish, given back without what is refused
+  POST /records           what to publish and what to take away
+
+The cluster is trusted for any name of this domain, and for nothing else. A name only leads to the
+address of the settings. The domains that the settings keep, such as the one of the devices of
+the VPN, are out of its reach. The caller proves its name with a certificate, checked before a
+request is read.
+
+Two files hold the result, that dnsmasq reads. They are read here again at each start:
+
+  names/published         the names, in the format of /etc/hosts
+  servers                 the same ones: a question about them, IPv6 included, is not forwarded
+"""
+
+import contextlib
+import json
+import os
+import re
+import socket
+import ssl
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+SETTINGS = Path("/etc/goabonga-vps-dns/webhook.json")
+MEDIA_TYPE = "application/external.dns.webhook+json;version=1"
+NAME = re.compile(r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+LARGEST = 256 * 1024
+# Seconds, for each read of a caller.
+PATIENCE = 10
+# The socket module does not have it: listens on an address that is not there yet.
+IP_FREEBIND = 15
+
+
+class Refused(Exception):
+    """The caller asked for something that it may not have."""
+
+
+class Names:
+    """The names that are published."""
+
+    def __init__(self, settings):
+        self.domain = settings["domain"]
+        self.kept = settings["kept"]
+        self.address = settings["target"]
+        self.most = settings["most"]
+        self.published = Path(settings["directory"]) / "names" / "published"
+        self.servers = Path(settings["directory"]) / "servers"
+        self.lock = threading.Lock()
+        # What was refused is asked again at every turn: it is only told once.
+        self.told = set()
+        # The settings may have changed since they were written.
+        self.write(self.read())
+
+    def accepts(self, name):
+        under = [domain for domain in (self.domain, *self.kept) if name == domain or name.endswith(f".{domain}")]
+        return under == [self.domain] and len(name) <= 253 and NAME.fullmatch(name)
+
+    def read(self):
+        try:
+            words = [line.split() for line in self.published.read_text().splitlines()]
+        except FileNotFoundError:
+            return frozenset()
+        return frozenset(line[1] for line in words if len(line) == 2 and self.accepts(line[1]))
+
+    def write(self, names):
+        names = sorted(names)
+        # This one also covers what is under the name: the domain itself must stay out of it, or
+        # the public names would not be found anymore.
+        replace(self.servers, "".join(f"server=/{name}/\n" for name in names if name != self.domain))
+        if replace(self.published, "".join(f"{self.address} {name}\n" for name in names)):
+            print(f"published: {', '.join(names) or 'nothing'}", flush=True)
+
+    def records(self):
+        return [self.record(name) for name in sorted(self.read())]
+
+    def record(self, name):
+        return {"dnsName": name, "recordType": "A", "targets": [self.address]}
+
+    def name(self, endpoint):
+        """The name of an endpoint that may be published, or taken away."""
+        name = endpoint["dnsName"].lower().removesuffix(".")
+        if not self.accepts(name):
+            raise Refused(f"{name!r} is not a name that the cluster can have under {self.domain}")
+        if endpoint["recordType"] != "A":
+            raise Refused(f"{name} has a record {endpoint['recordType']!r}, and only A is accepted")
+        return name
+
+    def wanted(self, endpoint):
+        """The name of an endpoint to publish, which must lead where the settings say."""
+        name = self.name(endpoint)
+        if set(endpoint["targets"]) != {self.address}:
+            raise Refused(f"{name} leads to {endpoint['targets']!r}, and not to {self.address}")
+        return name
+
+    def tell(self, refused):
+        if refused not in self.told and len(self.told) < 100:
+            self.told.add(refused)
+            print(f"refused: {refused}", flush=True)
+
+    def adjust(self, endpoints):
+        """Leaves out what is refused, so that external-dns goes on with the rest."""
+        names = set()
+        for endpoint in endpoints:
+            try:
+                names.add(self.wanted(endpoint))
+            except Refused as error:
+                self.tell(str(error))
+        # When there are too many, the ones that are published already stay.
+        published = self.read()
+        names = sorted(names, key=lambda name: (name not in published, name))
+        for name in names[self.most :]:
+            self.tell(f"{name}: {self.most} names are published already")
+        # Without their lifetimes and options: they would always differ from the records.
+        return [self.record(name) for name in names[: self.most]]
+
+    def apply(self, changes):
+        """All of the changes, or none of them."""
+        gone = {self.name(endpoint) for key in ("delete", "updateOld") for endpoint in changes.get(key) or []}
+        come = {self.wanted(endpoint) for key in ("create", "updateNew") for endpoint in changes.get(key) or []}
+        with self.lock:
+            names = (self.read() - gone) | come
+            if len(names) > self.most:
+                raise Refused(f"{len(names)} names, and {self.most} at most")
+            self.write(names)
+
+
+def replace(path, content):
+    """Writes a file at once, and tells whether it changed."""
+    with contextlib.suppress(FileNotFoundError):
+        if path.read_text() == content:
+            return False
+    # Never seen half written: dnsmasq ignores a name that starts with a dot.
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=".new-")
+    try:
+        with os.fdopen(descriptor, "w") as file:
+            file.write(content)
+            os.fchmod(file.fileno(), 0o644)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        os.unlink(temporary)
+        raise
+    return True
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = PATIENCE
+
+    def setup(self):
+        # In the thread of this caller, so that a slow one does not make the others wait.
+        self.request.settimeout(PATIENCE)
+        self.request.do_handshake()
+        super().setup()
+
+    def trusted(self):
+        names = {value for kind, value in self.request.getpeercert().get("subjectAltName", ()) if kind == "DNS"}
+        if self.server.caller in names:
+            return True
+        print(f"refused: a call of {sorted(names)}", flush=True)
+        self.answer(403)
+        return False
+
+    def answer(self, status, content=None):
+        body = b"" if content is None else json.dumps(content).encode()
+        self.send_response(status)
+        if content is not None:
+            self.send_header("Content-Type", MEDIA_TYPE)
+        if status != 204:
+            self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if not self.trusted():
+            return
+        names = self.server.names
+        if self.path == "/":
+            self.answer(200, {"include": [names.domain], "exclude": names.kept})
+        elif self.path == "/records":
+            self.answer(200, names.records())
+        else:
+            self.answer(404)
+
+    def do_POST(self):
+        if not self.trusted():
+            return
+        names = self.server.names
+        length = self.headers.get("Content-Length", "")
+        if not length.isdecimal():
+            return self.answer(411)
+        if int(length) > LARGEST:
+            return self.answer(413)
+        body = self.rfile.read(int(length))
+        try:
+            if self.path == "/adjustendpoints":
+                self.answer(200, names.adjust(json.loads(body) or []))
+            elif self.path == "/records":
+                names.apply(json.loads(body))
+                self.answer(204)
+            else:
+                self.answer(404)
+        except Refused as error:
+            print(f"refused: {error}", flush=True)
+            self.answer(400)
+        except (AttributeError, KeyError, RecursionError, TypeError, ValueError) as error:
+            print(f"not understood: {type(error).__name__}", flush=True)
+            self.answer(400)
+
+    def log_request(self, *_):
+        """external-dns asks every minute: only the changes and the refusals are written."""
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, settings, credentials):
+        self.caller = settings["caller"]
+        self.names = Names(settings)
+        self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.context.minimum_version = ssl.TLSVersion.TLSv1_3
+        self.context.verify_mode = ssl.CERT_REQUIRED
+        self.context.load_verify_locations(credentials / "ca.pem")
+        self.context.load_cert_chain(credentials / "webhook.pem")
+        super().__init__((settings["address"], settings["port"]), Handler)
+
+    def server_bind(self):
+        # The address goes away with the VPN, and comes back with it.
+        self.socket.setsockopt(socket.IPPROTO_IP, IP_FREEBIND, 1)
+        # Not the one of HTTPServer, which looks for the name of the address in the DNS.
+        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.socket.bind(self.server_address)
+        self.server_name, self.server_port = self.server_address
+
+    def get_request(self):
+        connection, address = self.socket.accept()
+        try:
+            return self.context.wrap_socket(connection, server_side=True, do_handshake_on_connect=False), address
+        except BaseException:
+            connection.close()
+            raise
+
+    def handle_error(self, _, address):
+        print(f"refused: a call from {address[0]}: {sys.exception()!r}", flush=True)
+
+
+def main():
+    os.umask(0o077)
+    settings = json.loads(SETTINGS.read_text())
+    Server(settings, Path(os.environ["CREDENTIALS_DIRECTORY"])).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

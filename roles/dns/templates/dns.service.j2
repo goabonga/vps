@@ -11,6 +11,7 @@ StartLimitIntervalSec=0
 [Service]
 ExecStartPre=/usr/sbin/dnsmasq --test --conf-file={{ dns_config_file }}
 ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file={{ dns_config_file }}
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
 RestartSec=2
 User={{ dns_user }}

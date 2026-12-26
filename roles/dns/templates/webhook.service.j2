@@ -1,0 +1,51 @@
+# Ansible managed
+# Collection: goabonga.vps
+# Role: dns
+
+[Unit]
+Description=Lets the cluster publish names in the DNS of the VPN
+ConditionPathExists={{ dns_certificate_directory }}/webhook.pem
+# It tries again for ever.
+StartLimitIntervalSec=0
+
+# Without an [Install] section: {{ dns_certificate_unit }} starts it.
+[Service]
+ExecStart=/usr/local/libexec/goabonga-vps-dns-webhook
+Restart=always
+RestartSec=2
+User={{ dns_webhook_user }}
+Group={{ dns_webhook_user }}
+# Copies that only this service reads.
+LoadCredential=ca.pem:{{ dns_certificate_directory }}/ca.pem
+LoadCredential=webhook.pem:{{ dns_certificate_directory }}/webhook.pem
+ReadWritePaths={{ dns_webhook_directory }}
+MemoryMax=64M
+TasksMax=16
+
+# Only the pods reach it, and it reaches nothing else.
+IPAddressDeny=any
+IPAddressAllow={{ dns_webhook_network }}
+RestrictAddressFamilies=AF_INET
+SocketBindDeny=any
+SocketBindAllow=ipv4:tcp:{{ dns_webhook_port }}
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
