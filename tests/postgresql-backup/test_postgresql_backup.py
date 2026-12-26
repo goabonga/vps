@@ -66,6 +66,10 @@ def copied(storage, sql):
         "insert into kept (value) values ('a value that nobody else reads'), ('second');"
     )
     assert written.rc == 0, written.stderr
+    # Another program has its own database.
+    person = "set role auth; create table person (name text primary key); insert into person values ('somebody of the accounts')"
+    written = sql(person, "auth")
+    assert written.rc == 0, written.stderr
     storage.copy("postgresql")
     return storage.names("postgresql")[-1]
 
@@ -150,6 +154,45 @@ def test_a_restored_database_takes_the_place_of_the_live_one(storage, sql, copie
     assert "vps_replaced_" in sql("select datname from pg_database where not datallowconn").stdout
 
 
+def test_the_accounts_come_back_alone(storage, sql, copied):
+    """Their copies are beside the ones of the application, and nothing of it changes."""
+    assert storage.names("accounts") and copied in storage.names("accounts")
+    sent = storage.directory / "accounts"
+    storage.call("GET", f"test-recent/postgresql/auth/{copied}.dump.cms", "--output", str(sent))
+    assert len(sent.read_bytes()) > 1000 and b"PGDMP" not in sent.read_bytes()
+    before = sql("select count(*) from kept").stdout
+    assert sql("insert into person values ('after the copy')", "auth").rc == 0
+    run = storage.backup("restore", "accounts", "--name", copied)
+    assert run.returncode == 0, run.stderr
+    assert sql("select count(*) from person", "auth").stdout.strip() == "2"
+    run = storage.backup("swap", "accounts")
+    assert run.returncode == 0, run.stderr
+    assert sql("select name from person", "auth").stdout.strip() == "somebody of the accounts"
+    assert sql("set role auth; alter table person add column more int", "auth").rc == 0
+    acl = "select array(select unnest(datacl)::text order by 1)::text from pg_database where datname like 'auth%'"
+    assert len(set(sql(acl).stdout.split())) == 1
+    encoding = "select datcollate, datlocale, datlocprovider, encoding, datdba from pg_database where datname like 'auth%'"
+    assert len(set(sql(encoding).stdout.split())) == 1
+    assert sql("select count(*) from kept").stdout == before
+    # Who copies may still read it.
+    storage.copy("postgresql")
+
+
+def test_a_database_that_is_closed_does_not_stop_the_others(storage, sql, copied):
+    """As a new one, until the owner opens it to the role of the copies."""
+    known = storage.names("postgresql"), storage.names("accounts")
+    assert sql("revoke connect on database auth from backup").rc == 0
+    job = storage.start_copy("postgresql")
+    failed = f"{KUBECTL} -n postgresql wait job/{job} --for=condition=Failed --timeout=240s"
+    assert storage.host.run(failed).rc == 0
+    assert len(storage.names("postgresql")) > len(known[0])
+    assert storage.names("accounts") == known[1]
+    run = storage.backup("open")
+    assert run.returncode == 0, run.stderr
+    storage.copy("postgresql")
+    assert len(storage.names("accounts")) == len(known[1]) + 1
+
+
 def test_a_migration_does_not_wait_for_a_copy(storage, sql, copied):
     """The migrations give up after 5 seconds, which makes a release fail."""
     made = sql(
@@ -180,8 +223,9 @@ def test_a_migration_gets_a_copy_that_is_kept(storage, copied):
     run = storage.script("copy-database.py")
     assert run.returncode == 0, run.stderr
     name = re.search(r"The copy (\S+) is in the storage", run.stdout)[1]
-    assert name in storage.names("postgresql")
-    assert storage.call("GET", f"test-daily/postgresql/{name}.dump.cms", "--output", str(storage.directory / "kept")) == ""
+    for what, place in (("postgresql", "postgresql"), ("accounts", "postgresql/auth")):
+        assert name in storage.names(what)
+        assert storage.call("GET", f"test-daily/{place}/{name}.dump.cms", "--output", str(storage.directory / "kept")) == ""
     run = storage.backup("restore", "postgresql", "--name", name, "--dry-run")
     assert run.returncode == 0, run.stderr
 
@@ -207,6 +251,11 @@ def test_a_lost_database_comes_back(storage, sql, copied):
     assert run.returncode == 0, run.stderr
     storage.measure("lost volume of PostgreSQL, until the data is back", time.monotonic() - begin)
     assert sql("select id, value from kept order by id").stdout == kept
+    # The operator makes the database of the accounts again, empty.
+    assert eventually(lambda: sql("select 1", "auth").rc == 0, 180)
+    run = storage.backup("restore", "accounts", "--replace")
+    assert run.returncode == 0, run.stderr
+    assert "somebody of the accounts" in sql("select name from person", "auth").stdout
     # The next copy works without any other step.
     assert "copied bytes=" in storage.copy("postgresql")
 
