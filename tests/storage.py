@@ -179,8 +179,14 @@ class Storage:
         logs = f"{KUBECTL} -n {namespace} logs --selector=job-name={job} --tail=-1 --container"
         said = "".join(self.host.run(f"{logs}={container} 2>&1").stdout for container in (MAKERS[namespace], "send"))
         print(said)
-        assert ended() == ["Complete"], said
+        assert ended() == ["Complete"], said + self.states(namespace, job)
         return said
+
+    def states(self, namespace, job):
+        """Why a copy failed, when its programs had no time to say it: too much memory, too long..."""
+        conditions = json.loads(self.cluster.kubectl(f"-n {namespace} get job {job} -o json"))["status"].get("conditions")
+        pods = [pod["status"] for pod in self.cluster.get(f"-n {namespace} pods --selector=job-name={job}")]
+        return json.dumps({"job": conditions, "pods": pods}, indent=2)
 
     def copy(self, namespace):
         begin = time.monotonic()
