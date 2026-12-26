@@ -1,0 +1,26 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway-vpn
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  dependsOn:
+    - name: gateway
+    - name: step-issuer
+  sourceRef:
+    kind: GitRepository
+    name: cluster
+  path: ./kubernetes/components/gateway-vpn
+  prune: true
+  wait: true
+  postBuild:
+    substitute:
+      # The network of the role openvpn. The devices take its first addresses.
+      vpn_network: 10.8.0.0/24
+      vpn_gateway_address: 10.8.0.254
+      # The names of its pages. step-ca only signs the ones of step_ca_pages, in step-ca.yaml.
+      vpn_gateway_names: '["grafana.goabonga.com"]'
