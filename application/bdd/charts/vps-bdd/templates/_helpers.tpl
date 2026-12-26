@@ -27,12 +27,15 @@ app.kubernetes.io/name: {{ include "vps-bdd.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
-{{- /* A container of the image: its name. */}}
+{{- /* A container of the image: its name, and its arguments when they are not the ones of the image. */}}
 {{- define "vps-bdd.alembic" -}}
 {{- with .root -}}
 - name: {{ $.name }}
   image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
   imagePullPolicy: {{ .Values.image.pullPolicy }}
+  {{- with $.args }}
+  args: {{ toJson . }}
+  {{- end }}
   securityContext:
     {{- toYaml .Values.securityContext | nindent 4 }}
   env:

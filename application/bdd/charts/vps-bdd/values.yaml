@@ -13,6 +13,13 @@ fullnameOverride: ""
 backoffLimit: 2
 activeDeadlineSeconds: 240
 
+# Undoes the migrations that came after `revision`, instead of running the new ones: what they added
+# is removed with its data. Only the version `from` of the chart does it, whose image knows them:
+# another one ignores it. See docs/operations/migrations.md.
+goBack:
+  revision: ""
+  from: ""
+
 # The PostgreSQL that holds the tables, and the role that owns them.
 database:
   host: postgresql.postgresql.svc
