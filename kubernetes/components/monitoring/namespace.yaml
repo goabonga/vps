@@ -6,4 +6,6 @@ kind: Namespace
 metadata:
   name: monitoring
   labels:
+    # The gateway of the VPN accepts its routes, the public one does not.
+    vpn-gateway: allowed
     pod-security.kubernetes.io/enforce: restricted

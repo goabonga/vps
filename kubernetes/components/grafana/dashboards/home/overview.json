@@ -440,7 +440,7 @@
     {
       "type": "stat",
       "title": "Failures",
-      "description": "Answers with a code from 500 that the public gateway gave in the last hour: a service was away or broken.",
+      "description": "Answers with a code from 500 that the gateways gave in the last hour, to the Internet and to the VPN: a service was away or broken.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -738,7 +738,7 @@
     {
       "type": "stat",
       "title": "Requests",
-      "description": "What the public gateway answers, for all the services.",
+      "description": "What the gateways answer to the Internet and to the VPN, for all the services.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

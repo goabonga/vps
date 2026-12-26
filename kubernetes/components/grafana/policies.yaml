@@ -1,6 +1,5 @@
 ---
-# Nothing calls Grafana yet: the gateway of the VPN will be allowed here. Its own calls go
-# to the two sources, not to the Internet.
+# Its own calls go to the two sources, not to the Internet.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -27,3 +26,20 @@ spec:
       ports:
         - port: 8443
           protocol: TCP
+---
+# Only a gateway calls Grafana.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: grafana-gateway
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
