@@ -1,0 +1,50 @@
+---
+# The entrance from the VPN: the public gateway knows nothing of its routes.
+apiVersion: cilium.io/v2alpha1
+kind: CiliumGatewayClassConfig
+metadata:
+  name: vpn
+  namespace: gateway
+spec:
+  service:
+    type: LoadBalancer
+    # Kubernetes would also open a port on every address of the server.
+    allocateLoadBalancerNodePorts: false
+    # Who sends a packet to this address from another network is refused. The pods are not
+    # concerned: their network policies decide.
+    loadBalancerSourceRanges:
+      - ${vpn_network}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: vpn
+spec:
+  controllerName: io.cilium/gateway-controller
+  parametersRef:
+    group: cilium.io
+    kind: CiliumGatewayClassConfig
+    name: vpn
+    namespace: gateway
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: vpn
+  namespace: gateway
+spec:
+  gatewayClassName: vpn
+  listeners:
+    # A namespace is offered to the VPN only when it has this label.
+    - name: https
+      port: 443
+      protocol: HTTPS
+      tls:
+        certificateRefs:
+          - name: vpn-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              vpn-gateway: allowed
