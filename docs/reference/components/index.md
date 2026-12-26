@@ -15,6 +15,7 @@ components, with other settings.
 | [`cert-manager`](cert-manager.md) | Asks for certificates, renews them and puts them in Secrets. approver-policy refuses the ones that no policy allows, trust-manager copies the authorities to trust into the namespaces. | cert-manager `v1.22.0`, cert-manager-approver-policy `v0.29.0`, trust-manager `v0.26.0` |
 | [`gateway`](gateway.md) | The entrance from the Internet, at the address of the server, with its certificate. | none of its own |
 | [`letsencrypt`](letsencrypt.md) | The issuers of the certificates that browsers trust. | none of its own |
+| [`gateway-vpn`](gateway-vpn.md) | The entrance for the devices of the VPN, at an address of its own that nobody else reaches. | none of its own |
 | [`step-ca`](step-ca.md) | The internal authority: it signs the certificates that the services prove themselves with, for 24 hours at most. | step-ca `0.31.0` |
 | [`step-issuer-definitions`](step-issuer-definitions.md) | The definitions of the issuers of step-issuer. | step-issuer `v0.12.1` |
 | [`step-issuer`](step-issuer.md) | The issuer `internal`: it has step-ca sign the requests of cert-manager, for each namespace its own names. | step-issuer `0.12.1` |

@@ -1,6 +1,7 @@
 # VPN
 
-The VPN gives access to the server: every port of the host at `10.8.0.1`. The traffic to the Internet does
+The VPN gives access to the server: every port of the host at `10.8.0.1`, and the pages that only answer in the
+VPN at `10.8.0.254`. The traffic to the Internet does
 not go through it.
 
 The devices are managed on the server, through SSH. `ssh vpn@<server>` opens a menu, and each command also
@@ -27,6 +28,62 @@ When the VPN does not answer, see its [runbook](../runbooks/vpn.md).
 
 This gives a network access, not a login: SSH still asks for a key, and the API of the cluster for a
 certificate.
+
+## Open a page of the VPN
+
+Some pages only answer in the VPN, at the address `10.8.0.254`, such as [Grafana](daily.md#open-grafana). A
+computer needs two things, once: to find them, and to trust their certificate.
+
+The VPN gives no name to the devices yet, so tell the computer where each page is. The file is `/etc/hosts`, or
+`C:\Windows\System32\drivers\etc\hosts` on Windows:
+
+```text
+10.8.0.254 <name of the page>
+```
+
+A phone has no such file: it does not open these pages yet.
+
+## Trust the pages of the VPN
+
+Their certificates come from the [internal authority](certificates.md#the-internal-authority) of the environment.
+A device trusts them once it has its root, `root.crt`. It is public, and is next to the key of the root on the
+computer of the owner, in `~/.local/share/goabonga-vps/step-ca/<env>/`.
+
+> **Never send `root.key`**, which is in the same directory.
+
+Give `root.crt` by a way that nobody can change, and compare its fingerprint on the device with the one of the
+owner before you install it:
+
+```sh
+openssl x509 -in root.crt -noout -fingerprint -sha256
+```
+
+| Device | How to install it |
+| --- | --- |
+| Debian, Ubuntu | `sudo cp root.crt /usr/local/share/ca-certificates/goabonga-vps.crt`, then `sudo update-ca-certificates` |
+| Fedora, Arch Linux | `sudo trust anchor root.crt` |
+| Chrome on Linux | it has its own list: `certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n goabonga-vps -i root.crt` |
+| Firefox on Linux | it has its own list too: Settings, Privacy & Security, View Certificates, Authorities, Import, and trust it for websites |
+| macOS | `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain root.crt` |
+| Windows | in a terminal of the administrator: `certutil -addstore Root root.crt` |
+| Android | Settings, search for "CA certificate", and install the file. Chrome uses it, most other applications do not |
+| iOS | open the file, install the profile in Settings, then turn it on in General, About, Certificate Trust Settings |
+
+The tests check the certificate with this root and OpenSSL. The steps of each system are not tested, and the
+menus change with the versions.
+
+### What this trust gives
+
+- The cluster holds an intermediate, never the root. It can only sign the names that end with `svc`,
+  `svc.cluster.local` or `goabonga.com`, and no address. Who steals it cannot pretend to be another site to
+  your device.
+- These names include **every** name of `goabonga.com`, the public site too. step-ca refuses to sign the site, but
+  who steals the key of the intermediate does not ask step-ca.
+- **The root itself has no such limit**: who has its key and its password can sign any name for the devices that
+  trust it. This is why it stays offline.
+- Each environment has its own root. Only install the one of development on the computer that needs it.
+
+Remove the root from a device that does not need these pages anymore.
 
 ## Who may manage the devices
 

@@ -15,15 +15,17 @@ The issuer `internal`: it has step-ca sign the requests of cert-manager, for eac
 | --- | --- | --- |
 | `step_ca_key_id` | read in the cluster | `gEqlgMPnMvBespVGe6ZF8Muh4rAaEFb7Ad6v1KOakQk` |
 | `step_ca_root` | read in the cluster | set |
+| `step_issuer_pages` | `["grafana.dev.goabonga.com"]` | `["grafana.goabonga.com"]` |
 
 <!-- END -->
 
 Two gates protect a signature:
 
-1. [step-ca](step-ca.md) only signs names of the cluster, in the namespaces that it knows. But it
-   does not know which namespace asks.
+1. [step-ca](step-ca.md) only signs names of the cluster, in the namespaces that it knows, and the pages of
+   the VPN. But it does not know which namespace asks.
 2. The policy `internal` only allows `<service>.<namespace>.svc` in the namespace that asks. So a
-   namespace cannot get the name of a service of another one.
+   namespace cannot get the name of a service of another one. The [gateway of the VPN](gateway-vpn.md) has a
+   policy of its own here, for the pages of `step_issuer_pages`.
 
 It also puts the root in the ConfigMap `internal-ca`, key `ca.crt`, of every namespace.
 
