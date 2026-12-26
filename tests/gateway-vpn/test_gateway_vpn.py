@@ -234,6 +234,12 @@ def test_a_pod_reaches_it(gateway):
     assert done.stdout.strip() == "web", done.stderr
 
 
+def test_the_server_itself_reaches_it(gateway):
+    """As its own programs, and as the tunnel of "scripts/dev-vm.sh pages" does from the VM."""
+    done = gateway.host.run(f"curl -sk --max-time 5 --resolve {INSIDE}:443:{ADDRESS} https://{INSIDE}/hostname")
+    assert done.stdout.strip() == "web", done.stderr
+
+
 @pytest.mark.parametrize("caller", [DEVICE, STRANGER])
 def test_the_public_address_refuses_a_name_of_the_vpn(gateway, caller):
     """Also for who knows the name, and sends it to the public address."""
