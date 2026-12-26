@@ -352,6 +352,7 @@ looks for collections:
   - `<env>`: the release pinned in inventories/<env>/requirements.yml. With
     GH_TOKEN set, git authenticates with it for this command only (nothing is
     written to any git config); a public repository does not need it.
+What it needs is installed first, from requirements.yml. Ansible Galaxy is never called.
 
 Usage: scripts/install-collection.sh [local|<env>]
 ```
