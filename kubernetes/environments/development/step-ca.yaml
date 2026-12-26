@@ -22,7 +22,7 @@ spec:
       # The domain of the devices of the VPN.
       step_ca_devices: vpn.dev.goabonga.com
       # The names that the gateway of the VPN may ask for: vpn_gateway_names, in gateway-vpn.yaml.
-      step_ca_pages: '"grafana.dev.goabonga.com"'
+      step_ca_pages: '"grafana.dev.goabonga.com", "auth.admin.dev.goabonga.com", "auth.dev.goabonga.com"'
     # step_ca_root: each VM has its own authority, and "scripts/step-ca.py init development"
     # puts its public root there. step-ca does not start before.
     substituteFrom:
