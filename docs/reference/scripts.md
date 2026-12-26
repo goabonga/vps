@@ -14,9 +14,9 @@ Gives the cluster the settings of the emails that its alerts send, and tries the
 
 Nothing that is given is ever printed, nor kept on this computer: it goes to OpenBao.
 
-  set    asks for the mail server, its port, the sender, the recipient, the user and the
-         password, and shows none of them while they are typed. Without a terminal, reads them
-         as JSON on the standard input: host, port, from, to, username, password. Then restarts
+  set    asks for the mail server, its port, the sender, the user, the password and the
+         recipient, and shows none of them while they are typed. Without a terminal, reads them
+         as JSON on the standard input: host, port, from, username, password, to. Then restarts
          Alertmanager, which uses them. Call it again to change them: all of them are asked.
   test   has Alertmanager send an email that says that it is a test, then another one that says
          that it is over, and tells whether the mail server took the first one.
@@ -330,6 +330,17 @@ this script writes what is between them:
 
 Usage: scripts/docs-reference.py [--check]
   --check  only say which pages are not up to date; exits with 1 when there are some
+```
+
+### email_settings.py
+
+[`scripts/email_settings.py`](https://github.com/goabonga/vps/blob/main/scripts/email_settings.py)
+
+```text
+Asks for the settings of a mail server, and gives them to a program of the cluster.
+
+What the scripts that give a mail server share. Nothing that is given is ever
+printed, nor kept on this computer: it goes to OpenBao, and External Secrets copies it from there.
 ```
 
 ### emails.py
