@@ -174,6 +174,17 @@ def test_a_migration_does_not_wait_for_a_copy(storage, sql, copied):
     assert sql("drop database large_restored", "postgres").rc == 0
 
 
+def test_a_migration_gets_a_copy_that_is_kept(storage, copied):
+    """What the pipeline runs before it deploys a migration."""
+    run = storage.script("copy-database.py")
+    assert run.returncode == 0, run.stderr
+    name = re.search(r"The copy (\S+) is in the storage", run.stdout)[1]
+    assert name in storage.names("postgresql")
+    assert storage.call("GET", f"test-daily/postgresql/{name}.dump.cms", "--output", str(storage.directory / "kept")) == ""
+    run = storage.backup("restore", "postgresql", "--name", name, "--dry-run")
+    assert run.returncode == 0, run.stderr
+
+
 def test_a_lost_database_comes_back(storage, sql, copied):
     kept = sql("select id, value from kept order by id").stdout
     assert "nobody else reads" in kept
