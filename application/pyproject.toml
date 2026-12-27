@@ -65,3 +65,5 @@ ignore = ["E501"]
 
 [tool.mypy]
 strict = true
+# The accounts, for the tests of the services that use them.
+mypy_path = ["auth/tests"]
