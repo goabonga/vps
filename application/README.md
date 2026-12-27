@@ -271,7 +271,7 @@ names a session of the ssr. The page then calls its own origin only, and the ssr
 | --- | --- |
 | `/sign-in?back=/` | leads to the accounts, then back to this path of the site |
 | `/sign-in/back` | where the accounts send the browser back. It opens the session |
-| `/sign-up` | leads to the page of the accounts that opens one, when `SIGN_UP` is `true` |
+| `/sign-up` | leads to the page of the accounts that opens one, when `SIGN_UP` is `true`. The person then comes back to the site and signs in |
 | `POST /sign-out` | ends the session and its tokens, and gives the address where the session of the accounts ends: `{"next": "https://..."}` |
 | `POST /sign-in/ended` | the accounts say there that a session is over |
 | `/api/me` | the answer of the api, for who signed in. 401 for nobody |
