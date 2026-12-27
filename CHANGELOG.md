@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.11.0] - 2026-12-27
+
+### Added
+
+- **openvpn**: make profiles for computers with their own dnsmasq (`f51824c`)
+
+### Fixed
+
+- **firewall**: ignore the number of addresses that the limit follows (`08aaa0a`)
+
 ## [0.10.0] - 2026-12-26
 
 ### Added
