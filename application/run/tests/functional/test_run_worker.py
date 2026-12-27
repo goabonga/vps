@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
 import redis
 import trustme
 from sqlalchemy import text
@@ -14,6 +15,10 @@ from vps_bdd.engine import create_engine, create_sessions
 from vps_run.app import create_app
 
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+REDIS_CONF = (
+    Path(__file__).resolve().parents[4]
+    / "kubernetes/components/redis/config/redis.conf"
+)
 
 
 def assert_answers(stack: Any, environment: dict[str, str]) -> None:
@@ -79,6 +84,33 @@ def test_a_task_writes_in_the_database(stack: Any, database_url: str) -> None:
     app = create_app(environment)
     results = [app.send_task("test.count") for _ in range(20)]
     assert max(result.get(timeout=20) for result in results) == 20
+
+
+def test_the_rights_of_the_worker_in_the_cluster_are_enough(stack: Any) -> None:
+    """Redis only gives it the keys of Celery there, since the ssr keeps its sessions beside."""
+    rights = re.search(r"^user run\.vps\.svc .*$", REDIS_CONF.read_text(), re.MULTILINE)
+    assert rights
+    users = stack.make("users") / "users.acl"
+    # A password here: the certificate says who it is there.
+    users.write_text(f"user default on nopass ~* +@all\n{rights[0]} >test\n")
+    stack.start_redis("--port", str(stack.port), "--aclfile", str(users))
+    everything = redis.Redis(port=stack.port)
+    stack.wait_for_redis(everything)
+    everything.set("vps-ssr:session:somebody", "sealed")
+    environment = {"REDIS_URL": f"redis://run.vps.svc:test@127.0.0.1:{stack.port}/0"}
+    worker = stack.start_worker(environment)
+
+    assert_answers(stack, environment)
+    assert worker.probe("ready")
+    assert "NOPERM" not in worker.read()
+    # Nothing that Celery writes is out of its keys: it would be refused.
+    limited: Any = redis.Redis.from_url(environment["REDIS_URL"])
+    for command in ("GET", "DEL", "TYPE"):
+        with pytest.raises(redis.exceptions.NoPermissionError):
+            limited.execute_command(command, "vps-ssr:session:somebody")
+    for command in ("SCAN 0", "RANDOMKEY", "KEYS *"):
+        with pytest.raises(redis.exceptions.NoPermissionError):
+            limited.execute_command(*command.split())
 
 
 class Tls:
