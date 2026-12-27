@@ -72,9 +72,12 @@ migration: ## Write the migration for what changed in the models: m="add the lin
 run-run: ## Run the worker, on the Redis of 127.0.0.1:6379.
 	$(UV) run --all-packages celery --app vps_run.app worker --loglevel INFO
 
+# How many processes run the tests, each with a PostgreSQL of its own.
+TEST_PROCESSES ?= 4
+
 .PHONY: test
 test: ## Run the unit and functional tests.
-	$(UV) run --all-packages pytest
+	$(UV) run --all-packages pytest --numprocesses $(TEST_PROCESSES) --dist loadfile
 	$(call npm-run,test)
 
 .PHONY: format
