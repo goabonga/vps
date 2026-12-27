@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.4.1] - 2026-12-27
+
+### Dependencies
+
+- Deploy the api image `0.4.0`
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

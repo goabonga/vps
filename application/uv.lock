@@ -1669,7 +1669,7 @@ wheels = [
 
 [[package]]
 name = "vps-api"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "api" }
 dependencies = [
     { name = "fastapi" },
@@ -1810,7 +1810,7 @@ requires-dist = [
 
 [[package]]
 name = "vps-ssr"
-version = "0.1.1"
+version = "0.2.0"
 source = { editable = "ssr" }
 dependencies = [
     { name = "cryptography" },
