@@ -8,6 +8,10 @@ certificate. The server accepts it only while <directory>/allowed/<common name>
 exists, which it reads at each connection: nothing has to be restarted. The common
 name is never used twice, so that the certificate of a removed device stays refused
 even when a new device takes its name.
+
+Under the domain of the settings, a device has its own name, and others when it is asked. They
+are in its file too, and <directory>/names/devices tells them to the DNS server, in the format of
+/etc/hosts.
 """
 
 import argparse
@@ -27,6 +31,8 @@ from pathlib import Path
 
 SETTINGS = Path("/etc/openvpn/goabonga-vps/settings.json")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
+# One label of a DNS name.
+LABEL = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 SERVER_NAME = "goabonga-vps-server"
 CA_DAYS = 7300
 CERTIFICATE_DAYS = 3650
@@ -106,6 +112,9 @@ class Server:
         self.directory = Path(settings["directory"])
         self.devices = self.directory / "devices"
         self.allowed = self.directory / "allowed"
+        self.names = self.directory / "names" / "devices"
+        self.domain = settings["domain"]
+        self.reserved = settings["reserved"]
         self.seen = Path(settings["seen"])
         self.socket = settings["socket"]
 
@@ -152,11 +161,41 @@ class Server:
                 return str(address)
         raise Refused(f"no address is left in {self.network}")
 
-    def allow(self, name, address):
+    def labels(self, names):
+        """What the names add to the domain: nas and nas.<domain> are the same."""
+        if not self.domain:
+            raise Refused("the names of the devices have no domain: see openvpn_domain")
+        labels = list(dict.fromkeys(name.removesuffix(f".{self.domain}") for name in names))
+        for label in labels:
+            if not LABEL.fullmatch(label):
+                raise Refused(
+                    f"{label} cannot be a DNS name: it must be one word of a-z, 0-9 and -, which does not start nor end with -"
+                )
+            if f"{label}.{self.domain}" in self.reserved:
+                raise Refused(f"{label}.{self.domain} is reserved")
+        return labels
+
+    def free_labels(self, names):
+        labels = self.labels(names) if names else []
+        for device in self.all():
+            for label in device.get("names", []):
+                if label in labels:
+                    raise Refused(f"{label}.{self.domain} is already a name of {device['name']}")
+        return labels
+
+    def publish(self):
+        """Tells the names of the devices to the DNS server, which sees that the file changed."""
+        lines = [
+            f"{device['address']} {label}.{self.domain}\n" for device in self.all() for label in device.get("names", [])
+        ]
+        write(self.names, "".join(lines) if self.domain else "", 0o644)
+
+    def allow(self, name, address, labels):
         """Creates the key of a device and lets it in."""
         common_name = f"{name}.{secrets.token_hex(6)}"
         key, crt = certificate("client", common_name, CERTIFICATE_DAYS, self.directory)
         device = {"name": name, "common_name": common_name, "address": address, "key": key, "certificate": crt}
+        device["names"] = labels
         write(self.devices / f"{name}.json", json.dumps(device), 0o600)
         write(self.allowed / common_name, f"ifconfig-push {address} {self.network.netmask}\n", 0o644)
 
@@ -184,25 +223,61 @@ class Server:
                         break
                 return answer
 
-    def add(self, name):
+    def add(self, name, names, no_dns):
+        if no_dns and names:
+            raise Refused(f"--no-dns gives no name at all, not even {names[0]}")
         with self.lock():
             if (self.devices / f"{name}.json").exists():
                 raise Refused(f"{name} already exists: renew it to get a new key, or remove it")
-            self.allow(name, self.free_address())
+            labels = []
+            # Without a domain, only a name that is asked for is an error.
+            if self.domain and not no_dns:
+                try:
+                    labels = self.free_labels([name])
+                except Refused as error:
+                    raise Refused(f"{error}. Choose another name, or add --no-dns to give it none") from None
+            labels = self.free_labels([*labels, *names])
+            self.allow(name, self.free_address(), labels)
+            self.publish()
+        if labels:
+            print(f"{name} answers to: {self.full(labels)}.")
         print(f"{name} is allowed. Its profile: ssh vpn@{self.host} show {name} > {name}.ovpn")
 
     def renew(self, name):
         with self.lock():
             device = self.get(name)
             self.refuse(device)
-            self.allow(name, device["address"])
+            self.allow(name, device["address"], device.get("names", []))
         print(f"{name} has a new key, the previous one is refused. Get its profile again with: show {name}")
 
     def remove(self, name):
         with self.lock():
             self.refuse(self.get(name))
             (self.devices / f"{name}.json").unlink()
+            self.publish()
         print(f"{name} is removed.")
+
+    def name(self, name, names):
+        with self.lock():
+            device = self.get(name)
+            self.set_names(device, [*device.get("names", []), *self.free_labels(names or [name])])
+
+    def unname(self, name, names):
+        with self.lock():
+            device = self.get(name)
+            labels = self.labels(names)
+            for label in labels:
+                if label not in device.get("names", []):
+                    raise Refused(f"{label}.{self.domain} is not a name of {name}")
+            self.set_names(device, [label for label in device["names"] if label not in labels])
+
+    def set_names(self, device, labels):
+        write(self.devices / f"{device['name']}.json", json.dumps({**device, "names": labels}), 0o600)
+        self.publish()
+        print(f"{device['name']} answers to: {self.full(labels) or 'no name'}.")
+
+    def full(self, labels):
+        return ", ".join(f"{label}.{self.domain}" for label in labels)
 
     def show(self, name):
         device = self.get(name)
@@ -242,7 +317,9 @@ class Server:
                 state = "never connected"
             if device["common_name"] in connected:
                 state = "connected"
-            print(f"{device['name']:<{width}}  {device['address']:<15}  {state}")
+            line = f"{device['name']:<{width}}  {device['address']:<15}  {state}"
+            names = self.full(device.get("names", [])) if self.domain else ""
+            print(f"{line}  {names}" if names else line)
 
 
 def device_name(value):
@@ -263,6 +340,15 @@ def main():
         "remove": "refuse a device and forget it",
     }.items():
         commands.add_parser(command, help=text).add_argument("name", type=device_name)
+    commands.choices["add"].add_argument("names", nargs="*", help="other DNS names than its own")
+    commands.choices["add"].add_argument("--no-dns", action="store_true", help="give it no DNS name")
+    for command, least, text in (
+        ("name", "*", "give DNS names to a device, its own one by default"),
+        ("unname", "+", "take DNS names from a device"),
+    ):
+        command = commands.add_parser(command, help=text)
+        command.add_argument("name", type=device_name)
+        command.add_argument("names", nargs=least)
     arguments = vars(parser.parse_args())
 
     os.umask(0o077)

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.10.0] - 2026-12-26
+
+### Added
+
+- **openvpn**: give dns names to the devices (`a49dc16`)
+- **openvpn**: tell the devices which dns server to ask (`f8a6147`)
+- **dns**: add role answering the devices of the vpn (`ab2f9b2`)
+- **dns**: apply role in the site playbook (`9e62326`)
+- **dns**: let external-dns publish the names of a domain (`3a13d48`)
+
 ## [0.9.0] - 2026-12-25
 
 ### Added

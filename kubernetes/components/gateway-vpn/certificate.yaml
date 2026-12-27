@@ -1,0 +1,24 @@
+---
+# From the internal authority: these names are in no public DNS, nor in the public logs of the
+# certificates. The devices trust its root.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vpn
+  namespace: gateway
+spec:
+  secretName: vpn-tls
+  duration: 24h
+  renewBefore: 8h
+  dnsNames: ${vpn_gateway_names}
+  usages:
+    - digital signature
+    - server auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal

@@ -33,6 +33,10 @@ on:
         description: go-back, the release to go back to, such as kubernetes-v1.2.3
         type: string
         default: ""
+      lose_data:
+        description: go-back of vps-bdd, accept the loss of the data that the dry run lists
+        type: boolean
+        default: false
       dry_run:
         description: Only read, and show what would change
         type: boolean
@@ -46,6 +50,7 @@ env:
   ENVIRONMENT: ${{ inputs.environment }}
   COMPONENT: ${{ inputs.component }}
   RELEASE: ${{ inputs.release }}
+  LOSE_DATA: ${{ inputs.lose_data }}
   DRY_RUN: ${{ inputs.dry_run }}
   RUNBOOK_OPERATORS: ${{ vars.RUNBOOK_OPERATORS }}
 

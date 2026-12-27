@@ -13,7 +13,8 @@ endef
 
 # The sources and the tests of each Python service.
 PYTHON := $(dir $(wildcard */pyproject.toml))
-PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) tests/integration
+PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) \
+	tests/integration tests/migrations
 
 DOCKER ?= docker
 # The services that have an image, or only some: make images SERVICES=api.
@@ -93,7 +94,7 @@ lint: ## Analyse the sources.
 
 .PHONY: typecheck
 typecheck: ## Check the types of the sources and of the tests.
-	@for folder in conftest.py emails.py $(PYTHON_FOLDERS); do \
+	@for folder in conftest.py emails.py migration_checks.py $(PYTHON_FOLDERS); do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
 	$(call npm-run,typecheck)

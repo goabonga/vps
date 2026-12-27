@@ -30,7 +30,7 @@ previous credentials: they must be deleted at OVHcloud, not only forgotten.
 1. Get [an administrator token](../operations/ovhcloud.md#an-administrator-token), which lasts an hour.
 2. Follow [Renew the credentials](../operations/ovhcloud.md#renew-the-credentials): the ones of the pipelines, then the
    ones of `.env`.
-3. Update your copy of `infra/.env` in your safe place.
+3. [Make a new copy](../operations/local-secrets.md) of `infra/.env` for your safe place, and delete the old one.
 
 ## It worked when
 

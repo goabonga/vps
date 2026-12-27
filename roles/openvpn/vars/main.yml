@@ -14,3 +14,5 @@ openvpn_admin_home: /var/lib/goabonga-vps-openvpn/admin
 
 # A public key without options: the role adds its own.
 openvpn_key_pattern: '^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp[0-9]+|sk-[a-z0-9-]+@openssh[.]com) [A-Za-z0-9+/=]+( [^"\n]*)?\Z'
+
+openvpn_domain_pattern: '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]([a-z0-9-]{0,61}[a-z0-9])?\Z'

@@ -8,7 +8,7 @@ The rhythm is a proposal. The development VM is made from the same image as the 
 
 | | Exercise | Where | How often | What it proves |
 | --- | --- | --- | --- | --- |
-| `EX-1` | **Open every copy of the keys**, and read the private sheet as if you knew nothing | at home | each year. **Do it first** | that the PRA can start |
+| `EX-1` | **[Open every copy of the keys](../operations/local-secrets.md#check-a-copy)**, and read the private sheet as if you knew nothing | at home | each year. **Do it first** | that the PRA can start |
 | `EX-2` | Restart the server, and measure | production, announced | twice a year, with an update of the kernel | [the 10 minutes](business-continuity.md#what-is-accepted) |
 | `EX-3` | Rebuild from nothing: `scripts/dev-vm.sh destroy`, `up`, the playbook, the two scripts of the keys, then the checks | the VM | each year | the order and the times of [`PRA-1`](disaster-recovery.md#1-the-server-is-lost) |
 | `EX-4` | Go back to the previous version of the page | production, announced | each year | [the runbook](../runbooks/go-back.md) |

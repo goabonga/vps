@@ -18,4 +18,6 @@ generated_*.tf
 *.tfstate
 *.tfstate.*
 infra/.env
+infra/.env.*
+!infra/.env.example
 infra/modules/**/.terraform.lock.hcl

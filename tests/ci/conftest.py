@@ -34,6 +34,8 @@ def keyring(without_git_environment):
     # Short: the path of the socket of the agent has a maximum length.
     with tempfile.TemporaryDirectory(dir="/tmp") as directory:
         environment = {**os.environ, "GNUPGHOME": directory}
+        # By default the agent makes each use of the key take a tenth of a second, against who guesses.
+        Path(directory, "gpg-agent.conf").write_text("s2k-count 65536\n")
 
         def gpg(*arguments):
             command = ["gpg", "--batch", "--pinentry-mode=loopback", f"--passphrase={PASSPHRASE}", *arguments]

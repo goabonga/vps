@@ -23,6 +23,15 @@ data-ciphers AES-256-GCM:CHACHA20-POLY1305
 client-config-dir {{ openvpn_directory }}/allowed
 ccd-exclusive
 
+{% if openvpn_dns_domain %}
+# The devices ask this server for the names under this domain, and for all of them when they
+# cannot choose, such as Android. The first form is for the clients that do not know the second.
+push "dhcp-option DNS {{ openvpn_address }}"
+push "dhcp-option DOMAIN {{ openvpn_dns_domain }}"
+push "dns server 0 address {{ openvpn_address }}"
+push "dns server 0 resolve-domains {{ openvpn_dns_domain }}"
+
+{% endif %}
 # Keeps the time of the last connection of each device.
 script-security 2
 client-connect {{ openvpn_directory }}/seen.sh

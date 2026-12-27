@@ -108,7 +108,8 @@ commit. The chart deploys the image of the same release. The digest is the one o
 registry: a test checks that both name the same thing.
 
 A release of the database (`bdd`) also releases the api and the worker, which embed its models. Name the charts of
-`vps-bdd` and of the services that need the new tables in the same commit: the migrations run first.
+`vps-bdd` and of the services that need the new tables in the same commit: the migrations run first, after
+[a copy of the database](migrations.md#the-copy-that-comes-first).
 
 When the page itself changed, the chart to deploy is the one of the ssr.
 
@@ -141,8 +142,8 @@ bring it: [Go back to an earlier version](../runbooks/go-back.md) has the steps.
   in `multicz.toml` and write the wanted tag in `inventories/<env>/requirements.yml`.
 - **Terragrunt.** Read the plan twice: some fields of the server, `image_id` above all, reinstall it.
 
-**The database only goes forward**: reverting its release does not undo a migration, see
-[Change the database](migrations.md#only-go-forward).
+**The tables have a way back of their own**: reverting the release of `vps-bdd` does not undo a migration, see
+[The ways back](migrations.md#the-ways-back).
 
 A change of the format of some data, such as a new major version of PostgreSQL, is not undone by a
-revert. There is no copy to come back to: [the backup](backup.md) is not turned on.
+revert. The way back is a [copy](backup.md) made before the change.

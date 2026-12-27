@@ -392,7 +392,7 @@ def test_a_new_minor_of_k3s_warns_and_lists_what_to_check(module):
     found = proposal(id="role/k3s-next", to=f"v1.{minor}.0+k3s1")
     summary, _ = module.describe(found, k3s, {}, 12, "https://run.example")
     assert "did not answer for 12 seconds" in summary
-    assert "no backup" in summary
+    assert "check the last copies" in summary
     assert f"supports Kubernetes 1.{minor}" in summary
     for name in ("cilium", "cert-manager", "cloudnative-pg", "flux"):
         assert f"- [ ] `{name}" in summary

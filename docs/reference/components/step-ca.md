@@ -14,6 +14,7 @@ The internal authority: it signs the certificates that the services prove themse
 | Setting | development | production |
 | --- | --- | --- |
 | `step_ca_devices` | `vpn.dev.goabonga.com` | `vpn.goabonga.com` |
+| `step_ca_pages` | `"grafana.dev.goabonga.com"` | `"grafana.goabonga.com"` |
 | `step_ca_root` | read in the cluster | set |
 
 <!-- END -->
@@ -25,6 +26,7 @@ names of the cluster and of `goabonga.com`.
 | Who asks | How it proves itself | Names it can get |
 | --- | --- | --- |
 | `services` | a key that only the namespace `cert-manager` has | `<service>.<namespace>.svc`, in the namespaces that `config/ca.json` lists |
+| `services` | the same key | the exact ones of `step_ca_pages`, to serve only: the pages of the [gateway of the VPN](gateway-vpn.md) |
 | `devices` | ACME: it answers under this name | the ones under `step_ca_devices`, to serve only: not to call a service |
 
 The common name of a certificate must be one of its DNS names: Redis and PostgreSQL know their

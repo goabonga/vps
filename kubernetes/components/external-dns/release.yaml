@@ -1,0 +1,103 @@
+---
+# Publishes the names of the routes of the gateway "vpn" in the DNS of the VPN, which runs on
+# the server. Plain files instead of the chart, which has no place for the second container
+# below. The digests are what is installed, the tags tell which releases they are: change them
+# together.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: external-dns
+  namespace: external-dns
+spec:
+  replicas: 1
+  # Only one at a time: two would undo what the other one does.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: external-dns
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: external-dns
+    spec:
+      serviceAccountName: external-dns
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: external-dns
+          image: registry.k8s.io/external-dns/external-dns:v0.24.0@sha256:a80a146d2540fa138565e404f0625157271071a06093021f27ae19d8316d10f9
+          args:
+            - --source=gateway-httproute
+            # The name matters: the public gateway is in the same namespace.
+            - --gateway-namespace=gateway
+            - --gateway-name=vpn
+            - --managed-record-types=A
+            - --provider=webhook
+            - --webhook-provider-url=http://127.0.0.1:8888
+            # A route that goes away takes its name with it. The webhook only shows what this
+            # program published: there is nothing else to tell apart, so no TXT record.
+            - --policy=sync
+            - --registry=noop
+            - --interval=1m
+            - --events
+          env:
+            - name: GOMEMLIMIT
+              value: 80MiB
+          ports:
+            - name: metrics
+              containerPort: 7979
+          # It stops by itself when it cannot reach the webhook.
+          livenessProbe: &health
+            httpGet:
+              path: /healthz
+              port: metrics
+          readinessProbe: *health
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+        # external-dns cannot show a certificate to a webhook. This one does, reads it again
+        # when it is renewed, and checks the one of the server. Only the containers of the pod
+        # reach it.
+        - name: mtls
+          image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless@sha256:ad682888ab92d159c569eab690c86fbe2bfd408c0e066532d92412f8a05269be
+          args:
+            - client
+            - --listen=127.0.0.1:8888
+            - --target=${external_dns_webhook_address}:9853
+            - --override-server-name=webhook.external-dns.svc
+            - --cert=/run/tls/tls.crt
+            - --key=/run/tls/tls.key
+            - --cacert=/run/tls/ca.crt
+            - --timed-reload=1m
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 48Mi
+          securityContext: *locked
+          volumeMounts:
+            - name: tls
+              mountPath: /run/tls
+              readOnly: true
+      volumes:
+        - name: tls
+          secret:
+            secretName: external-dns-tls
+            defaultMode: 288 # 0440
