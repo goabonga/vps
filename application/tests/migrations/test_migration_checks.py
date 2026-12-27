@@ -22,8 +22,6 @@ def upgrade():
     op.execute("CREATE TABLE link (id int PRIMARY KEY, title text NOT NULL, size int DEFAULT 0)")
     op.execute("CREATE UNIQUE INDEX ix_link_title ON link (title)")
 
-loses = ["table link"]
-
 def downgrade():
     op.execute("DROP TABLE link")
 """

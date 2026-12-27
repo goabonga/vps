@@ -189,6 +189,8 @@ A program that cannot ask for a certificate is read in clear, by the port of its
    uid, `prometheus` or `loki`. Write a variable `$name`: the form with braces is for Flux, and a test refuses it.
 4. Set `noValue` on a panel that is empty when all is well, such as a list of errors: it says what empty
    means. The tests refuse any other panel that shows nothing.
+   A count that nothing made yet ends with `or vector(0)`, to say 0. A counter with labels only exists from its first
+   event, which `increase()` does not see: the panels of Accounts add it.
 5. Set its tag to the name of the folder: the page Overview lists it by its tag.
 6. Check the files, without a cluster: `uv run pytest tests/grafana/test_dashboards.py`.
 

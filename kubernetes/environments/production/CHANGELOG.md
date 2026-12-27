@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.8.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.14.0 → v0.15.0)
+
+- feat(kubernetes): back up the database of the accounts (c5dd1b4)
+
 ## [0.7.0] - 2026-12-27
 
 ### Upstream: kubernetes (v0.13.0 → v0.14.0)

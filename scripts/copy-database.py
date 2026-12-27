@@ -30,7 +30,7 @@ import yaml
 KUBECTL = [*shlex.split(os.environ.get("KUBECTL", "kubectl")), "--namespace=postgresql"]
 CRONJOB = "postgresql-backup"
 # The components whose release runs migrations.
-MIGRATES = ("vps-bdd",)
+MIGRATES = ("vps-auth", "vps-bdd")
 # More than the deadline of the job, which decides.
 SECONDS = 300
 

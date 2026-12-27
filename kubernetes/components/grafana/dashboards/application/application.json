@@ -1,7 +1,7 @@
 {
   "uid": "application",
   "title": "Application",
-  "description": "Do the public services answer, and how fast? The gateway counts, since they do not measure themselves.",
+  "description": "Do the services of the application answer, and how fast? The gateways count, since most of them do not measure themselves.",
   "tags": [
     "application"
   ],
@@ -17,6 +17,13 @@
       "type": "link",
       "title": "Overview",
       "url": "/d/overview",
+      "icon": "dashboard",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Accounts",
+      "url": "/d/accounts",
       "icon": "dashboard",
       "keepTime": true
     }
@@ -86,7 +93,7 @@
     {
       "type": "stat",
       "title": "Failed answers, 24 h",
-      "description": "Answers with a code from 500: a service was away or broken.",
+      "description": "Answers with a code from 500, of both gateways: a service was away or broken.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -210,7 +217,7 @@
     {
       "type": "stat",
       "title": "Last start",
-      "description": "When the newest container of the application started: a deployment, or a restart.",
+      "description": "When the newest container of the application or of the accounts started: a deployment, or a restart.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -222,7 +229,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(container_start_time_seconds{namespace=\"vps\", container!=\"\"}) * 1000",
+          "expr": "max(container_start_time_seconds{namespace=~\"vps|auth\", container!=\"\"}) * 1000",
           "instant": true
         }
       ],
@@ -267,7 +274,7 @@
     {
       "type": "timeseries",
       "title": "Requests by service",
-      "description": "What the gateway sent to each one.",
+      "description": "What the gateways sent to each one. The accounts and their console are behind the one of the VPN.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -358,6 +365,59 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "auth"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "accounts"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "auth-console"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "accounts console"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "grafana"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
           }
         ]
       },
@@ -383,7 +443,7 @@
     {
       "type": "timeseries",
       "title": "Answers by code",
-      "description": "Of all the services, Grafana included. 4xx: the request was wrong. 5xx: we were.",
+      "description": "Of all the services behind both gateways, the accounts and Grafana included. 4xx: the request was wrong. 5xx: we were.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -498,7 +558,7 @@
     {
       "type": "timeseries",
       "title": "Time to answer, 95 %",
-      "description": "19 answers out of 20 of each service take less than this, seen from the gateway.",
+      "description": "19 answers out of 20 of each service take less than this, seen from the gateways.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -589,6 +649,59 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "auth"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "accounts"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "auth-console"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "accounts console"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "grafana"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
           }
         ]
       },
@@ -607,14 +720,14 @@
         "x": 0,
         "y": 12,
         "w": 12,
-        "h": 8
+        "h": 10
       },
       "id": 7
     },
     {
       "type": "bargauge",
       "title": "Memory used, of the limit",
-      "description": "The memory that a container cannot give back, of what it may use. At 100 % the kernel stops it. \"run\" is the worker, \"mtls\" what proves who calls.",
+      "description": "The memory that a container cannot give back, of what it may use. At 100 % the kernel stops it. \"run\" is the worker, \"auth\" the accounts, \"mtls\" what proves who calls.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -626,7 +739,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(max by (pod, container) (container_memory_working_set_bytes{namespace=\"vps\", container!=\"\"} / (container_spec_memory_limit_bytes{namespace=\"vps\", container!=\"\"} > 0)))",
+          "expr": "sort_desc(max by (pod, container) (container_memory_working_set_bytes{namespace=~\"vps|auth\", container!=\"\"} / (container_spec_memory_limit_bytes{namespace=~\"vps|auth\", container!=\"\"} > 0)))",
           "legendFormat": "{{pod}} / {{container}}",
           "instant": true
         }
@@ -685,14 +798,14 @@
         "x": 12,
         "y": 12,
         "w": 12,
-        "h": 8
+        "h": 10
       },
       "id": 8
     },
     {
       "type": "timeseries",
       "title": "Memory used",
-      "description": "The memory that the containers of the application cannot give back.",
+      "description": "The memory that the containers of the application cannot give back. \"accounts\" is all of theirs together.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -706,6 +819,15 @@
           },
           "expr": "sum by (container) (container_memory_working_set_bytes{namespace=\"vps\", container!=\"\"})",
           "legendFormat": "{{container}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(container_memory_working_set_bytes{namespace=\"auth\", container!=\"\"})",
+          "legendFormat": "accounts"
         }
       ],
       "fieldConfig": {
@@ -782,6 +904,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "accounts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
           }
         ]
       },
@@ -798,7 +935,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 22,
         "w": 12,
         "h": 8
       },
@@ -807,7 +944,7 @@
     {
       "type": "timeseries",
       "title": "Processor used",
-      "description": "The cores that they use: 1 is a whole core.",
+      "description": "The cores that they use: 1 is a whole core. \"accounts\" is all of their containers together.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -821,6 +958,15 @@
           },
           "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"vps\", container!=\"\"}[$__rate_interval]))",
           "legendFormat": "{{container}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"auth\", container!=\"\"}[$__rate_interval]))",
+          "legendFormat": "accounts"
         }
       ],
       "fieldConfig": {
@@ -897,6 +1043,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "accounts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
           }
         ]
       },
@@ -913,7 +1074,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 20,
+        "y": 22,
         "w": 12,
         "h": 8
       },
@@ -922,7 +1083,7 @@
     {
       "type": "logs",
       "title": "Errors in the logs",
-      "description": "Lines of the application that speak of an error, the last first.",
+      "description": "Lines of the application and of the accounts that speak of an error, the last first. The addresses of email and the numbers of the accounts are hidden.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -934,7 +1095,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{namespace=\"vps\"} |~ \"(?i)error|exception|traceback|critical\"",
+          "expr": "{namespace=~\"vps|auth\"} |~ \"(?i)error|exception|traceback|critical\" !~ \"^INFO \\\\{\" | line_format \"{{.container}}: {{ regexReplaceAll `[^ ]+(@|%40)[^ ]+|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}` __line__ `(hidden)` }}\"",
           "queryType": "range"
         }
       ],
@@ -952,7 +1113,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 30,
         "w": 24,
         "h": 10
       },

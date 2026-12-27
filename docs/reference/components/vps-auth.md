@@ -32,6 +32,8 @@ what the owner makes by hand.
 - The keys that sign the tokens are in its database, encrypted with this key.
 - It has a database of its own in [postgresql](postgresql.md), and at most 8 connections. **An update stops the old pod
   first**: less than a minute without an answer.
+- **An older image starts on newer tables**, since Flux goes back to it when an upgrade fails: see
+  [When a migration fails](../../operations/migrations.md#when-a-migration-fails).
 - Its network policy opens PostgreSQL, the DNS, and the ports 465 and 587 of any address out of the cluster, since the
   name of the mail server is secret.
 - [alloy](alloy.md) reads its measures on the internal port. [Five alerts](prometheus.md#alerts) watch them.

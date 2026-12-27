@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "git_head": "50ab90aba7947fb289f32cf568d8bfb2421539eb",
-  "git_head_short": "50ab90a",
-  "timestamp": "2026-12-27T03:20:53Z",
+  "git_head": "9287073fffd2a5be8498e5bc419764efe9bbfbba",
+  "git_head_short": "9287073",
+  "timestamp": "2026-12-27T12:04:48Z",
   "components": {
     "kubernetes": {
-      "version": "0.15.0",
-      "tag": "kubernetes-v0.15.0",
+      "version": "0.16.0",
+      "tag": "kubernetes-v0.16.0",
       "tag_sha": null
     }
   }
