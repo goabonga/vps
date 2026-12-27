@@ -10,15 +10,22 @@ every test for each change became slow.
 The tests run on a virtual machine: the runner of GitHub, or the development VM. Each role and
 each component has its own runner.
 
-For a pull request, multicz says which parts changed and what ships them, and a script,
-`scripts/changed-tests.py`, reads in the tests of the roles and of the components what they use. Only
-what the change needs is tested. `main` runs everything before a release, and so does the ci once a
-week: a download can disappear, or a vulnerability be published, without any change here.
+Everything that is tested is a component of multicz, with the files that its tests use. When its jobs
+succeed on `main`, the fingerprint of these files is recorded. On a pull request and on `main`,
+`multicz changed` names the components whose fingerprint is another one, and only these are tested. The ci
+tests everything once a week: a download can disappear, or a vulnerability be published, without any
+change here.
 
 ## Consequences
 
-- There is no list to keep: a new test is found by itself.
-- A file that the script does not know runs every test: it may test too much, never too little.
+- There is no list to keep by hand: `scripts/test-components.py` reads in the tests what they use, and
+  writes the components. A test fails when they are not up to date.
+- A file that belongs to no test makes the ci fail: somebody must say what tests it.
+- What failed on `main` is tested again by the next run, and by the pull requests. What passed is not, even
+  in a run that failed.
+- The content counts, not the commits: a change that is undone tests nothing.
+- The record is one ref of the repository, `refs/multicz/verified`, that no list of branches or tags shows.
+  Without it, everything is tested. Only `main` writes it: a pull request reads it.
 - These tests use their own values. The ones of `inventories/` are compared with the roles by
   `tests/environments/`, which needs no host: it cannot see what only the host refuses.
 - Each push to a pull request gets its own result: a newer one does not cancel it, which takes more

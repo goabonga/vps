@@ -148,15 +148,24 @@ uv run pytest tests/environments
 
 A pull request only runs the tests that its files need: the ones of the changed role, and
 the ones that use it (the tests of `cilium` also run `k3s` and `firewall`).
-`scripts/changed-tests.py` reads this in the tests, so there is nothing to declare.
-`multicz changed` names the other components that changed, and the ones that ship them: the
-images of `application/` are only built when one of them would be released, and `infra/` is only
-tested when one of its components changed. A file that nothing knows, such as `uv.lock`, runs
-everything, and so do `main` before a release and the run of every week. To see what the commits
-of a branch run:
+`main` does the same before a release, and the run of every week tests everything.
+
+Everything that is tested is a component of multicz, in `multicz.tests.toml`: `test-<name>`. It has no
+version. `multicz changed` names it when its files are not the ones that last passed on `main`. To see
+what the commits of a branch run:
 
 ```sh
-uv run --only-group release scripts/changed-tests.py origin/main
+git fetch origin '+refs/multicz/verified:refs/multicz/verified'
+uv run --only-group release scripts/changed-tests.py
+```
+
+A script writes this file: it reads in the tests what they use. After a new role, component,
+service, chart or module, or when a test uses something else, run it again and commit the result
+with the change. The `lint` check fails and names the missing lines when it was forgotten, and when a
+file belongs to no test:
+
+```sh
+uv run --only-group release scripts/test-components.py
 ```
 
 The `application` check sums up the tests of every service of `application/`, of its image, of
