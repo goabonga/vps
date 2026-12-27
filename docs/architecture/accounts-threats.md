@@ -65,7 +65,7 @@ Who holds [the console](accounts-console.md) decides who signs in to what. It is
 
 | Who | What they try | What stops them | What remains |
 | --- | --- | --- | --- |
-| Anybody on the Internet | to reach it | a port of its own, off by default, that the public gateway must not route; it only answers to its own name | a route added by mistake with that name: the sign-in and the second factor are then what is left |
+| Anybody on the Internet | to reach it | a port of its own, off by default; the public gateway accepts the namespace of the accounts for their own name only, and the console only answers to its own | the label `public-gateway: allowed` given to this namespace, and a route: the sign-in and the second factor are then what is left |
 | Another site, open in the browser of an administrator | to change something | the origin of each form and a value that ends with the session; cookies `__Host-`; no page can be put in a frame; the name in the request, against an address that changes under a page | |
 | Who writes in a field: the name of an application, an address | to run a script, or a formula in the export | everything is escaped, scripts are refused by the policy of the page, and a cell that begins like a formula is made text | |
 | Who has the password of an administrator | to enter | the second factor, asked at each new sign-in | an administrator who gives their code to a false page. A passkey does not |
@@ -97,7 +97,7 @@ closes more neighbours.
 
 ## Weaker than a well known server
 
-- Few people have read this code, and it has served nobody yet.
+- Few people have read this code, it has served nobody yet, and no outside pentest was done.
 - Passwords are not compared with the lists of leaked ones: only the easiest are refused.
 - The first sign-in of a new browser is told, not stopped: without a second factor, a password is enough.
 - The program of a device is only known by the name that it gives: another one can use the same.
