@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.15.0] - 2026-12-27
+
+### Added
+
+- **kubernetes**: back up the database of the accounts (`c5dd1b4`)
+
 ## [0.14.0] - 2026-12-27
 
 ### Added
