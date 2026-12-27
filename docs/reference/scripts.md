@@ -922,6 +922,30 @@ they are about, to which version, and the commits that the pipeline pushed.
 - A branch that holds something else than what the pipeline pushed is left alone.
 ```
 
+### verified-tests.py
+
+[`scripts/verified-tests.py`](https://github.com/goabonga/vps/blob/main/scripts/verified-tests.py)
+
+```text
+Records on GitHub which test components passed on main, for the next `multicz changed`.
+
+  record           reads the result of each job of this run, and records the components that every
+                   job testing them passed. A job that failed, was skipped or cancelled, or did not
+                   run proves nothing: what was recorded before stays, for the files of that time.
+  follow <commit>  after a release, gives the commit that is checked out what passed at the one
+                   that was tested: only the versions changed. Does nothing when something else did.
+
+What only others share has no job: it is recorded when nothing that depends on it is left to test.
+
+The record is the ref refs/multicz/verified, which no branch nor tag shows. Two runs may write it at
+the same time: the second one reads it again, and starts again.
+
+Usage: uv run --only-group release scripts/verified-tests.py record | follow <commit>
+  GH_TOKEN           for gh, may write contents and read actions
+  GITHUB_REPOSITORY  owner/name
+  GITHUB_RUN_ID      the run whose jobs are read
+```
+
 ### bootstrap.sh
 
 [`infra/scripts/bootstrap.sh`](https://github.com/goabonga/vps/blob/main/infra/scripts/bootstrap.sh)

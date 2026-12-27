@@ -5,6 +5,9 @@
 #
 #   sign -> ci -> release -> plans
 #
+# What passed in the ci is recorded, also when something else failed: the next runs only test what
+# changed since then (see multicz.tests.toml).
+#
 # GitHub's "Rebase and merge" recreates the commits of a pull request without a signature. The
 # sign job signs them again and moves main: that push starts a run of its own, which does the
 # rest. The run of the merge ends there, as a success, before any test starts. When main moved
@@ -86,6 +89,43 @@ jobs:
     if: needs.sign.outputs.state == 'ready'
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
 
+  verified:
+    name: verified
+    # Also when a test failed: what passed does not need to be tested again.
+    needs: [sign, ci]
+    if: ${{ !cancelled() && needs.sign.outputs.state == 'ready' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # One writer at a time.
+    concurrency:
+      group: verified
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      actions: read # the result of each job of this run
+      contents: write # writes refs/multicz/verified
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          # This job can write to the repository: nothing comes from what another run stored.
+          enable-cache: false
+      - name: Install multicz
+        run: uv sync --frozen --only-group release
+      - name: Record what passed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-sync scripts/verified-tests.py record | tee verified.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "verified" "$JOB_STATUS" --file verified.txt --tail 60
+
   release:
     name: release
     needs: [ci]
@@ -99,6 +139,36 @@ jobs:
       GH_PAT: ${{ secrets.GH_PAT }}
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+  released:
+    name: released
+    # The release only changed versions: what passed before it still counts.
+    needs: [verified, release]
+    if: ${{ !cancelled() && needs.release.outputs.commit != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: verified
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write # writes refs/multicz/verified
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # Not main: what came after the release was not tested.
+          ref: ${{ needs.release.outputs.commit }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+      - name: Install multicz
+        run: uv sync --frozen --only-group release
+      - name: Give the release what passed on the commit that was tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-sync scripts/verified-tests.py follow "$GITHUB_SHA"
 
   plans:
     name: plans
