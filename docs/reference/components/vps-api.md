@@ -31,5 +31,9 @@ the ones of another can.
 - When an upgrade fails, Flux goes back to the previous release. It does not try again before the
   files change.
 
+With `kubernetes/components/sign-in/vps-api` in the place of these files, the api asks [the accounts](vps-auth.md) about
+the token of each request, in mutual TLS and with a secret from OpenBao. `/api/me` and `/api/admin` then exist, and the
+[ssr](vps-ssr.md) calls the api on a port of its own. It is on in development only.
+
 Not in mutual TLS: the call of the [gateway](gateway.md), and the probes of the kubelet, which read
 the state of the sidecar on a port that no service nor network policy opens.

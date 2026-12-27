@@ -111,6 +111,52 @@ kubectl -n auth rollout restart deployment/auth
 kubectl -n monitoring rollout restart deployment/grafana
 ```
 
+## Turn the sign-in of the page on
+
+It is off in production, and on in development. When it is on, whoever has an account signs in from the Internet, and an
+account comes by an invitation. The console stays in the VPN.
+
+**The secrets come before the files.** With these files, the accounts do not start until the ssr and the api have their
+secrets: Flux waits 5 minutes, then goes back to the previous release, and does not try again by itself.
+
+1. OpenBao must run. Make the secrets of both clients, and the key of the sessions. Nobody sees them, and nothing uses them
+   yet:
+
+    ```sh
+    export KUBECTL="ssh ubuntu@<server> sudo k3s kubectl"
+    scripts/openbao.py share auth/auth vps/api api-client
+    scripts/openbao.py share auth/auth vps/ssr ssr-client
+    scripts/openbao.py make vps/ssr session-keys
+    ```
+
+2. In `kubernetes/environments/<env>/`, give `vps-auth.yaml`, `vps-api.yaml` and `vps-ssr.yaml` the paths under
+   `kubernetes/components/sign-in/`, their settings, their dependencies and their health checks, as in the environment of
+   development. In production `accounts_ca` stays empty: the certificate of the accounts is a public one.
+
+3. Deploy it. The accounts stop for less than a minute. The page answers at once, and people sign in once External Secrets
+   copied the secrets: 5 minutes at most, and a minute or two for the pods to see them.
+
+4. To let somebody call `/api/admin`, give the role `admin` of the application `vps-api` to a group.
+
+In **the development VM**, `scripts/dev-vm.sh deploy` does the step 1 in this order. A VM that follows `main` by itself does
+not: run the step 1 there before the merge of a change that turns the sign-in on, with the `KUBECTL` of
+[the development page](../start/development.md#the-cluster-of-the-vm).
+
+When the files came first and Flux went back, make the secrets, wait until `kubectl -n auth get externalsecret auth-clients`
+says `True`, then ask for another try:
+
+```sh
+now=$(date +%s)
+kubectl -n flux-system annotate --overwrite helmrelease/vps-auth \
+  reconcile.fluxcd.io/requestedAt="$now" reconcile.fluxcd.io/forceAt="$now"
+```
+
+To turn it off, put the paths back: the sessions end by themselves within 12 hours.
+
+To replace a secret of a client, run its `share` again, wait 5 minutes for External Secrets to copy it, then restart
+`deployment/auth`: the api and the ssr read theirs at each use. To replace the key of the sessions, write a new one with
+`scripts/openbao.py put vps/ssr session-keys`: everybody signs in again.
+
 ## The commands
 
 What the console does not do, or when nobody can enter it. After the name of the command, `--help` says what it needs:
