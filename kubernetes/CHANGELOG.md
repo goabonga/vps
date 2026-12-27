@@ -2,6 +2,17 @@
 
 All notable changes to this component are documented here.
 
+## [0.16.0] - 2026-12-27
+
+### Added
+
+- **kubernetes**: show the accounts in the dashboard of the application (`8b369dd`)
+- **kubernetes**: add a dashboard for the accounts (`ce65164`)
+
+### Fixed
+
+- **kubernetes**: start an older image of the accounts on newer tables (`001f596`)
+
 ## [0.15.0] - 2026-12-27
 
 ### Added
