@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0] - 2026-12-27
+
+### Added
+
+- **bootstrap**: name the repository of an access (`0310ba2`)
+
 ## [0.4.0] - 2026-12-25
 
 ### Added

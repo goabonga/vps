@@ -1,6 +1,6 @@
 # Version of what is applied on this environment, written by the release
 # of the terragrunt-production component after each successful apply.
-version: 0.4.0
+version: 0.5.0
 ovh:
   # endpoint - OVHcloud API (ovh-eu, ovh-ca, ovh-us). Credentials are read
   # from OVH_CLIENT_ID / OVH_CLIENT_SECRET (see infra/README.md for the other
@@ -48,6 +48,8 @@ bootstrap:
   # one gets its own credentials, copied to GitHub by scripts/push-secrets.sh.
   # A new unit of ovh/ needs its prefix (production/<unit>/) in both
   # terragrunt accesses.
+  # repository - where the GitHub environment is, when it is not here. The
+  # states of another project are under its own name, never under production/.
   ci_access:
     ansible-production-plan:
       write: ["plans/ansible-production/"]
@@ -74,6 +76,13 @@ bootstrap:
         ip:
           resources: ["urn:v1:eu:resource:ip:*"]
           allow: ["ip:apiovh:*"]
+    hub-production-plan:
+      repository: goabonga/hf-models
+      read: ["hf-models/production/"]
+    hub-production-apply:
+      repository: goabonga/hf-models
+      read: ["hf-models/production/"]
+      write: ["hf-models/production/"]
   # backup - the buckets of the backups, infra-ovh-backup-<name>, in another
   # region than the server. A copy is locked, then kept, for this many days:
   # "recent" gets one every 5 minutes, "daily" three a day. Each writer sends its

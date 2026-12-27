@@ -142,7 +142,7 @@ if link != "-":
     opened = send(visit(link), password=password)
     assert opened[0] == 200, opened
 page = visit("https://{grafana}/login/generic_oauth")
-assert page[1].startswith("https://{name}/"), page
+assert page[0] == 200 and page[1].startswith("https://{name}/"), page
 page = send(page, email=email, password=password)
 status, _, orgs = visit("https://{grafana}/api/user/orgs")
 print(json.dumps({{"at": page[1], "status": status, "roles": [one["role"] for one in json.loads(orgs)] if status == 200 else []}}))

@@ -163,3 +163,29 @@ run "rejects_an_access_without_prefix" {
 
   expect_failures = [var.ci_access]
 }
+
+run "an_access_may_belong_to_another_repository" {
+  command = plan
+
+  variables {
+    ci_access = {
+      here  = { read = ["test/vps/"] }
+      there = { repository = "owner/other", read = ["other/test/"] }
+    }
+  }
+
+  assert {
+    condition     = output.ci_repositories == { there = "owner/other" }
+    error_message = "only the access of another repository must name it"
+  }
+}
+
+run "rejects_a_repository_without_owner" {
+  command = plan
+
+  variables {
+    ci_access = { test = { repository = "other", read = ["other/test/"] } }
+  }
+
+  expect_failures = [var.ci_access]
+}

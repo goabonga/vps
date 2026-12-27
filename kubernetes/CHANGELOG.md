@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.18.1] - 2026-12-27
+
+### Fixed
+
+- **kubernetes**: drop the lines of the port probes from the logs (`efe7e93`)
+
 ## [0.18.0] - 2026-12-27
 
 ### Added

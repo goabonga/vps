@@ -1,5 +1,5 @@
 # infra
-| version 0.3.0
+| version 0.4.0
 
 The OVHcloud resources, managed with Terragrunt and OpenTofu: the server, its reverse DNS, and
 the storage of the states. The Ansible part of the repository configures the server itself.

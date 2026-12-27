@@ -32,6 +32,9 @@ It runs without root nor any privilege. What it can read:
 
 - `files/config.alloy` only keeps the series that a dashboard or an alert can use. A measure of a
   known program that is missing must be added to its list there.
+- One kind of line is left out: `error on TLS handshake from <address>: EOF`, of the containers
+  named `mtls*`. The kubelet causes it every ten seconds, when it checks that the port of a
+  ghostunnel is open. The line of a refused certificate stays.
 - Nothing is lost while Loki or Prometheus is away. The logs wait in their files, and the measures
   on the volume of Alloy, for about two hours. Only the last lines can be lost, when Alloy stops
   while Loki is away too.

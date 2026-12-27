@@ -41,6 +41,22 @@ spec:
       command: [echo, "copied bytes=12345"]
       securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
 """
+# Writes what ghostunnel does when the kubelet checks its port, then when it refuses a client.
+PROBED = """
+apiVersion: v1
+kind: Pod
+metadata: {name: probed, namespace: default}
+spec:
+  restartPolicy: Never
+  containers:
+    - name: mtls-probed
+      image: docker.io/library/busybox:1.37.0
+      command:
+        - printf
+        - '[1] 2026/12/27 18:49:35.654980 error on TLS handshake from 10.42.0.14:%s\\n'
+        - '57780: EOF'
+        - '57781: tls: failed to verify certificate: x509: certificate signed by unknown authority'
+"""
 # The test asks Loki and Prometheus what they have as grafana does.
 READER = """
 apiVersion: cert-manager.io/v1
@@ -157,6 +173,15 @@ def test_the_lines_of_a_pod_arrive(monitoring):
     # Few labels: the name of the pod changes too often to be one, but it can be asked.
     assert [set(stream) - {"service_name"} for stream in streams] == [{"container", "job", "namespace"}]
     assert monitoring.lines(selector + ' | pod="writer"')
+
+
+def test_only_the_refusals_of_ghostunnel_arrive(monitoring):
+    monitoring.apply(PROBED)
+    selector = '{container="mtls-probed"}'
+    assert eventually(lambda: monitoring.lines(selector), 120)
+    # Both are in one stream, in their order: the first one would be there too.
+    (line,) = monitoring.lines(selector)
+    assert "certificate signed by unknown authority" in line
 
 
 def test_the_size_of_a_backup_is_measured(monitoring):

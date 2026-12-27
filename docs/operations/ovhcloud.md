@@ -141,6 +141,14 @@ aws s3 ls s3://<bucket> --endpoint-url https://s3.gra.io.cloud.ovh.net --region 
 | `terragrunt-<env>-plan` | read | writes its own | read |
 | `terragrunt-<env>-apply` | read, write and unlock | reads the ones of Terragrunt | the servers and the addresses |
 
+Another project can keep its states in the same bucket, under its own name. Its accesses name their `repository`, and
+their secrets go there. They cannot read the states of the servers, but they see the names of the objects of the bucket:
+
+| GitHub environment of [`hf-models`](https://github.com/goabonga/hf-models) | States under `hf-models/production/` |
+| --- | --- |
+| `hub-production-plan` | read. It cannot take the lock: plan with `-lock=false` |
+| `hub-production-apply` | read, write and unlock |
+
 The plans of the pipelines are under `plans/` in the bucket, which deletes them after
 `bootstrap.plans_retention_days` days, 7 today.
 

@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+- **api**: ask the accounts who calls (`78c1487`)
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

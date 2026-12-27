@@ -98,6 +98,14 @@ loki.process "pods" {
 		replace    = ""
 	}
 
+	// The kubelet checks the port of each ghostunnel every ten seconds and hangs up before the
+	// handshake. A refused certificate gives another reason than EOF: its line stays.
+	stage.match {
+		selector            = "{container=~\"mtls.*\"} |~ \"error on TLS handshake from [0-9.:]+: EOF$\""
+		action              = "drop"
+		drop_counter_reason = "port_probe"
+	}
+
 	stage.structured_metadata {
 		values = {
 			pod = "",
