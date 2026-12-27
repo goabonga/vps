@@ -39,8 +39,8 @@ the ci measured:
 - `PRA-7`: a copy made before the way in was used, if it is less than 35 days old.
 - The 10 minutes are still missed: a server is rebuilt by hand, and this was never measured.
 
-The data lost is easy to accept today, since the database has no table and OpenBao no secret. **It stops being so with the
-first real data.** What would close the gap is in [Reach the targets](#reach-the-targets).
+The data lost is easy to accept today, since the database `vps` has no table. **It stops being so with the first
+account**: their database has [no copy](../operations/accounts.md#what-is-lost-with-what) at all. What would close the gap is in [Reach the targets](#reach-the-targets).
 
 ## Decide
 

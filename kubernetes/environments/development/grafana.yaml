@@ -15,13 +15,31 @@ spec:
     - name: prometheus
     - name: loki
     - name: gateway-vpn
+    - name: external-secrets
   sourceRef:
     kind: GitRepository
     name: cluster
   path: ./kubernetes/components/grafana
   prune: true
-  wait: true
+  # Not everything: until the owner makes the secret that Grafana shares with the accounts, only
+  # its local administrator enters.
+  wait: false
+  healthChecks:
+    - apiVersion: cert-manager.io/v1
+      kind: Certificate
+      name: grafana
+      namespace: monitoring
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: grafana
+      namespace: monitoring
   postBuild:
     substitute:
       # One of vpn_gateway_names, in gateway-vpn.yaml.
       grafana_name: grafana.dev.goabonga.com
+      # The accounts, as in vps-auth.yaml, and the address of the gateway of the VPN, where Grafana
+      # calls them too: their public name does not lead there.
+      auth_name: auth.dev.goabonga.com
+      vpn_gateway_address: 10.8.0.254
+      # step-ca signs this name here.
+      accounts_ca: /run/tls/ca.crt

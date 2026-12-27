@@ -27,6 +27,9 @@ spec:
                 - vps-api
                 - vps-bdd
                 - vps-run
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: auth
+            app.kubernetes.io/name: vps-auth
       toPorts:
         - ports:
             - port: "5432"
