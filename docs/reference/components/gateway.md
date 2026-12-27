@@ -13,6 +13,7 @@ The entrance from the Internet, at the address of the server, with its certifica
 
 | Setting | development | production |
 | --- | --- | --- |
+| `auth_name` | `auth.dev.goabonga.com` | `auth.goabonga.com` |
 | `gateway_issuer` | `self-signed` | `letsencrypt-production` |
 | `gateway_names` | `["vps.test", "www.vps.test", "api.vps.test"]` | `["goabonga.com", "www.goabonga.com", "api.goabonga.com"]` |
 
@@ -23,8 +24,11 @@ The Gateway `public`, in the namespace `gateway`, listens on two ports:
 - **80** redirects to HTTPS, and answers the challenges of Let's Encrypt. Nothing else.
 - **443** serves the routes of the namespaces that have the label `public-gateway: allowed`. The
   routes of the other ones are refused.
+- **443, for `auth_name` only**, serves [the accounts](vps-auth.md): the namespaces that have the label
+  `public-auth-gateway: allowed`. A route of their console, in the same namespace, is not served. The certificate is
+  the one that the [gateway of the VPN](gateway-vpn.md#the-certificate) has for this name.
 
-The certificate holds the names of `gateway_names`, from the issuer `gateway_issuer`. While it
+The other certificate holds the names of `gateway_names`, from the issuer `gateway_issuer`. While it
 waits, HTTPS does not answer, but the rest of the deployment goes on.
 
 In development no name is public: the certificate is self-signed.
