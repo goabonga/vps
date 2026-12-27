@@ -1813,15 +1813,23 @@ name = "vps-ssr"
 version = "0.1.1"
 source = { editable = "ssr" }
 dependencies = [
+    { name = "cryptography" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "jinja2" },
+    { name = "pyjwt" },
+    { name = "redis" },
     { name = "uvicorn" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "fastapi", specifier = ">=0.168.4" },
+    { name = "httpx", specifier = ">=0.29.0" },
     { name = "jinja2", specifier = ">=3.1.6" },
+    { name = "pyjwt", specifier = ">=2.15.1" },
+    { name = "redis", specifier = ">=8.2.1" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 
