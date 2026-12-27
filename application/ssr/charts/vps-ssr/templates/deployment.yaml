@@ -24,6 +24,15 @@ spec:
       {{- if and .Values.mtls.forGateway (not .Values.mtls.enabled) }}
       {{- fail "mtls.forGateway needs mtls.enabled" }}
       {{- end }}
+      {{- if and .Values.internal.enabled (not (and .Values.mtls.enabled .Values.signIn.enabled)) }}
+      {{- fail "internal.enabled needs mtls.enabled and signIn.enabled" }}
+      {{- end }}
+      {{- if and .Values.signIn.enabled .Values.signIn.issuerAddress }}
+      hostAliases:
+        - ip: {{ .Values.signIn.issuerAddress | quote }}
+          hostnames:
+            - {{ (urlParse .Values.signIn.issuer).hostname | quote }}
+      {{- end }}
       containers:
         - name: ssr
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -37,6 +46,36 @@ spec:
           env:
             - name: API_URL
               value: {{ .Values.apiUrl | quote }}
+            {{- with .Values.signIn }}
+            {{- if .enabled }}
+            - name: SIGN_IN_ISSUER
+              value: {{ required "signIn.issuer is the address of the accounts" .issuer | quote }}
+            - name: SIGN_IN_ADDRESS
+              value: {{ required "signIn.address is the address of the page" .address | quote }}
+            - name: SIGN_IN_CLIENT
+              value: {{ .client | quote }}
+            - name: SIGN_IN_SECRET_FILE
+              value: /sign-in/client-secret
+            - name: SIGN_IN_KEYS_FILE
+              value: /sign-in/session-keys
+            {{- with .issuerCaFile }}
+            - name: SIGN_IN_CA_FILE
+              value: {{ . | quote }}
+            {{- end }}
+            - name: SIGN_UP
+              value: {{ .signUp | quote }}
+            - name: INTERNAL_API_URL
+              value: {{ required "signIn.apiUrl is the internal address of the api" .apiUrl | quote }}
+            - name: REDIS_URL
+              value: {{ required "signIn.redisUrl is the Redis of the sessions" .redisUrl | quote }}
+            - name: INTERNAL_TLS_CA_FILE
+              value: /tls-internal/ca.crt
+            - name: INTERNAL_TLS_CERT_FILE
+              value: /tls-internal/tls.crt
+            - name: INTERNAL_TLS_KEY_FILE
+              value: /tls-internal/tls.key
+            {{- end }}
+            {{- end }}
           {{- if .Values.mtls.enabled }}
           # The kubelet cannot reach 127.0.0.1 in the pod: the check runs in the container. The
           # sidecar tells whether the pod is ready.
@@ -67,6 +106,14 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- if .Values.signIn.enabled }}
+            - name: sign-in
+              mountPath: /sign-in
+              readOnly: true
+            - name: tls-internal
+              mountPath: /tls-internal
+              readOnly: true
+            {{- end }}
         {{- if .Values.mtls.enabled }}
         - name: mtls
           image: "{{ .Values.mtls.image.repository }}:{{ .Values.mtls.image.tag }}@{{ .Values.mtls.image.digest }}"
@@ -121,6 +168,50 @@ spec:
             - name: tls
               mountPath: /tls
               readOnly: true
+        {{- if .Values.internal.enabled }}
+        # The other port, which always asks for a certificate.
+        - name: mtls-internal
+          image: "{{ .Values.mtls.image.repository }}:{{ .Values.mtls.image.tag }}@{{ .Values.mtls.image.digest }}"
+          imagePullPolicy: {{ .Values.mtls.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          args:
+            - --cert=/tls/tls.crt
+            - --key=/tls/tls.key
+            - --cacert=/tls/ca.crt
+            - --timed-reload=60s
+            - --shutdown-timeout=20s
+            - --status=http://0.0.0.0:6061
+            - server
+            - --listen=0.0.0.0:8444
+            - --target=127.0.0.1:8000
+            - --target-status=http://127.0.0.1:8000/health
+            {{- range .Values.internal.allowedDnsNames }}
+            - --allow-dns={{ . }}
+            {{- else }}
+            {{- fail "internal.allowedDnsNames must name the clients" }}
+            {{- end }}
+          ports:
+            - name: https-int
+              containerPort: 8444
+              protocol: TCP
+            - name: status-int
+              containerPort: 6061
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: https-int
+          readinessProbe:
+            httpGet:
+              path: /_status
+              port: status-int
+          resources:
+            {{- toYaml .Values.mtls.resources | nindent 12 }}
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+        {{- end }}
         {{- end }}
       volumes:
         {{- if .Values.mtls.enabled }}
@@ -128,6 +219,17 @@ spec:
           secret:
             secretName: {{ required "mtls.secretName must name the secret of the certificate" .Values.mtls.secretName }}
             # Read by the group of the pod.
+            defaultMode: 0440
+        {{- end }}
+        {{- if .Values.signIn.enabled }}
+        - name: sign-in
+          secret:
+            secretName: {{ required "signIn.secretName must name the secret of the client and of the sessions" .Values.signIn.secretName }}
+            optional: true
+            defaultMode: 0440
+        - name: tls-internal
+          secret:
+            secretName: {{ required "signIn.mtls.secretName must name the secret of the certificate" .Values.signIn.mtls.secretName }}
             defaultMode: 0440
         {{- end }}
         # The root filesystem is read-only.
