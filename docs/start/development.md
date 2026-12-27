@@ -142,7 +142,8 @@ scripts/ansible-check.sh development test /tmp/changes.json
 A pull request only runs the tests that its commits need. To know which ones:
 
 ```sh
-uv run --only-group release scripts/changed-tests.py origin/main
+git fetch origin '+refs/multicz/verified:refs/multicz/verified'
+uv run --only-group release scripts/changed-tests.py
 ```
 
 The services of the application are also tested together, in a real browser, then attacked by OWASP ZAP:
