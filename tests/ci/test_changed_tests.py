@@ -8,6 +8,7 @@ import json
 import shutil
 import subprocess
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 import pytest
@@ -149,6 +150,45 @@ def test_adds_what_each_file_needs(decide):
 def test_a_commit_that_multicz_ignores_runs_everything(decide):
     """It leaves out the commits of a release, which any commit can pretend to be."""
     assert decide("application/api/src/vps_api/main.py", message="chore(release): bump api") == ALL
+
+
+def test_the_changelog_of_a_deployment_runs_nothing(decide):
+    """A deployment writes it, in a commit that multicz leaves out."""
+    path = "kubernetes/environments/production/CHANGELOG.md"
+    assert decide(path, message="chore(release): bump kubernetes-production") == expected()
+
+
+@pytest.mark.parametrize(
+    ("tags", "found"),
+    [
+        (["web-v0.1.0", "kubernetes-v0.2.0"], "kubernetes-v0.2.0"),
+        # The ci did not run before these ones.
+        (["web-v0.1.0", "kubernetes-production-v0.2.0"], "web-v0.1.0"),
+        (["web-v0.1.0", "ansible-production-v0.2.0", "terragrunt-production-v0.3.0"], "web-v0.1.0"),
+        (["kubernetes-production-v0.2.0"], ""),
+        ([], ""),
+    ],
+)
+def test_main_compares_with_the_last_release(module, tmp_path, tags, found):
+    def git(*arguments):
+        author = ["-c", "user.name=someone", "-c", "user.email=someone@example.com", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *author, *arguments], cwd=tmp_path, stdout=subprocess.DEVNULL, check=True)
+
+    git("init", "--quiet")
+    for tag in [*tags, None]:
+        git("commit", "--quiet", "--allow-empty", "--message", "chore: change")
+        if tag:
+            git("-c", "tag.gpgsign=false", "tag", tag)
+    assert module.last_release(tmp_path) == found
+
+
+def test_every_deployment_has_a_tag_that_does_not_count(module):
+    """multicz.toml: the name of a deployment starts with the tool that applies it."""
+    command = [sys.executable, "-m", "multicz", "config", "--output", "json"]
+    printed = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout
+    names = json.loads(printed)["components"]
+    excluded = {name for name in names if any(fnmatch(f"{name}-v1.0.0", pattern) for pattern in module.DEPLOYMENTS)}
+    assert excluded == {name for name in names if name.endswith("-production")}
 
 
 def test_runs_everything_without_a_commit():

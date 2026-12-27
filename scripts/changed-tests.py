@@ -25,7 +25,11 @@ is no list to keep. tests/kubernetes/ runs for every change of kubernetes/.
 
 A file that this script does not know runs everything, and so does a call without a commit.
 
-Usage: uv run --only-group release scripts/changed-tests.py [commit]
+`--released` prints the commit that the ci of main gives: the last release. The ci succeeded
+before it, so what came earlier is tested. A deployment also makes a tag, but without the ci: its
+tags do not count.
+
+Usage: uv run --only-group release scripts/changed-tests.py [commit | --released]
 """
 
 import json
@@ -52,6 +56,12 @@ ELSEWHERE = re.compile(
     """,
     re.VERBOSE,
 )
+
+# What a release writes, and multicz leaves out of what changed.
+WRITTEN = re.compile(r"(.*/)?CHANGELOG\.md")
+
+# The tags of the deployments, as multicz.toml names their components.
+DEPLOYMENTS = ("ansible-*", "terragrunt-*", "kubernetes-*-v*")
 
 # What the tests of a host do not use.
 UNUSED = re.compile(
@@ -150,7 +160,7 @@ def decide(root, files, changed):
     config = load_config(root / "multicz.toml")
     owners = {path: ComponentMatcher(config.components).match(path) for path in files}
     # multicz reads the commits, but for the ones of a release: it must agree with the files.
-    unknown = not {name for name in owners.values() if name} <= set(changed)
+    unknown = not {name for path, name in owners.items() if name and not WRITTEN.fullmatch(path)} <= set(changed)
 
     def shared(directory):
         """A file of the directory that no component ships, or one that everything uses."""
@@ -175,9 +185,19 @@ def output(root, *command):
     return subprocess.run(command, cwd=root, stdout=subprocess.PIPE, text=True, check=True).stdout
 
 
+def last_release(root):
+    """The tag of the last release before this commit, nothing when there is none."""
+    excluded = [f"--exclude={pattern}" for pattern in DEPLOYMENTS]
+    command = ["git", "describe", "--tags", "--abbrev=0", *excluded]
+    return subprocess.run(command, cwd=root, stdout=subprocess.PIPE, text=True).stdout.strip()
+
+
 def main():
-    if len(sys.argv) > 1 and sys.argv[1]:
-        base = sys.argv[1]
+    base = sys.argv[1] if len(sys.argv) > 1 else ""
+    if base == "--released":
+        print(last_release(ROOT))
+        return
+    if base:
         files = output(ROOT, "git", "diff", "--name-only", "--no-renames", f"{base}...HEAD").splitlines()
         changed = json.loads(output(ROOT, "multicz", "changed", "--since", base, "--output", "json"))["changed"]
         decision = decide(ROOT, files, changed)

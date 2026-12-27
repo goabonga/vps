@@ -176,7 +176,11 @@ is no list to keep. tests/kubernetes/ runs for every change of kubernetes/.
 
 A file that this script does not know runs everything, and so does a call without a commit.
 
-Usage: uv run --only-group release scripts/changed-tests.py [commit]
+`--released` prints the commit that the ci of main gives: the last release. The ci succeeded
+before it, so what came earlier is tested. A deployment also makes a tag, but without the ci: its
+tags do not count.
+
+Usage: uv run --only-group release scripts/changed-tests.py [commit | --released]
 ```
 
 ### check-manifests.sh
