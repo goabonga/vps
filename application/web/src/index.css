@@ -1,20 +1,1331 @@
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  --ground: light-dark(#eaf1ec, #101712);
+  --surface: light-dark(#ffffff, #19221c);
+  --ink: light-dark(#14231a, #e7f0e9);
+  --muted: light-dark(#4a5d50, #a9bbae);
+  --line: light-dark(#c3d2c7, #35463b);
+  --leaf: light-dark(#1b6638, #86d39f);
+  --beet: light-dark(#8a1a4c, #f391ba);
+  --on-beet: light-dark(#ffffff, #2b0616);
+  --sun: light-dark(#8a4b00, #f5c768);
+  --sun-ground: light-dark(#ffe9b5, #3b2c0c);
+  --hatch: repeating-linear-gradient(135deg, var(--beet) 0 2px, transparent 2px 6px);
+  --label:
+    "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow",
+    system-ui, sans-serif;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 100%;
+  line-height: 1.5;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+main,
+header.site,
+footer.site {
+  max-width: 82rem;
+  margin-inline: auto;
+  padding-inline: clamp(0.9rem, 3vw, 2rem);
 }
 
 main {
-  max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
+  min-height: 70vh;
+  padding-block: 1rem 4rem;
 }
 
-dl {
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--label);
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.6rem;
+}
+
+h3 {
+  font-size: 1.15rem;
+}
+
+p {
+  margin: 0.5rem 0;
+}
+
+a {
+  color: var(--leaf);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--beet);
+  outline-offset: 2px;
+}
+
+small,
+.note,
+.legend {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.note {
+  max-width: 65ch;
+}
+
+/* The frame of the site. */
+
+header.site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.8rem;
+  padding-block: 0.9rem 0.2rem;
+  color: var(--muted);
+}
+
+.brand {
+  font-family: var(--label);
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--beet);
+  text-decoration: none;
+}
+
+footer.site {
+  border-top: 1px solid var(--line);
+  padding-block: 1rem 2rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.4rem;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.status dd {
+  margin: 0 0.8rem 0 0;
+}
+
+/* Buttons and fields. */
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  border-radius: 4px;
+}
+
+button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--ground);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+button.main {
+  border-color: var(--beet);
+  background: var(--beet);
+  color: var(--on-beet);
+  font-size: 1.05rem;
+}
+
+button.quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--leaf);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+button.danger {
+  border-color: var(--beet);
+  background: none;
+  color: var(--beet);
+}
+
+input:not([type="checkbox"]),
+select {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--muted);
+  background: var(--surface);
+}
+
+input[type="checkbox"] {
+  width: 1.2rem;
+  height: 1.2rem;
+  vertical-align: -0.2rem;
+  accent-color: var(--leaf);
+}
+
+input[aria-invalid] {
+  border: 2px solid var(--beet);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: 0.9rem 1rem;
+  align-items: start;
+}
+
+.field label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.field small {
+  display: block;
+}
+
+.field.check,
+.line-form .field:last-child {
+  align-self: end;
+}
+
+.warning {
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid var(--beet);
+  background: var(--surface);
+}
+
+.calm {
+  color: var(--muted);
+}
+
+/* The name of a vegetable on two letters, as on a stake in a bed. */
+
+.tag {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.7rem;
+  height: 1.4rem;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: light-dark(oklch(0.86 0.1 var(--hue)), oklch(0.42 0.08 var(--hue)));
+  color: light-dark(#14231a, #ffffff);
+  font-family: var(--label);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tag.missing {
+  border: 1px dashed var(--beet);
+  background: none;
+  color: var(--beet);
+}
+
+/* Home. */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 2rem clamp(1.5rem, 5vw, 5rem);
+  align-items: center;
+  padding-block: clamp(1.5rem, 5vw, 4rem);
+}
+
+.hero h1 {
+  font-size: clamp(2.3rem, 5.6vw, 4.4rem);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.lead {
+  max-width: 55ch;
+  margin-block: 1.2rem;
+  font-size: 1.15rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.4rem;
+  align-items: center;
+}
+
+.backwards {
+  margin: 0;
+}
+
+/* From the basket at the top right, down to the sowing at the bottom left. */
+.backwards ol {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backwards li {
+  display: grid;
+  width: 64%;
+  padding: 0.6rem 0.9rem;
+  border-right: 6px solid var(--leaf);
+  background: var(--surface);
+}
+
+.backwards b {
+  font-family: var(--label);
+  font-size: 1.7rem;
+  line-height: 1.1;
+}
+
+.step-basket {
+  margin-left: 36%;
+  border-color: var(--beet) !important;
+}
+
+.step-harvest {
+  margin-left: 24%;
+}
+
+.step-growth {
+  margin-left: 12%;
+}
+
+.step-sow {
+  border-color: var(--sun) !important;
+}
+
+.backwards figcaption {
+  margin-top: 0.8rem;
+  color: var(--muted);
+}
+
+.start,
+.limits {
+  max-width: 60rem;
+  margin-top: 2.5rem;
+}
+
+.start form {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+  justify-items: start;
+}
+
+.start .fields {
+  width: 100%;
+}
+
+.start .again .field,
+.start .again input {
+  width: 100%;
+}
+
+.start .again {
+  width: 100%;
+  grid-template-columns: minmax(0, 28rem) auto;
+  align-items: end;
+}
+
+.limits li {
+  margin-block: 0.5rem;
+  max-width: 65ch;
+}
+
+.text {
+  max-width: 68ch;
+}
+
+.text h1 {
+  font-size: 2.2rem;
+}
+
+.text h2 {
+  margin-top: 1.8rem;
+}
+
+/* The head of a plan. */
+
+.plan-head > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  align-items: baseline;
+}
+
+.plan-head h1 {
+  font-size: 1.9rem;
+}
+
+.saving {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.saving.failed {
+  color: var(--beet);
+  font-weight: 700;
+}
+
+nav {
+  display: flex;
+  gap: 0.2rem;
+  margin-block: 0.6rem 1.2rem;
+  border-bottom: 2px solid var(--ink);
+  overflow-x: auto;
+}
+
+nav a {
+  flex: none;
+  padding: 0.5rem 0.9rem;
+  color: inherit;
+  font-family: var(--label);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+nav a:focus-visible {
+  outline-offset: -3px;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+nav a[aria-current] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.verdict {
+  max-width: 75ch;
+  margin-bottom: 1.2rem;
+  font-size: 1.15rem;
+}
+
+.verdict .which {
+  color: var(--muted);
+}
+
+strong.thin,
+strong.short {
+  color: var(--beet);
+}
+
+/* The baskets: a column for each week, and a line at the number of vegetables that is wanted. */
+
+.strip-scroll,
+.map-scroll,
+.table-scroll {
+  overflow-x: auto;
+}
+
+.strip {
+  --tile: 1.5rem;
+  position: relative;
+  display: flex;
+  min-width: max-content;
+  padding: 0.4rem 0 0;
+  background: var(--surface);
+}
+
+.strip::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 calc(4.4rem + var(--variety) * var(--tile));
+  border-top: 2px dashed var(--sun);
+  pointer-events: none;
+}
+
+.basket {
+  position: relative;
+  display: grid;
+  grid-template-rows: calc(var(--highest) * var(--tile)) 1.4rem 1.6rem 1.4rem;
+  flex: 1 0 2.3rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: center;
+}
+
+.basket:hover {
+  background: var(--ground);
+}
+
+.basket[aria-pressed="true"] {
+  background: var(--ground);
+  box-shadow: inset 0 -4px var(--ink);
+}
+
+.basket:focus-visible {
+  z-index: 1;
+  outline-offset: -3px;
+}
+
+.tiles {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.count {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.basket.thin .count {
+  background: var(--sun-ground);
+  color: var(--sun);
+  font-weight: 800;
+}
+
+.basket.short .count {
+  color: var(--beet);
+}
+
+.number {
+  font-family: var(--label);
+  font-weight: 700;
+}
+
+.month {
+  overflow: visible;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.now {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 0.75rem;
+}
+
+.detail {
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.detail h2 {
+  font-size: 1.15rem;
+}
+
+.detail h2 small {
+  font-family: system-ui, sans-serif;
+  font-weight: 400;
+}
+
+.contents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.6rem 1.4rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents li,
+.changes li,
+.advice li {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.contents p {
+  margin: 0.1rem 0;
+  color: var(--beet);
+  font-size: 0.92rem;
+}
+
+.moved {
+  color: var(--beet);
+}
+
+/* The vegetables, read from the right to the left. */
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-block: 2.2rem 0.8rem;
+}
+
+.legend {
+  margin: 0;
+  max-width: 70ch;
+}
+
+.key {
+  display: inline-block;
+  width: 1.1rem;
+  height: 0.7rem;
+  margin-left: 0.5rem;
+}
+
+.basket-key {
+  width: 0.7rem;
+  border-radius: 50%;
+  background: var(--leaf);
+}
+
+.basket-key.missing {
+  border: 2px solid var(--beet);
+  background: none;
+}
+
+.harvest-key {
+  background: light-dark(oklch(0.72 0.13 130), oklch(0.6 0.12 130));
+}
+
+.growth-key {
+  background: light-dark(oklch(0.88 0.08 130), oklch(0.38 0.07 130));
+}
+
+.nursery-key {
+  height: 0;
+  border-top: 3px dotted var(--muted);
+  vertical-align: middle;
+}
+
+.twice-key {
+  background: var(--hatch);
+}
+
+.lines {
+  --who: 15rem;
+  overflow-x: auto;
+  background: var(--surface);
+}
+
+.lines > .months {
+  margin-left: var(--who);
+}
+
+.months {
+  position: relative;
+  min-width: calc(var(--weeks) * 1.25rem);
+  height: 2.6rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.75rem;
+}
+
+.months span {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px solid transparent;
+}
+
+.months span:has(b) {
+  border-color: var(--line);
+}
+
+.months b {
+  position: absolute;
+  top: 0.1rem;
+  left: 0.2rem;
+  font-family: var(--label);
+  font-size: 0.85rem;
+}
+
+.months i {
+  position: absolute;
+  right: 0;
+  bottom: 0.1rem;
+  left: 0;
+  color: var(--muted);
+  font-style: normal;
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.months .here {
+  background: var(--ink);
+}
+
+.months .here i,
+.months .here b {
+  color: var(--ground);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: var(--who) minmax(calc(var(--weeks) * 1.25rem), 1fr);
+  border-bottom: 1px solid var(--line);
+}
+
+.who {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 0.6rem;
+  align-items: center;
+  align-self: stretch;
+  align-content: center;
+  padding: 0.4rem 0.3rem 0.4rem 0.8rem;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.who p {
+  grid-column: 1 / 3;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.who button {
+  grid-row: 1 / 3;
+  grid-column: 3;
+  padding-inline: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.track {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding-block: 0.4rem;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(100% / var(--weeks) * 4 - 1px),
+    var(--line) calc(100% / var(--weeks) * 4 - 1px) calc(100% / var(--weeks) * 4)
+  );
+}
+
+.wanted {
+  position: relative;
+  height: 0.8rem;
+}
+
+.wanted span {
+  position: absolute;
+  inset-block: 0;
+  display: grid;
+  place-items: center;
+}
+
+.wanted span::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--leaf);
+}
+
+.wanted .missing::before {
+  border: 2px solid var(--beet);
+  background: none;
+}
+
+.planting {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.planting > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.planting .nursery {
+  align-self: center;
+  border-top: 3px dotted var(--muted);
+}
+
+.planting .growth {
+  overflow: hidden;
+  border-left: 3px solid light-dark(oklch(0.45 0.1 var(--hue)), oklch(0.8 0.1 var(--hue)));
+  background: light-dark(oklch(0.9 0.07 var(--hue)), oklch(0.36 0.06 var(--hue)));
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+
+.planting .harvest {
+  background: light-dark(oklch(0.74 0.12 var(--hue)), oklch(0.58 0.11 var(--hue)));
+}
+
+.planting.lost .growth,
+.planting.no_room .growth,
+.planting.too_late .growth {
+  border-color: var(--beet);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--beet);
+  color: var(--beet);
+}
+
+.planting.lost .growth {
+  overflow: visible;
+  padding-left: 0.2rem;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.planting.moved .growth {
+  border-left-color: var(--beet);
+  border-left-style: double;
+  border-left-width: 6px;
+}
+
+.planting:hover > span {
+  filter: brightness(0.92);
+}
+
+.line-form {
+  position: sticky;
+  left: 0;
+  grid-column: 1 / -1;
+  max-width: min(76rem, calc(100vw - 2rem));
+  padding: 0.9rem;
+  border-top: 1px dashed var(--line);
+}
+
+.add {
+  display: flex;
+  gap: 0.8rem;
+  align-items: end;
+  margin-block: 1rem;
+}
+
+.farm {
+  margin-top: 2rem;
+  padding: 0.8rem 1rem;
+  background: var(--surface);
+}
+
+.farm summary {
+  cursor: pointer;
+}
+
+.farm summary h2 {
+  display: inline;
+  margin-right: 1rem;
+}
+
+.farm .fields {
+  margin-top: 1rem;
+}
+
+/* The beds. */
+
+.choice {
+  display: flex;
+}
+
+.choice button {
+  border-radius: 0;
+}
+
+.choice button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.clashes {
+  max-width: 85ch;
+  padding-left: 1.2rem;
+}
+
+.clashes li {
+  margin-block: 0.3rem;
+}
+
+.clashes li::marker {
+  color: var(--beet);
+}
+
+.map {
+  min-width: calc(3rem + var(--weeks) * 1.25rem);
+  margin-top: 0.8rem;
+  background: var(--surface);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+}
+
+.bed {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-family: var(--label);
+  font-weight: 700;
+}
+
+.lane {
+  position: relative;
+  height: 3.2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.stay {
+  position: absolute;
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--surface);
+  border-radius: 0;
+  background: light-dark(oklch(0.86 0.1 var(--hue)), oklch(0.42 0.08 var(--hue)));
+  color: light-dark(#14231a, #ffffff);
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.stay:hover {
+  background: light-dark(oklch(0.8 0.12 var(--hue)), oklch(0.5 0.09 var(--hue)));
+}
+
+.stay .tag {
+  width: 1.4rem;
+  height: 0.75rem;
+  background: none;
+}
+
+.stay.lost {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--beet);
+  color: var(--beet);
+}
+
+.stay.lost .tag {
+  color: var(--beet);
+  text-decoration: line-through;
+}
+
+.twice {
+  position: absolute;
+  z-index: 1;
+  border: 2px solid var(--beet);
+  background: var(--hatch);
+  pointer-events: none;
+}
+
+/* The season. */
+
+.today {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  align-items: center;
+  margin-bottom: 0.8rem;
+  font-weight: 600;
+}
+
+.today input {
+  width: 11rem;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 1rem 3rem;
+}
+
+.columns > section > h2 {
+  margin-block: 2rem 0.6rem;
+}
+
+.columns h3:not(.week h3) {
+  margin-top: 1.4rem;
+}
+
+.changes,
+.advice,
+.week ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changes li,
+.advice li {
+  align-items: flex-start;
+  padding-block: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+
+.changes li > div,
+.advice li > div {
+  flex: 1;
+}
+
+.changes p {
+  margin: 0.15rem 0;
+}
+
+.effect {
+  color: var(--beet);
+  font-weight: 600;
+}
+
+.week {
+  margin-block: 0.8rem;
+}
+
+.week button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+/* The assumptions. */
+
+.notice {
+  max-width: 85ch;
+  padding: 0.8rem 1rem;
+  background: var(--sun-ground);
+}
+
+.assumptions {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  font-size: 0.92rem;
+}
+
+.assumptions th,
+.assumptions td {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.assumptions thead th {
+  font-size: 0.82rem;
+  vertical-align: bottom;
+}
+
+.assumptions input {
+  width: 5.6rem;
+}
+
+.assumptions tbody th {
+  white-space: nowrap;
+}
+
+.origin,
+.range {
+  display: block;
+  font-size: 0.8rem;
+}
+
+.origin.guess {
+  color: var(--sun);
+  font-weight: 700;
+}
+
+button.origin {
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--leaf);
+  font-weight: 700;
+}
+
+/* The window over the page. */
+
+dialog {
+  width: min(36rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.dialog-body {
+  padding: 1rem 1.2rem 1.4rem;
+}
+
+.dialog-body > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.dialog-body h3 {
+  margin-top: 1.2rem;
+}
+
+.dates {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.5rem 1.5rem;
+  gap: 0.3rem 1rem;
 }
 
-dd {
+.dates dt {
+  color: var(--muted);
+}
+
+.dates dd {
   margin: 0;
+}
+
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  align-items: end;
+  margin: 1rem 0 0;
+  padding: 0.6rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+legend {
+  padding: 0 0.6rem 0 0;
+  font-family: var(--label);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+fieldset .field {
+  width: 10.5rem;
+}
+
+/* The sheets, on the screen then on the wall. */
+
+.sheet {
+  margin-block: 1.2rem;
+  padding: 1.4rem;
+  background: var(--surface);
+  overflow-x: auto;
+}
+
+.sheet > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.2rem;
+  align-items: baseline;
+}
+
+.calendar {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.calendar th,
+.calendar td {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.calendar tbody th {
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+.calendar .past {
+  color: var(--muted);
+}
+
+.todo {
+  display: block;
+}
+
+.todo::before {
+  content: "☐ ";
+}
+
+@media (max-width: 52rem) {
+  .hero,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lines {
+    --who: 100%;
+  }
+
+  .lines > .months {
+    margin-left: 0;
+  }
+
+  .line {
+    grid-template-columns: minmax(calc(var(--weeks) * 1.25rem), 1fr);
+  }
+
+  .who {
+    width: calc(100vw - 1.8rem);
+    border-right: 0;
+  }
+
+  .who p {
+    grid-column: 1 / 3;
+  }
+
+  .line-form {
+    width: calc(100vw - 1.8rem);
+  }
+
+  .start .again {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@page {
+  size: A4 landscape;
+  margin: 9mm;
+}
+
+@media print {
+  :root {
+    color-scheme: only light;
+    background: #ffffff;
+    font-size: 62%;
+  }
+
+  header.site,
+  footer.site,
+  .plan-head,
+  .warning,
+  .screen-only {
+    display: none !important;
+  }
+
+  main {
+    max-width: none;
+    padding: 0;
+  }
+
+  .sheet {
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    break-after: page;
+  }
+
+  .sheet:last-child {
+    break-after: auto;
+  }
+
+  .calendar tr,
+  .row {
+    break-inside: avoid;
+  }
+
+  .calendar th,
+  .calendar td {
+    border-color: #888888;
+    padding: 0.15rem 0.4rem;
+  }
+
+  .map-scroll {
+    overflow: visible;
+  }
+
+  .map,
+  .months {
+    min-width: 0;
+  }
+
+  .lane {
+    height: 4.4mm;
+  }
+
+  .stay,
+  .tag,
+  .twice {
+    print-color-adjust: exact;
+  }
+
+  .stay {
+    overflow: visible;
+    border-width: 0.3px;
+    font-size: 0.65rem;
+  }
+
+  .stay .tag {
+    width: auto;
+    height: auto;
+    padding-left: 0.2rem;
+    border: 0;
+    font-size: 0.55rem;
+  }
+
+  .twice {
+    border-width: 0.5px;
+  }
 }

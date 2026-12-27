@@ -12,8 +12,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from vps_api import __version__
+from vps_api import __version__, errors
 from vps_api.database import DatabaseSession
+from vps_api.limits import BodyLimit, Limiter
+from vps_api.rebours.routes import router as rebours
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("uvicorn.error")
@@ -54,21 +56,29 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         openapi_url="/api/openapi.json",
     )
     app.state.sessions = sessions
+    app.state.limiter = Limiter()
+    app.add_middleware(BodyLimit)
     if cors_origins:
         app.add_middleware(
-            CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"]
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_methods=["*"],
+            allow_headers=["Authorization", "Content-Type"],
         )
+    errors.install(app)
 
     @app.middleware("http")
-    async def no_sniffing(
+    async def careful_answers(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """The browser must not guess the type of an answer."""
+        """The browser must not guess the type of an answer, and no cache may keep it."""
         response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
     app.include_router(router)
+    app.include_router(rebours)
     return app
 
 
