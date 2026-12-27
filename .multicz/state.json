@@ -1,22 +1,12 @@
 {
   "version": 1,
-  "git_head": "6ac242523890d063d080f47f8577d5170a34cf0f",
-  "git_head_short": "6ac2425",
-  "timestamp": "2026-12-26T23:31:53Z",
+  "git_head": "fef2ffa6592aef3feba1eeabfddeba8729f66e3b",
+  "git_head_short": "fef2ffa",
+  "timestamp": "2026-12-27T01:27:42Z",
   "components": {
-    "collection": {
-      "version": "0.10.0",
-      "tag": "collection-v0.10.0",
-      "tag_sha": null
-    },
-    "chart-bdd": {
-      "version": "0.2.0",
-      "tag": "chart-bdd-v0.2.0",
-      "tag_sha": null
-    },
-    "kubernetes": {
-      "version": "0.13.0",
-      "tag": "kubernetes-v0.13.0",
+    "ansible-production": {
+      "version": "0.9.0",
+      "tag": "ansible-production-v0.9.0",
       "tag_sha": null
     }
   }

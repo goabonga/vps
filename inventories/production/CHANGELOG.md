@@ -2,6 +2,21 @@
 
 All notable changes to this component are documented here.
 
+## [0.9.0] - 2026-12-27
+
+### Added
+
+- **production**: name the devices of the vpn and answer them (`f4b92b6`)
+- **production**: let the cluster publish names for the vpn (`246fcbe`)
+
+### Upstream: collection (v0.9.0 → v0.10.0)
+
+- feat(openvpn): give dns names to the devices (a49dc16)
+- feat(openvpn): tell the devices which dns server to ask (f8a6147)
+- feat(dns): add role answering the devices of the vpn (ab2f9b2)
+- feat(dns): apply role in the site playbook (9e62326)
+- feat(dns): let external-dns publish the names of a domain (3a13d48)
+
 ## [0.8.0] - 2026-12-26
 
 ### Added
