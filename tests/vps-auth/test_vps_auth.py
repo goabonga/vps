@@ -54,9 +54,9 @@ spec:
 MISTAKE = """
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
-metadata: {{name: mistake-{service}, namespace: auth}}
+metadata: {{name: mistake, namespace: {namespace}}}
 spec:
-  parentRefs: [{{name: public, namespace: gateway}}]
+  parentRefs: [{{{section}name: public, namespace: gateway}}]
   hostnames: [{name}]
   rules: [{{backendRefs: [{{name: {service}, port: {port}}}]}}]
 """
@@ -180,9 +180,9 @@ class Accounts:
         addresses = self.cluster.get("nodes")[0]["status"]["addresses"]
         return next(item["address"] for item in addresses if item["type"] == "InternalIP")
 
-    def call(self, address, name=NAME, path="/", port=443):
+    def call(self, address, name=NAME, path="/", port=443, options=""):
         """What a pod of another namespace gets, and the status: 000 without an answer."""
-        curl = f"curl -sk --max-time 5 -w '\\n%{{http_code}}' --resolve {name}:{port}:{address}"
+        curl = f"curl -sk --max-time 5 -w '\\n%{{http_code}}' --resolve {name}:{port}:{address} {options}"
         said = self.host.run(f"{KUBECTL} -n default exec caller -- {curl} 'https://{name}:{port}{path}'").stdout
         page, _, status = said.rpartition("\n")
         return page, status
@@ -303,25 +303,46 @@ def test_the_console_only_answers_to_its_name(accounts):
     assert accounts.call(VPN, NAME, "/people")[1] == "404"
 
 
-@pytest.mark.parametrize(("name", "service", "port"), [(NAME, "auth", 8000), (CONSOLE, "auth-console", 8002)])
-def test_no_route_leads_to_them_from_the_internet(accounts, name, service, port):
-    """Even a route that somebody writes for it."""
+def test_they_answer_on_the_internet_with_their_public_port_only(accounts):
     public = accounts.public()
+    assert eventually(lambda: accounts.call(public, path="/jwks.json")[1] == "200", 60)
+    # What the other two ports serve.
+    for path in ("/introspect", "/metrics", "/health", "/ready", "/people", "/docs", "/openapi.json"):
+        page, status = accounts.call(public, path=path)
+        assert status == "404", path
+        assert "Traceback" not in page and "vps_auth" not in page
+    page = accounts.call(public, path="/sign-in", options="-D - -o /dev/null")[0].lower()
+    assert "strict-transport-security: max-age=31536000" in page and "content-security-policy:" in page
+
+
+def test_nobody_opens_an_account_from_the_internet(accounts):
+    page = accounts.call(accounts.public(), path="/sign-up")[0]
+    assert "by invitation" in page
+
+
+@pytest.mark.parametrize("section", ["", "sectionName: https, ", "sectionName: https-auth, "])
+@pytest.mark.parametrize(
+    ("name", "namespace", "service", "port"),
+    [(CONSOLE, "auth", "auth-console", 8002), (GRAFANA, "monitoring", "grafana", 3000)],
+    ids=["console", "grafana"],
+)
+def test_no_route_leads_to_the_pages_of_the_vpn_from_the_internet(accounts, name, namespace, service, port, section):
+    """Even a route that somebody writes for it."""
+    public, kubectl = accounts.public(), accounts.cluster.kubectl
     assert accounts.call(public, name)[1] == "404"
-    route = MISTAKE.format(name=name, service=service, port=port)
+    route = MISTAKE.format(name=name, namespace=namespace, service=service, port=port, section=section)
     accounts.host.check_output(f"{KUBECTL} apply -f - <<'YAML'\n{route}\nYAML")
 
-    def reasons():
-        found = json.loads(accounts.kubectl(f"get httproute mistake-{service} -o json"))
-        parents = found.get("status", {}).get("parents", [])
-        return {c["reason"] for parent in parents for c in parent["conditions"] if c["type"] == "Accepted"}
+    def seen():
+        """The gateway looked at the route."""
+        return json.loads(kubectl(f"-n {namespace} get httproute mistake -o json")).get("status", {}).get("parents")
 
     try:
-        assert eventually(reasons, 60) == {"NotAllowedByListeners"}
-        assert accounts.call(public, name)[1] == "404"
-        assert accounts.answers()
+        assert eventually(seen, 60)
+        assert not eventually(lambda: accounts.call(public, name)[1] != "404", 10)
+        assert accounts.call(public, path="/jwks.json")[1] == "200"
     finally:
-        accounts.kubectl(f"delete httproute mistake-{service}")
+        kubectl(f"-n {namespace} delete httproute mistake")
 
 
 @pytest.mark.parametrize(("service", "port"), [("auth", 8000), ("auth-internal", 8001), ("auth-console", 8002)])

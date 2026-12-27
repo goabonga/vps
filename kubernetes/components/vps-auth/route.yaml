@@ -1,5 +1,5 @@
 ---
-# For the devices of the VPN and the pods only.
+# Public. The devices of the VPN and the pods keep the way of the VPN.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -10,6 +10,9 @@ spec:
     - name: vpn
       namespace: gateway
       sectionName: https-public
+    - name: public
+      namespace: gateway
+      sectionName: https-auth
   hostnames:
     - ${auth_name}
   rules:
