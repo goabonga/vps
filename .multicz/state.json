@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "git_head": "d46b85cc3131e561da57be17a8c44314cedc8001",
-  "git_head_short": "d46b85c",
-  "timestamp": "2026-12-27T15:16:14Z",
+  "git_head": "4b0a0b22c937077335aa13a95a690893e8292ce6",
+  "git_head_short": "4b0a0b2",
+  "timestamp": "2026-12-27T19:44:13Z",
   "components": {
-    "terragrunt-production": {
-      "version": "0.5.0",
-      "tag": "terragrunt-production-v0.5.0",
+    "kubernetes": {
+      "version": "0.18.1",
+      "tag": "kubernetes-v0.18.1",
       "tag_sha": null
     }
   }
