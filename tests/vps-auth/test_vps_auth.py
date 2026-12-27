@@ -27,7 +27,11 @@ IMAGE = (
 KUBECTL = "/usr/local/bin/k3s kubectl"
 NAME, CONSOLE, VPN = "auth.dev.goabonga.com", "auth.admin.dev.goabonga.com", "10.8.0.254"
 GRAFANA = "grafana.dev.goabonga.com"
-SHARE = ("share", "auth/auth", "monitoring/grafana", "grafana-client")
+SHARES = (
+    ("share", "auth/auth", "monitoring/grafana", "grafana-client"),
+    ("share", "auth/auth", "vps/api", "api-client"),
+    ("share", "auth/auth", "vps/ssr", "ssr-client"),
+)
 # scripts/accounts-email.py gives them, with email_settings.py.
 SETTINGS = {
     "host": "smtp.example.invalid",
@@ -241,12 +245,13 @@ def accounts(cluster, shell, run_components, tmp_path_factory):
     over = threading.Event()
 
     def owner():
-        """Makes the key and the secret of Grafana once the pod waits for them, as who did not know."""
+        """Makes the key and the secrets of the applications once the pod waits for them, as who did not know."""
         phases = "get pods -l app.kubernetes.io/name=vps-auth -o jsonpath='{.items[*].status.phase}'"
         while not over.wait(5):
             if host.run(f"{KUBECTL} -n auth {phases}").stdout.strip() == "Pending":
                 accounts.waited.append(host.run(f"{KUBECTL} -n auth get secret auth-keys").rc != 0)
-                if accounts.make_key().returncode == accounts.script("openbao.py", *SHARE).returncode == 0:
+                made = [accounts.make_key(), *(accounts.script("openbao.py", *share) for share in SHARES)]
+                if not any(run.returncode for run in made):
                     return
 
     thread = threading.Thread(target=owner)

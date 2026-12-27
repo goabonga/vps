@@ -159,7 +159,13 @@ def grafana(cluster, run_components, shell, tmp_path_factory):
 
     def owner():
         """Makes what the accounts wait for, once OpenBao answers."""
-        left = [("make", "auth/auth", "encryption-keys"), ("share", "auth/auth", "monitoring/grafana", "grafana-client")]
+        left = [
+            ("make", "auth/auth", "encryption-keys"),
+            ("share", "auth/auth", "monitoring/grafana", "grafana-client"),
+            ("share", "auth/auth", "vps/api", "api-client"),
+            ("share", "auth/auth", "vps/ssr", "ssr-client"),
+            ("make", "vps/ssr", "session-keys"),
+        ]
         while left and not over.wait(5):
             command = [ROOT / "scripts" / "openbao.py", *left[0]]
             if subprocess.run(command, env=environment, capture_output=True, check=False).returncode == 0:

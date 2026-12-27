@@ -146,29 +146,37 @@ def page(cluster, run_components, internal_authority, tmp_path_factory):
         cluster.host.check_output(f"rm {FILES}")
 
 
-def test_it_is_served_with_its_policy_and_the_address_of_the_api(page):
+def test_the_page_only_calls_its_own_server(page):
     answer = page.call(options="-D -")
     assert answer.endswith("200")
     policy = re.search(r"(?im)^content-security-policy: (.*?)\r?$", answer)[1]
     assert policy.startswith("default-src 'self';")
-    assert policy.endswith(f"connect-src 'self' https://{API}")
+    assert policy.rstrip().endswith("connect-src 'self'")
     config = json.loads(re.search(r'<script id="app-config"[^>]*>(.*?)</script>', answer)[1])
-    assert config["apiUrl"] == f"https://{API}"
+    assert config["apiUrl"] == ""
 
 
 def test_a_browser_shows_the_state_of_the_api(page):
-    """The policy of the page and the origins that the api accepts both let the call through."""
+    """The ssr asks the api, in mutual TLS, on the port that is for it."""
     version = json.loads(page.call("/api/version", API).rsplit("\n", 1)[0])["version"]
     shown, said = page.browse()
     assert (shown.get("api-health"), shown.get("api-version")) == ("healthy", version), said
     assert "Refused" not in said and "blocked" not in said
 
 
+def test_nobody_signs_in_before_the_owner_makes_the_secrets(page):
+    """The page answers all the same."""
+    ours = "-H 'Sec-Fetch-Site: same-origin' -H 'X-Vps-Page: 1'"
+    assert page.call("/api/me", options=ours).endswith("401")
+    assert page.call("/sign-in", options=ours).endswith("503")
+    assert page.call().endswith("200")
+
+
 def test_the_other_name_leads_to_the_page(page):
     answer = page.call("/a?b=c", OTHER_NAME, "-D - -o /dev/null")
     assert f"location: https://{NAME}:443/a?b=c" in answer
     assert answer.endswith("301")
-    # A browser ends at the only address that the api accepts, without the port.
+    # A browser ends at the only address of the page, without the port.
     shown, said = page.browse(OTHER_NAME, scheme="http")
     assert shown.get("api-health") == "healthy", said
 
@@ -194,10 +202,6 @@ def test_the_gateway_checks_who_answers(page):
 
     wanted = {"same": "200", "other-name": "503", "other-authority": "503"}
     assert eventually(lambda: answers() == wanted), answers()
-    # In a browser, the api only answers to the page at its own address.
-    shown, said = page.browse("same.vps.test")
-    assert shown.get("api-health") == "unavailable", said
-    assert "CORS" in said
 
 
 @pytest.mark.parametrize("namespace", ["vps", "default"])
@@ -213,7 +217,7 @@ def test_no_pod_calls_it_around_the_gateway(page, namespace):
     # The caller itself works: it reaches the API of Kubernetes.
     assert eventually(lambda: connect("kubernetes.default.svc:443") == "open", 30)
     address = page.pod()["status"]["podIP"]
-    targets = [f"{SERVICE}:8000", *(f"{address}:{port}" for port in (8443, 8000, 6060))]
+    targets = [f"{SERVICE}:8000", f"{SERVICE}:8001", *(f"{address}:{port}" for port in (8443, 8444, 8000, 6060, 6061))]
     assert {target: connect(target) for target in targets} == dict.fromkeys(targets, "TIMEOUT")
 
 

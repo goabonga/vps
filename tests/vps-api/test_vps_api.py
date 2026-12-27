@@ -175,7 +175,7 @@ def test_no_pod_calls_it_around_the_gateway(api, namespace):
     # The caller itself works: it reaches the API of Kubernetes.
     assert eventually(lambda: connect("kubernetes.default.svc:443") == "open", 30)
     address = api.pod()["status"]["podIP"]
-    targets = ["api.vps.svc:8000", *(f"{address}:{port}" for port in (8443, 8000, 6060))]
+    targets = ["api.vps.svc:8000", "api.vps.svc:8001", *(f"{address}:{port}" for port in (8443, 8444, 8000, 6060, 6061))]
     assert {target: connect(target) for target in targets} == dict.fromkeys(targets, "TIMEOUT")
 
 
