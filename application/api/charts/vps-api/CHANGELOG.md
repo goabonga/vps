@@ -2,6 +2,16 @@
 
 All notable changes to this component are documented here.
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- **chart-api**: connect the api to the accounts and to the services (`8d9d731`)
+
+### Dependencies
+
+- Deploy the api image `0.3.0`
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

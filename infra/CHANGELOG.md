@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- **bootstrap**: copy the credentials to the repository of their access (`d22351a`)
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
