@@ -1,6 +1,6 @@
 # vps-auth
 
-The accounts of the applications: an OpenID provider and its console, for the devices of the VPN only.
+The accounts of the applications: an OpenID provider, public, and its console, for the devices of the VPN only.
 
 <!-- BEGIN component vps-auth -->
 
@@ -22,8 +22,11 @@ The accounts of the applications: an OpenID provider and its console, for the de
 [The accounts](../../architecture/accounts.md) says what the service does, and [how to start it](../../operations/accounts.md)
 what the owner makes by hand.
 
-- **Both names are behind the [gateway of the VPN](gateway-vpn.md).** The label of the namespace is what decides: a route
-  that somebody would write for the public gateway is refused. The console has a name that only the VPN knows.
+- **`auth_name` answers on both gateways**: the [public one](gateway.md), and the [one of the VPN](gateway-vpn.md) for the
+  devices and Grafana.
+- **The console only answers in the VPN**, at a name that only the VPN knows. The public gateway accepts this namespace
+  for `auth_name` only: a route that somebody would write there for the console is not served. Never give the namespace
+  the label `public-gateway: allowed`.
 - `auth_name` is the issuer. **It never changes**: the applications check it in each token.
 - Its key comes from [openbao](openbao.md) through [external-secrets](external-secrets.md). Without it the pod waits.
   Without a mail server, only the emails are off.
