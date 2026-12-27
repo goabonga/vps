@@ -564,7 +564,7 @@ Finds the versions that kubernetes/ pins, and replaces them without touching any
 It reads every file, so a new component needs nothing here. It understands:
 
 - an OCIRepository with a tag and a digest, a GitRepository with a tag and a commit;
-- an image written name:tag@sha256:..., wherever it is;
+- an image written name:tag@sha256:..., wherever it is, also in the text of a patch;
 - in the values of a HelmRelease, a tag with a digest next to it, or tag@sha256:... The chart
   gives the name of the image.
 
