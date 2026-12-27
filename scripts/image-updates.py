@@ -305,7 +305,7 @@ def change(root, group, tag, digest):
     return list(commits.items())
 
 
-ALLOWED = re.compile(r"application/.+|kubernetes/components/[^/]+/[^/]+\.ya?ml|docs/reference/.+\.md")
+ALLOWED = re.compile(r"application/.+|kubernetes/components/(?:sign-in/)?[^/]+/[^/]+\.ya?ml|docs/reference/.+\.md")
 
 
 def checker(image, tag, digest):
