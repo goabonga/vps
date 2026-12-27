@@ -1,0 +1,196 @@
+{
+  "applies_from": "2026-08-01",
+  "next_change": "2027-02-01",
+  "read_on": "2026-12-24",
+  "source": "CRE, the French energy regulator, history of the regulated prices",
+  "source_url": "https://www.data.gouv.fr/datasets/historique-des-tarifs-reglementes-de-vente-delectricite-pour-les-consommateurs-residentiels",
+  "decision": "deliberation 2026-147 of 15 July 2026, annex B",
+  "decision_url": "https://www.cre.fr/fileadmin/Documents/Deliberations/2026/260715_2026-147_TRVE_Annexe_B.pdf",
+  "powers": [
+    {
+      "kva": 3,
+      "base": {
+        "subscription": 145.76,
+        "kwh": 0.2001
+      },
+      "dual": {
+        "subscription": 145.76,
+        "peak": 0.2142,
+        "off": 0.1589
+      },
+      "tempo": null
+    },
+    {
+      "kva": 6,
+      "base": {
+        "subscription": 190.81,
+        "kwh": 0.2001
+      },
+      "dual": {
+        "subscription": 190.81,
+        "peak": 0.2142,
+        "off": 0.1589
+      },
+      "tempo": {
+        "subscription": 189.98,
+        "kwh": [
+          0.1654,
+          0.1356,
+          0.1921,
+          0.1536,
+          0.7295,
+          0.1615
+        ]
+      }
+    },
+    {
+      "kva": 9,
+      "base": {
+        "subscription": 239.84,
+        "kwh": 0.1985
+      },
+      "dual": {
+        "subscription": 239.84,
+        "peak": 0.2142,
+        "off": 0.1589
+      },
+      "tempo": {
+        "subscription": 237.34,
+        "kwh": [
+          0.1654,
+          0.1356,
+          0.1921,
+          0.1536,
+          0.7295,
+          0.1615
+        ]
+      }
+    },
+    {
+      "kva": 12,
+      "base": {
+        "subscription": 286.86,
+        "kwh": 0.1985
+      },
+      "dual": {
+        "subscription": 286.86,
+        "peak": 0.2142,
+        "off": 0.1589
+      },
+      "tempo": {
+        "subscription": 283.21,
+        "kwh": [
+          0.1654,
+          0.1356,
+          0.1921,
+          0.1536,
+          0.7295,
+          0.1615
+        ]
+      }
+    },
+    {
+      "kva": 15,
+      "base": {
+        "subscription": 330.57,
+        "kwh": 0.1985
+      },
+      "dual": {
+        "subscription": 330.57,
+        "peak": 0.2142,
+        "off": 0.1589
+      },
+      "tempo": {
+        "subscription": 325.28,
+        "kwh": [
+          0.1654,
+          0.1356,
+          0.1921,
+          0.1536,
+          0.7295,
+          0.1615
+        ]
+      }
+    },
+    {
+      "kva": 18,
+      "base": null,
+      "dual": {
+        "subscription": 375.8,
+        "peak": 0.2142,
+        "off": 0.1589
+      },
+      "tempo": {
+        "subscription": 369.49,
+        "kwh": [
+          0.1654,
+          0.1356,
+          0.1921,
+          0.1536,
+          0.7295,
+          0.1615
+        ]
+      }
+    },
+    {
+      "kva": 24,
+      "base": null,
+      "dual": {
+        "subscription": 473.16,
+        "peak": 0.2142,
+        "off": 0.1589
+      },
+      "tempo": {
+        "subscription": 460.41,
+        "kwh": [
+          0.1654,
+          0.1356,
+          0.1921,
+          0.1536,
+          0.7295,
+          0.1615
+        ]
+      }
+    },
+    {
+      "kva": 30,
+      "base": null,
+      "dual": {
+        "subscription": 561.43,
+        "peak": 0.2142,
+        "off": 0.1589
+      },
+      "tempo": {
+        "subscription": 552.48,
+        "kwh": [
+          0.1654,
+          0.1356,
+          0.1921,
+          0.1536,
+          0.7295,
+          0.1615
+        ]
+      }
+    },
+    {
+      "kva": 36,
+      "base": null,
+      "dual": {
+        "subscription": 650.69,
+        "peak": 0.2142,
+        "off": 0.1589
+      },
+      "tempo": {
+        "subscription": 649.02,
+        "kwh": [
+          0.1654,
+          0.1356,
+          0.1921,
+          0.1536,
+          0.7295,
+          0.1615
+        ]
+      }
+    }
+  ]
+}
