@@ -111,6 +111,11 @@ GATEWAY := --set mtls.enabled=true --set mtls.secretName=test --set mtls.forGate
 NAMED := --set internal.enabled=true --set "internal.allowedDnsNames={client.test.svc}" \
 	--set "internal.ingress[0].fromEndpoints[0].matchLabels.app=client" \
 	--set console.enabled=true --set console.address=https://console.test
+# The api with the accounts, and with a port for the other services.
+ACCOUNTS := --set accounts.enabled=true --set accounts.url=https://accounts.test.svc:8001 \
+	--set accounts.secretName=test --set accounts.mtls.secretName=test --set internal.enabled=true \
+	--set "internal.allowedDnsNames={client.test.svc}" \
+	--set "internal.ingress[0].fromEndpoints[0].matchLabels.app=client"
 # What a chart that is closed by default must refuse, and accept once it is asked for.
 OPEN := mtls.enabled=false ciliumNetworkPolicy.enabled=false database.mtls.enabled=false \
 	service.type=NodePort service.type=LoadBalancer \
@@ -141,6 +146,18 @@ chart-lint: ## Check the charts and what they render.
 					echo "$$chart: $$refused must be refused"; exit 1; \
 				fi; \
 			done; \
+		fi; \
+		if grep -q '^accounts:' $$chart/values.yaml; then \
+			$(HELM) lint --strict --quiet $$chart $(GATEWAY) $(ACCOUNTS) || exit 1; \
+			for refused in internal.allowedDnsNames=null accounts.url= accounts.secretName= \
+				accounts.mtls.secretName=; do \
+				if $(HELM) template test $$chart $(GATEWAY) $(ACCOUNTS) --set "$$refused" > /dev/null 2>&1; then \
+					echo "$$chart: $$refused must be refused"; exit 1; \
+				fi; \
+			done; \
+			if $(HELM) template test $$chart $(ACCOUNTS) > /dev/null 2>&1; then \
+				echo "$$chart: internal.enabled without mtls.enabled must be refused"; exit 1; \
+			fi; \
 		fi; \
 		if grep -q '^allowInsecure:' $$chart/values.yaml; then \
 			if $(HELM) template test $$chart $(NAMED) | grep -E '0\.0\.0\.0:(8000|8001|8002)|http://0\.0\.0\.0'; then \
