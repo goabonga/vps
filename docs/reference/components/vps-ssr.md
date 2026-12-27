@@ -6,7 +6,7 @@ The page of the application, behind the public gateway, and the server that rend
 
 |  |  |
 | --- | --- |
-| Runs | vps-ssr `0.2.1` |
+| Runs | vps-ssr `0.3.0` |
 | Waits for | [`vps`](vps.md), [`gateway`](gateway.md), [`step-issuer`](step-issuer.md) |
 | When its files go away | it is removed |
 | Files | [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-ssr/certificate.yaml), [`release.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-ssr/release.yaml), [`route.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-ssr/route.yaml), [`source.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-ssr/source.yaml) |
