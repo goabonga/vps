@@ -881,6 +881,36 @@ a collapsible block (open when the job failed).
 Usage: summary.sh <title> <status> [--note TEXT] [--file PATH] [--tail N]
 ```
 
+### test-components.py
+
+[`scripts/test-components.py`](https://github.com/goabonga/vps/blob/main/scripts/test-components.py)
+
+```text
+Writes multicz.tests.toml: a component of multicz for each thing that the ci tests.
+
+They have no version. `multicz changed` names the ones whose files, or the files of what they depend
+on, are not the ones that last passed on main.
+
+A test uses more than the directory that has its name, and this is read in the tests, so there is
+no list to keep:
+
+- a directory of tests/ named after a role or a component of kubernetes/: the roles it calls with
+  run_role(), the components it calls with run_components() and what they wait for in the
+  development environment, the modules it imports, and the scripts it names;
+- tests/kubernetes/: the same, and the whole of kubernetes/;
+- a service of application/: its files, and the services that it imports or copies in its image;
+- a chart of application/, a module of infra/: its files.
+
+What several of them share is a component too, on which they depend. What the jobs that always run
+look at is `test-checks`. Documentation belongs to none.
+
+After a change of a test, or a new role, component, service, chart or module, run it again. A test
+of tests/ci runs --check, which prints the lines that are missing, and the files that no test
+component holds.
+
+Usage: uv run --only-group release scripts/test-components.py [--check]
+```
+
 ### updates.py
 
 [`scripts/updates.py`](https://github.com/goabonga/vps/blob/main/scripts/updates.py)
