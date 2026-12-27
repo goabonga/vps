@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0] - 2026-12-27
+
+### Added
+
+- **production**: keep the states of hf-models in the bucket (`50fb21d`)
+
+### Upstream: infra (v0.3.0 → v0.4.0)
+
+- docs(infra): follow the new files of multicz and the run of main (38bfac6)
+- docs(infra): move the guides of the readme to the site (7ad7e12)
+- feat(bootstrap): copy the credentials to the repository of their access (d22351a)
+
 ## [0.4.0] - 2026-12-26
 
 ### Added
