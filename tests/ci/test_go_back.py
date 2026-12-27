@@ -104,24 +104,40 @@ def test_never_writes_over_a_branch(repository):
     assert not done.calls
 
 
-def test_the_tables_go_back_with_their_last_image(repository):
+@pytest.mark.parametrize(("component", "database"), [("vps-bdd", "bdd"), ("vps-auth-tables", "auth")])
+def test_the_tables_go_back_with_their_last_image(repository, component, database):
     """Its source stays: only what database-back.py wrote is in the pull request."""
     root = repository.root
     (root / "scripts").mkdir()
     (root / "scripts/database-back.py").write_text(
         "import os, pathlib, sys\nprint(*sys.argv[1:], os.environ['LOSE_DATA'])\n"
-        "if os.environ['DRY_RUN'] == 'false':\n    pathlib.Path('kubernetes/components/vps-bdd/release.yaml').write_text('back')\n"
+        "if os.environ['DRY_RUN'] == 'false':\n    pathlib.Path('kubernetes/components/vps-' + sys.argv[1] + '/release.yaml').write_text('back')\n"
     )
     for tag, content in (("kubernetes-v1.0.0", "one"), ("kubernetes-v1.1.0", "two")):
-        (root / "kubernetes/components/vps-bdd").mkdir(exist_ok=True)
-        (root / "kubernetes/components/vps-bdd/release.yaml").write_text(content)
-        (root / "kubernetes/components/vps-bdd/source.yaml").write_text(content)
+        (root / f"kubernetes/components/vps-{database}").mkdir(exist_ok=True)
+        (root / f"kubernetes/components/vps-{database}/release.yaml").write_text(content)
+        (root / f"kubernetes/components/vps-{database}/source.yaml").write_text(content)
         repository.git("add", "--all")
         repository.git("commit", "--quiet", "-m", tag)
         repository.git("tag", tag)
-    done = repository("vps-bdd", "kubernetes-v1.0.0", dry="true")
-    assert done.returncode == 0 and "production kubernetes-v1.0.0 true" in done.stdout and not done.calls
-    done = repository("vps-bdd", "kubernetes-v1.0.0")
+    done = repository(component, "kubernetes-v1.0.0", dry="true")
+    assert done.returncode == 0 and f"{database} production kubernetes-v1.0.0 true" in done.stdout and not done.calls
+    done = repository(component, "kubernetes-v1.0.0")
     assert done.returncode == 0, done.stdout + done.stderr
-    changed = repository.git("diff", "--name-only", "main", "go-back/vps-bdd")
-    assert changed == "kubernetes/components/vps-bdd/release.yaml" and len(done.calls) == 1
+    changed = repository.git("diff", "--name-only", "main", f"go-back/{component}")
+    assert changed == f"kubernetes/components/vps-{database}/release.yaml" and len(done.calls) == 1
+
+
+def test_the_accounts_only_go_back_to_what_starts_on_newer_tables(repository):
+    """The first release of the accounts does not."""
+    root = repository.root
+    (root / "kubernetes/components/vps-auth").mkdir()
+    for tag, content in (("kubernetes-v1.0.0", "old"), ("kubernetes-v1.1.0", "newer than this image"), ("kubernetes-v1.2.0", "last")):
+        (root / "kubernetes/components/vps-auth/release.yaml").write_text(content)
+        repository.git("add", "--all")
+        repository.git("commit", "--quiet", "-m", tag)
+        repository.git("tag", tag)
+    done = repository(tag="kubernetes-v1.0.0", component="vps-auth")
+    assert done.returncode == 1 and "do not start on newer tables" in done.stdout
+    done = repository(tag="kubernetes-v1.1.0", dry="true", component="vps-auth")
+    assert done.returncode == 0, done.stdout + done.stderr

@@ -11,6 +11,7 @@ import yaml
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "database-back.py"
 RELEASE = "kubernetes/components/vps-bdd/release.yaml"
+ACCOUNTS = "kubernetes/components/vps-auth/release.yaml"
 MIGRATION = """revision: str = "{revision}"
 down_revision: str | None = {before!r}
 breaks: dict[str, str] = {breaks!r}
@@ -32,17 +33,19 @@ def repository(clone):
         text = MIGRATION.format(
             revision=revision, before=before, breaks=dict(breaks), loses=list(loses), irreversible=irreversible
         )
-        write(f"application/bdd/src/vps_bdd/migrations/versions/{revision}.py", text)
+        for name in ("bdd", "auth"):
+            write(f"application/{name}/src/vps_{name}/migrations/versions/{revision}.py", text)
 
     def release(version, able=True):
-        for name in ("bdd", "api", "run"):
+        for name in ("bdd", "api", "run", "auth"):
             write(f"application/{name}/charts/vps-{name}/Chart.yaml", f'version: {version}\nappVersion: "{version}"\n')
             write(f"kubernetes/components/vps-{name}/source.yaml", yaml.safe_dump({"spec": {"ref": {"tag": version}}}))
         write("application/bdd/charts/vps-bdd/values.yaml", "image: {}\n" + ("goBack:\n  revision: ''\n" if able else ""))
+        write(ACCOUNTS, "spec:\n  postRenderers:\n    - kustomize:\n        patches:\n          - patch: another\n  values:\n    issuer: one\n")
         write(RELEASE, "spec:\n  values:\n    mtls:\n      enabled: true\n")
         clone("git", "add", "--all")
         clone("git", "commit", "--quiet", "-m", version)
-        for name in ("bdd", "api", "run"):
+        for name in ("bdd", "api", "run", "auth"):
             clone("git", "tag", f"{name}-v{version}")
             clone("git", "tag", f"chart-{name}-v{version}")
         clone("git", "tag", f"kubernetes-v{version}")
@@ -51,8 +54,8 @@ def repository(clone):
         """What production runs."""
         clone("git", "update-ref", "refs/remotes/origin/kubernetes/production", f"kubernetes-v{version}")
 
-    def run(tag="kubernetes-v0.1.0", dry="false", lose="false"):
-        done = clone(sys.executable, str(SCRIPT), "production", tag, check=False, DRY_RUN=dry, LOSE_DATA=lose)
+    def run(tag="kubernetes-v0.1.0", dry="false", lose="false", database="bdd"):
+        done = clone(sys.executable, str(SCRIPT), database, "production", tag, check=False, DRY_RUN=dry, LOSE_DATA=lose)
         done.changed = clone("git", "status", "--porcelain")
         return done
 
@@ -60,6 +63,14 @@ def repository(clone):
     release("0.1.0")
     deployed("0.1.0")
     run.migration, run.release, run.deployed = migration, release, deployed
+
+    def accounts(version):
+        """The services go back: main runs the earlier image again."""
+        clone("git", "checkout", "--quiet", f"kubernetes-v{version}", "--", "kubernetes/components/vps-auth")
+        clone("git", "commit", "--quiet", "-m", "back")
+
+    run.accounts = accounts
+    run.patches = lambda: yaml.safe_load((clone.directory / ACCOUNTS).read_text())["spec"]["postRenderers"][0]["kustomize"]["patches"]
     run.values = lambda: yaml.safe_load((clone.directory / RELEASE).read_text())["spec"]["values"]
     return run
 
@@ -116,3 +127,33 @@ def test_a_chart_that_cannot_go_back_is_refused(repository):
     repository.release("0.2.0", able=False)
     done = repository()
     assert done.returncode == 1 and "0.2.0 of the chart cannot go back" in done.stderr and not done.changed
+
+
+def test_the_tables_of_the_accounts_go_back_before_the_earlier_image_starts(repository):
+    repository.migration("bbb", "aaa", loses=["table waiting_email"])
+    repository.release("0.2.0")
+    repository.accounts("0.1.0")
+    assert "lose_data" in repository(database="auth").stderr
+    done = repository(database="auth", lose="true")
+    assert done.returncode == 0, done.stderr
+    assert "bbb.py" in done.stdout and "table waiting_email" in done.stdout
+    other, written = repository.patches()
+    assert other == {"patch": "another"}
+    test, *steps = yaml.safe_load(written["patch"])
+    # Another image than the one of today refuses it.
+    assert (test["op"], test["value"]) == ("test", "ghcr.io/goabonga/vps-auth:0.1.0")
+    assert "ghcr.io/goabonga/vps-auth:0.2.0" in [step.get("value") for step in steps]
+    assert 'main(["downgrade", "aaa"])' in steps[-1]["value"][0]
+    again = repository(database="auth", lose="true")
+    assert again.returncode == 1 and "already goes back" in again.stderr
+
+
+def test_the_accounts_go_back_before_their_tables(repository):
+    repository.migration("bbb", "aaa")
+    repository.release("0.2.0")
+    # In main, then in production.
+    assert "does not run the vps-auth of this release" in repository(database="auth").stderr
+    repository.accounts("0.1.0")
+    repository.deployed("0.2.0")
+    done = repository(database="auth")
+    assert "vps-auth still runs with the newer tables" in done.stderr and not done.changed

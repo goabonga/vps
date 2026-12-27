@@ -6,19 +6,25 @@
 # kubernetes/ had it. Its settings in kubernetes/environments/ stay: it says so when they changed.
 # The commit is signed by the key that git is set to use.
 #
-# vps-bdd does not get its earlier files: its last image is the one that undoes the migrations, see
-# scripts/database-back.py.
+# vps-bdd and vps-auth-tables, the tables of the accounts, do not get earlier files: the last image is
+# the one that undoes the migrations, see scripts/database-back.py.
 #
 # Usage: scripts/go-back.sh <component> <release>, from an up-to-date main with its tags
 #   DRY_RUN      "true" only shows the files that would change
-#   ENVIRONMENT  for vps-bdd, where the services run
-#   LOSE_DATA    for vps-bdd, "true" accepts the loss of the data that it lists
+#   ENVIRONMENT  for the tables, where the services run
+#   LOSE_DATA    for the tables, "true" accepts the loss of the data that it lists
 #   GH_TOKEN     a token that may push and open pull requests
 set -euo pipefail
 
 component=$1 release=$2
-path="kubernetes/components/${component}"
 branch="go-back/${component}"
+# The database whose tables go back.
+case "$component" in
+  vps-bdd) database="bdd" ;;
+  vps-auth-tables) database="auth" ;;
+  *) database="" ;;
+esac
+path="kubernetes/components/${database:+vps-}${database:-$component}"
 
 fail() { echo "go-back.sh: $1"; exit 1; }
 
@@ -28,10 +34,13 @@ git merge-base --is-ancestor "refs/tags/${release}" HEAD || fail "this release i
 git diff --quiet HEAD || fail "the working tree has changes"
 
 # Nothing is pushed yet: a clone of a pipeline goes away, whatever this changed.
-if [ "$component" = "vps-bdd" ]; then
-  python3 scripts/database-back.py "$ENVIRONMENT" "$release"
+if [ "$database" ]; then
+  python3 scripts/database-back.py "$database" "$ENVIRONMENT" "$release"
 elif git diff --quiet "refs/tags/${release}" HEAD -- "$path"; then
   fail "the component did not change since this release: another one is the cause"
+elif [ "$component" = "vps-auth" ] &&
+  ! git show "refs/tags/${release}:${path}/release.yaml" | grep -q "newer than this image"; then
+  fail "the accounts of this release do not start on newer tables: choose a later one"
 else
   echo "What going back changes:"
   git diff --stat HEAD "refs/tags/${release}" -- "$path"
@@ -45,7 +54,7 @@ if [ -n "$(git ls-remote origin "refs/heads/${branch}")" ]; then
   fail "the branch ${branch} exists already: finish or delete it first"
 fi
 git switch --quiet --create "$branch"
-if [ "$component" = "vps-bdd" ]; then
+if [ "$database" ]; then
   git add -- "$path"
 else
   # Removed first, so that a file that came after the release goes away.
