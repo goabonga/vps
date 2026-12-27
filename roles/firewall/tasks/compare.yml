@@ -45,9 +45,12 @@
   # Without the table, there is nothing to print.
   failed_when: false
 
+# A recent nft also tells, in a comment, how many addresses the limit follows.
 - name: Tell whether they differ
   ansible.builtin.set_fact:
-    firewall_change_needed: "{{ firewall_wanted.rc != 0 or firewall_running.stdout != firewall_wanted.stdout }}"
+    firewall_change_needed: >-
+      {{ firewall_wanted.rc != 0
+      or firewall_running.stdout | regex_replace('\s+# count [0-9]+', '') != firewall_wanted.stdout }}
 
 - name: Show that the rules would be loaded
   ansible.builtin.debug:

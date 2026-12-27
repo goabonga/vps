@@ -53,6 +53,15 @@ with socket.socket(family, socket.SOCK_STREAM if kind == "tcp" else socket.SOCK_
     if kind == "udp": s.send(b"hello")
     sys.exit(s.recv(2) != b"ok")
 """
+# An nft that tells how many addresses a set holds, as the recent ones do, whatever the one of the host.
+RECENT_NFT = f"""#!/bin/sh
+shown=$({WORK}/nft "$@") || exit
+[ -n "$shown" ] || exit 0
+if {WORK}/nft list set {TABLE} callers4 2> /dev/null | grep -q elements; then
+  shown=$(printf '%s' "$shown" | sed 's/^\\(.*size [0-9]*\\)$/\\1\\t# count 1/')
+fi
+printf '%s\\n' "$shown"
+"""
 # Asks for many connections at once, and prints how many were made before anyone tries again.
 CROWD = """
 import resource, select, socket, sys, time
@@ -294,6 +303,21 @@ def test_the_addresses_that_are_followed_are_not_a_change(firewall, apply):
     assert not run.failed
     assert run.changed == 0
     assert firewall.rules == before
+
+
+def test_the_number_of_these_addresses_is_not_a_change(firewall, apply):
+    host = firewall.host
+    assert not apply(firewall_limited_tcp_ports=[OPEN]).failed
+    host.check_output(f"cp /usr/sbin/nft {WORK}/nft && cat > {WORK}/recent <<'NFT'\n{RECENT_NFT}\nNFT")
+    host.check_output(f"chmod 755 {WORK}/recent && mount --bind {WORK}/recent /usr/sbin/nft")
+    try:
+        assert firewall.crowd(5) == 5
+        assert "# count " in firewall.rules, "the test itself does not work"
+        run = apply(firewall_limited_tcp_ports=[OPEN])
+    finally:
+        host.check_output("umount /usr/sbin/nft")
+    assert not run.failed
+    assert run.changed == 0
 
 
 def test_removes_the_limit(firewall, apply):
