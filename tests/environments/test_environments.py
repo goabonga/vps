@@ -91,6 +91,14 @@ def test_step_ca_signs_the_pages_of_the_vpn_and_no_other(environment):
 
 
 @pytest.mark.parametrize("environment", ENVIRONMENTS, ids=lambda path: path.name)
+def test_the_accounts_have_one_name_on_both_gateways(environment):
+    """The public gateway serves the certificate of the other one: with another name, nobody could enter."""
+    name = substituted(environment, "gateway-vpn")["vpn_public_name"]
+    assert substituted(environment, "gateway")["auth_name"] == name
+    assert substituted(environment, "vps-auth")["auth_name"] == name
+
+
+@pytest.mark.parametrize("environment", ENVIRONMENTS, ids=lambda path: path.name)
 def test_the_dns_of_the_vpn_accepts_the_pages_of_the_cluster(environment):
     """The role and the cluster each hold the address of the webhook, and the one of the gateway."""
     listed = ansible("ansible-inventory", "-i", str(environment), "--list")

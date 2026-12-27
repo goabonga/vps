@@ -50,6 +50,22 @@ spec:
           selector:
             matchLabels:
               public-gateway: allowed
+    # The accounts have a listener of their own, for their name only. With the label above, a route
+    # of their console that somebody writes by mistake would be public. The certificate is the one of
+    # their name in the VPN, from gateway-vpn: until it is there, only this name waits.
+    - name: https-auth
+      hostname: ${auth_name}
+      port: 443
+      protocol: HTTPS
+      tls:
+        certificateRefs:
+          - name: vpn-public-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              public-auth-gateway: allowed
 ---
 # The route of a challenge names its host and its path: it comes before this one.
 apiVersion: gateway.networking.k8s.io/v1
