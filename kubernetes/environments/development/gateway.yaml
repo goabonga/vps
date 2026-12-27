@@ -26,3 +26,5 @@ spec:
       # Reserved names, that no authority can check.
       gateway_names: '["vps.test", "www.vps.test", "api.vps.test"]'
       gateway_issuer: self-signed
+      # vpn_public_name in gateway-vpn.yaml, whose certificate it uses.
+      auth_name: auth.dev.goabonga.com
