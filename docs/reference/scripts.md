@@ -174,6 +174,44 @@ Usage: scripts/check-manifests.sh
   Needs trivy, kubectl, helm, and python with PyYAML.
 ```
 
+### copy-database.py
+
+[`scripts/copy-database.py`](https://github.com/goabonga/vps/blob/main/scripts/copy-database.py)
+
+```text
+Copies the databases now, with the job of the backup, and keeps this copy as long as the daily ones.
+
+It ends with 0 once the copy is in the storage, and prints its name, that scripts/backup.py takes.
+Otherwise it ends with 1, and nothing that needs this copy may go on.
+
+With an environment and a commit, it is the gate of a deployment: it only makes the copy when the
+commit changes what migrates a database since the last deployment that was recorded. An
+environment whose backup_suspended is "true" has no copies: it says so, and lets the migration run.
+
+Usage: scripts/copy-database.py [<env> <commit>]
+  KUBECTL            how to reach the cluster, "kubectl" by default
+  GITHUB_STEP_SUMMARY  where to write the name of the copy too, if it is set
+```
+
+### database-back.py
+
+[`scripts/database-back.py`](https://github.com/goabonga/vps/blob/main/scripts/database-back.py)
+
+```text
+Writes in kubernetes/ that the tables of the application go back to the ones of an earlier release.
+
+scripts/go-back.sh calls it for vps-bdd. It says which migrations are undone, and which data go away
+with them: LOSE_DATA must then be "true". It refuses a migration that cannot be undone, and a service
+that still runs with the newer tables: the services go back first, since they work with both.
+
+The image of the last migrations stays, as no other knows how to undo them. Flux cannot migrate
+forward again, since Git names the revision to stay at. The next version of the chart ignores it.
+
+Usage: scripts/database-back.py <env> <release>, from an up-to-date main with its tags
+  DRY_RUN    "true" only shows what would change
+  LOSE_DATA  "true" accepts the loss of the data that it lists
+```
+
 ### deployed_objects.py
 
 [`scripts/deployed_objects.py`](https://github.com/goabonga/vps/blob/main/scripts/deployed_objects.py)
@@ -221,19 +259,54 @@ Usage: scripts/deployment-request.sh open <deployment> <commit> <title> <summary
 
 ```text
 Creates and drives the VM of the development environment on local KVM
-(libvirt, system connection): the same Ubuntu cloud image as the VPS, at the
-fixed address of inventories/development/hosts.yml.
+(libvirt, system connection): the same Ubuntu cloud image as the VPS, alone on
+a network of its own, at the fixed address of inventories/development/hosts.yml.
+The network is the /24 of this address: change it there if something else uses it.
 
 Everything generated lives in .dev/ (not committed): the SSH key pair used by
 Ansible, created once, and the downloaded image, so neither is recreated
 when the VM is. The disks are volumes of the libvirt storage pool below.
 
 Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
-  up       create the VM if needed, start it with 8 GB of memory and wait for SSH
+       scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
+       scripts/dev-vm.sh reset
+  up       create the VM and its network if needed, start them with 8 GB of memory
+           and wait for SSH
   down     shut the VM down (its disk is kept)
-  destroy  delete the VM and its disks (the key and the image are kept)
+  destroy  delete the VM, its disks and its network (the key and the image are kept)
   status   state of the VM
   ssh      open a shell (or run a command) on the VM
+  deploy   run the whole stack in the VM from the working tree, or from a branch, and
+           build the images of application/ from this code: see scripts/dev_deploy.py
+  reset    follow main on GitHub again, and remove what deploy made
+```
+
+### dev_deploy.py
+
+[`scripts/dev_deploy.py`](https://github.com/goabonga/vps/blob/main/scripts/dev_deploy.py)
+
+```text
+Runs the whole stack in the development VM from the code of this computer.
+
+scripts/dev-vm.sh calls it, and tells it how to reach the VM. Nothing is pushed to GitHub
+nor to a registry: the VM holds a Git repository, whose commits are signed by a key made
+there, and Flux follows it. The images are built in the VM by BuildKit, as in the ci.
+
+  deploy  makes the VM run the files of the working tree, with the changes that are not
+          committed. It starts the VM, runs the playbook when what it reads changed, makes
+          the keys of step-ca and of OpenBao when the cluster has none, builds the services
+          of application/ that changed since main, and waits until everything is ready.
+          The other services run the images that kubernetes/ names.
+  reset   makes Flux follow main on GitHub again, with the released images, and removes
+          from the VM what deploy put there. The data stays: "scripts/dev-vm.sh destroy"
+          gives a new VM.
+
+Usage: scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
+       scripts/dev-vm.sh reset
+  --branch  a branch, a tag or a commit that this computer has, instead of the working
+            tree, which is left as it is. Its playbook runs on this computer, with your
+            rights: read the code of somebody else, or of a fork, before.
+  --build   the services to build, changed or not, or "all", instead of the changed ones
 ```
 
 ### docs-reference.py
@@ -296,9 +369,14 @@ Opens the pull request that puts a component of the cluster back as an earlier r
 kubernetes/ had it. Its settings in kubernetes/environments/ stay: it says so when they changed.
 The commit is signed by the key that git is set to use.
 
+vps-bdd does not get its earlier files: its last image is the one that undoes the migrations, see
+scripts/database-back.py.
+
 Usage: scripts/go-back.sh <component> <release>, from an up-to-date main with its tags
-  DRY_RUN   "true" only shows the files that would change
-  GH_TOKEN  a token that may push and open pull requests
+  DRY_RUN      "true" only shows the files that would change
+  ENVIRONMENT  for vps-bdd, where the services run
+  LOSE_DATA    for vps-bdd, "true" accepts the loss of the data that it lists
+  GH_TOKEN     a token that may push and open pull requests
 ```
 
 ### image-updates.py
@@ -352,6 +430,7 @@ looks for collections:
   - `<env>`: the release pinned in inventories/<env>/requirements.yml. With
     GH_TOKEN set, git authenticates with it for this command only (nothing is
     written to any git config); a public repository does not need it.
+What it needs is installed first, from requirements.yml. Ansible Galaxy is never called.
 
 Usage: scripts/install-collection.sh [local|<env>]
 ```
@@ -455,6 +534,47 @@ Anything else that looks like a version is a problem, which is told and never ig
 
 Usage: scripts/kubernetes_pins.py
   Prints what it finds, and exits with 1 when there is a problem.
+```
+
+### local-secrets.py
+
+[`scripts/local-secrets.py`](https://github.com/goabonga/vps/blob/main/scripts/local-secrets.py)
+
+```text
+Copies the secrets that this project keeps on your computer, and puts them back.
+
+It takes what its inventory names, and nothing else: "list" shows it. It never prints a
+secret, and never writes one in clear anywhere but in its place. gpg and pass ask for the
+passphrases themselves.
+
+  list    says what a copy would hold and what is missing. It reads no secret.
+  export  to a directory, such as a USB stick: one new file, goabonga-vps-<time>.tar.gpg,
+          always encrypted with a passphrase. The passphrase is asked once more at the end,
+          to open the file that was written and compare it.
+          to pass: one entry for each file, under goabonga-vps/.
+  check   opens a copy, compares it with this computer, and changes nothing.
+  import  puts back what is missing. When a file is already there with another content, it
+          writes nothing at all and says which one.
+
+Usage: scripts/local-secrets.py list
+       scripts/local-secrets.py export <directory>|pass [--vpn] [--replace] [--allow-remote]
+       scripts/local-secrets.py check <file>|pass
+       scripts/local-secrets.py import <file>|pass [--replace]
+  --without <name>  leaves an item out, or all the ones of a directory of the inventory such
+                    as "development". Can be repeated
+  --vpn             also takes the authority and the devices of the VPN, that only the server
+                    has, through SSH. They are never written in clear on this computer
+  --replace         import: replaces the files that differ, and keeps the previous ones in
+                    ~/.local/share/goabonga-vps/replaced/<time>/
+                    export to pass: replaces the entries that differ, and keeps the previous
+                    ones under goabonga-vps/replaced/<time>/
+  --allow-remote    writes in a store of pass that has a Git remote
+  VPS_HOST          the name or the address of the server, for its line of known_hosts and for
+                    --vpn
+
+It ends with 0 when all is done, 1 when something failed, 2 when a parameter is wrong, and 3
+when it is done but something required is missing or differs. It needs gpg and ssh-keygen,
+and pass or ssh when they are asked for.
 ```
 
 ### main-state.sh

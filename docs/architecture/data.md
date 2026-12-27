@@ -11,8 +11,8 @@
 All of them write on volumes of the local disk of the server (the storage of k3s). k3s does not enforce
 the size of a volume, so each program limits itself where it can.
 
-PostgreSQL and OpenBao can be copied every 5 minutes out of the server. **It is not turned on in production**:
-the [backup](../operations/backup.md) page says what is left to do, what can be made again and what cannot.
+PostgreSQL and OpenBao are copied every 5 minutes out of the server, in production only: the
+[backup](../operations/backup.md) page says how to restore them, what can be made again and what cannot.
 
 ## What survives what
 

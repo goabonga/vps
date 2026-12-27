@@ -24,6 +24,9 @@ spec:
       kind: Bundle
       current: "status.conditions.exists(c, c.type == 'Synced' && c.status == 'True')"
   postBuild:
+    substitute:
+      # The names of step_ca_pages, in step-ca.yaml: only the gateway of the VPN may ask for them.
+      step_issuer_pages: '["grafana.dev.goabonga.com"]'
     # step_ca_root and step_ca_key_id, that "scripts/step-ca.py init development" puts there.
     # Nothing is signed before.
     substituteFrom:

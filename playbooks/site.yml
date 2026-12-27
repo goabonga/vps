@@ -7,6 +7,7 @@
     - goabonga.vps.sysctl
     - goabonga.vps.ssh
     - goabonga.vps.firewall
+    - goabonga.vps.dns
     - goabonga.vps.openvpn
     - goabonga.vps.k3s
     - goabonga.vps.cilium

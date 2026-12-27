@@ -37,10 +37,10 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["api", "auth", "bdd", "run", "ssr"]
+testpaths = ["api", "auth", "bdd", "run", "ssr", "tests/migrations"]
 addopts = ["--import-mode=importlib"]
-# What the tests of auth share.
-pythonpath = ["auth/tests"]
+# What the tests of auth share, and migration_checks.py.
+pythonpath = ["auth/tests", "."]
 # Each PostgreSQL of the tests leaves tens of megabytes in /tmp.
 tmp_path_retention_policy = "failed"
 
@@ -57,6 +57,7 @@ ignore = ["E501"]
 # pytest uses assert, and the tests start the servers that they call.
 "**/tests/**" = ["S101", "S603", "S607"]
 "conftest.py" = ["S101", "S603", "S607"]
+"migration_checks.py" = ["S101"]
 # The secrets of its tests protect nothing.
 "auth/tests/**" = ["S105", "S106"]
 # The container has a /tmp of its own, and the file holds nothing but its date.

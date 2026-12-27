@@ -105,7 +105,7 @@ def test_only_the_operators_run_a_runbook(runbook, action, who, allowed):
         {**RESTART, "COMPONENT": "$(id)"},
         {**RESTART, "COMPONENT": "api\nssr"},
         {**GO_BACK, "COMPONENT": "../../.github"},
-        {**GO_BACK, "COMPONENT": "vps-bdd"},
+        {**GO_BACK, "COMPONENT": "postgresql"},
         {**GO_BACK, "RELEASE": ""},
         {**GO_BACK, "RELEASE": "main"},
         {**GO_BACK, "RELEASE": "--upload-pack=id"},

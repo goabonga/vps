@@ -10,6 +10,7 @@ order:
 | [`sysctl`](sysctl.md) | sets the parameters of the kernel |
 | [`ssh`](ssh.md) | sets the SSH server |
 | [`firewall`](firewall.md) | closes the ports of the host |
+| [`dns`](dns.md) | answers the DNS questions of the devices of the VPN |
 | [`openvpn`](openvpn.md) | runs the VPN |
 | [`k3s`](k3s.md) | runs the cluster |
 | [`cilium`](cilium.md) | gives the cluster its network |

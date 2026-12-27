@@ -23,17 +23,22 @@ Each line must be `True` in the column `READY`. The message says what a componen
 
 ## Open Grafana
 
-Nothing outside of the cluster reaches Grafana. Read its password, which changes with each pod, and
-open a tunnel to it, with an access to the cluster from your computer:
+Only a device of the VPN reaches Grafana. Read its password, which changes with each pod:
 
 ```sh
 kubectl -n monitoring exec deployment/grafana -c grafana -- \
   cat /run/secrets/grafana/admin-password; echo
-kubectl -n monitoring port-forward service/grafana 3000
 ```
 
-Then log in as `admin` on <https://localhost:3000>. The browser warns about the certificate, which
-comes from the internal authority.
+Then log in as `admin` on `https://<grafana_name>`, the name in `kubernetes/environments/<env>/grafana.yaml`. The
+computer must know [where it is](vpn.md#open-a-page-of-the-vpn), and [trust it](vpn.md#trust-the-pages-of-the-vpn).
+
+Without the VPN, open a tunnel with an access to the cluster from your computer, then go to
+<https://localhost:3000>. The browser warns about the certificate, which comes from the internal authority.
+
+```sh
+kubectl -n monitoring port-forward service/grafana 3000
+```
 
 > With `kubectl` run through SSH, the port opens on the server and not on your computer. Forward it
 > too: `ssh -L 3000:localhost:3000 ubuntu@<server> sudo k3s kubectl -n monitoring port-forward

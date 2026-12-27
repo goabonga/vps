@@ -17,6 +17,11 @@ in the repository nor in the pipelines. Everything is in `/etc/openvpn/goabonga-
   when a new device takes the same name.
 - **The acceleration of the kernel is off** (`disable-dco`). With it, Cilium does not see the
   traffic of the devices, which then cannot reach a service of the cluster.
+- **A new device has its own name in the DNS**, under `openvpn_domain`, and can have others. They are in its
+  file, and the program writes them for the DNS server in `names/devices`. A name belongs to one device, is
+  one word under the domain, and goes away with its device.
+- **The devices ask the server for the names of `openvpn_dns_domain`**, when it is set. The server says it
+  when they connect: their profile does not change. The role [dns](dns.md) answers them.
 
 ## Variables
 
@@ -48,5 +53,29 @@ list of str, `[]` by default.
 
 - The public SSH keys, without options, that can manage the devices.
 - Empty, the ones of the account that Ansible connects with.
+
+### `openvpn_domain`
+
+str, `""` by default.
+
+- The domain under which each new device has its own name, such as `vpn.example.com`. A device that exists gets none by itself.
+- The names are managed in the menu, and written in `/etc/openvpn/goabonga-vps/names`, in the format of `/etc/hosts`. They are only useful once a DNS server reads them.
+- Empty, a device cannot have a name.
+- After a change, the names are written again at the next change of a device.
+
+### `openvpn_reserved_names`
+
+list of str, `[]` by default.
+
+- The full names under `openvpn_domain` that no device can take.
+
+### `openvpn_dns_domain`
+
+str, `""` by default.
+
+- The domain whose names the devices ask to the server, at its address in the VPN. The role does not run this DNS server.
+- A device that cannot choose by domain, such as Android, asks it for every name. It must then answer for the Internet too.
+- The server restarts when it changes, and the devices connect again.
+- Empty, the devices keep their own DNS server.
 
 <!-- END -->

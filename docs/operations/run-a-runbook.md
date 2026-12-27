@@ -21,7 +21,7 @@ Then approve it on the page of the run, *Review deployments*.
 | --- | --- | --- |
 | `diagnose` | the disk, the memory, Flux, the certificates, the pods | nothing |
 | `restart` | restarts a component, and waits until it is ready | the service stops for some seconds |
-| `go-back` | opens the pull request that puts a component back as an earlier release had it | nothing before [the usual deployment](deploy.md#merge-and-approve) |
+| `go-back` | opens the pull request that puts a component back as an earlier release had it | nothing before [the usual deployment](deploy.md#merge-and-approve). With `vps-bdd`, that one [undoes migrations](../runbooks/go-back.md#the-tables) |
 
 - **A restart waits for the deployments**, and they wait for it, even while it waits for its approval. What only reads
   waits for nothing.

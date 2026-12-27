@@ -13,8 +13,14 @@ for name in GPG_PRIVATE_KEY GPG_PASSPHRASE; do
   fi
 done
 
+# The agent keeps the passphrase for git, and would forget it after 10 minutes: a deployment may take
+# longer before it commits. This is more than the time that any job has.
+home=$(gpgconf --list-dirs homedir)
+(umask 077 && mkdir -p "$home")
+printf '%s\n' "default-cache-ttl 7200" "max-cache-ttl 7200" >> "${home}/gpg-agent.conf"
+gpgconf --reload gpg-agent
+
 gpg --batch --quiet --import <<< "$GPG_PRIVATE_KEY"
-# The agent then keeps the passphrase for git.
 gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 --sign \
   3<<< "$GPG_PASSPHRASE" <<< test > /dev/null
 

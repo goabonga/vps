@@ -6,9 +6,14 @@
 # kubernetes/ had it. Its settings in kubernetes/environments/ stay: it says so when they changed.
 # The commit is signed by the key that git is set to use.
 #
+# vps-bdd does not get its earlier files: its last image is the one that undoes the migrations, see
+# scripts/database-back.py.
+#
 # Usage: scripts/go-back.sh <component> <release>, from an up-to-date main with its tags
-#   DRY_RUN   "true" only shows the files that would change
-#   GH_TOKEN  a token that may push and open pull requests
+#   DRY_RUN      "true" only shows the files that would change
+#   ENVIRONMENT  for vps-bdd, where the services run
+#   LOSE_DATA    for vps-bdd, "true" accepts the loss of the data that it lists
+#   GH_TOKEN     a token that may push and open pull requests
 set -euo pipefail
 
 component=$1 release=$2
@@ -22,13 +27,17 @@ git merge-base --is-ancestor "refs/tags/${release}" HEAD || fail "this release i
 [ -n "$(git ls-tree "refs/tags/${release}" "${path}/")" ] || fail "this release has no such component"
 git diff --quiet HEAD || fail "the working tree has changes"
 
-if git diff --quiet "refs/tags/${release}" HEAD -- "$path"; then
+# Nothing is pushed yet: a clone of a pipeline goes away, whatever this changed.
+if [ "$component" = "vps-bdd" ]; then
+  python3 scripts/database-back.py "$ENVIRONMENT" "$release"
+elif git diff --quiet "refs/tags/${release}" HEAD -- "$path"; then
   fail "the component did not change since this release: another one is the cause"
-fi
-echo "What going back changes:"
-git diff --stat HEAD "refs/tags/${release}" -- "$path"
-if ! git diff --quiet "refs/tags/${release}" HEAD -- "kubernetes/environments/*/${component}.yaml"; then
-  echo "Its settings in kubernetes/environments/ changed too. They stay as they are: read them."
+else
+  echo "What going back changes:"
+  git diff --stat HEAD "refs/tags/${release}" -- "$path"
+  if ! git diff --quiet "refs/tags/${release}" HEAD -- "kubernetes/environments/*/${component}.yaml"; then
+    echo "Its settings in kubernetes/environments/ changed too. They stay as they are: read them."
+  fi
 fi
 if [ "${DRY_RUN:-true}" != "false" ]; then echo "Nothing was opened: this is a dry run."; exit 0; fi
 
@@ -36,9 +45,13 @@ if [ -n "$(git ls-remote origin "refs/heads/${branch}")" ]; then
   fail "the branch ${branch} exists already: finish or delete it first"
 fi
 git switch --quiet --create "$branch"
-# Removed first, so that a file that came after the release goes away.
-git rm -r --quiet -- "$path"
-git checkout --quiet "refs/tags/${release}" -- "$path"
+if [ "$component" = "vps-bdd" ]; then
+  git add -- "$path"
+else
+  # Removed first, so that a file that came after the release goes away.
+  git rm -r --quiet -- "$path"
+  git checkout --quiet "refs/tags/${release}" -- "$path"
+fi
 # Not the message of git: multicz makes a release of this one.
 subject="revert(kubernetes): go back to the ${component} of ${release}"
 git commit --quiet -S --message "$subject"
