@@ -2,6 +2,13 @@
 
 All notable changes to this component are documented here.
 
+## [0.10.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.16.0 → v0.18.0)
+
+- feat(kubernetes): alert when an email of the accounts takes long to leave (4403cc1)
+- feat(kubernetes): keep the emails of the accounts through a restart (bfb89e3)
+
 ## [0.9.0] - 2026-12-27
 
 ### Upstream: kubernetes (v0.15.0 → v0.16.0)
