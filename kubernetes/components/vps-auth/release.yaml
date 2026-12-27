@@ -47,6 +47,30 @@ spec:
                     # The variables that Kubernetes makes for the service auth, such as AUTH_PORT, have
                     # the names of settings of the program.
                     enableServiceLinks: false
+                    initContainers:
+                      # The one of the chart fails when a newer release has changed the tables: going
+                      # back to an older one, as Flux does by itself, would then stop the accounts.
+                      # The older one works with the newer tables: the ci checks each migration.
+                      - name: migrations
+                        command:
+                          - /usr/bin/python3
+                          - -c
+                        args:
+                          - |
+                            import os
+                            from alembic.config import Config, main
+                            from alembic.runtime.migration import MigrationContext
+                            from alembic.script import ScriptDirectory
+                            from vps_bdd.engine import create_engine
+
+                            scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+                            known = {script.revision for script in scripts.walk_revisions()}
+                            with create_engine(os.environ).connect() as connection:
+                                found = MigrationContext.configure(connection).get_current_heads()
+                            if set(found) <= known:
+                                main(["upgrade", "head"])
+                            else:
+                                print("The tables are newer than this image: they stay as they are.")
                     volumes:
                       # They start without emails until the owner gives a mail server.
                       - name: smtp

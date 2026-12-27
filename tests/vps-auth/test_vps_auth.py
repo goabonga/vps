@@ -473,3 +473,17 @@ def test_an_update_never_runs_two_pods(accounts):
     assert most == 1
     accounts.kubectl("rollout status deployment/auth --timeout=180s")
     assert eventually(accounts.answers, 60)
+
+
+def test_an_older_image_starts_with_newer_tables(accounts):
+    """Flux goes back to it when an upgrade fails, and nothing undoes the migrations then."""
+    revision = accounts.sql("select version_num from alembic_version")
+    accounts.sql("update alembic_version set version_num = 'newer'")
+    try:
+        accounts.kubectl("rollout restart deployment/auth")
+        accounts.kubectl("rollout status deployment/auth --timeout=180s")
+        assert eventually(accounts.answers, 60)
+        assert "newer than this image" in accounts.kubectl("logs deployment/auth -c migrations")
+        assert accounts.sql("select version_num from alembic_version") == "newer"
+    finally:
+        accounts.sql(f"update alembic_version set version_num = '{revision}'")  # noqa: S608
