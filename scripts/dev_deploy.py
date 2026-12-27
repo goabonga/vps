@@ -79,9 +79,13 @@ FREE_MEMORY = 1024
 READY_SECONDS = 1800
 PODS_SECONDS = 300
 
-# What scripts/openbao.py makes for the accounts, and for Grafana, which knows people by them.
+# What scripts/openbao.py makes for the accounts, and for what knows people by them: Grafana, the
+# api and the ssr.
 ACCOUNTS_KEY = ("make", "auth/auth", "encryption-keys")
 GRAFANA_SECRET = ("share", "auth/auth", "monitoring/grafana", "grafana-client")
+API_SECRET = ("share", "auth/auth", "vps/api", "api-client")
+SSR_SECRET = ("share", "auth/auth", "vps/ssr", "ssr-client")
+SESSIONS_KEY = ("make", "vps/ssr", "session-keys")
 
 # Where "pages" opens the pages of the VPN: not where a program of this computer usually listens.
 LOCAL = "127.0.0.2"
@@ -697,6 +701,15 @@ exit 1
             raise Failure(f"scripts/openbao.py {shlex.join(command)} failed: see above")
 
 
+def make_first(vm, commands):
+    """In a VM that already runs OpenBao: the accounts stop when an application of theirs has no
+    secret, and Flux then goes back to the previous release. Says whether it did."""
+    if vm.try_root(f"{KUBECTL} --namespace openbao wait pod/openbao-0 --for=condition=Ready --timeout=60s").returncode:
+        return False
+    make_accounts(vm, commands)
+    return True
+
+
 def restart_grafana(vm):
     """It only reads its secret when it starts, and may have started before the secret was there."""
     script = f"""
@@ -860,11 +873,24 @@ def deploy(vm, options, step):
             play(vm, tree, variables)
             vm.root(f"echo {done} > {WORK}/playbook")
 
+        has = {name for name in ("step-ca", "openbao", "vps-auth") if (tree / ENVIRONMENT / f"{name}.yaml").exists()}
+        # "share" replaces what exists: it is only called without it.
+        secrets = {
+            ACCOUNTS_KEY: "auth get secret auth-keys",
+            GRAFANA_SECRET: "monitoring get secret grafana-accounts",
+            API_SECRET: "vps get secret api-accounts",
+            SSR_SECRET: "vps get secret ssr-sign-in",
+            SESSIONS_KEY: "vps get secret ssr-sign-in",
+        }
+        lacking = [command for command, one in secrets.items() if "vps-auth" in has and not vm.exists(f"--namespace {one}")]
+        if lacking:
+            step("Make the keys of the accounts, if OpenBao runs")
+        made = bool(lacking) and make_first(vm, lacking)
+
         step("Give the images and the files to the cluster")
         load(vm, missing)
         revision = commit(vm, tree)
         stop_waiting(vm)
-        has = {name for name in ("step-ca", "openbao", "vps-auth") if (tree / ENVIRONMENT / f"{name}.yaml").exists()}
 
     if "step-ca" in has and not (
         vm.exists("--namespace step-ca get secret step-ca-provisioner")
@@ -876,10 +902,7 @@ def deploy(vm, options, step):
         step("Make the key of OpenBao")
         set_aside(KEYS / "openbao" / "development")
         make_openbao(vm)
-    # "share" replaces what exists: it is only called without it.
-    secrets = {"auth get secret auth-keys": ACCOUNTS_KEY, "monitoring get secret grafana-accounts": GRAFANA_SECRET}
-    lacking = [command for one, command in secrets.items() if "vps-auth" in has and not vm.exists(f"--namespace {one}")]
-    if lacking:
+    if lacking and not made:
         step("Make the keys of the accounts, once OpenBao runs")
         make_accounts(vm, lacking)
 

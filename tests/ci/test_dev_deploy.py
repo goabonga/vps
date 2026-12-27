@@ -337,6 +337,18 @@ def test_the_vm_reads_correct_commands(monkeypatch):
         assert check.returncode == 0, check.stderr + script
 
 
+@pytest.mark.parametrize("runs", [True, False])
+def test_the_secrets_come_before_the_files_when_openbao_runs(monkeypatch, runs):
+    """Without them the new accounts do not start, and Flux goes back to the previous ones."""
+    vm, asked = dev_deploy.Machine("192.0.2.1", "/key"), []
+    monkeypatch.setattr(vm, "try_root", lambda *_: subprocess.CompletedProcess([], 0 if runs else 1))
+    monkeypatch.setattr(vm, "root", lambda *_, **__: "")
+    monkeypatch.setattr(vm, "script", lambda *arguments: asked.append(arguments) or True)
+    assert dev_deploy.make_first(vm, [dev_deploy.API_SECRET, dev_deploy.SESSIONS_KEY]) is runs
+    wanted = [("openbao.py", *dev_deploy.API_SECRET), ("openbao.py", *dev_deploy.SESSIONS_KEY)]
+    assert asked == (wanted if runs else [])
+
+
 def test_the_recovery_key_of_another_vm_is_kept(tmp_path):
     dev_deploy.set_aside(tmp_path)
     (tmp_path / "recovery.key").write_text("old")
