@@ -23,17 +23,20 @@ Each line must be `True` in the column `READY`. The message says what a componen
 
 ## Open Grafana
 
-Only a device of the VPN reaches Grafana. Read its password, which changes with each pod:
+Only a device of the VPN reaches Grafana, at `https://<grafana_name>`, the name in
+`kubernetes/environments/<env>/grafana.yaml`. The computer must know [where it is](vpn.md#open-a-page-of-the-vpn), and
+[trust it](vpn.md#trust-the-pages-of-the-vpn). Choose "Sign in with Accounts": your account needs
+[a role](accounts.md#let-somebody-in-grafana).
+
+When the accounts do not answer, or before the first one exists, log in as `admin` in the form. Its password changes
+with each pod:
 
 ```sh
 kubectl -n monitoring exec deployment/grafana -c grafana -- \
   cat /run/secrets/grafana/admin-password; echo
 ```
 
-Then log in as `admin` on `https://<grafana_name>`, the name in `kubernetes/environments/<env>/grafana.yaml`. The
-computer must know [where it is](vpn.md#open-a-page-of-the-vpn), and [trust it](vpn.md#trust-the-pages-of-the-vpn).
-
-Without the VPN, open a tunnel with an access to the cluster from your computer, then go to
+Without the VPN, only `admin` enters: open a tunnel with an access to the cluster from your computer, then go to
 <https://localhost:3000>. The browser warns about the certificate, which comes from the internal authority.
 
 ```sh

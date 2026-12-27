@@ -6,6 +6,8 @@
 The mail server is mailserver.py, in a network of its own with addresses that are out of the
 cluster: what the cluster opens to the Internet is what lets the emails go. The tests follow each
 other: the end of an alert takes 5 minutes to be sent, while the next ones run.
+
+The settings are given by scripts/alert-email.py, and its email_settings.py.
 """
 
 import email

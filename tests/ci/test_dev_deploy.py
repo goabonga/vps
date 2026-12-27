@@ -17,7 +17,7 @@ import yaml
 from dev_deploy import Failure, addresses, choose, describe, export, mismatch, parse, running, select
 
 ROOT = Path(__file__).resolve().parents[2]
-SERVICES = ["api", "bdd", "run", "ssr"]
+SERVICES = ["api", "auth", "bdd", "run", "ssr"]
 
 
 @pytest.fixture
@@ -63,7 +63,7 @@ def test_main_keeps_the_released_images(read):
     ("path", "services"),
     [
         ("application/api/src/vps_api/main.py", ["api"]),
-        ("application/bdd/src/vps_bdd/__init__.py", ["api", "bdd", "run"]),
+        ("application/bdd/src/vps_bdd/__init__.py", ["api", "auth", "bdd", "run"]),
         ("application/web/src/main.tsx", ["ssr"]),
         ("application/uv.lock", SERVICES),
         ("application/run/Dockerfile", ["run"]),
@@ -126,8 +126,8 @@ def test_it_needs_main_to_compare(repository):
 
 def test_the_services_can_be_chosen(repository, read):
     change(repository, "application/bdd/src/vps_bdd/__init__.py")
-    assert built(read, asked="api") == (["api"], ["bdd", "run"])
-    assert built(read, asked="ssr,bdd") == (["bdd", "ssr"], ["api", "run"])
+    assert built(read, asked="api") == (["api"], ["auth", "bdd", "run"])
+    assert built(read, asked="ssr,bdd") == (["bdd", "ssr"], ["api", "auth", "run"])
     assert built(read, asked="all") == (SERVICES, [])
 
 
@@ -262,6 +262,7 @@ def test_the_vm_reads_correct_commands(monkeypatch):
 
     monkeypatch.setattr(vm, "root", root)
     monkeypatch.setattr(vm, "try_root", root)
+    monkeypatch.setattr(vm, "script", lambda *arguments: True)
     monkeypatch.setattr(dev_deploy, "pack", lambda tree, *names: b"")
     service = dev_deploy.Service("api", "vps-api", Path("chart"), "1.0.0-local-0123456789ab", "1.0.0-local-0123456789ab")
     dev_deploy.prepare_repository(vm)
@@ -269,6 +270,8 @@ def test_the_vm_reads_correct_commands(monkeypatch):
     dev_deploy.load(vm, [service])
     dev_deploy.commit(vm, Path())
     dev_deploy.stop_waiting(vm)
+    dev_deploy.make_accounts(vm, [dev_deploy.ACCOUNTS_KEY, dev_deploy.GRAFANA_SECRET])
+    dev_deploy.restart_grafana(vm)
     dev_deploy.clean(vm)
     assert len(scripts) > 8
     for script in scripts:

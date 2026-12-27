@@ -7,15 +7,18 @@ The entrance for the devices of the VPN, at an address of its own that nobody el
 |  |  |
 | --- | --- |
 | Runs | none of its own |
-| Waits for | [`gateway`](gateway.md), [`step-issuer`](step-issuer.md) |
+| Waits for | [`letsencrypt`](letsencrypt.md), [`step-issuer`](step-issuer.md) |
 | When its files go away | it is removed |
 | Files | [`address.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/gateway-vpn/address.yaml), [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/gateway-vpn/certificate.yaml), [`gateway.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/gateway-vpn/gateway.yaml) |
 
 | Setting | development | production |
 | --- | --- | --- |
 | `vpn_gateway_address` | `10.8.0.254` | `10.8.0.254` |
-| `vpn_gateway_names` | `["grafana.dev.goabonga.com"]` | `["grafana.goabonga.com"]` |
+| `vpn_gateway_names` | `["grafana.dev.goabonga.com", "auth.admin.dev.goabonga.com"]` | `["grafana.goabonga.com", "auth.admin.goabonga.com"]` |
 | `vpn_network` | `10.8.0.0/24` | `10.8.0.0/24` |
+| `vpn_public_duration` | `24h` | `2160h` |
+| `vpn_public_issuer` | set | set |
+| `vpn_public_name` | `auth.dev.goabonga.com` | `auth.goabonga.com` |
 
 <!-- END -->
 
@@ -51,5 +54,11 @@ Two gates protect a signature, as for the services:
 The gateway does not use ACME: step-ca would then have to find each name and call it, and the names that
 it gives by ACME are the ones of the devices.
 
-A device must [trust the root](../../operations/vpn.md#trust-the-pages-of-the-vpn) of the environment, and
+**One name is different**: `vpn_public_name`, the one of [the accounts](vps-auth.md). It never changes, and may be public
+one day, so in production its certificate comes from [Let's Encrypt](letsencrypt.md), and every device trusts it. In
+development it comes from step-ca, as the others. With Let's Encrypt, its public record must lead to the server, because
+the proof goes through the port 80 there. This name is then in the public DNS and in the logs of the certificates, and a stranger learns that it
+answers 404. While the certificate waits, the other names answer.
+
+For the other names, a device must [trust the root](../../operations/vpn.md#trust-the-pages-of-the-vpn) of the environment, and
 [find the address](../../operations/vpn.md#open-a-page-of-the-vpn) of the gateway.

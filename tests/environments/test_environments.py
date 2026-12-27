@@ -81,8 +81,13 @@ def test_step_ca_signs_the_pages_of_the_vpn_and_no_other(environment):
     """Three components hold these names: a certificate would wait for ever, or more would be allowed."""
     gateway, authority = substituted(environment, "gateway-vpn"), substituted(environment, "step-ca")
     names = json.loads(gateway["vpn_gateway_names"])
-    assert names == json.loads(f"[{authority['step_ca_pages']}]")
-    assert names == json.loads(substituted(environment, "step-issuer")["step_issuer_pages"])
+    issuer = json.loads(gateway["vpn_public_issuer"])
+    # Only where there is no public DNS.
+    public = [gateway["vpn_public_name"]] if issuer["kind"] == "StepClusterIssuer" else []
+    assert names + public == json.loads(f"[{authority['step_ca_pages']}]")
+    assert names + public == json.loads(substituted(environment, "step-issuer")["step_issuer_pages"])
+    # The policy of the public gateway would refuse this name for its own issuer.
+    assert issuer["name"] != substituted(environment, "gateway")["gateway_issuer"]
 
 
 @pytest.mark.parametrize("environment", ENVIRONMENTS, ids=lambda path: path.name)

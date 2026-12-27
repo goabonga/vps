@@ -46,6 +46,8 @@
             "*.redis.svc.cluster.local",
             "*.postgresql.svc",
             "*.postgresql.svc.cluster.local",
+            "*.auth.svc",
+            "*.auth.svc.cluster.local",
             "*.vps.svc",
             "*.vps.svc.cluster.local",
             "*.${step_ca_devices}",

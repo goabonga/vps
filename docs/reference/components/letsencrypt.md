@@ -26,6 +26,7 @@ must all point at the server.
   record does not use up the limits of Let's Encrypt.
 - `letsencrypt-staging` is its test service, with higher limits. Browsers refuse its certificates.
   To try with it, set `gateway_issuer` in the file `gateway.yaml` of the environment.
+- `letsencrypt-vpn` only signs the public name of the [gateway of the VPN](gateway-vpn.md).
 - The accounts have no email address: **Let's Encrypt sends no warning before a certificate
   expires.** The alert `CertificateNotRenewed` of [prometheus](prometheus.md) does this work.
 

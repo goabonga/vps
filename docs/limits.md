@@ -40,8 +40,9 @@ request.
 
 - The api has no function but its health and its version. The worker has one task, and nothing sends it.
 - The api connects to PostgreSQL, but there is no table yet. The worker does not use it.
-- No service of the application uses OpenBao.
-- The [accounts](architecture/accounts.md) are not deployed, no application uses them, and they are
+- No service of the application uses OpenBao, but the accounts.
+- The [accounts](architecture/accounts.md) only answer in the VPN, only Grafana uses them, no copy of their
+  database is made, and each update stops them for less than a minute. They are
   [weaker than a well known server](architecture/accounts-threats.md#weaker-than-a-well-known-server) in
   some ways.
 - A new release of a service is not deployed by itself: its version is

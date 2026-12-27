@@ -21,6 +21,7 @@ KUBECTL = "/usr/local/bin/k3s kubectl"
 VPN, ADDRESS = "10.8.0.0/24", "10.8.0.254"
 DOMAIN = "dev.goabonga.com"
 INSIDE, HIDDEN, PUBLIC = f"inside.{DOMAIN}", f"hidden.{DOMAIN}", "public.test"
+WAITING = "waiting.test"
 SETTINGS = {
     "gateway": {"gateway_names": json.dumps([PUBLIC])},
     "step-ca": {"step_ca_pages": f'"{INSIDE}", "{HIDDEN}"'},
@@ -29,6 +30,9 @@ SETTINGS = {
         "vpn_network": VPN,
         "vpn_gateway_address": ADDRESS,
         "vpn_gateway_names": json.dumps([INSIDE, HIDDEN]),
+        # Nobody signs it: as a public name whose record is not there yet.
+        "vpn_public_name": WAITING,
+        "vpn_public_issuer": json.dumps({"group": "cert-manager.io", "kind": "Issuer", "name": "absent"}),
     },
 }
 WORK = "/root/goabonga-vps-gateway-vpn-test"
@@ -221,6 +225,13 @@ def test_nobody_else_gets_these_names(gateway, namespace, changes):
     finally:
         gateway.cluster.kubectl(f"-n {namespace} delete certificate stolen")
         assert eventually(lambda: not said(), 60)
+
+
+def test_a_public_name_without_its_certificate_does_not_block_the_others(gateway):
+    waiting = json.loads(gateway.cluster.kubectl("-n gateway get certificate vpn-public -o json"))
+    assert {c["type"]: c["status"] for c in waiting["status"]["conditions"]}["Ready"] == "False"
+    assert gateway.call(DEVICE, WAITING, ADDRESS)[1] in ("000", "404")
+    assert gateway.call(DEVICE, INSIDE, ADDRESS) == ("web", "200")
 
 
 def test_the_service_knows_which_device_calls(gateway):

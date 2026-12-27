@@ -2,6 +2,19 @@
 
 All notable changes to this component are documented here.
 
+## [0.14.0] - 2026-12-27
+
+### Added
+
+- **kubernetes**: add a database for the accounts (`45fe0df`)
+- **kubernetes**: let step-ca and openbao know the accounts (`ce765e6`)
+- **kubernetes**: serve a public name to the vpn first (`7bc4dfe`)
+- **kubernetes**: add the accounts, for the vpn only (`112bbe8`)
+- **kubernetes**: run the accounts in production (`a687169`)
+- **kubernetes**: warn when the accounts are attacked or broken (`de444d7`)
+- **kubernetes**: declare grafana and its roles to the accounts (`16a23e6`)
+- **kubernetes**: let the accounts open grafana (`fad0a6a`)
+
 ## [0.13.0] - 2026-12-26
 
 ### Added

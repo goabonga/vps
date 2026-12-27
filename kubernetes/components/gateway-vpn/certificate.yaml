@@ -22,3 +22,48 @@ spec:
     group: certmanager.step.sm
     kind: StepClusterIssuer
     name: internal
+---
+# In production, a public authority proves the name on the port 80 of the public gateway. Its issuer
+# signs nothing else, so no other policy can refuse the request before this one is ready.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vpn-public
+  namespace: gateway
+spec:
+  secretName: vpn-public-tls
+  dnsNames:
+    - ${vpn_public_name}
+  duration: ${vpn_public_duration}
+  usages:
+    - digital signature
+    - server auth
+  issuerRef: ${vpn_public_issuer}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+---
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: gateway-vpn-public
+spec:
+  allowed:
+    dnsNames:
+      required: true
+      values:
+        - ${vpn_public_name}
+    usages:
+      - digital signature
+      - server auth
+  constraints:
+    privateKey:
+      algorithm: ECDSA
+      minSize: 256
+      maxSize: 256
+  selector:
+    issuerRef: ${vpn_public_issuer}
+    namespace:
+      matchNames:
+        - gateway

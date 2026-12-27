@@ -235,6 +235,32 @@ def test_a_device_learns_which_dns_server_to_ask(vpn):
     assert "redirect-gateway" not in log
 
 
+@pytest.fixture
+def hook(vpn):
+    """In the place of openvpn-dnsmasq: it notes what OpenVPN gives it."""
+    path, notes = "/usr/bin/openvpn-dnsmasq", f"{WORK}/hook"
+    assert not vpn.host.file(path).exists
+    script = f'#!/bin/sh\n{{ echo "$script_type $dev"; env | grep ^foreign_option_ || true; }} >> {notes}\n'
+    vpn.host.check_output(f"printf %b '{script}' > {path} && chmod 755 {path}")
+    yield lambda: vpn.host.check_output(f"cat {notes}").splitlines()
+    vpn.disconnect()
+    vpn.host.check_output(f"rm -f {path} {notes}")
+
+
+def test_a_computer_with_dnsmasq_gets_the_server_and_its_domain(vpn, hook):
+    vpn.do("add pc")
+    assert "openvpn-dnsmasq" not in vpn.profile("pc"), "a phone does not have the script"
+    assert vpn.connect(vpn.profile("pc --dnsmasq"))
+    given = hook()
+    assert given[0].startswith("up tun")
+    assert sorted(line.partition("=")[2] for line in given[1:]) == [
+        f"dhcp-option DNS {VPN}",
+        "dhcp-option DOMAIN example.com",
+    ]
+    vpn.disconnect()
+    assert any(line.startswith("down tun") for line in hook())
+
+
 def test_the_menu_understands_the_same_commands(vpn):
     menu = vpn.ssh(stdin="add phone\\nlist\\nremove phone\\nn\\nwhat\\nexit\\n")
     assert menu.rc == 0
@@ -265,6 +291,10 @@ def test_the_menu_keeps_what_is_pasted_in_a_terminal(vpn):
         "list --no-dns",
         "add phone --help",
         "show nobody",
+        "show nobody --dnsmasq",
+        "show --dnsmasq",
+        "show phone pc",
+        "show phone --no-dns",
         "init",
         "bash",
         "'list; id'",

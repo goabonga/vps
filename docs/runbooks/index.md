@@ -56,6 +56,11 @@ They are [sent by email](../operations/alerts.md) once a mail server is given. U
 | `BackupFailed` | warning | [A copy failed](alert-backup-failed.md) |
 | `BackupSlow` | warning | [A copy is slow](alert-backup-slow.md) |
 | `BackupLarge` | warning | [A copy is large](alert-backup-large.md) |
+| `AccountsDown` | critical | [The accounts do not answer](alert-accounts-down.md) |
+| `AccountsAttacked` | critical | [Somebody attacks the accounts](alert-accounts-attacked.md) |
+| `AccountsStrained` | warning | [The accounts limit who calls them](alert-accounts-strained.md) |
+| `AccountsBroken` | critical | [The accounts refuse people because of a setting](alert-accounts-broken.md) |
+| `AccountsEmailFailing` | warning | [The accounts cannot send an email](alert-accounts-email-failing.md) |
 | `AlertmanagerUnreachable` | critical | [The alerts do not reach Alertmanager](alert-alertmanager-unreachable.md) |
 | `EmailFailing` | critical | [The emails are refused](alert-email-failing.md) |
 | `EmailOff` | warning | [No mail server is set](alert-email-off.md) |
