@@ -10,8 +10,10 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
 
+import httpx
 from auth_world import DIRECTORY, ISSUER, Clock, Mailbox, World
 
+from vps_auth.background import tell
 from vps_auth.keyring import Keyring
 from vps_auth.main import create
 from vps_auth.protocol.clients import Client
@@ -55,3 +57,8 @@ def open_world(url: str, clients: Mapping[str, Client]) -> Iterator[World]:
         yield world
     finally:
         engine.dispose()
+
+
+def tell_applications(world: World, client: httpx.Client) -> int:
+    """Sends the notices that wait, through this client. How many were tried."""
+    return tell(world.service, Keyring(world.service), client)
