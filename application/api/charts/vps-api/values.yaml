@@ -27,9 +27,36 @@ database:
     enabled: false
     secretName: ""
 
+# The accounts (vps-auth), that the api asks about the token of each request. Without them, the
+# routes that need somebody who signed in do not exist.
+accounts:
+  enabled: false
+  # Their internal port, such as https://auth-internal.auth.svc:8001. The network policy needs an
+  # egress rule for it.
+  url: ""
+  # The id of the api among their clients.
+  client: vps-api
+  # A secret whose item "client-secret" is the one of this client. The api starts without it, and
+  # refuses who signed in until it is there: neither it nor a new one needs a restart.
+  secretName: ""
+  # What the api shows them, and the authority that it trusts: a secret with tls.crt, tls.key and
+  # ca.crt. A renewed one is used at the next connection.
+  mtls:
+    secretName: ""
+
 service:
   type: ClusterIP
   port: 8000
+
+# A second port of the service, for the other services of the application, when the first one is
+# for the gateway: it always asks for a certificate. It needs mtls.enabled.
+internal:
+  enabled: false
+  port: 8001
+  # The DNS names of the certificates of who may call. It cannot be empty.
+  allowedDnsNames: []
+  # Who may call it: Cilium ingress rules, restricted to its port. Nobody by default.
+  ingress: []
 
 # Mutual TLS: a ghostunnel sidecar serves the port of the service in HTTPS, and only accepts the
 # clients whose certificate has one of the DNS names of allowedDnsNames, which cannot be empty. The api then listens on 127.0.0.1
