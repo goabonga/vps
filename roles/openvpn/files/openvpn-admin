@@ -56,7 +56,7 @@ remote-cert-tls server
 verify-x509-name {server_name} name
 data-ciphers AES-256-GCM:CHACHA20-POLY1305
 verb 3
-<ca>
+{options}<ca>
 {ca}
 </ca>
 <cert>
@@ -68,6 +68,16 @@ verb 3
 <tls-crypt>
 {tls_crypt}
 </tls-crypt>
+"""
+
+# For a computer that has its own dnsmasq: this script gives it the DNS server and the domain that the
+# server tells. The server tells them in two forms. OpenVPN 2.7 would only give the script the newer
+# one, without the domain, and dnsmasq would then send every question to the VPN too.
+DNSMASQ = """\
+script-security 2
+pull-filter ignore "dns "
+up /usr/bin/openvpn-dnsmasq
+down /usr/bin/openvpn-dnsmasq
 """
 
 
@@ -279,7 +289,7 @@ class Server:
     def full(self, labels):
         return ", ".join(f"{label}.{self.domain}" for label in labels)
 
-    def show(self, name):
+    def show(self, name, dnsmasq):
         device = self.get(name)
         print(
             PROFILE.format(
@@ -287,6 +297,7 @@ class Server:
                 host=self.host,
                 port=self.port,
                 server_name=SERVER_NAME,
+                options=DNSMASQ if dnsmasq else "",
                 ca=(self.directory / "ca.crt").read_text().strip(),
                 certificate=device["certificate"].strip(),
                 key=device["key"].strip(),
@@ -342,6 +353,9 @@ def main():
         commands.add_parser(command, help=text).add_argument("name", type=device_name)
     commands.choices["add"].add_argument("names", nargs="*", help="other DNS names than its own")
     commands.choices["add"].add_argument("--no-dns", action="store_true", help="give it no DNS name")
+    commands.choices["show"].add_argument(
+        "--dnsmasq", action="store_true", help="for a computer with dnsmasq and /usr/bin/openvpn-dnsmasq"
+    )
     for command, least, text in (
         ("name", "*", "give DNS names to a device, its own one by default"),
         ("unname", "+", "take DNS names from a device"),
