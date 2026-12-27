@@ -22,15 +22,16 @@ from typing import Annotated, Any
 from urllib.parse import quote, unquote, urlencode, urlsplit
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import HTMLResponse
 from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, addresses, applications, factors, texts
+from vps_auth import accounts, addresses, applications, factors, outbox, texts
 from vps_auth.grants import Refused, use_code
 from vps_auth.models import Account, ConsoleSession, Grant, SignIn
+from vps_auth.outbox import Message
 from vps_auth.protocol.clients import digest
 from vps_auth.protocol.errors import ProtocolError
 from vps_auth.protocol.parameters import decode
@@ -50,7 +51,6 @@ from vps_auth.web.context import (
     set_cookie,
     templates,
 )
-from vps_auth.web.pages import write
 
 LOCK = 8_227_749
 # Not the names of the pages: on one machine, two ports share their cookies.
@@ -157,7 +157,6 @@ class Console:
 
     ctx: Context
     who: Administrator
-    later: BackgroundTasks
     form: dict[str, str] = field(default_factory=dict)
 
     @contextmanager
@@ -203,8 +202,8 @@ class Console:
         )
 
     def tell(self, db: Session, what: str) -> None:
-        """An email to every administrator, at each of their addresses, once the change is made:
-        else nothing is sent.
+        """An email to every administrator, at each of their addresses, with the change: when
+        it is not made, nothing is sent.
 
         Who took the session of one of them cannot keep it from the others.
         """
@@ -216,7 +215,7 @@ class Console:
                 service.settings, what, who, moment, self.ctx.address
             )
             for address in addresses.emails(db, account):
-                write(self.ctx, self.later, accounts.Message(address, email))
+                outbox.put(service, db, Message(address, account.id, email))
 
     def refresh(self) -> None:
         """This process sees the change at once, the others within a few seconds."""
@@ -273,7 +272,7 @@ def read_form(ctx: Context, content: bytes) -> dict[str, str]:
     return values
 
 
-def guard(ctx: Ctx, content: Body, later: BackgroundTasks) -> Console | None:
+def guard(ctx: Ctx, content: Body) -> Console | None:
     """Before every route of this port."""
     request = ctx.request
     if request.headers.get("host") != urlsplit(ctx.service.settings.console).netloc:
@@ -295,7 +294,7 @@ def guard(ctx: Ctx, content: Body, later: BackgroundTasks) -> Console | None:
         ctx.service.throttle(SEARCHES, digest(ctx.cookie(SESSION) or ""))
     elif changes:
         ctx.service.throttle(CHANGES, str(who.id))
-    return Console(ctx, who, later, form)
+    return Console(ctx, who, form)
 
 
 def entered(console: Annotated[Console | None, Depends(guard)]) -> Console:

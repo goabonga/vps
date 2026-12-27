@@ -15,7 +15,7 @@ from dataclasses import replace
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, addresses, applications, groups, people
+from vps_auth import accounts, applications, groups, people
 from vps_auth.keyring import Keyring
 from vps_auth.models import (
     Account,
@@ -134,6 +134,7 @@ def act(service: Service, db: Session, command: str, account: Account) -> str:
         "disable": people.disable,
         "sign-out": people.end_sessions,
         "reset-factors": people.reset_factors,
+        "forget-addresses": people.forget_addresses,
         "delete": accounts.remove,
     }
     changes[command](service, db, account)
@@ -150,7 +151,6 @@ def run(service: Service, arguments: Sequence[str]) -> str:
 
 
 def run_command(service: Service, options: argparse.Namespace) -> str:
-    messages = []
     with service.sessions.begin() as db:
         if options.command == "replace-keys":
             if options.end_everything:
@@ -168,17 +168,7 @@ def run_command(service: Service, options: argparse.Namespace) -> str:
                 raise SystemExit("this is not an email address")
             return people.invite(service, db, email, options.administrator)
         account = accounts.find(db, options.email)
-        if options.command == "forget-addresses":
-            messages, done = people.forget_addresses(service, db, account), "done"
-        else:
-            done = act(service, db, options.command, account)
-        if options.command == "reset-factors":
-            told = "Its second factors were removed by who administers the accounts."
-            for email in addresses.emails(db, account):
-                messages.append(accounts.notice(service, email, told))
-    for message in messages:
-        accounts.send(service, message)
-    return done
+        return act(service, db, options.command, account)
 
 
 if __name__ == "__main__":

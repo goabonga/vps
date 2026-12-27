@@ -178,12 +178,16 @@ def test_every_address_is_told_what_changes(world: World) -> None:
         last.cookies.clear()
         try_password(last, SECOND, "another long sentence")
 
+    def warn() -> None:
+        accounts.warn_attacked(world.service, world.account().id, True)
+        world.deliver()
+
     steps: list[Callable[[], Any]] = [
         lambda: try_password(world.browser(), SECOND, PASSWORD),
         *(add, lambda: browser.submit("/account/recovery-codes", "/account"), change),
         lambda: browser.submit("/account/authenticator/remove", "/account"),
         *(enter, lambda: world.admin("reset-factors", ME)),
-        lambda: accounts.warn_attacked(world.service, world.account().id, True),
+        warn,
         enter,
         lambda: last.submit("/account/delete", "/account", email=ME),
     ]

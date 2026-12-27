@@ -12,12 +12,12 @@ from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, addresses, people, texts
+from vps_auth import accounts, addresses, outbox, people, texts
 from vps_auth.console.access import Con, Console
 from vps_auth.groups import roles_of
 from vps_auth.models import Account, Passkey, PersonalToken, RecoveryCode, SignIn
+from vps_auth.outbox import Message
 from vps_auth.service import MAIL_TO, Refusal, Service
-from vps_auth.web.pages import write
 
 router = APIRouter()
 
@@ -106,8 +106,8 @@ def invite(console: Con) -> Response:
     with console.changing() as (service, db):
         link = people.invite(service, db, email)
         console.tell(db, f"{email} was invited to open an account.")
-        message = accounts.Message(email, texts.invitation(settings, link))
-        write(console.ctx, console.later, message)
+        message = Message(email, None, texts.invitation(settings, link), link)
+        outbox.put(service, db, message, accounts.INVITATION_LASTS)
     return show_list(console, "", 1, f"An invitation was sent to {email}.")
 
 
@@ -203,13 +203,6 @@ def sign_out(console: Con, name: str) -> Response:
 
 @router.post("/people/{name}/reset-factors")
 def reset_factors(console: Con, name: str) -> Response:
-    def change(service: Service, db: Session, account: Account) -> None:
-        people.reset_factors(service, db, account)
-        told = "Its second factors were removed by who administers the accounts."
-        for email in addresses.emails(db, account):
-            message = accounts.notice(service, email, told)
-            write(console.ctx, console.later, message)
-
     return act(
         console,
         name,
@@ -218,7 +211,7 @@ def reset_factors(console: Con, name: str) -> Response:
             "Their password alone opens the account, until they add another one. "
             "Their sessions end. Check first that it is them who ask."
         ),
-        change,
+        people.reset_factors,
         "The second factors of an account were removed:",
         administrator=False,
     )
@@ -234,16 +227,12 @@ def forget_addresses(console: Con, name: str) -> Response:
             "owner who asks, and not who took the account."
         )
 
-    def change(service: Service, db: Session, account: Account) -> None:
-        for message in people.forget_addresses(service, db, account):
-            write(console.ctx, console.later, message)
-
     return act(
         console,
         name,
         "Forget the former addresses of",
         said,
-        change,
+        people.forget_addresses,
         "The former addresses of an account were forgotten:",
         administrator=False,
     )
