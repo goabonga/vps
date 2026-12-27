@@ -196,9 +196,34 @@ tests:
       # What failed at the start, long ago.
       - series: vps_auth_events_total{kind="mail-failed"}
         values: 3x60
+      - series: vps_auth_events_total{kind="mail-late"}
+        values: 3x60
       - series: vps_auth_events_total{kind="sign-in"}
         values: 0+5x60
     promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 40m
+        exp_samples: []
+  - name: an email of the accounts is late
+    interval: 1m
+    input_series:
+      - series: node_memory_MemAvailable_bytes
+        values: 50x60
+      - series: node_memory_MemTotal_bytes
+        values: 100x60
+      - series: up{job="alertmanager"}
+        values: 1x60
+      - series: up{job="auth-internal"}
+        values: 1x60
+      # Nothing is given up yet: a warning is tried for days.
+      - series: vps_auth_events_total{kind="mail-late"}
+        values: _x9 1x50
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 17m
+        exp_samples:
+          - labels: '{alertname="AccountsEmailFailing"}'
+            value: 1
       - expr: count by (alertname) (ALERTS{alertstate="firing"})
         eval_time: 40m
         exp_samples: []
