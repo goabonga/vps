@@ -103,25 +103,28 @@ times of the copies, in UTC, such as 2026-12-24T101502Z.
   init     reads the output "backup" of the bootstrap on its standard input. It makes the key
            of the copies of PostgreSQL if there is none, checks that the accesses of the server
            cannot read nor remove a copy, writes them in OpenBao, and lets the role of the copies
-           into the database. It keeps in the directory:
+           into the databases. It keeps in the directory:
            - postgresql.key, the only thing that reads these copies: keep it out of the server;
            - storage.json, an access that only reads the buckets.
            Call it again after a change of the accesses.
+  open     only lets the role of the copies into the databases: after a database that is new.
   list     lists the copies that can be restored.
   restore  postgresql: into another database, vps_restored, next to the live one, which is not
            touched. With --replace, does "swap" afterwards.
+           accounts: the same for the database of the accounts, auth, into auth_restored.
            openbao: replaces everything that OpenBao holds, so it asks for --replace. OpenBao
            must run with the same seal.key.
            The last copy, or the one of --name, or the last one --before a time. With
            --dry-run, gets the copy and checks it, and changes nothing in the cluster.
-  swap     gives the name of the live database, vps, to a restored one. The old one stays under
-           the name vps_replaced_<time>, where nobody can connect.
+  swap     gives the name of the live database, vps or auth, to a restored one. The old one stays
+           under the name <database>_replaced_<time>, where nobody can connect.
 
 Usage: scripts/backup.py init <env> < backup.json
-       scripts/backup.py list <env> postgresql|openbao
-       scripts/backup.py restore <env> postgresql|openbao [--name <name> | --before <name>]
+       scripts/backup.py open <env>
+       scripts/backup.py list <env> postgresql|accounts|openbao
+       scripts/backup.py restore <env> postgresql|accounts|openbao [--name <name> | --before <name>]
                          [--database <database>] [--replace] [--dry-run]
-       scripts/backup.py swap <env> [--database <database>]
+       scripts/backup.py swap <env> [postgresql|accounts] [--database <database>]
   --directory    where the keys are, ~/.local/share/goabonga-vps/backup/<env> by default
   --show-errors  prints what a command says when it fails. It may show data
   KUBECTL        how to reach the cluster, "kubectl" by default, for instance
@@ -290,6 +293,7 @@ when the VM is. The disks are volumes of the libvirt storage pool below.
 Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
        scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
        scripts/dev-vm.sh reset
+       scripts/dev-vm.sh pages [--password]
   up       create the VM and its network if needed, start them with 8 GB of memory
            and wait for SSH
   down     shut the VM down (its disk is kept)
@@ -299,6 +303,7 @@ Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
   deploy   run the whole stack in the VM from the working tree, or from a branch, and
            build the images of application/ from this code: see scripts/dev_deploy.py
   reset    follow main on GitHub again, and remove what deploy made
+  pages    open the pages of the VPN, such as Grafana, from this computer until Ctrl+C
 ```
 
 ### dev_deploy.py
@@ -320,13 +325,19 @@ there, and Flux follows it. The images are built in the VM by BuildKit, as in th
   reset   makes Flux follow main on GitHub again, with the released images, and removes
           from the VM what deploy put there. The data stays: "scripts/dev-vm.sh destroy"
           gives a new VM.
+  pages   opens the pages of the VPN from this computer, without its VPN, until Ctrl+C: a
+          tunnel of SSH from 127.0.0.2 to the VM, which calls the gateway. It asks sudo for
+          the port 443, since the pages only work at their real addresses, and says which
+          line /etc/hosts needs.
 
 Usage: scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
        scripts/dev-vm.sh reset
+       scripts/dev-vm.sh pages [--password]
   --branch  a branch, a tag or a commit that this computer has, instead of the working
             tree, which is left as it is. Its playbook runs on this computer, with your
             rights: read the code of somebody else, or of a fork, before.
   --build   the services to build, changed or not, or "all", instead of the changed ones
+  --password  prints the password of the user "admin" of Grafana too
 ```
 
 ### docs-reference.py

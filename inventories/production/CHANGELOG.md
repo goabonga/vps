@@ -2,6 +2,13 @@
 
 All notable changes to this component are documented here.
 
+## [0.9.1] - 2026-12-27
+
+### Upstream: collection (v0.10.0 → v0.11.0)
+
+- fix(firewall): ignore the number of addresses that the limit follows (08aaa0a)
+- feat(openvpn): make profiles for computers with their own dnsmasq (f51824c)
+
 ## [0.9.0] - 2026-12-27
 
 ### Added
