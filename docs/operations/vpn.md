@@ -10,6 +10,7 @@ works alone:
 ```sh
 ssh vpn@<server> add phone
 ssh vpn@<server> show phone > phone.ovpn   # to import in the OpenVPN application
+ssh vpn@<server> show pc --dnsmasq > pc.ovpn   # for a computer with its own dnsmasq
 ssh vpn@<server> list
 ssh vpn@<server> renew phone               # a new key, the previous one is refused
 ssh vpn@<server> remove phone              # cut at once
@@ -117,6 +118,7 @@ Nothing new: a device keeps its profile. When it connects, the server tells it w
 | iOS, macOS, Windows, with a recent OpenVPN Connect | the ones about our domain |
 | Linux, with OpenVPN 2.7 or NetworkManager | the ones about our domain, with `systemd-resolved` |
 | Linux, with an older `openvpn` alone | none: it needs a script, such as the one of the package `openvpn-systemd-resolved` |
+| Linux, with its own `dnsmasq` | the ones about our domain, with a [profile made for it](#a-computer-with-its-own-dnsmasq) |
 
 The tests check what the server says and answers, with the `openvpn` of Linux. This table comes from the
 documentation of the clients and is not tested.
@@ -135,6 +137,17 @@ nslookup goabonga.com            # and the device asks it, if the first lines sa
 
 **To go back**, empty `openvpn_dns_domain` in `inventories/<env>/group_vars/all/openvpn.yml`, and deploy. The
 devices connect again, and keep their own DNS. A phone that has no Internet anymore only has to leave the VPN.
+
+### A computer with its own dnsmasq
+
+`show <device> --dnsmasq` prints a profile that runs `/usr/bin/openvpn-dnsmasq` when the VPN starts and stops.
+This script tells the `dnsmasq` of the computer to send the questions about our domain to the server.
+
+- **The script must be there first**: OpenVPN does not start without it. This repository does not ship it.
+- It gets the server and the domain in the variables `foreign_option_<n>`, as `dhcp-option DNS <address>` and
+  `dhcp-option DOMAIN <domain>`.
+- Only use this profile on such a computer. The device keeps its key: the usual profile still works, but not
+  both at the same time.
 
 ## Who may manage the devices
 
