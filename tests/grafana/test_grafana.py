@@ -31,6 +31,14 @@ IMAGE = (
     "registry.k8s.io/e2e-test-images/agnhost:2.53"
     "@sha256:99c6b4bb4a1e1df3f0b3752168c89358794d02258ebebc26bf21c29399011a85"
 )
+# Somebody without an account, who tries a password once.
+SIGN_IN = f"""
+set -e
+call="curl -sk --max-time 20 --resolve {ACCOUNTS}:443:{VPN} --cookie /tmp/cookies --cookie-jar /tmp/cookies"
+form=$($call https://{ACCOUNTS}/sign-in | sed -n 's/.*name="csrf" value="\\([^"]*\\)".*/\\1/p' | head -n 1)
+$call -o /dev/null -w '%{{http_code}}' -H 'Origin: https://{ACCOUNTS}' --data-urlencode "csrf=$form" \\
+  --data-urlencode 'email=nobody@example.invalid' --data-urlencode 'password=a wrong password' https://{ACCOUNTS}/sign-in
+"""
 # What the accounts may write, with what no page may show.
 SOMEBODY, NUMBER = "somebody@example.invalid", "0b7e1c2a-1111-4222-8333-444455556666"
 LINES = (
@@ -177,6 +185,8 @@ def grafana(cluster, run_components, shell, tmp_path_factory):
             visits = "; ".join(VISIT.format(name=name, path=path, address=VPN) for name, path in pages)
             cluster.kubectl(f"-n default run visitor --image={IMAGE} --command -- sh -c 'while true; do {visits}; sleep 5; done'")
             cluster.kubectl("-n default wait --for=condition=Ready pod/visitor --timeout=120s")
+            said = cluster.host.run(f"/usr/local/bin/k3s kubectl -n default exec -i visitor -- sh <<'SH'\n{SIGN_IN}\nSH")
+            assert said.stdout == "400", said
             grafana.kubectl(
                 "get configmap internal-ca -o jsonpath='{.data.ca\\.crt}' > /root/grafana-test-ca.crt"
             )
@@ -301,11 +311,28 @@ def test_the_answers_to_the_vpn_are_counted_with_the_others(grafana):
     assert eventually(lambda: codes() >= {"2", "3"}, 300), codes()
 
 
+def test_the_first_event_of_the_accounts_is_counted(grafana):
+    """It makes its counter, so increase() alone does not see it."""
+
+    def shown(title):
+        return [round(value) for value in grafana.values(grafana.panel("accounts", title)["targets"][0], "prometheus")]
+
+    assert eventually(lambda: shown("Refused, 24 h") == [1], 300), shown("Refused, 24 h")
+    # Nobody signed in: this is a number too.
+    assert shown("Sign-ins, 24 h") == [0]
+
+
+def test_the_connections_of_the_accounts_are_measured(grafana):
+    (target,) = grafana.panel("accounts", "Connections to the database")["targets"]
+    assert eventually(lambda: max(grafana.values(target, "prometheus")) >= 1, 300)
+
+
 def test_the_logs_of_the_accounts_show_nobody(grafana):
     """Neither an address nor the number of an account."""
     assert eventually(lambda: grafana.push({"namespace": "auth", "container": "auth"}, *LINES), 30)
     for dashboard, title, wanted in (
         ("application", "Errors in the logs", "an error about (hidden)"),
+        ("accounts", "What the accounts warn about", "attack-began account-guessed"),
     ):
         (target,) = grafana.panel(dashboard, title)["targets"]
 
