@@ -116,14 +116,16 @@ def queue(cluster, run_components):
     def prepare():
         """The clients, and a task that waits before an upgrade."""
         cluster.kubectl("create namespace vps")
-        for name in ("run", "other"):
+        for name in ("run", "ssr", "other"):
             queue.certificate(name)
         queue.stranger("stranger", queue.secret("run-tls")["ca.crt"])
         queue.client("worker", "run-tls")
+        # On the network of the worker: this is about the user of Redis.
+        queue.client("ssr", "ssr-tls")
         queue.client("other", "other-tls")
         queue.client("stranger", "stranger-tls")
         queue.client("elsewhere", "run-tls", app="other")
-        assert queue.ask("RPUSH before kept") == "1"
+        assert queue.ask("RPUSH vps-run.before kept") == "1"
         # Synced every second.
         time.sleep(2)
 
@@ -133,7 +135,7 @@ def queue(cluster, run_components):
 
 
 def test_has_the_tasks_that_waited_before_an_upgrade(queue):
-    assert eventually(lambda: queue.ask("LRANGE before 0 -1") == "kept")
+    assert eventually(lambda: queue.ask("LRANGE vps-run.before 0 -1") == "kept")
 
 
 def test_accepts_the_worker_by_its_certificate(queue):
@@ -168,10 +170,24 @@ def test_the_network_only_lets_the_worker_in(queue):
 
 
 @pytest.mark.parametrize(
-    "command", ["FLUSHALL", "FLUSHDB", "CONFIG GET dir", "SHUTDOWN", "REPLICAOF NO ONE", "KEYS '*'", "ACL LIST", "SAVE"]
+    "command",
+    ["FLUSHALL", "FLUSHDB", "CONFIG GET dir", "SHUTDOWN", "REPLICAOF NO ONE", "KEYS '*'", "SCAN 0", "ACL LIST", "SAVE"],
 )
 def test_the_worker_cannot_empty_or_change_the_server(queue, command):
     assert queue.ask(command).startswith("NOPERM")
+
+
+def test_the_worker_and_the_ssr_do_not_share_their_keys(queue):
+    assert queue.ask("SET vps-ssr:session:test sealed EX 600", "ssr") == "OK"
+    assert queue.ask("GET vps-ssr:session:test", "ssr") == "sealed"
+    for command in ("GET", "DEL", "TYPE"):
+        assert queue.ask(f"{command} vps-ssr:session:test").startswith("NOPERM")
+    assert queue.ask("GET vps-run", "ssr").startswith("NOPERM")
+
+
+@pytest.mark.parametrize("command", ["KEYS '*'", "SCAN 0", "FLUSHALL", "INFO", "LPUSH vps-ssr:queue x", "PUBLISH a b"])
+def test_the_ssr_only_has_the_commands_of_its_sessions(queue, command):
+    assert queue.ask(command, "ssr").startswith("NOPERM")
 
 
 def test_never_drops_a_task_for_lack_of_memory(queue):
@@ -184,7 +200,7 @@ def test_never_drops_a_task_for_lack_of_memory(queue):
 
 def test_keeps_the_tasks_after_a_crash(queue):
     before = queue.pod()["metadata"]["uid"]
-    assert queue.ask("RPUSH tasks first second") == "2"
+    assert queue.ask("RPUSH vps-run.tasks first second") == "2"
     # Synced every second.
     time.sleep(2)
     queue.cluster.kubectl("-n redis delete pod redis-0 --grace-period=0 --force")
@@ -194,14 +210,14 @@ def test_keeps_the_tasks_after_a_crash(queue):
         return pods and pods[0]["metadata"]["uid"] != before and queue.ask("PING") == "PONG"
 
     assert eventually(back, 120)
-    assert queue.ask("LRANGE tasks 0 -1").split() == ["first", "second"]
+    assert queue.ask("LRANGE vps-run.tasks 0 -1").split() == ["first", "second"]
 
 
 def test_serves_a_renewed_certificate_without_a_restart(queue):
     before, uid = queue.served(), queue.pod()["metadata"]["uid"]
     assert before
     # A worker that waits for a task keeps its connection.
-    wait = f"redis-cli -h redis.redis.svc --tls {FILES} BRPOP waited 280"
+    wait = f"redis-cli -h redis.redis.svc --tls {FILES} BRPOP vps-run.waited 280"
     queue.host.check_output(
         f"systemd-run --quiet --collect --unit=redis-test-wait --property=StandardOutput=file:{WORK}/waited"
         f" {KUBECTL} -n vps exec worker -- {wait}"
@@ -214,7 +230,7 @@ def test_serves_a_renewed_certificate_without_a_restart(queue):
     assert eventually(lambda: queue.served() not in ("", before), 240)
     renewed = queue.secret("redis-tls", "redis")["tls.crt"]
     assert eventually(lambda: queue.served() and renewed.startswith(queue.served()), 10)
-    assert queue.ask("LPUSH waited task") == "1"
+    assert queue.ask("LPUSH vps-run.waited task") == "1"
     waited = queue.host.file(f"{WORK}/waited")
     assert eventually(lambda: "task" in waited.content_string, 10)
     pod = queue.pod()
