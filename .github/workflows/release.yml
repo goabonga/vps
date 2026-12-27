@@ -23,6 +23,9 @@ on:
       state:
         description: ready when main holds the release, superseded when a newer push will do it
         value: ${{ jobs.release.outputs.state }}
+      commit:
+        description: the commit of the release, empty when nothing was released
+        value: ${{ jobs.release.outputs.commit }}
 
 concurrency:
   group: release
