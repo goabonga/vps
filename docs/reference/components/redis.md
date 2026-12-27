@@ -15,8 +15,14 @@ The queue of the worker of the application.
 
 `redis.redis.svc:6379` only speaks TLS, and only to who shows a certificate of the internal
 authority. There is no password: **the common name of the certificate is the user of Redis**.
-`run.vps.svc`, the worker, may do everything but empty, stop or change Redis. Another name can do
-nothing, and the network only lets the pods of the worker in.
+Another name can do nothing, and the network only lets the pods of the worker in.
+
+| User | What it may do |
+| --- | --- |
+| `run.vps.svc`, the worker | everything but empty, stop or change Redis, on the keys of Celery and of its queue |
+| `ssr.vps.svc`, the ssr | the commands of its sessions, on the keys that start with `vps-ssr:` |
+
+Neither can list the keys. The network lets the ssr in only where [its sign-in](vps-ssr.md) is on.
 
 - Each change is written on the volume every second: a crash loses the last second at most.
 - When its 64 MB are full, a new task is refused with an error. None is dropped.
