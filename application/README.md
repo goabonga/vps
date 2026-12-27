@@ -140,6 +140,10 @@ namespace, and only reaches the DNS of the cluster and PostgreSQL. `database.mtl
 connects to it with the certificate of the secret `database.mtls.secretName`. It can also have
 the mutual TLS described below.
 
+`accounts.enabled` gives it the variables of [Who calls the api](#who-calls-the-api). It starts without the
+secret `accounts.secretName`, and refuses who signed in until it is there. `internal.enabled` adds a port to the
+service, for the other services of the application: it always asks for a certificate, and names who may call.
+
 ## The accounts
 
 `auth` signs the users in for the applications. [Its page](../docs/architecture/accounts.md) says how it
