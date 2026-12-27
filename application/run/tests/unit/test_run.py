@@ -16,6 +16,7 @@ import pytest
 from vps_run import __version__, probe
 from vps_run.app import DEFAULT_URL, QUEUE, create_app
 from vps_run.tasks import VERSION
+from vps_run.veillee.schedule import Schedule
 
 URL = "rediss://redis.test:6379/0"
 FILES = {
@@ -73,6 +74,15 @@ def test_tls_alone_still_checks_the_server() -> None:
 def test_a_certificate_is_never_ignored() -> None:
     with pytest.raises(ValueError, match="rediss://"):
         create_app({"REDIS_URL": "redis://redis.test", **FILES})
+
+
+@pytest.mark.parametrize(
+    ("setting", "reads"), [({}, False), ({"BOAMP_ENABLED": "true"}, True)]
+)
+def test_the_boamp_is_only_read_when_it_is_asked(
+    setting: dict[str, str], reads: bool
+) -> None:
+    assert (Schedule in create_app(setting).steps["consumer"]) is reads
 
 
 @pytest.mark.parametrize("missing", ["REDIS_TLS_CERT_FILE", "REDIS_TLS_KEY_FILE"])

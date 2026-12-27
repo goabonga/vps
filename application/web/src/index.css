@@ -1,20 +1,826 @@
+/* The blue of work clothes, the yellow of a lamp: what is lit is worth the evening. */
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  --paper: light-dark(#eceff3, #10151d);
+  --sheet: light-dark(#fbfcfd, #19212d);
+  --ink: light-dark(#18212d, #e6eaf0);
+  --soft: light-dark(#4b586a, #a6b2c2);
+  --line: light-dark(#c3ccd8, #34414f);
+  --blue: light-dark(#234a8c, #9cc0ff);
+  --on-blue: light-dark(#ffffff, #10151d);
+  --lamp: #ffc93c;
+  --on-lamp: #2a2000;
+  --halo: light-dark(#fff3cd, #3a3117);
+  --red: light-dark(#a3271b, #ffab9f);
+  font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  font-size: 106.25%;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+blockquote,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+
+a {
+  color: var(--blue);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.top,
+main,
+footer {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding-block: 1.25rem;
+  color: var(--soft);
+}
+
+.logo {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-decoration: none;
+  /* The lamp on the last letters. */
+  background: linear-gradient(var(--lamp), var(--lamp)) right 0.1em bottom 0.15em / 2.05ch 0.3em
+    no-repeat;
 }
 
 main {
-  max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
+  display: grid;
+  gap: 3rem;
+  padding-bottom: 4rem;
 }
 
-dl {
+main > *,
+.results > * {
+  min-width: 0;
+}
+
+h1 {
+  font-size: clamp(2.1rem, 1.3rem + 3.6vw, 3.9rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  max-width: 15ch;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.65rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  max-width: 38rem;
+  color: var(--soft);
+}
+
+.fine {
+  font-size: 0.88rem;
+  color: var(--soft);
+}
+
+/* Buttons */
+
+button,
+.button {
+  font: inherit;
+  font-weight: 650;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  border: 2px solid var(--blue);
+  border-radius: 0.35rem;
+  color: var(--on-blue);
+  background: var(--blue);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.quiet {
+  color: var(--blue);
+  background: transparent;
+}
+
+button:hover:not(:disabled),
+.button:hover {
+  text-decoration: underline;
+}
+
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+button[aria-pressed="true"] {
+  color: var(--on-lamp);
+  background: var(--lamp);
+  border-color: var(--lamp);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.actions a:not(.button) {
+  padding-block: 0.35rem;
+}
+
+/* The question */
+
+.ask-box {
+  display: grid;
+  gap: 1.25rem;
+  padding-top: 1.5rem;
+}
+
+.ask-box form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 44rem;
+}
+
+label {
+  font-weight: 650;
+}
+
+textarea,
+input:not([type="checkbox"]) {
+  font: inherit;
+  font-weight: 400;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1.5px solid var(--soft);
+  border-radius: 0.35rem;
+}
+
+textarea {
+  resize: vertical;
+}
+
+::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+.error {
+  color: var(--red);
+  font-weight: 650;
+}
+
+/* The lot that the title hides */
+
+.hidden-lot {
+  display: grid;
+  gap: 1rem;
+  max-width: 44rem;
+}
+
+.specimen {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  padding: 1.1rem 1.25rem;
+}
+
+.specimen > p {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.specimen ol {
+  counter-reset: lot;
+  margin-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.specimen li {
+  counter-increment: lot;
+  font-size: 0.88rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.2rem;
+  color: var(--soft);
+}
+
+.specimen li::before {
+  content: counter(lot) " ";
+  font-weight: 700;
+}
+
+.specimen .mine {
+  color: var(--on-lamp);
+  background: var(--lamp);
+  border-color: var(--lamp);
+  font-weight: 700;
+}
+
+/* The form */
+
+.profile {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  margin-top: 1rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  justify-items: start;
+}
+
+.profile > * {
+  max-width: 100%;
+}
+
+legend {
+  font-weight: 650;
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.4rem;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+
+.chip.on {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+  font-weight: 650;
+}
+
+.chip input {
+  accent-color: var(--blue);
+}
+
+.fields {
+  display: grid;
+  width: 100%;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.fields label {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+}
+
+.said {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--soft);
+}
+
+.namesakes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--blue);
+  padding-block: 0.3rem;
+}
+
+/* The results */
+
+.results {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.results section {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+
+.results-title {
+  font-size: clamp(1.9rem, 1.4rem + 2vw, 2.8rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.results-title:focus {
+  outline: none;
+}
+
+.told {
+  max-width: 42rem;
+  font-size: 1.2rem;
+  line-height: 1.4;
+}
+
+.told::before {
+  content: "“";
+}
+
+.told::after {
+  content: "”";
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0;
+}
+
+.summary li:not(:last-child)::after {
+  content: "·";
+  margin-inline: 0.6rem;
+  color: var(--soft);
+}
+
+.notice-bar {
+  padding: 0.75rem 1rem;
+  border: 1.5px solid var(--blue);
+  border-radius: 0.35rem;
+}
+
+.keep {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+}
+
+.keep p {
+  flex: 1 1 22rem;
+}
+
+/* The sieve: each step is narrower, the last one is lit. */
+
+.sieve {
+  display: grid;
+  gap: 2px;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: baseline;
+  gap: 0 1rem;
+  padding: 0.45rem 1rem;
+  background: var(--sheet);
+}
+
+.stage strong {
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: right;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage .kept {
+  font-weight: 650;
+}
+
+.stage .fell {
+  color: var(--soft);
+  font-size: 0.92rem;
+}
+
+.stage-area {
+  margin-right: 5%;
+}
+
+.stage-trade {
+  margin-right: 10%;
+}
+
+.stage-possible {
+  margin-right: 15%;
+}
+
+.stage-evening {
+  margin-right: 20%;
+  color: var(--on-lamp);
+  background: var(--lamp);
+}
+
+.stage-evening .fell {
+  color: var(--on-lamp);
+}
+
+/* A notice */
+
+.card {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  overflow: hidden;
+}
+
+.card .date {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  padding: 1.25rem 1rem;
+  font-size: 0.88rem;
+  border-right: 1px dashed var(--line);
+}
+
+.card.evening .date {
+  background: var(--halo);
+}
+
+.card .left strong {
+  display: block;
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+
+.card .body {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.25rem;
+}
+
+.card header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  align-items: baseline;
+}
+
+.card .number {
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.2rem;
+  color: var(--on-lamp);
+  background: var(--lamp);
+  white-space: nowrap;
+}
+
+.more {
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.tag {
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.05rem 0.5rem;
+  border: 1.5px solid currentColor;
+  border-radius: 0.2rem;
+  color: var(--blue);
+}
+
+.from {
+  display: grid;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.project {
+  color: var(--ink);
+}
+
+.strip {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: 0.6rem;
+  vertical-align: -0.1em;
+}
+
+.strip i {
+  width: 0.65rem;
+  height: 1rem;
+  border: 1.5px solid var(--soft);
+  border-radius: 1px;
+}
+
+.strip .mine {
+  background: var(--lamp);
+  border-color: var(--on-lamp);
+}
+
+.lots ul {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+  font-size: 0.92rem;
+  color: var(--soft);
+}
+
+.lots li {
+  overflow-wrap: anywhere;
+}
+
+.lots li.mine {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.findings {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.finding {
+  display: grid;
+  grid-template-columns: 1.45rem minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1;
+  border: 1.5px solid var(--soft);
+  border-radius: 50%;
+}
+
+.finding.ok > .mark {
+  color: var(--on-blue);
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.finding.ask > .mark {
+  color: var(--on-lamp);
+  background: var(--lamp);
+  border-color: var(--on-lamp);
+}
+
+.finding.out > .mark {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.finding.ask {
+  font-weight: 650;
+}
+
+.quote {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--soft);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  quotes: "“" "”";
+}
+
+.tasks ol {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.6rem 0 0.75rem 1.5rem;
+  list-style: decimal;
+}
+
+.more-button {
+  justify-self: start;
+}
+
+.empty {
+  padding: 1.25rem;
+  font-size: 1.1rem;
+  background: var(--sheet);
+  border: 1px dashed var(--soft);
+  border-radius: 0.35rem;
+}
+
+/* What was left out */
+
+.near-list {
+  border-top: 1px solid var(--line);
+}
+
+.near {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.near > div:first-child {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.near .actions {
+  justify-content: flex-end;
+}
+
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+}
+
+.reasons strong {
+  font-size: 1.35rem;
+}
+
+.others ul {
+  display: grid;
+  gap: 1.1rem;
+  padding-top: 0.75rem;
+}
+
+.others > ul > li {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+.others .findings {
+  padding-top: 0;
+}
+
+.others-set {
+  display: grid;
+  gap: 0.6rem;
+}
+
+footer {
+  display: grid;
+  gap: 1.5rem;
+  padding-block: 2.5rem 3rem;
+  border-top: 1px solid var(--line);
+}
+
+footer section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+footer ul {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 46rem;
+}
+
+footer h2 {
+  font-size: 1.25rem;
+}
+
+.state dl {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.5rem 1.5rem;
+  gap: 0.25rem 1.25rem;
+  margin: 0.5rem 0 0;
 }
 
-dd {
+.state dd {
   margin: 0;
+}
+
+@media (max-width: 42rem) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card .date {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1.25rem;
+    border-right: 0;
+    border-bottom: 1px dashed var(--line);
+  }
+
+  .card .left {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+  }
+
+  .card .left strong {
+    font-size: 2rem;
+  }
+
+  .stage {
+    grid-template-columns: 4.2rem minmax(0, 1fr);
+    padding-inline: 0.75rem;
+  }
+
+  .stage .fell {
+    grid-column: 2;
+  }
+
+  .near {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .near .actions {
+    justify-content: flex-start;
+  }
+}
+
+@media print {
+  .top p,
+  .keep,
+  .correct,
+  .actions,
+  footer {
+    display: none;
+  }
 }

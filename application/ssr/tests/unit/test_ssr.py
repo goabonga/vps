@@ -38,7 +38,7 @@ def test_the_page_loads_the_built_assets(web_dist: Path) -> None:
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "<title>vps</title>" in response.text
+    assert "<title>Veillée</title>" in response.text
     assert f'<script type="module" src="/{SCRIPT}"></script>' in response.text
     assert f'<link rel="stylesheet" href="/{STYLE}" />' in response.text
 
@@ -58,6 +58,12 @@ def test_the_page_may_only_call_its_origin_and_the_api(web_dist: Path) -> None:
 
     assert "default-src 'self';" in policy
     assert policy.endswith("connect-src 'self' http://api.test")
+
+
+def test_the_page_does_not_tell_its_address(web_dist: Path) -> None:
+    client = TestClient(create_app(Settings(web_dist)))
+
+    assert client.get("/").headers["referrer-policy"] == "no-referrer"
 
 
 def test_the_configuration_cannot_close_its_script(web_dist: Path) -> None:
