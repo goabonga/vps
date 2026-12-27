@@ -83,6 +83,10 @@ deployment is not recorded: see [Flux did not finish](failures.md#flux-did-not-f
 [A migration failed](../runbooks/failed-migration.md) has the steps. A failure, then its repair by a commit, are tested in
 a real cluster (`tests/vps-bdd/`). Not verified in production.
 
+**The accounts have no job.** Each pod of `vps-auth` runs the migrations before it starts, and the old pod is already gone.
+So when an upgrade fails, Flux puts the previous image back, whose tables may be older than the ones that it finds. That
+image leaves them as they are, and starts. The accounts do not answer in between.
+
 ## The ways back
 
 | What is wrong | The way back | What is lost |
