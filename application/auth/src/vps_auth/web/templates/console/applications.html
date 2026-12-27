@@ -1,0 +1,32 @@
+{% extends "console/base.html" %}
+{% block title %}Applications{% endblock %}
+{% block content %}
+<p><a class="button second" href="/new-application">Add an application</a></p>
+<h2>Added here</h2>
+{% if added %}
+<ul class="rows">
+{% for row, kind in added %}
+<li><div><strong><a href="/applications/{{ row.id }}">{{ row.declaration.name }}</a></strong>
+<span class="help">{{ row.id }}. {{ kinds[kind] }}.{% if row.id in both %} Not used: the settings declare this name too.{% endif %}</span></div>
+{% if row.disabled_at %}<span class="tag">Disabled</span>{% endif %}
+</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>None yet.</p>
+{% endif %}
+<section aria-labelledby="settings">
+<h2 id="settings">In the settings</h2>
+<p>These ones are declared in Git. They are changed there, not here.</p>
+{% if declared %}
+<ul class="rows">
+{% for client, kind in declared %}
+<li><div><strong><a href="/applications/{{ client.id }}">{{ client.name }}</a></strong>
+<span class="help">{{ client.id }}. {{ kinds[kind] }}.</span></div></li>
+{% endfor %}
+</ul>
+{% else %}
+<p>None.</p>
+{% endif %}
+</section>
+{% endblock %}

@@ -77,6 +77,10 @@ They are [sent by email](../operations/alerts.md) once a mail server is given. U
 | Add or remove a device of the VPN | [VPN](vpn.md) |
 | Renew the intermediate of step-ca, every two years | [Internal certificates](internal-authority.md) |
 
+## Can a pipeline do it?
+
+The line "Pipeline" of each page says it, and why. See [Run a runbook from GitHub](../operations/run-a-runbook.md).
+
 ## How sure is a page?
 
 Each page has an identifier, `RB-` and the name of its file, which does not change: use it in a report, with the

@@ -1,0 +1,22 @@
+<mj-attributes>
+  <mj-all font-family="Helvetica, Arial, sans-serif" />
+  <mj-section background-color="#ffffff" padding="0 8px" />
+  <mj-text font-size="16px" line-height="24px" color="#1b1e23" padding="4px 16px" />
+  <mj-button font-size="16px" font-weight="bold" color="#ffffff" background-color="#1f4fc4" border-radius="4px" inner-padding="14px 24px" padding="8px 16px" align="left" />
+</mj-attributes>
+<mj-raw>
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+</mj-raw>
+<mj-style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  h1 { margin: 0; font-size: 24px; line-height: 32px; }
+  a { color: #1f4fc4; }
+  @media (prefers-color-scheme: dark) {
+    body, body > div, .page, .page > table { background: #14161a !important; background-color: #14161a !important; }
+    .sheet, .sheet > table { background: #1e2126 !important; }
+    .ink div { color: #eceef1 !important; }
+    .soft div { color: #a9b0bb !important; }
+    .ink a { color: #9dbbff !important; }
+  }
+</mj-style>

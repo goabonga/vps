@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] - 2026-12-26
+
+### Added
+
+- **production**: describe the storage of the backups (`f74018c`)
+
 ## [0.3.1] - 2026-12-22
 
 ### Upstream: infra (v0.2.1 → v0.3.0)

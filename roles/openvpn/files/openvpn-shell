@@ -15,15 +15,28 @@ import sys
 
 ADMIN = "/usr/local/sbin/openvpn-admin"
 HELP = """\
-  list            the devices, and which ones are connected
-  add <name>      allow a new device
-  show <name>     print its .ovpn profile
-  renew <name>    give it a new key, the previous one is refused
-  remove <name>   cut its access
-  help            this text
-  exit            leave"""
-# The number of names each command takes.
-COMMANDS = {"list": 0, "add": 1, "show": 1, "renew": 1, "remove": 1}
+  list                              the devices, and which ones are connected
+  add <device> [<DNS name>...]      allow a new device, which has its own DNS name
+  add <device> --no-dns             allow a new device without a DNS name
+  show <device>                     print its .ovpn profile
+  renew <device>                    give it a new key, the previous one is refused
+  remove <device>                   cut its access
+  name <device> [<DNS name>...]     give it other DNS names, or its own one
+  unname <device> <DNS name>...     take these names from it
+  help                              this text
+  exit                              leave"""
+# How many words each command takes, at least and at most.
+ANY = 100
+COMMANDS = {
+    "list": (0, 0),
+    "add": (1, ANY),
+    "show": (1, 1),
+    "renew": (1, 1),
+    "remove": (1, 1),
+    "name": (1, ANY),
+    "unname": (2, ANY),
+}
+OPTIONS = {"add": ["--no-dns"]}
 CONFIRMED = {
     "renew": "The device will be disconnected until it gets its new profile.",
     "remove": "The device will be disconnected.",
@@ -46,8 +59,10 @@ def run(line, interactive=False):
     if command == "help":
         print(HELP)
         return 0
+    least, most = COMMANDS.get(command, (1, 0))
     # A name that starts with - would be read as an option.
-    if command not in COMMANDS or len(names) != COMMANDS[command] or any(name.startswith("-") for name in names):
+    options = [name for name in names if name.startswith("-")]
+    if not least <= len(names) <= most or options not in ([], OPTIONS.get(command, [])):
         print(f"Not understood. The commands are:\n{HELP}", file=sys.stderr)
         return 2
     if interactive and command in CONFIRMED and not confirm(CONFIRMED[command]):

@@ -1,0 +1,6 @@
+<mj-section css-class="sheet" border-top="8px solid #1f4fc4" padding="16px 8px 0">
+  <mj-column>
+    <mj-text css-class="soft" color="#4d545f" font-weight="bold">{{ product }}</mj-text>
+    <mj-text css-class="ink"><h1>{{ subject }}</h1></mj-text>
+  </mj-column>
+</mj-section>

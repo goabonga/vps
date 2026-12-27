@@ -7,6 +7,7 @@
 | Identifier | `RB-alert-backup-slow` |
 | Use it when | the alert `BackupSlow` is on: a copy of PostgreSQL or of OpenBao takes more than a minute, for 15 minutes |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | by hand: the cause decides, and the logs are not for a public page |
 | Impact | none at first. After 4 minutes a copy is stopped, and counts as a failure |
 | Duration | 10 minutes to read, estimated |
 | Last verified | that the alert starts: `tests/prometheus`. The rest is deduced from the code |

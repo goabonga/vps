@@ -1,0 +1,66 @@
+{% extends "console/base.html" %}
+{% block title %}Group {{ name }}{% endblock %}
+{% block content %}
+{% set here = "/groups/" ~ name %}
+<h2 id="roles">Roles that it gives</h2>
+{% if given %}
+<ul class="rows">
+{% for client, role, declared in given %}
+<li><div><strong>{{ role }}</strong> <span class="help">in {{ client }}{% if not declared %}. It gives nothing now: the application does not declare it, or is disabled{% endif %}</span></div>
+<form method="post" action="{{ here }}/take">{{ form.hidden(csrf) }}<button class="small" name="role" value="{{ client }}:{{ role }}" aria-label="Take the role {{ role }} in {{ client }}">Take</button></form></li>
+{% endfor %}
+</ul>
+{% else %}
+<p>None.</p>
+{% endif %}
+{% if possible %}
+<form method="post" action="{{ here }}/give">
+{{ form.hidden(csrf) }}
+<div class="field">
+<label for="role">Another role</label>
+<select id="role" name="role">
+{% for client, label, role in possible %}<option value="{{ client }}:{{ role }}">{{ label }}: {{ role }}</option>
+{% endfor %}
+</select>
+</div>
+<button class="second">Give this role</button>
+</form>
+{% else %}
+<p class="help">No application declares another role.</p>
+{% endif %}
+
+<section aria-labelledby="members">
+<h2 id="members">Members</h2>
+{% if members %}
+<ul class="rows">
+{% for id, email in members %}
+<li><div><a href="/people/{{ id }}">{{ email }}</a></div>
+<form method="post" action="{{ here }}/leave">{{ form.hidden(csrf) }}<button class="small" name="email" value="{{ email }}" aria-label="Take out {{ email }}">Take out</button></form></li>
+{% endfor %}
+</ul>
+{% if more %}<p class="help">There are more members: only the first {{ members | length }} are here.</p>
+{% endif %}
+{% else %}
+<p>Nobody.</p>
+{% endif %}
+<form method="post" action="{{ here }}/add">
+{{ form.hidden(csrf) }}
+{{ form.field("email", "Email address of an account", "email") }}
+<button class="second">Add this person</button>
+</form>
+</section>
+
+<section aria-labelledby="rename">
+<h2 id="rename">Rename</h2>
+<form method="post" action="{{ here }}/rename">
+{{ form.hidden(csrf) }}
+{{ form.field("name", "New name", value=name, help="Its members and its roles stay.") }}
+<button class="second">Rename it</button>
+</form>
+</section>
+<section aria-labelledby="remove">
+<h2 id="remove">Remove</h2>
+<form method="post" action="{{ here }}/remove">{{ form.hidden(csrf) }}<button class="danger">Remove the group</button></form>
+</section>
+<nav aria-label="Other choices"><a href="/groups">Back to the groups</a></nav>
+{% endblock %}

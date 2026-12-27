@@ -8,6 +8,7 @@
 #   - `<env>`: the release pinned in inventories/<env>/requirements.yml. With
 #     GH_TOKEN set, git authenticates with it for this command only (nothing is
 #     written to any git config); a public repository does not need it.
+# What it needs is installed first, from requirements.yml. Ansible Galaxy is never called.
 #
 # Usage: scripts/install-collection.sh [local|<env>]
 
@@ -15,8 +16,12 @@ set -euo pipefail
 
 target=${1:-local}
 
+install() { uv run --no-sync ansible-galaxy collection install "$@" --offline --force -p collections; }
+
+install -r requirements.yml
+
 if [ "$target" = "local" ]; then
-  uv run --no-sync ansible-galaxy collection install . --force -p collections
+  install .
   exit 0
 fi
 
@@ -32,4 +37,4 @@ if [ -n "${GH_TOKEN:-}" ]; then
   export GIT_CONFIG_VALUE_0="https://github.com/"
 fi
 
-uv run --no-sync ansible-galaxy collection install -r "$requirements" --force -p collections
+install -r "$requirements"

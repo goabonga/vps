@@ -12,6 +12,7 @@ ssh -v -o IdentitiesOnly=yes -i ~/.ssh/ovh_vps ubuntu@<server>
 | Identifier | `RB-ssh-lost` |
 | Use it when | SSH refuses the key, or does not answer while the site does |
 | Who, access | the owner. For the rescue mode: the control panel of OVHcloud, and the mailbox of its technical contact |
+| Pipeline | by hand: the pipelines use SSH too |
 | Impact | none until the rescue mode, which **stops everything** |
 | Duration | 30 to 60 minutes with the rescue mode, estimated |
 | Last verified | the return by itself: `tests/ssh` and `tests/firewall`. The rescue mode was never used: its steps come from the [documentation of OVHcloud](https://docs.ovhcloud.com/en/guides/bare-metal-cloud/virtual-private-servers/rescue) |

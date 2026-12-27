@@ -1,0 +1,399 @@
+{{- include "vps-auth.closed" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vps-auth.fullname" . }}
+  labels:
+    {{- include "vps-auth.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  # The applications ask it about each token: the next one answers before this one stops.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "vps-auth.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vps-auth.labels" . | nindent 8 }}
+      annotations:
+        # The settings are read when the service starts.
+        checksum/settings: {{ include "vps-auth.settings" . | sha256sum }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if and .Values.mtls.forGateway (not .Values.mtls.enabled) }}
+      {{- fail "mtls.forGateway needs mtls.enabled" }}
+      {{- end }}
+      # The migrations, from the same image. Two of them wait for each other.
+      initContainers:
+        - name: migrations
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          args: ["alembic", "upgrade", "head"]
+          env:
+            {{- include "vps-auth.databaseEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.database.mtls.enabled }}
+          volumeMounts:
+            - name: database-tls
+              mountPath: /database-tls
+              readOnly: true
+          {{- end }}
+      containers:
+        - name: auth
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          # Until nothing new is sent to a pod that stops.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          env:
+            # With mutual TLS, only the sidecars reach it.
+            - name: AUTH_HOST
+              value: {{ ternary "127.0.0.1" "0.0.0.0" .Values.mtls.enabled }}
+            {{- if not .Values.mtls.enabled }}
+            - name: AUTH_INTERNAL_HOST
+              value: 0.0.0.0
+            {{- end }}
+            - name: AUTH_ISSUER
+              value: {{ .Values.issuer | quote }}
+            - name: AUTH_SETTINGS
+              value: /settings/settings.json
+            - name: AUTH_ENCRYPTION_KEYS_FILE
+              value: /encryption/keys
+            {{- if .Values.clients }}
+            - name: AUTH_CLIENT_SECRETS
+              value: /clients
+            {{- end }}
+            {{- if .Values.secrets.smtp }}
+            - name: SMTP_DIRECTORY
+              value: /smtp
+            {{- end }}
+            {{- if .Values.mtls.forGateway }}
+            - name: AUTH_ADDRESS_HEADER
+              value: X-Forwarded-For
+            {{- end }}
+            {{- if .Values.console.enabled }}
+            - name: AUTH_CONSOLE_ADDRESS
+              value: {{ required "console.address is where the browsers find the console" .Values.console.address | quote }}
+            {{- end }}
+            {{- include "vps-auth.databaseEnv" . | nindent 12 }}
+          {{- if .Values.mtls.enabled }}
+          # The kubelet cannot reach 127.0.0.1 in the pod: the checks run in the container. The
+          # sidecar of the public port cannot ask for them: they are on the other port.
+          livenessProbe:
+            exec:
+              command:
+                - /usr/bin/python3
+                - -c
+                - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8001/health", timeout=4)
+            periodSeconds: 30
+            timeoutSeconds: 5
+          # Without its database, the pod is not ready, but it is not restarted.
+          readinessProbe:
+            exec:
+              command:
+                - /usr/bin/python3
+                - -c
+                - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8001/ready", timeout=4)
+            timeoutSeconds: 5
+          {{- else }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+            - name: internal
+              containerPort: 8001
+              protocol: TCP
+            {{- if .Values.console.enabled }}
+            - name: console
+              containerPort: 8002
+              protocol: TCP
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: internal
+          # Without its database, the pod is not ready, but it is not restarted.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: internal
+            timeoutSeconds: 5
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: settings
+              mountPath: /settings
+              readOnly: true
+            - name: encryption
+              mountPath: /encryption
+              readOnly: true
+            {{- if .Values.clients }}
+            - name: clients
+              mountPath: /clients
+              readOnly: true
+            {{- end }}
+            {{- if .Values.secrets.smtp }}
+            - name: smtp
+              mountPath: /smtp
+              readOnly: true
+            {{- end }}
+            {{- if .Values.database.mtls.enabled }}
+            - name: database-tls
+              mountPath: /database-tls
+              readOnly: true
+            {{- end }}
+        {{- if .Values.mtls.enabled }}
+        - name: mtls
+          image: "{{ .Values.mtls.image.repository }}:{{ .Values.mtls.image.tag }}@{{ .Values.mtls.image.digest }}"
+          imagePullPolicy: {{ .Values.mtls.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # More than what the service keeps. Once the service closes a connection, it leaves at
+          # once, or the ones that wait would keep the others out here.
+          args:
+            - --cert=/tls/tls.crt
+            - --key=/tls/tls.key
+            - --cacert=/tls/ca.crt
+            - --timed-reload=60s
+            - --shutdown-timeout=20s
+            - --status=https://0.0.0.0:6060
+            - --max-concurrent-conns=800
+            - --close-timeout=0s
+            - server
+            - --listen=0.0.0.0:8443
+            - --target=127.0.0.1:8000
+            {{- if .Values.mtls.forGateway }}
+            {{- if .Values.mtls.allowedDnsNames }}
+            {{- fail "mtls.allowedDnsNames must be empty with mtls.forGateway, which asks for no certificate" }}
+            {{- end }}
+            {{- if not .Values.ciliumNetworkPolicy.enabled }}
+            {{- fail "mtls.forGateway needs ciliumNetworkPolicy.enabled: nothing else tells who calls" }}
+            {{- end }}
+            - --disable-authentication
+            {{- else }}
+            {{- range .Values.mtls.allowedDnsNames }}
+            - --allow-dns={{ . }}
+            {{- else }}
+            {{- fail "mtls.allowedDnsNames must name the clients" }}
+            {{- end }}
+            {{- end }}
+          ports:
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+            # For the kubelet, which has no certificate to show: the state of the sidecar and of
+            # the service. No service nor network policy opens it to anything else.
+            - name: status
+              containerPort: 6060
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: https
+          readinessProbe:
+            httpGet:
+              path: /_status
+              port: status
+              scheme: HTTPS
+            timeoutSeconds: 5
+          env:
+            # Its garbage collector works harder before the limit is reached.
+            - name: GOMEMLIMIT
+              value: {{ .Values.mtls.memoryTarget }}
+          resources:
+            {{- toYaml .Values.mtls.resources | nindent 12 }}
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+        {{- if .Values.internal.enabled }}
+        # The other port, which always asks for a certificate.
+        - name: mtls-internal
+          image: "{{ .Values.mtls.image.repository }}:{{ .Values.mtls.image.tag }}@{{ .Values.mtls.image.digest }}"
+          imagePullPolicy: {{ .Values.mtls.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          args:
+            - --cert=/tls/tls.crt
+            - --key=/tls/tls.key
+            - --cacert=/tls/ca.crt
+            - --timed-reload=60s
+            - --shutdown-timeout=20s
+            - --status=https://0.0.0.0:6061
+            - --max-concurrent-conns=200
+            - --close-timeout=0s
+            - server
+            - --listen=0.0.0.0:8444
+            - --target=127.0.0.1:8001
+            - --target-status=http://127.0.0.1:8001/ready
+            {{- range .Values.internal.allowedDnsNames }}
+            - --allow-dns={{ . }}
+            {{- else }}
+            {{- fail "internal.allowedDnsNames must name the clients" }}
+            {{- end }}
+          ports:
+            - name: https-int
+              containerPort: 8444
+              protocol: TCP
+            - name: status-int
+              containerPort: 6061
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: https-int
+          readinessProbe:
+            httpGet:
+              path: /_status
+              port: status-int
+              scheme: HTTPS
+            timeoutSeconds: 5
+          env:
+            # Its garbage collector works harder before the limit is reached.
+            - name: GOMEMLIMIT
+              value: {{ .Values.mtls.memoryTarget }}
+          resources:
+            {{- toYaml .Values.mtls.resources | nindent 12 }}
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+        {{- end }}
+        {{- if .Values.console.enabled }}
+        # The port of the console: the gateway of the VPN, or the certificates that are named.
+        - name: mtls-console
+          image: "{{ .Values.mtls.image.repository }}:{{ .Values.mtls.image.tag }}@{{ .Values.mtls.image.digest }}"
+          imagePullPolicy: {{ .Values.mtls.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          args:
+            - --cert=/tls/tls.crt
+            - --key=/tls/tls.key
+            - --cacert=/tls/ca.crt
+            - --timed-reload=60s
+            - --shutdown-timeout=20s
+            - --status=https://0.0.0.0:6062
+            - --max-concurrent-conns=100
+            - --close-timeout=0s
+            - server
+            - --listen=0.0.0.0:8445
+            - --target=127.0.0.1:8002
+            {{- if .Values.mtls.forGateway }}
+            {{- if .Values.console.allowedDnsNames }}
+            {{- fail "console.allowedDnsNames must be empty with mtls.forGateway, which asks for no certificate" }}
+            {{- end }}
+            - --disable-authentication
+            {{- else }}
+            {{- range .Values.console.allowedDnsNames }}
+            - --allow-dns={{ . }}
+            {{- else }}
+            {{- fail "console.allowedDnsNames must name the clients" }}
+            {{- end }}
+            {{- end }}
+          ports:
+            - name: https-console
+              containerPort: 8445
+              protocol: TCP
+            - name: status-console
+              containerPort: 6062
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: https-console
+          readinessProbe:
+            httpGet:
+              path: /_status
+              port: status-console
+              scheme: HTTPS
+            timeoutSeconds: 5
+          env:
+            # Its garbage collector works harder before the limit is reached.
+            - name: GOMEMLIMIT
+              value: {{ .Values.mtls.memoryTarget }}
+          resources:
+            {{- toYaml .Values.mtls.resources | nindent 12 }}
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+        {{- end }}
+        {{- end }}
+      volumes:
+        {{- if .Values.mtls.enabled }}
+        - name: tls
+          secret:
+            secretName: {{ required "mtls.secretName must name the secret of the certificate" .Values.mtls.secretName }}
+            # Read by the group of the pod.
+            defaultMode: 0440
+        {{- end }}
+        {{- if .Values.database.mtls.enabled }}
+        - name: database-tls
+          secret:
+            secretName: {{ required "database.mtls.secretName must name the secret of the certificate" .Values.database.mtls.secretName }}
+            defaultMode: 0440
+        {{- end }}
+        - name: settings
+          configMap:
+            name: {{ include "vps-auth.fullname" . }}
+        - name: encryption
+          secret:
+            secretName: {{ .Values.secrets.encryptionKeys }}
+            defaultMode: 0440
+        {{- if .Values.clients }}
+        - name: clients
+          secret:
+            secretName: {{ .Values.secrets.clients }}
+            defaultMode: 0440
+        {{- end }}
+        {{- with .Values.secrets.smtp }}
+        - name: smtp
+          secret:
+            secretName: {{ . }}
+            defaultMode: 0440
+        {{- end }}
+        # The root filesystem is read-only.
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

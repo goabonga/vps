@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Copy your token{% endblock %}
+{% block content %}
+<p>It opens {{ name }} for {{ days }} days. It is only shown now: keep it where your program reads its secrets, and never in its code.</p>
+<p><code class="key">{{ token }}</code></p>
+<p>It ends sooner if you remove it, change your password or recover your account. Ending your sessions does not end it.</p>
+<p><a class="button" href="/account">I kept it</a></p>
+{% endblock %}

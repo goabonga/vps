@@ -51,6 +51,9 @@ flowchart LR
   gateway-api --> cilium
   cilium --> cert-manager
   cert-manager --> gateway --> letsencrypt
+  gateway --> gateway-vpn --> grafana
+  step-issuer --> gateway-vpn
+  gateway-vpn --> external-dns
   cilium --> step-ca --> step-issuer
   cert-manager --> step-issuer
   step-issuer --> redis --> vps-run
@@ -89,4 +92,5 @@ pod is a short outage of its service, and a lost disk is a loss of the data: see
 | Deployed by | you | the pipelines, after an approval |
 
 Next: [network](network.md), [identity](identity.md), [secrets](secrets.md),
-[observability](observability.md), [data](data.md), [application](application.md).
+[observability](observability.md), [data](data.md), [application](application.md),
+[accounts](accounts.md).

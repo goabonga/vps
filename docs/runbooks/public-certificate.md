@@ -12,6 +12,7 @@ for name in goabonga.com www.goabonga.com api.goabonga.com; do echo "$name: $(di
 | Identifier | `RB-public-certificate` |
 | Use it when | a browser refuses the site, or `CertificateNotRenewed` names `public` |
 | Who, access | the owner, with SSH on the server, and the DNS provider when a record is wrong |
+| Pipeline | by hand: the DNS is not in the repository |
 | Impact | none before its end. Then every browser refuses the site and the api |
 | Duration | 5 to 10 minutes once the cause is repaired, estimated |
 | Last verified | that a certificate is asked for and served: `tests/gateway`, with a test server of Let's Encrypt |

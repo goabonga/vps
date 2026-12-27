@@ -7,6 +7,7 @@
 | Identifier | `RB-restart-server` |
 | Use it when | an update of the kernel needs it, or the server does not answer anymore |
 | Who, access | the owner, with SSH on the server, or the control panel of OVHcloud |
+| Pipeline | by hand: somebody must be there if the server does not come back |
 | Impact | everything stops: the site, the api, the VPN |
 | Duration | **not measured**. Estimated: 5 to 10 minutes until the site answers. Write the real one in the [sheet](../continuity/exercises.md) |
 | Last verified | never as a whole. Tested one by one: the pods keep their data, OpenBao unlocks by itself. The services k3s, OpenVPN and the firewall start at boot, deduced from the roles |

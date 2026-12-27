@@ -1,0 +1,8 @@
+apiVersion: v2
+name: vps-auth
+description: "Accounts of the applications, an OpenID provider."
+type: application
+# Version of the chart, bumped by multicz.
+version: 0.1.0
+# Version of the image the chart deploys, mirrored by multicz from auth.
+appVersion: "0.1.0"

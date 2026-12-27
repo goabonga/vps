@@ -38,6 +38,7 @@ def storage(target, cluster, shell, run_components, tmp_path_factory, pytestconf
     assert storage.script("openbao.py", "init", "development", "--directory", storage.directory / "openbao").returncode == 0
     # Everything is ready without any access to a storage: a missing one stops nothing else.
     with run_components("postgresql-backup", settings={"postgresql-backup": SETTINGS}, seconds=900):
+        assert eventually(cluster.postgresql_upgraded, 600), cluster.kubectl("-n postgresql describe pods,clusters")
         assert cluster.host.run(f"{KUBECTL} -n postgresql get secret backup-storage").rc != 0
         storage.reach("postgresql")
         yield storage
@@ -49,7 +50,7 @@ def sql(storage):
 
     def run(command, database="vps"):
         # Once its pod is gone, the operator may give it another name.
-        pod = storage.cluster.kubectl("-n postgresql get pod -l cnpg.io/cluster=postgresql,cnpg.io/instanceRole=primary -o name")
+        pod = storage.cluster.kubectl("-n postgresql get pod -l cnpg.io/cluster=postgresql,cnpg.io/podRole=instance -o name")
         psql = f"psql --no-psqlrc --tuples-only --no-align --set=ON_ERROR_STOP=1 --dbname={database}"
         return storage.host.run(f"{KUBECTL} -n postgresql exec -i {pod} -c postgres -- {psql} <<'SQL'\n{command}\nSQL")
 
@@ -172,6 +173,17 @@ def test_a_migration_does_not_wait_for_a_copy(storage, sql, copied):
     assert sql("select count(*) from large where added is null", "large_restored").stdout.strip() == "8000000"
     assert sql("drop table large").rc == 0
     assert sql("drop database large_restored", "postgres").rc == 0
+
+
+def test_a_migration_gets_a_copy_that_is_kept(storage, copied):
+    """What the pipeline runs before it deploys a migration."""
+    run = storage.script("copy-database.py")
+    assert run.returncode == 0, run.stderr
+    name = re.search(r"The copy (\S+) is in the storage", run.stdout)[1]
+    assert name in storage.names("postgresql")
+    assert storage.call("GET", f"test-daily/postgresql/{name}.dump.cms", "--output", str(storage.directory / "kept")) == ""
+    run = storage.backup("restore", "postgresql", "--name", name, "--dry-run")
+    assert run.returncode == 0, run.stderr
 
 
 def test_a_lost_database_comes_back(storage, sql, copied):

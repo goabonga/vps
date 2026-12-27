@@ -52,6 +52,34 @@ class Cluster:
             found[name] = "ready" if ready["status"] == "True" else ready["message"] or "not started"
         return found
 
+    def report(self):
+        """What Flux still waits for, and what the cluster says of it: the cluster goes away after the test."""
+        commands = (
+            "get pods --all-namespaces",
+            "get certificates,certificaterequests --all-namespaces -o "
+            "jsonpath='{range .items[*]}{.kind} {.metadata.namespace}/{.metadata.name} {.status.conditions}{\"\\n\"}{end}'",
+            "get events --all-namespaces --field-selector type!=Normal --sort-by .lastTimestamp",
+        )
+        said = [self.host.run(f"/usr/local/bin/k3s kubectl {command} 2>&1").stdout for command in commands]
+        left = {name: state for name, state in self.states().items() if state != "ready"}
+        return "\n".join([f"not ready: {left}", *said])
+
+    def postgresql_upgraded(self):
+        """Whether the database runs with its image and the one of the operator.
+
+        The operator replaces the pod after Flux is done: until then, the old one is still ready.
+        """
+        documents = yaml.safe_load_all((DIRECTORY / "components" / "postgresql" / "cluster.yaml").read_text())
+        image = next(item["spec"]["imageName"] for item in documents if item["kind"] == "Cluster")
+        (operator,) = self.get("-n postgresql deployments")
+        wanted = {operator["spec"]["template"]["spec"]["containers"][0]["image"], image}
+        running = [
+            {container["image"] for container in pod["spec"]["initContainers"] + pod["spec"]["containers"]}
+            for pod in self.get("-n postgresql pods -l cnpg.io/cluster=postgresql,cnpg.io/podRole=instance")
+            if any(c["type"] == "Ready" and c["status"] == "True" for c in pod["status"].get("conditions", []))
+        ]
+        return running == [wanted]
+
 
 def install(host, run_role, cilium_files, flux_files):
     """What the roles install, before Flux follows anything."""
@@ -127,7 +155,7 @@ def follow(
             states = cluster.states()
             return wanted <= states.keys() and set(states.values()) == {"ready"}
 
-        assert eventually(ready, seconds), cluster.states()
+        assert eventually(ready, seconds), cluster.report()
         if started:
             started()
         if upgrade_from:
@@ -139,5 +167,5 @@ def follow(
             run = subprocess.run(command, env=environment, capture_output=True, text=True, check=False)
             # Shown by pytest when a test fails.
             print(run.stdout + run.stderr)
-            assert run.returncode == 0, cluster.states()
+            assert run.returncode == 0, cluster.report()
         yield repository

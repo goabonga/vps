@@ -8,6 +8,7 @@ them to run.**
 | Identifier | `RB-rotate-ovhcloud-credentials` |
 | Use it when | a credential leaked, a computer is lost, or once a year: they have no end |
 | Who, access | the owner, with the administrator login of OVHcloud and its second factor |
+| Pipeline | by hand: it needs the administrator token |
 | Impact | none for the visitors. Without them, no plan nor apply of Ansible and Terragrunt |
 | Duration | one hour, estimated |
 | Last verified | never: the procedure says so |
@@ -29,7 +30,7 @@ previous credentials: they must be deleted at OVHcloud, not only forgotten.
 1. Get [an administrator token](../operations/ovhcloud.md#an-administrator-token), which lasts an hour.
 2. Follow [Renew the credentials](../operations/ovhcloud.md#renew-the-credentials): the ones of the pipelines, then the
    ones of `.env`.
-3. Update your copy of `infra/.env` in your safe place.
+3. [Make a new copy](../operations/local-secrets.md) of `infra/.env` for your safe place, and delete the old one.
 
 ## It worked when
 

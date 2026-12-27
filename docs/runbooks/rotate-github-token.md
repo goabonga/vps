@@ -8,6 +8,7 @@
 | Identifier | `RB-rotate-github-token` |
 | Use it when | the issue "GH_PAT must be renewed" is open, 14 days before the end, or the pipelines are refused |
 | Who, access | the owner of the GitHub account |
+| Pipeline | by hand: a pipeline must not hold what makes tokens. `token` checks the result each day |
 | Impact | none before the end of the token. Then nothing can be released nor deployed. What runs goes on |
 | Duration | 5 minutes, estimated |
 | Last verified | deduced from the workflow `token`, which checks the result |

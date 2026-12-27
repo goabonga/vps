@@ -23,6 +23,9 @@ NOW = datetime.now(UTC)
 OLD, NEW = f"sha256:{'a' * 64}", f"sha256:{'b' * 64}"
 DISTROLESS = "gcr.io/distroless/python3-debian13"
 GHOSTUNNEL = "docker.io/ghostunnel/ghostunnel"
+# The services that have an image, and the ones whose chart has the sidecar of mutual TLS.
+SERVICES = sorted(path.parent.name for path in ROOT.glob("application/*/Dockerfile"))
+CHARTS = sorted(path.parts[-4] for path in ROOT.glob("application/*/charts/*/values.yaml") if GHOSTUNNEL in path.read_text())
 
 
 @pytest.fixture(scope="module")
@@ -161,19 +164,19 @@ def test_the_published_image_is_a_fix_of_each_service_and_changes_one_line_of_ea
     group = images.groups(images.pins(repository.directory))["images/python3-debian13"]
     commits = images.change(repository.directory, group, "nonroot", NEW)
     assert [subject for subject, _ in commits] == [
-        f"fix({service}): use the rebuilt python3-debian13:nonroot" for service in ("api", "bdd", "run", "ssr")
+        f"fix({service}): use the rebuilt python3-debian13:nonroot" for service in SERVICES
     ]
     write(repository.directory, commits)
     changed = repository("git", "diff", "--unified=0").splitlines()
     added = [line for line in changed if line.startswith("+") and not line.startswith("+++")]
-    assert added == [f"+FROM {DISTROLESS}:nonroot@{NEW}"] * 4
+    assert added == [f"+FROM {DISTROLESS}:nonroot@{NEW}"] * len(SERVICES)
 
 
 def test_what_only_builds_is_one_chore(images, repository):
     group = images.groups(images.pins(repository.directory))["images/uv"]
     ((subject, files),) = images.change(repository.directory, group, "0.99.0", NEW)
     assert subject == "chore: update the uv image to 0.99.0"
-    assert set(files) == {f"application/{name}/Dockerfile" for name in ("api", "bdd", "run", "ssr")}
+    assert set(files) == {f"application/{name}/Dockerfile" for name in SERVICES}
 
 
 def test_the_image_of_the_charts_changes_in_the_cluster_and_in_its_documentation(images, repository):
@@ -183,8 +186,7 @@ def test_the_image_of_the_charts_changes_in_the_cluster_and_in_its_documentation
     group = images.groups(images.pins(root))["images/ghostunnel"]
     commits = images.change(root, group, "v9.9.9-distroless", NEW)
     assert [subject.split(":")[0] for subject, _ in commits] == [
-        "fix(chart-api)",
-        "fix(chart-ssr)",
+        *(f"fix(chart-{name})" for name in CHARTS),
         "fix(kubernetes)",
         "docs(kubernetes)",
     ]
@@ -239,6 +241,10 @@ def vulnerability(name, severity="HIGH", package="libssl3t64"):
     return {"VulnerabilityID": name, "PkgName": package, "Severity": severity, "FixedVersion": "2"}
 
 
+# The versions that the tests start from: an update of the real ones changes nothing here.
+STARTS = {"images/ghostunnel": "v1.12.0-distroless", "images/node": "24-trixie-slim", "images/uv": "0.13.9"}
+
+
 class World:
     """The registries, what Trivy finds in each digest, and the releases of the projects."""
 
@@ -248,6 +254,9 @@ class World:
         self.registries.page = 1000
         self.found, self.released, self.commands, self.refused, self.known = {}, {}, [], set(), {}
         self.now = NOW
+        groups = images.groups(images.pins(self.root))
+        for id, tag in STARTS.items():
+            write(self.root, images.change(self.root, groups[id], tag, OLD))
         for pin in images.pins(self.root):
             if pin.tag not in self.registries.repositories.get(pin.image, {"tags": {}})["tags"]:
                 self.push(pin.image, pin.tag)
@@ -529,7 +538,7 @@ def test_an_update_gives_an_issue_and_a_pull_request_with_a_commit_for_each_serv
     assert "vps-*/source.yaml" in issue["body"]
     clone = published.github.clone
     log = clone("git", "log", "--reverse", "--format=%s", "origin/main..origin/update/images/python3-debian13")
-    assert log.splitlines() == [f"fix({one}): use the rebuilt python3-debian13:nonroot" for one in ("api", "bdd", "run", "ssr")]
+    assert log.splitlines() == [f"fix({one}): use the rebuilt python3-debian13:nonroot" for one in SERVICES]
 
 
 @pytest.mark.parametrize("outcomes", [None, {}, {"build": "success"}, {"build": "<b>owned</b>"}])

@@ -7,6 +7,7 @@
 | Identifier | `RB-alert-disk-almost-full` |
 | Use it when | the alert `DiskAlmostFull` is on (less than 15% left for 15 minutes), or a program says `no space left on device` |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | by hand: what to delete is a decision |
 | Impact | a full disk stops PostgreSQL, and k3s removes pods. Everything is on this disk of 75 GB |
 | Duration | 15 to 30 minutes, estimated |
 | Last verified | deduced from the code |

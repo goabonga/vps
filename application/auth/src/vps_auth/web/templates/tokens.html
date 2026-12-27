@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Make a personal token{% endblock %}
+{% block content %}
+{{ form.problem(error) }}
+<p>A program of yours uses it in your place, for one service, with the rights that you choose. It never has more rights than you have at that moment.</p>
+{% for client, scopes, roles in choices %}
+<section aria-labelledby="service-{{ client.id }}">
+<h2 id="service-{{ client.id }}">{{ client.name }}</h2>
+{% if scopes or roles %}
+<form method="post" action="/account/tokens">
+{{ form.hidden(csrf) }}
+<input type="hidden" name="audience" value="{{ client.id }}">
+{{ form.field("name", "Name", help="What it is for, so that you know which one to remove.", id="name-" ~ client.id) }}
+<div class="field">
+<label for="days-{{ client.id }}">Days before it ends</label>
+<input id="days-{{ client.id }}" name="days" type="number" min="1" max="{{ longest }}" value="{{ [30, longest] | min }}" required>
+</div>
+<fieldset>
+<legend>What it can do</legend>
+{% for scope in scopes %}
+<label class="choice"><input type="checkbox" name="scope.{{ scope }}" value="yes"> {{ scope }}</label>
+{% endfor %}
+{% for role in roles %}
+<label class="choice"><input type="checkbox" name="role.{{ role }}" value="yes"> your role {{ role }}</label>
+{% endfor %}
+</fieldset>
+<button>Make the token</button>
+</form>
+{% else %}
+<p>You have no right in this service that a token could use.</p>
+{% endif %}
+</section>
+{% endfor %}
+<nav aria-label="Other choices"><a href="/account">Back to the account</a></nav>
+{% endblock %}

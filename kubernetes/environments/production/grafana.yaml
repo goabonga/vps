@@ -14,9 +14,14 @@ spec:
     # Its sidecars stop when they do not find these two services.
     - name: prometheus
     - name: loki
+    - name: gateway-vpn
   sourceRef:
     kind: GitRepository
     name: cluster
   path: ./kubernetes/components/grafana
   prune: true
   wait: true
+  postBuild:
+    substitute:
+      # One of vpn_gateway_names, in gateway-vpn.yaml.
+      grafana_name: grafana.goabonga.com

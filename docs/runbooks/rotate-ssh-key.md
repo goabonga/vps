@@ -7,6 +7,7 @@
 | Identifier | `RB-rotate-ssh-key` |
 | Use it when | the key leaked, a computer is lost, or once a year |
 | Who, access | the owner, with the current key and GitHub. Without any key: [SSH access is lost](ssh-lost.md) |
+| Pipeline | by hand: a pipeline would replace the key that it uses |
 | Impact | none. The pipelines cannot reach the server between a bad change and its repair |
 | Duration | 20 minutes, estimated |
 | Last verified | deduced from the roles and the workflows |
@@ -27,10 +28,10 @@
     ```
 
 2. Give a key to the pipelines. They cannot type a passphrase: make another one without, `ovh_vps.ci`, in the same way,
-   and add it to the server too. Then write it in the three environments:
+   and add it to the server too. Then write it in the four environments:
 
     ```sh
-    for environment in ansible-production-plan ansible-production-apply kubernetes-production-apply; do
+    for environment in ansible-production-plan ansible-production-apply kubernetes-production-apply runbooks-production; do
       gh secret set VPS_SSH_KEY --env "$environment" < ~/.ssh/ovh_vps.ci
     done
     ```
@@ -38,6 +39,7 @@
 3. Check it with a plan, which changes nothing: `gh workflow run ansible-plan`. Its success proves only the first
    environment.
 4. Remove the old line of `~/.ssh/authorized_keys` on the server, then rename the new files on your computer.
+   [Copy them](../operations/local-secrets.md) to your safe place.
 5. The menu of the VPN copies the keys of `ubuntu` at each deployment of Ansible. The plan of step 3, started again,
    shows it: deploy it.
 

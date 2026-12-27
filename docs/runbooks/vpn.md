@@ -11,6 +11,7 @@ ssh vpn@<server> remove <device>
 | Identifier | `RB-vpn` |
 | Use it when | a device comes, goes, or is lost, or the VPN does not answer |
 | Who, access | whoever has a key of `openvpn_admin_keys`: by default the ones of the account `ubuntu` |
+| Pipeline | by hand: a profile is a secret, and `ssh vpn@<server>` already is one command |
 | Impact | the devices only. The site does not use the VPN, and SSH does not need it |
 | Duration | one minute for a device. 10 minutes for a server that does not answer, estimated |
 | Last verified | add, renew, remove and the cut at once: `tests/openvpn` |
@@ -40,6 +41,27 @@ It prints each device, its address, and whether it is connected. `The VPN server
 
 4. **One device cannot connect**: its network may refuse UDP on the port 1194. Try from another one, such as a phone,
    before you change anything. Then `renew` it, and import its new profile.
+
+5. **The names do not answer, or a phone has no Internet while it is connected.** The phone works again as soon as
+   it leaves the VPN. On the server:
+
+    ```sh
+    sudo systemctl status goabonga-vps-dns
+    sudo journalctl -u goabonga-vps-dns --since -1h | tail -50
+    sudo systemctl restart goabonga-vps-dns
+    resolvectl query goabonga.com    # the other names come from here
+    ```
+
+    If only a page of the cluster has no name, look at who publishes it. The first minutes after a start are normal:
+
+    ```sh
+    cat /var/lib/goabonga-vps-dns/names/published
+    sudo journalctl -u goabonga-vps-dns-webhook -u goabonga-vps-dns-certificate --since -1h | tail -50
+    sudo k3s kubectl -n external-dns logs deployment/external-dns --all-containers --tail=50
+    ```
+
+    If the server answers but one device does not find our names, look at
+    [what this device needs](../operations/vpn.md#what-a-device-needs).
 
 ## It worked when
 

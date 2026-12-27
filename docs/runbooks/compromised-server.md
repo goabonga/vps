@@ -8,6 +8,7 @@ and so does whoever is inside.**
 | Identifier | `RB-compromised-server` |
 | Use it when | a process, an account, a login or a connection that nobody can explain. In doubt, [look](#check-first) for 10 minutes, no more |
 | Who, access | the owner, with the control panel of OVHcloud |
+| Pipeline | by hand: the control panel of OVHcloud, and decisions |
 | Impact | everything stops, until the server is rebuilt |
 | Duration | one to two days, estimated: a new authority, new keys, and the [rebuilding](../continuity/disaster-recovery.md#1-the-server-is-lost) |
 | Last verified | never |

@@ -1,0 +1,13 @@
+{% set subject %}Open your account at {{ product }}{% endset %}
+{% set preview %}Choose a password. The link works once, for one hour.{% endset %}
+{% set action %}Choose a password{% endset %}
+{% set reason %}
+You receive this email because somebody asked to open an account with this address.
+If it was not you, ignore it: no account is opened without the link.
+{%- endset %}
+To open your account at {{ product }}, choose a password on this page.
+
+{{ link }}
+
+The link works once, for one hour.
+{% include "layout/footer.txt" %}

@@ -8,6 +8,7 @@
 | Identifier | `RB-openbao` |
 | Use it when | `openbao-0` is not ready, `bao status` says `Sealed true`, or `external-secrets` cannot read a secret |
 | Who, access | the owner, with SSH on the server, **and** the directory `~/.local/share/goabonga-vps/openbao/production/` |
+| Pipeline | [`restart`](../operations/run-a-runbook.md) of `openbao` for step 3. The rest by hand: `seal.key` never goes to GitHub |
 | Impact | none today. Later: a secret that already is in the cluster stays, a new value does not arrive |
 | Duration | 10 minutes, estimated |
 | Last verified | that it unlocks by itself after a restart and keeps its data: `tests/openbao`. That a copy brings back a lost volume: `tests/openbao-backup`. The rest is deduced |
@@ -43,8 +44,8 @@ kubectl -n openbao logs openbao-0 -c openbao --tail=50
     kubectl -n openbao get pods --watch              # until it is ready, then Ctrl-C
     ```
 
-4. Its volume is lost, and OpenBao starts empty. **With a copy**, which only exists once
-   [the copies are on](../operations/backup.md#turn-it-on), restore it. The old recovery key comes back with it, so do not
+4. Its volume is lost, and OpenBao starts empty. **With a
+   [copy](../operations/backup.md#restore-openbao)**, restore it. The old recovery key comes back with it, so do not
    move `recovery.key`:
 
     ```sh

@@ -7,6 +7,7 @@
 | Identifier | `RB-alert-measures-missing` |
 | Use it when | the alert `MeasuresMissing` is on, or the graphs of Grafana are empty |
 | Who, access | the owner, with SSH on the server |
+| Pipeline | [`restart`](../operations/run-a-runbook.md) of `alloy` or `prometheus`, with an approval |
 | Impact | none for the visitors. No alert can start meanwhile |
 | Duration | 10 to 20 minutes, estimated |
 | Last verified | deduced from the code. That nothing is lost when Alloy restarts: `tests/alloy` |

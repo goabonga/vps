@@ -1,0 +1,12 @@
+{% set subject %}This address cannot choose a new password at {{ product }} yet{% endset %}
+{% set preview %}It was added a short time ago. An older address can.{% endset %}
+{% set reason %}
+You receive this email because somebody asked for a new password with this address.
+If it was not you, there is nothing to do: nothing changed.
+{%- endset %}
+This address was added to an account at {{ product }} a short time ago. It can choose a new
+password from {{ moment }}.
+
+Until then, ask for the new password with an older address of the account. This stops
+somebody who added an address to an account that is not theirs.
+{% include "layout/footer.txt" %}

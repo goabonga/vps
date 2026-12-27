@@ -2,6 +2,42 @@
 
 All notable changes to this component are documented here.
 
+## [0.5.0] - 2026-12-26
+
+### Upstream: kubernetes (v0.7.0 → v0.12.0)
+
+- docs(kubernetes): move the guides of the readme to the site (25f4fa0)
+- feat(step-ca): keep the settings of a development VM in its cluster (132624d)
+- feat(kubernetes): measure the dns of the cluster (a957763)
+- feat(kubernetes): measure postgresql (18966f5)
+- feat(kubernetes): measure how long the services take to answer (9b72d99)
+- feat(kubernetes): put the dashboards of grafana in folders (f48f846)
+- feat(kubernetes): show where the memory of the server goes (c10bb52)
+- feat(kubernetes): show what flux left suspended (a6d959a)
+- feat(kubernetes): show when each certificate is renewed (502af14)
+- feat(kubernetes): count the lines of the logs in bars (49fc627)
+- feat(kubernetes): show the network of the cluster in grafana (f45c39a)
+- feat(kubernetes): show what is not collected in grafana (ef9e8ad)
+- feat(kubernetes): show postgresql in grafana (c95443a)
+- feat(kubernetes): show openbao in grafana (5da7877)
+- feat(kubernetes): show the application in grafana (50fa0ef)
+- feat(kubernetes): show in one page whether everything is well (2eeef5a)
+- feat(kubernetes): show the containers that are close to their limit (0e4490d)
+- feat(kubernetes): link the dashboards of grafana to the overview (15b3e85)
+- feat(kubernetes): open grafana on the overview (35b07f0)
+- feat(kubernetes): end sooner the requests that make no progress (9bcde22)
+- feat(kubernetes): let a certificate read the whole database (5be4e2b)
+- feat(kubernetes): let certificates take and put back snapshots of openbao (54cb85e)
+- feat(kubernetes): copy the database to a bucket every 5 minutes (bd32a9a)
+- feat(kubernetes): copy openbao to a bucket every 5 minutes (c6f86c6)
+- feat(kubernetes): measure the scheduled jobs (8cae425)
+- feat(kubernetes): measure the size of the backups (8b7ac14)
+- feat(kubernetes): warn when a backup is late, slow or large (25c913e)
+- feat(kubernetes): let alertmanager have secrets in openbao (825cf0c)
+- feat(kubernetes): add alertmanager, which sends emails once they are set (130ce66)
+- feat(development): run alertmanager (8373361)
+- … and 5 more
+
 ## [0.4.0] - 2026-12-24
 
 ### Upstream: kubernetes (v0.6.2 → v0.7.0)

@@ -30,7 +30,7 @@ THE COPIES OF THE KEYS             place 1          place 2          opened and 
   infra/.env:
   GPG key, and its passphrase (apart):
   Copy of the VPN:
-  How to open the encrypted copies:
+  How to open the encrypted copies: gpg --decrypt <file> | tar -x      (the passphrase apart)
 
 DATES
   End of GH_PAT:

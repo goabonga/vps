@@ -1,0 +1,20 @@
+<mjml lang="en">
+  <mj-head>
+    <mj-title>{{ subject }}</mj-title>
+    <mj-preview>{{ preview }}</mj-preview>
+    <mj-include path="layout/head.mjml" />
+  </mj-head>
+  <mj-body width="600px" background-color="#e3e6eb">
+    <mj-include path="layout/header.mjml" />
+    <mj-section css-class="sheet" padding="0 8px 8px">
+      <mj-column>
+        <mj-text css-class="ink">
+          <p>{% if known %}Somebody typed the right password of your account at {{ product }}, then several wrong codes. Your second factor kept the account closed.{% else %}Somebody types many wrong passwords for your account at {{ product }}, from several places. Nothing changed on your account, and you can still sign in.{% endif %}</p>
+          <p>It was on {{ moment }}.</p>
+          <p>{% if known %}If it was not you, somebody else knows your password. Choose a new one, and change it everywhere you use the same.{% else %}A long password that you use nowhere else resists this. With a second factor or a passkey, the password alone opens nothing.{% endif %}</p>
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-include path="layout/footer.mjml" />
+  </mj-body>
+</mjml>

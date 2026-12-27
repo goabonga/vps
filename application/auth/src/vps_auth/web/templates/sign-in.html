@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+{% if client %}<p>to continue to <strong>{{ client.name }}</strong></p>
+{% endif %}
+{{ form.problem(error) }}
+<form method="post" action="/sign-in">
+{{ form.hidden(csrf, request) }}
+{{ form.field("email", "Email address", "email", email, "username") }}
+{{ form.field("password", "Password", "password", "", "current-password") }}
+<button>Sign in</button>
+</form>
+<form method="post" action="/passkey" data-passkey="passkey" hidden>
+{{ form.hidden(csrf, request) }}
+<input type="hidden" name="credential">
+<p class="or">or</p>
+<button class="second">Sign in with a passkey</button>
+<p class="error" role="alert" hidden></p>
+</form>
+<nav aria-label="Other choices">
+{% if mail %}<a href="/recover">Forgot your password?</a>
+{% endif %}
+{% if sign_up_open %}<a href="/sign-up">Open an account</a>
+{% endif %}
+</nav>
+{% endblock %}

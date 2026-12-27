@@ -31,7 +31,13 @@ def tls_options(environment: Mapping[str, str]) -> dict[str, str]:
     return {"sslmode": "verify-full", "ssl_min_protocol_version": "TLSv1.3", **files}
 
 
-def create_engine(environment: Mapping[str, str]) -> Engine:
+# The server only takes 30 connections, for all of its clients.
+CONNECTIONS = 5
+
+
+def create_engine(
+    environment: Mapping[str, str], connections: int = CONNECTIONS
+) -> Engine:
     """The engine for the PostgreSQL of DATABASE_URL, a local one by default.
 
     It connects when a session needs it, not before.
@@ -47,8 +53,7 @@ def create_engine(environment: Mapping[str, str]) -> Engine:
             "tcp_user_timeout": 10000,
             **tls_options(environment),
         },
-        # The server only takes 30 connections, for all of its clients.
-        pool_size=5,
+        pool_size=connections,
         max_overflow=0,
         pool_timeout=5,
         # Connections that the server closed are replaced, and none gets old.

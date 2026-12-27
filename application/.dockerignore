@@ -5,6 +5,9 @@
 !api/
 api/tests/
 api/Dockerfile
+!auth/
+auth/tests/
+auth/Dockerfile
 !bdd/
 bdd/tests/
 bdd/Dockerfile

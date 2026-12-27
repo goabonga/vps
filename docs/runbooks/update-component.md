@@ -7,6 +7,7 @@
 | Identifier | `RB-update-component` |
 | Use it when | [a pipeline proposes a release](../operations/updates.md#the-kubernetes-components), and has done the steps 1 to 3. Or by hand, when you need another one |
 | Who, access | the owner, with the repository and the right to approve |
+| Pipeline | by hand: a commit, then the usual path |
 | Impact | the service restarts. All the network for `cilium`, the database for `postgresql` |
 | Duration | about 30 minutes to [deploy](go-back.md), and the time of the tests before |
 | Last verified | the deployment of new versions of the api, the page, Alloy and Grafana on 24 December 2026 |
@@ -16,9 +17,8 @@
 - What runs: [the table of the components](../reference/components/index.md).
 - The notes of every release between the two, for what changes in the format of the data. For these, a return is not
   possible: `postgresql`, `openbao`, `loki`, `prometheus`.
-- The copies of the data are [off in production until somebody turns them on](../operations/backup.md#turn-it-on). Before
-  a new major version of PostgreSQL or of OpenBao, they must be on, and the last one must pass a restoration with
-  `--dry-run`.
+- Before a new major version of PostgreSQL or of OpenBao, the last [copy of the data](../operations/backup.md) must pass
+  a restoration with `--dry-run`.
 
 ## Steps
 

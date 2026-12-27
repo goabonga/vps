@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Continue to {{ client.name }}?{% endblock %}
+{% block content %}
+{{ form.problem(error) }}
+<p>You are signed in as <strong>{{ email }}</strong>. <strong>{{ client.name }}</strong> will know:</p>
+<ul>
+<li>that it is you, by a number that only means something here</li>
+{% if "email" in scopes %}<li>your email address</li>
+{% endif %}
+{% if "roles" in scopes %}<li>the roles that you have in it</li>
+{% endif %}
+</ul>
+{% if services %}
+<p>It can also call these services in your name:</p>
+<ul>
+{% for name, roles, allowed in services %}<li><strong>{{ name }}</strong>, {{ form.rights(roles) }}{{ form.allowed(allowed) }}</li>
+{% endfor %}
+</ul>
+<p>Each of them can also read what {{ client.name }} knows about you.</p>
+{% endif %}
+<p>You then go to <strong>{{ host }}</strong>. Refuse if you do not know it.</p>
+<form method="post" action="/consent">
+{{ form.hidden(csrf, request) }}
+<input type="hidden" name="shown" value="{{ shown }}">
+<div class="buttons">
+<button name="answer" value="accept">Accept</button>
+<button name="answer" value="refuse" class="second">Refuse</button>
+</div>
+</form>
+<p class="help">You can take it back at any time, on the page of your account.</p>
+{% endblock %}

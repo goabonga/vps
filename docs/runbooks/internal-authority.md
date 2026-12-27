@@ -12,6 +12,7 @@ kubectl -n step-ca get secret step-ca-intermediate -o jsonpath='{.data.tls\.crt}
 | Identifier | `RB-internal-authority` |
 | Use it when | several internal certificates are not renewed, services refuse each other with `x509`, or the two years of the intermediate end |
 | Who, access | the owner, with SSH on the server. To sign an intermediate: the computer that keeps the root, and the password of the root |
+| Pipeline | by hand: the root never leaves the computer of the owner |
 | Impact | none while the certificates last: 8 to 24 hours after step-ca stops. Then the services stop talking to each other |
 | Duration | 10 minutes, estimated, when the root and its password are at hand |
 | Last verified | a new intermediate, without a restart of the services: `tests/step-ca`. Never done in production |

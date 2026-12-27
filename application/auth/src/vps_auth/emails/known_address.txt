@@ -1,0 +1,12 @@
+{% set subject %}You already have an account at {{ product }}{% endset %}
+{% set preview %}Sign in, or choose a new password.{% endset %}
+{% set action %}Sign in{% endset %}
+{% set reason %}
+You receive this email because somebody asked to open an account with this address.
+If it was not you, there is nothing to do: nothing changed.
+{%- endset %}
+Somebody, probably you, asked to open an account at {{ product }} with this address,
+which already has one. Sign in with it, or choose a new password on the same page.
+
+{{ link }}
+{% include "layout/footer.txt" %}

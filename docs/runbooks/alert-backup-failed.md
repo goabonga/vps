@@ -7,6 +7,7 @@
 | Identifier | `RB-alert-backup-failed` |
 | Use it when | the alert `BackupFailed` is on: a job that copies PostgreSQL or OpenBao failed twice |
 | Who, access | the owner, with SSH on the server. The computer that keeps `infra/.env`, if the access to the storage is the cause |
+| Pipeline | [`diagnose`](../operations/run-a-runbook.md) to read. The rest by hand: the cause decides |
 | Impact | none for the visitors. Up to 10 minutes of data could be lost instead of 5 |
 | Duration | 5 minutes to read, estimated |
 | Last verified | that the alert starts: `tests/prometheus`. The rest is deduced from the code |

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Add a second factor{% endblock %}
+{% block content %}
+<p>{% if client %}<strong>{{ client.name }}</strong> needs{% else %}Your account needs{% endif %} more than a password. Add one of these, then you can go on.</p>
+<form method="post" action="/account/passkeys" data-passkey="add-passkey" hidden>
+{{ form.hidden(csrf, request) }}
+<input type="hidden" name="credential">
+<input type="hidden" name="name" value="Passkey">
+<p>A passkey: this device, your phone or a security key signs you in, and answers to no false page.</p>
+<button>Add a passkey</button>
+<p class="error" role="alert" hidden></p>
+<p class="or">or</p>
+</form>
+<p>An authenticator application on your phone, that shows a code of 6 digits.</p>
+<p><a class="button second" href="/account/authenticator{% if request %}?{{ {"request": request} | urlencode }}{% endif %}">Add an authenticator</a></p>
+<nav aria-label="Other choices"><a href="/account">Your account</a></nav>
+{% endblock %}

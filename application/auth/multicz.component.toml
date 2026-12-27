@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# One component for the container image, one for the Helm chart. Only what is shipped counts:
+# not the tests, nor uv.lock, which the services share.
+
+# --- auth: the accounts of the applications, a container image --------------
+[components.auth]
+paths = [
+    "src/**",
+    "/pyproject.toml",
+    "/Dockerfile",
+    "/alembic.ini",
+]
+depends_on = ["bdd"]
+bump_files = [
+    { file = "pyproject.toml", key = "project.version" },
+    { file = "src/vps_auth/__init__.py", key = 'regex:__version__\s*=\s*"([^"]+)"' },
+]
+changelog = "CHANGELOG.md"
+# uv.lock records the version of every package of the workspace.
+post_bump = ["uv lock --project application"]
+
+# A release of auth changes the image that its chart deploys, which releases the chart.
+[[components.auth.mirrors]]
+file = "charts/vps-auth/Chart.yaml"
+key = "appVersion"
+changelog_format = "Deploy the auth image `{upstream_version}`"
+
+[[components.auth.artifacts]]
+type = "docker"
+ref = "ghcr.io/goabonga/vps-auth:{version}"
+
+# --- chart-auth: the Helm chart of auth, an OCI artifact ---------------
+[components.chart-auth]
+paths = ["charts/vps-auth/**"]
+bump_files = [
+    { file = "charts/vps-auth/Chart.yaml", key = "version" },
+]
+changelog = "charts/vps-auth/CHANGELOG.md"
+
+[[components.chart-auth.artifacts]]
+type = "helm"
+ref = "oci://ghcr.io/goabonga/charts/vps-auth:{version}"

@@ -8,6 +8,7 @@ close every session.**
 | Identifier | `RB-compromised-computer` |
 | Use it when | the computer of the owner is stolen, lost, or ran something hostile |
 | Who, access | the owner, with the second factors and the [private sheet](../continuity/private-sheet.md) |
+| Pipeline | by hand: nothing that the computer reached can be trusted, GitHub neither |
 | Impact | none for the visitors, if nobody uses what it held |
 | Duration | a day, estimated |
 | Last verified | never |
@@ -23,12 +24,13 @@ What this computer held, and what protects each one:
 | --- | --- |
 | `infra/.env`: it reads every state, with the credentials of every pipeline | nothing but the disk |
 | `~/.local/share/goabonga-vps/openbao/`: `seal.key`, `recovery.key` | nothing but the disk |
-| `~/.local/share/goabonga-vps/backup/`, once the copies are on: the key that reads every copy of the database, and an access to the buckets | nothing but the disk |
+| `~/.local/share/goabonga-vps/backup/`: the key that reads every copy of the database, and an access to the buckets | nothing but the disk |
 | `~/.local/share/goabonga-vps/step-ca/`: the root | its password |
 | `~/.ssh/ovh_vps` | its passphrase, if you gave one |
 | the GPG key | its passphrase |
 | the login of `gh`, the sessions of the browser | nothing but the disk |
 | profiles of the VPN | nothing but the disk |
+| the store of `pass`, if the [secrets are copied in it](../operations/local-secrets.md#copy-to-pass) | the passphrase of its GPG key |
 
 ## Steps
 
@@ -52,7 +54,7 @@ What this computer held, and what protects each one:
 ## It worked when
 
 The old keys are refused everywhere, a plan of each layer is a success, and the copies of your safe place hold the
-**new** keys.
+**new** keys: [`scripts/local-secrets.py check`](../operations/local-secrets.md#check-a-copy) says it.
 
 ## Go back
 

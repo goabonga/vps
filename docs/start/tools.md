@@ -15,6 +15,7 @@ nothing to activate.
 | [step](https://smallstep.com/docs/step-cli/installation) | the internal authority |
 | node, `make`, docker, helm | the application |
 | Chrome or Chromium | the tests of the services together |
+| `gpg`, `ssh-keygen`, and [pass](https://www.passwordstore.org) for a copy in it | `scripts/local-secrets.py` |
 | [Trivy](https://trivy.dev), `kubectl`, helm | `scripts/check-manifests.sh`, and the scan of the images |
 
 The exact versions of OpenTofu, Terragrunt, terraform-docs and Trivy are the ones that the ci installs, in

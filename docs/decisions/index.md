@@ -21,3 +21,4 @@ commits and the pull requests tell it. When they give no reason, the page says s
 | [One collector, which pushes](one-collector.md) | Alloy pushes, nobody scrapes |
 | [Test on real machines, and only what changed](tests-on-real-hosts.md) | a real kernel for each role, a real cluster for each component |
 | [Let's Encrypt through the port 80](public-certificates.md) | no access to the DNS provider |
+| [An OpenID provider of our own](own-openid-provider.md) | code small enough to be read whole, with the cryptography of others |

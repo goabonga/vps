@@ -1,0 +1,49 @@
+{% extends "console/base.html" %}
+{% block title %}People{% endblock %}
+{% block content %}
+{% if message %}<p class="message" role="status">{{ message }}</p>
+{% endif %}
+<form method="post" action="/people" role="search">
+{{ form.hidden(csrf) }}
+<div class="field">
+<label for="typed">A part of an email address</label>
+<input id="typed" name="typed" value="{{ typed }}" autocomplete="off" autocapitalize="none" spellcheck="false">
+</div>
+<button class="second">Search</button>
+</form>
+{% if found %}
+<ul class="rows">
+{% for person in found %}
+<li><div><strong><a href="/people/{{ person.id }}">{{ person.email }}</a></strong>
+<span class="help">Since {{ person.created_at.strftime("%Y-%m-%d") }}. {% if person.signed_in_at %}Last sign-in {{ person.signed_in_at.strftime("%Y-%m-%d") }}{% else %}No sign-in in the log{% endif %}. {{ "With a second factor" if person.second_factor else "No second factor" }}.{% if person.groups %} Groups: {{ person.groups | join(", ") }}.{% endif %}</span></div>
+{% if person.disabled_at %}<span class="tag">Disabled</span>
+{% elif person.administrator %}<span class="tag">Administrator</span>
+{% endif %}
+</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Nobody.</p>
+{% endif %}
+{% if number > 1 or more %}
+<form method="post" action="/people" class="pages">
+{{ form.hidden(csrf) }}
+<input type="hidden" name="typed" value="{{ typed }}">
+{% if number > 1 %}<button class="small" name="page" value="{{ number - 1 }}">Previous page</button>{% endif %}
+<span>Page {{ number }}</span>
+{% if more %}<button class="small" name="page" value="{{ number + 1 }}">Next page</button>{% endif %}
+</form>
+{% endif %}
+<section aria-labelledby="invite">
+<h2 id="invite">Invite somebody</h2>
+{% if mail %}
+<form method="post" action="/people/invite">
+{{ form.hidden(csrf) }}
+{{ form.field("email", "Email address", "email", help="A link is sent to it. It opens an account, once, for one day. The account is not the one of an administrator: a command does that.") }}
+<button class="second">Send the invitation</button>
+</form>
+{% else %}
+<p>This service sends no email. A command prints the link of an invitation.</p>
+{% endif %}
+</section>
+{% endblock %}

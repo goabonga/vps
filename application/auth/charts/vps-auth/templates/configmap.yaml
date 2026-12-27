@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "vps-auth.fullname" . }}
+  labels:
+    {{- include "vps-auth.labels" . | nindent 4 }}
+data:
+  settings.json: |
+    {{- include "vps-auth.settings" . | nindent 4 }}

@@ -1,0 +1,16 @@
+{% set subject %}The accounts of {{ product }} were changed{% endset %}
+{% set preview %}{{ what }}{% endset %}
+{% set action %}See your account{% endset %}
+{% set reason %}
+You receive this email because you administer {{ product }}. Every administrator receives it.
+{%- endset %}
+{{ what }}
+
+{{ who }} did it in the console, on {{ moment }}, from the address {{ address }}.
+
+If you do not know why, ask {{ who }} by another way than an email. If it was not them,
+somebody else uses their account: end their sessions and disable the account from the server,
+then read the audit log for everything else that was changed.
+
+{{ link }}
+{% include "layout/footer.txt" %}

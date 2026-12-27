@@ -1,0 +1,8 @@
+{% set subject %}Your account at {{ product }} was deleted{% endset %}
+{% set preview %}With everything that it held.{% endset %}
+{% set reason %}
+You receive this email because this address had an account.
+If you did not ask for it, tell who runs {{ product }}: they have a record of it.
+{%- endset %}
+Your account at {{ product }} was deleted, with everything that it held.
+{% include "layout/footer.txt" %}

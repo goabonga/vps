@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}One more step{% endblock %}
+{% block content %}
+{{ form.problem(error) }}
+{% if passkey %}
+<form method="post" action="/passkey" data-passkey="second-factor" hidden>
+{{ form.hidden(csrf, request) }}
+<input type="hidden" name="credential">
+<button>Use a passkey</button>
+<p class="error" role="alert" hidden></p>
+<p class="or">or</p>
+</form>
+{% endif %}
+<form method="post" action="/second-factor">
+{{ form.hidden(csrf, request) }}
+{% if authenticator %}
+{{ form.field("code", "Code", autocomplete="one-time-code", help="The 6 digits of your authenticator application, or one of your recovery codes.") }}
+{% else %}
+{{ form.field("code", "Recovery code", help="One of the codes that you kept when you added your passkey.") }}
+{% endif %}
+<button{% if passkey %} class="second"{% endif %}>Continue</button>
+</form>
+<nav aria-label="Other choices"><a href="/sign-in">Use another account</a></nav>
+{% endblock %}

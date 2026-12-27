@@ -1,0 +1,182 @@
+# What is below is closed: mutual TLS, a network policy, and only the callers that it names. The
+# chart refuses anything less, unless this is true: a test on a cluster where nobody else is.
+allowInsecure: false
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/goabonga/vps-auth
+  pullPolicy: IfNotPresent
+  # Defaults to the appVersion of the chart.
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Where the browsers find it. The applications check it in each token: it never changes.
+issuer: http://localhost:8000
+
+# What the pages call the service.
+productName: Accounts
+
+# Whether anybody can open an account. It also needs smtp.secretName.
+signUp: false
+
+# Whether everybody needs a second factor. The administrators do in any case. One application
+# can also ask for it, with second_factor.
+secondFactor: false
+
+# The longest life of a token that somebody makes for a program of theirs.
+personalTokenDays: 90
+
+# What one address may do, for a small service. The names and the values that are used when one
+# is not given are in application/README.md: requests_a_second, pages_a_second and others.
+limits: {}
+
+# The applications, each one with its id, its name, its redirect_uris, and if needed its
+# post_logout_redirect_uris, backchannel_logout_uri, audiences, scopes, first_party, roles,
+# second_factor, personal_tokens, token_scopes and service_scopes. A program without a browser
+# has device, and neither redirect_uris nor a secret.
+clients: []
+
+# Our own hosts, and what is under them ("example.org"). An application that is added in the
+# console signs people in without asking them, and is called at a sign-out, only there.
+ownDomains: []
+
+# Secrets that the service reads when it starts.
+secrets:
+  # Its item "keys" encrypts the private keys and the authenticators: 32 bytes in base64 on each
+  # line, the newest first. Without it, what is encrypted is lost.
+  encryptionKeys: vps-auth-keys
+  # One item for each of the clients that is not a device, with its id as name: 32 characters
+  # or more.
+  clients: vps-auth-clients
+  # The items host, port, from, username and password. Without it, no email is sent: the sign-up
+  # and the recovery stay closed.
+  smtp: ""
+
+# The PostgreSQL of the accounts, a database of its own. The migrations run before the service.
+database:
+  host: postgresql.postgresql.svc
+  port: 5432
+  name: auth
+  user: auth
+  # Mutual TLS with PostgreSQL, which knows its client by the common name of the certificate:
+  # there is no password. The secret holds tls.crt, tls.key and ca.crt, the authority of
+  # PostgreSQL. A renewed one is used at the next connection, without a restart.
+  mtls:
+    enabled: true
+    secretName: vps-auth-database-tls
+
+service:
+  type: ClusterIP
+  port: 8000
+
+# What only our services reach, on another port and another Service: the check of the tokens
+# (/introspect), the probes and the metrics.
+internal:
+  enabled: false
+  port: 8001
+  # With mtls.enabled, the DNS names of the certificates of who may call. It cannot be empty, and
+  # mtls.forGateway changes nothing here.
+  allowedDnsNames: []
+  # Who may call it: Cilium ingress rules, restricted to its port. Nobody by default.
+  ingress: []
+
+# The pages of the administrators, on a third port and a third Service. They change who can sign
+# in to what: nothing public must lead there. The gateway of the VPN routes the name of the
+# address to this Service, and no route of the public gateway does: the network policy cannot
+# tell one gateway of Cilium from another.
+console:
+  enabled: false
+  # Where the browsers of the administrators find it, without a path. Another name than the
+  # issuer. The service answers to no other name on this port.
+  address: ""
+  port: 8002
+  # Without mtls.forGateway: the DNS names of the certificates of who may call.
+  allowedDnsNames: []
+  # Without mtls.forGateway: who may call it, Cilium ingress rules restricted to its port.
+  ingress: []
+
+# Mutual TLS: a ghostunnel sidecar serves the port of the service in HTTPS, and only accepts the
+# clients whose certificate has one of the DNS names of allowedDnsNames, or the gateway of Cilium.
+# The service then listens on 127.0.0.1 only.
+mtls:
+  enabled: true
+  # A secret with tls.crt, tls.key and ca.crt, the authority of the clients. A renewed
+  # certificate is read again every minute.
+  secretName: vps-auth-tls
+  allowedDnsNames: []
+  # For the gateway of Cilium, which checks the certificate of the service but has none to show:
+  # the sidecar asks its clients for no certificate, and allowedDnsNames must be empty. The
+  # network policy must be enabled, and then only lets the gateway in. The address of who calls is
+  # then the one that the gateway adds to X-Forwarded-For. When it is false, allowedDnsNames names
+  # the callers.
+  forGateway: true
+  image:
+    repository: docker.io/ghostunnel/ghostunnel
+    # The digest is what runs, the tag tells which release it is: change them together.
+    tag: v1.12.0-distroless
+    digest: sha256:ad682888ab92d159c569eab690c86fbe2bfd408c0e066532d92412f8a05269be
+    pullPolicy: IfNotPresent
+  # For each sidecar. The public one holds up to 800 connections: it took 80 MiB with a flood of
+  # new ones. The target of the memory stays under the limit.
+  memoryTarget: 96MiB
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 160Mi
+
+# A CiliumNetworkPolicy for the pods (it needs the Cilium CNI). Once
+# enabled, only the traffic listed here is allowed, beside the DNS of the
+# cluster.
+ciliumNetworkPolicy:
+  enabled: true
+  # Who may call the service without mtls.forGateway: Cilium ingress rules, restricted to its
+  # port. Each one names somebody: neither every pod, nor every address. With mtls.forGateway, it
+  # is always the gateway of Cilium.
+  ingress: []
+  # Cilium egress rules (toEndpoints, toFQDNs, toCIDR...): PostgreSQL by default. The mail server
+  # and the backchannel_logout_uri of the clients need theirs.
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: postgresql
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+
+# The image runs as a fixed nonroot user (65532).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# The service does not talk to the Kubernetes API.
+automountServiceAccountToken: false
+
+# Two passwords are checked at the same time, with 32 MiB each.
+resources:
+  requests:
+    cpu: 100m
+    memory: 160Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

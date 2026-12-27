@@ -1,0 +1,17 @@
+# What the weekly checks look at. Only names and states: nobody can say in advance what a
+# message or a log holds, and the result is public.
+page: regular-checks
+steps:
+  - read: df -h /
+  - read: free -m
+  - read: kubectl get --raw=/readyz
+  - read: "kubectl -n flux-system get gitrepositories,ocirepositories,kustomizations,helmreleases -o \
+      custom-columns='KIND:.kind,NAME:.metadata.name,READY:.status.conditions[?(@.type==\"Ready\")].status,\
+      REASON:.status.conditions[?(@.type==\"Ready\")].reason'"
+  - read: "kubectl get certificates --all-namespaces -o \
+      custom-columns='NAMESPACE:.metadata.namespace,NAME:.metadata.name,READY:.status.conditions[?(@.type==\"Ready\")].status,\
+      END:.status.notAfter'"
+  - read: "kubectl get pods --all-namespaces -o \
+      custom-columns='NAMESPACE:.metadata.namespace,NAME:.metadata.name,PHASE:.status.phase,\
+      READY:.status.containerStatuses[*].ready,RESTARTS:.status.containerStatuses[*].restartCount,\
+      WAITS:.status.containerStatuses[*].state.waiting.reason'"

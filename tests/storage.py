@@ -92,10 +92,16 @@ class Storage:
         assert run.returncode == 0, run.stdout + run.stderr
         return run.stdout
 
+    def answers(self):
+        """Whether something serves the address. An access is not needed to know it."""
+        return subprocess.run(["curl", "--silent", "--output", "/dev/null", "--max-time", "5", ENDPOINT], check=False).returncode == 0
+
     def start(self):
         """Starts the server, and makes the buckets with the rights that OVHcloud must give."""
         self.apply(SERVER)
         self.cluster.kubectl("-n storage rollout status deployment/storage --timeout=180s")
+        # The pod is ready before the network of the host knows the address of its service.
+        assert eventually(self.answers, 60), "the storage does not answer"
         root = f"-a root -s {ROOT_ACCESS['secret_access_key']} -r gra --er http://127.0.0.1:7070"
         for access in self.accesses.values():
             create = f"create-user -a {access['access_key_id']} -s {access['secret_access_key']} -r user"
@@ -173,8 +179,14 @@ class Storage:
         logs = f"{KUBECTL} -n {namespace} logs --selector=job-name={job} --tail=-1 --container"
         said = "".join(self.host.run(f"{logs}={container} 2>&1").stdout for container in (MAKERS[namespace], "send"))
         print(said)
-        assert ended() == ["Complete"], said
+        assert ended() == ["Complete"], said + self.states(namespace, job)
         return said
+
+    def states(self, namespace, job):
+        """Why a copy failed, when its programs had no time to say it: too much memory, too long..."""
+        conditions = json.loads(self.cluster.kubectl(f"-n {namespace} get job {job} -o json"))["status"].get("conditions")
+        pods = [pod["status"] for pod in self.cluster.get(f"-n {namespace} pods --selector=job-name={job}")]
+        return json.dumps({"job": conditions, "pods": pods}, indent=2)
 
     def copy(self, namespace):
         begin = time.monotonic()

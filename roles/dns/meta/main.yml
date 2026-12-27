@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: dns
+  author: Chris
+  description: Answers the DNS questions of the devices of a VPN, and of nobody else.
+  license: MIT
+  min_ansible_version: "2.18"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - resolute
+  galaxy_tags:
+    - dns
+    - dnsmasq
+    - vpn
+dependencies: []

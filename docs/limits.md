@@ -5,11 +5,9 @@ request.
 
 ## Data
 
-- **The backup is off in production.** PostgreSQL and OpenBao can be copied every 5 minutes, but the buckets do
-  not exist yet: see [what is left to do](operations/backup.md#turn-it-on). Until then, a lost disk loses both.
-- **Nothing against OVHcloud was tried**: the ci restores from a storage of its own, with the same rights. The
-  script checks the real ones before it gives them to the server.
-- **Nothing else has a backup**: the VPN and the rest only exist on the server.
+- **No copy was restored from OVHcloud in full**: on 26 December 2026 one of each was read back and checked, with
+  `--dry-run`. The ci restores for real, from a storage of its own.
+- **Only PostgreSQL and OpenBao have a [backup](operations/backup.md)**: the VPN and the rest only exist on the server.
 - Both the buckets and the server are at OVHcloud, under one account.
 - **No tested recovery.** [Rebuilding the server](operations/backup.md#rebuild-the-server) is a list of steps
   that nobody ran from end to end.
@@ -26,10 +24,12 @@ request.
 
 ## Network
 
-- **Services are not reachable from the VPN.** A device reaches the host, not the services of the
-  cluster. The internal names (the DNS that the devices would use) are not decided, and Grafana waits
-  for them.
-- **No device uses the internal authority yet**, although step-ca is ready to sign for them by ACME.
+- **The cluster can take any name of `goabonga.com` in the DNS of the VPN**, the public ones too:
+  see [who can do what](architecture/network.md#the-names-of-the-vpn). Nothing warns when it does.
+- **A phone on Android sends all its questions to the DNS of the server** while it is connected: the server and its
+  provider can see them. What each client does with this DNS is
+  [not tested](operations/vpn.md#what-a-device-needs), but for `openvpn` on Linux.
+- **No device gets a certificate of the internal authority yet**, although step-ca is ready to sign for them by ACME.
 - The gateway does not show a certificate to the services: Cilium 1.20 cannot. A network policy proves
   who calls.
 - The records of the public DNS are made by hand.
@@ -41,6 +41,9 @@ request.
 - The api has no function but its health and its version. The worker has one task, and nothing sends it.
 - The api connects to PostgreSQL, but there is no table yet. The worker does not use it.
 - No service of the application uses OpenBao.
+- The [accounts](architecture/accounts.md) are not deployed, no application uses them, and they are
+  [weaker than a well known server](architecture/accounts-threats.md#weaker-than-a-well-known-server) in
+  some ways.
 - A new release of a service is not deployed by itself: its version is
   [changed by hand](operations/deploy.md#deploy-a-new-version-of-the-application) in `kubernetes/`.
 

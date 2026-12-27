@@ -1,0 +1,7 @@
+<mj-section css-class="sheet" padding="0 8px 16px">
+  <mj-column>
+    <mj-button href="{{ link }}">{{ action }}</mj-button>
+    <mj-text css-class="soft" color="#4d545f" font-size="14px" line-height="20px" padding="4px 16px 0">The button does not work? Open this address:</mj-text>
+    <mj-text css-class="ink" font-size="14px" line-height="20px" padding="0 16px 4px"><a href="{{ link }}" style="word-break: break-all">{{ link }}</a></mj-text>
+  </mj-column>
+</mj-section>

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "form.html" as form %}
+{% block title %}Choose a new password{% endblock %}
+{% block content %}
+{% if not mail %}
+<p>This service sends no email. Ask its administrator.</p>
+{% elif sent %}
+<p role="status">{% if most %}{{ most }} emails were asked for this address in an hour, and no more is sent now. If it has an account, look at them, also in the spam: each link works for an hour, whoever asked for it.{% else %}If this address has an account, a link was sent to it. It works for an hour.{% endif %}</p>
+{% else %}
+{{ form.problem(error) }}
+<form method="post" action="/recover">
+{{ form.hidden(csrf) }}
+{{ form.field("email", "Email address", "email", autocomplete="username", help="A link is sent to it, if it has an account.") }}
+<button>Continue</button>
+</form>
+{% endif %}
+<nav aria-label="Other choices"><a href="/sign-in">Sign in</a></nav>
+{% endblock %}

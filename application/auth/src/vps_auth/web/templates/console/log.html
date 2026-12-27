@@ -1,0 +1,66 @@
+{% extends "console/base.html" %}
+{% block title %}Log{% endblock %}
+{% macro kept() %}{{ form.hidden(csrf) }}{% for name, value in given.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">
+{% endfor %}{% endmacro %}
+{% macro choose(name, label, value, kind="text") %}
+<div class="field">
+<label for="{{ name }}">{{ label }}</label>
+<input id="{{ name }}" name="{{ name }}" type="{{ kind }}" value="{{ value }}" autocomplete="off" autocapitalize="none" spellcheck="false">
+</div>
+{% endmacro %}
+{% block content %}
+{{ form.problem(error) }}
+<details{% if given.values() | select | list %} open{% endif %}>
+<summary>Search</summary>
+<form method="post" action="/log" role="search">
+{{ form.hidden(csrf) }}
+<div class="field">
+<label for="what">What</label>
+<select id="what" name="what">
+{% for value, label in [("", "What administrators and commands did"), ("commands", "Only what commands did"), ("everything", "Everything, with what people did")] %}<option value="{{ value }}"{% if given.what == value %} selected{% endif %}>{{ label }}</option>
+{% endfor %}
+</select>
+</div>
+{{ choose("actor", "Who did it: an email address, or a number", given.actor) }}
+{{ choose("person", "To whom: an email address, or a number", given.person) }}
+{{ choose("client", "Application: its identifier", given.client) }}
+<div class="field">
+<label for="kind">Kind</label>
+<select id="kind" name="kind">
+<option value="">Every kind</option>
+{% for kind in kinds %}<option value="{{ kind }}"{% if given.kind == kind %} selected{% endif %}>{{ kind }}</option>
+{% endfor %}
+</select>
+</div>
+{{ choose("since", "From this day (UTC)", given.since, "date") }}
+{{ choose("until", "To this day (UTC)", given.until, "date") }}
+<button class="second">Search</button>
+</form>
+</details>
+{% if lines %}
+<ul class="rows log">
+{% for line in lines %}
+<li><div><strong>{{ line.kind }}</strong>{% if line.client %} <span>{{ line.client }}</span>{% endif %}{% if line.detail %} <span>{{ line.detail }}</span>{% endif %}
+<span class="help"><time datetime="{{ line.at.isoformat() }}">{{ line.at.strftime("%Y-%m-%d %H:%M:%S") }} UTC</time>{% if line.by %}, by {{ line.by }}{% endif %}{% if line.person and line.person != line.by %}, to {{ line.person }}{% endif %}{% if line.address %}, from {{ line.address }}{% endif %}</span>
+{% for name, before, after in line.changes %}<span class="help">{{ name }}: {{ before }} &rarr; {{ after }}</span>
+{% endfor %}</div></li>
+{% endfor %}
+</ul>
+{% elif not error %}
+<p>Nothing.</p>
+{% endif %}
+{% if more or not first %}
+<div class="pages">
+{% if not first %}<form method="post" action="/log">{{ kept() }}<button class="small">Newest</button></form>{% endif %}
+{% if more %}<form method="post" action="/log">{{ kept() }}<button class="small" name="before" value="{{ lines[-1].id }}">Older</button></form>{% endif %}
+</div>
+{% endif %}
+{% if lines %}
+<section aria-labelledby="export">
+<h2 id="export">Export</h2>
+<p>A CSV file with everything that this search finds, 10000 lines at most. It has personal data: keep it for as long as you need it.</p>
+<form method="post" action="/log/export">{{ kept() }}<button class="second">Export</button></form>
+</section>
+{% endif %}
+<p class="help">Nobody changes or removes a line here.</p>
+{% endblock %}

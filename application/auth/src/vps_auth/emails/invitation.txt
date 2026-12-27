@@ -1,0 +1,14 @@
+{% set subject %}You are invited to open an account at {{ product }}{% endset %}
+{% set preview %}Choose a password. The link works once, for one day.{% endset %}
+{% set action %}Choose a password{% endset %}
+{% set reason %}
+You receive this email because an administrator of {{ product }} invited this address.
+If you do not know why, ignore it: no account is opened without the link.
+{%- endset %}
+To open your account at {{ product }}, choose a password on this page.
+
+{{ link }}
+
+The link works once, for one day. Whoever has it can open the account: do not give it to
+anybody.
+{% include "layout/footer.txt" %}

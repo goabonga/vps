@@ -1,0 +1,6 @@
+{% extends "console/base.html" %}
+{% block title %}This did not work{% endblock %}
+{% block content %}
+<p role="alert">{{ message }}</p>
+<nav aria-label="Other choices"><a href="/">Go to the console</a> <a href="{{ issuer }}/account">Go to your account</a></nav>
+{% endblock %}
