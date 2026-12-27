@@ -59,6 +59,18 @@ spec:
               value: /tls/tls.key
             {{- end }}
             {{- end }}
+            {{- if .Values.greffier.enabled }}
+            {{- if not .Values.database.enabled }}
+            {{- fail "greffier.enabled needs database.enabled" }}
+            {{- end }}
+            - name: GREFFIER_ENABLED
+              value: "true"
+            - name: GREFFIER_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "greffier.signingKey.name must name the secret of the private key" .Values.greffier.signingKey.name }}
+                  key: {{ .Values.greffier.signingKey.key }}
+            {{- end }}
           # The image has no shell. This only reads the age of a file, without Celery.
           livenessProbe:
             exec:
