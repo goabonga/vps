@@ -5,3 +5,5 @@ openbao/backup
 monitoring/alertmanager
 auth/auth
 monitoring/grafana
+vps/api
+vps/ssr
