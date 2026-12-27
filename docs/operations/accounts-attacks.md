@@ -7,6 +7,9 @@ audit log and in the metrics, and [an alert](../runbooks/index.md#which-alert-is
 
 ## What to look at
 
+The dashboard **Accounts** of [Grafana](../reference/components/grafana.md#dashboards) shows the sign-ins and the refusals,
+the attacks that last, and the places that are left. Then read the log:
+
 ```sh
 kubectl -n auth logs deployment/auth -c auth | grep attack-
 ```

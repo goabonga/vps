@@ -39,7 +39,13 @@ folders, each one a directory of `kubernetes/components/grafana/dashboards/`:
 | | OpenBao | can the applications read their secrets? |
 | Observability | Logs | what do the pods and the server write? |
 | | Collection | are the measures and the logs complete? |
-| Application | Application | do the public services answer, and how fast? |
+| Application | Application | do the services of the application answer, and how fast? |
+| | Accounts | can people sign in, and does somebody attack them? |
+
+Application counts what both gateways answer, to the Internet and to the VPN together: their measures do not tell
+one from the other. Accounts never shows who somebody is. Its log only has the attacks, the errors and their
+reasons. The log of Application hides the addresses of email and the numbers of the accounts. **The dashboard Logs
+hides nothing.**
 
 A service without a dashboard of its own, such as Redis or step-ca, is in Cluster and in Logs: choose its
 namespace.
