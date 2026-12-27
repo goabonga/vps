@@ -214,6 +214,23 @@ def test_a_warning_is_tried_for_days(held: World, down: Callable[[], None]) -> N
     assert not waiting(held) and failed() == before + 1
 
 
+def test_one_that_is_late_is_counted_once(
+    held: World, down: Callable[[], None], caplog: pytest.LogCaptureFixture
+) -> None:
+    """Long before it is given up, and not for a server that only restarts."""
+    before, given_up = failed("mail-late"), failed()
+    held.signed_in()
+    held.deliver()
+    held.clock.advance(seconds=31)
+    held.deliver()
+    assert failed("mail-late") == before
+    for _ in range(5):
+        held.clock.advance(minutes=3)
+        held.deliver()
+    assert failed("mail-late") == before + 1 and failed() == given_up
+    assert '{"event": "mail-late", "why": "Down"}' in caplog.messages
+
+
 def test_two_processes_send_each_one_once(held: World) -> None:
     for number in range(30):
         tell(held, str(number))
