@@ -305,6 +305,9 @@ The accounts must know this client: the scopes `openid` and `roles`, the api amo
   and remove the old one 12 hours later.
 - When the accounts, Redis or a secret are away, the page still answers, and nobody signs in.
 
+In the chart, these are the values of `signIn`. `internal.enabled` adds a port that always asks for a
+certificate, for the accounts, which call `/sign-in/ended`.
+
 ## Mutual TLS
 
 The charts of the api, of the ssr and of auth have the same settings. With `mtls.enabled`, a
