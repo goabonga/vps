@@ -31,7 +31,7 @@ What decides who enters, in `application/auth/src/vps_auth/`:
 | `applications.py`, `changes.py` | which applications exist, and what a change does to them |
 | `accounts.py`, `addresses.py`, `passkeys.py`, `passwords.py`, `totp.py` | how a person proves who they are |
 | `keyring.py`, `vault.py` | the keys |
-| `service.py`, `watch.py`, `outbox.py`, `web/context.py`, `web/connections.py`, `web/lines.py` | the limits, the cookies, the forms, the address of who calls, who is answered first, what is an attack |
+| `service.py`, `watch.py`, `outbox.py`, `sending.py`, `web/context.py`, `web/connections.py`, `web/lines.py` | the limits, the cookies, the forms, the address of who calls, who is answered first, what is an attack, which emails wait and leave |
 | `web/protocol.py`, `web/pages.py` | what each address does with all of it |
 
 The rest (the pages, the emails, the settings, the migrations) shows or carries.
@@ -97,7 +97,7 @@ The rest (the pages, the emails, the settings, the migrations) shows or carries.
 | A link works once, and ends | `test_a_link_works_once_even_at_the_same_time`, `test_a_link_ends`, `test_only_the_last_link_works` |
 | A stranger does not delay a recovery with the emails that they ask for | `test_a_stranger_does_not_delay_a_recovery`, `test_a_known_browser_has_its_own_emails`, `test_a_mailbox_cannot_be_filled` |
 | What is sensitive needs a recent sign-in | `test_what_is_sensitive_needs_a_recent_sign_in` |
-| The database has no code, token or private key in clear | `test_the_database_only_has_hashes`, `test_the_private_keys_are_encrypted`, `test_the_secret_of_the_authenticator_is_encrypted` |
+| The database has no code, token or private key in clear | `test_the_database_only_has_hashes`, `test_the_private_keys_are_encrypted`, `test_the_secret_of_the_authenticator_is_encrypted`, `test_the_emails_that_wait_open_nothing` |
 | What is encrypted and cannot be read is refused, and told | `test_a_factor_that_cannot_be_read_is_never_passed_over`, `test_a_new_factor_that_cannot_be_read_is_made_again`, `test_without_a_key_that_can_be_read_no_token_is_worth_anything` |
 | After a leak, one command ends everything, or nothing | `test_after_a_leak_one_command_ends_everything`, `test_nothing_that_was_begun_survives_the_command` |
 | An email only leaves in TLS, to the right server | `test_an_email_only_goes_in_tls` |
@@ -130,7 +130,12 @@ The rest (the pages, the emails, the settings, the migrations) shows or carries.
 | When many ask, the ones who are known here, the applications and the keys are still answered | `test_a_flood_of_strangers_leaves_who_is_known_here`, `test_a_flood_of_programs_leaves_the_applications`, `test_who_is_known_does_not_wait_for_the_database_of_the_others` |
 | Nobody else has such a place, and one account has a few for all its browsers | `test_only_a_sign_in_gives_a_place`, `test_a_place_cannot_be_made_nor_kept_for_ever`, `test_a_known_account_has_a_few_places_for_all_its_browsers` |
 | Who had the fewest places goes first, and nobody waits without end nor for nothing | `test_the_places_go_round_the_callers`, `test_who_comes_now_passes_the_ones_that_never_stop`, `test_the_next_ones_do_not_wait_for_the_end_of_the_first_ones`, `test_nobody_waits_for_a_place_that_comes_too_late`, `test_a_place_is_never_lost` |
-| A slow server of emails delays no page, and the emails that strangers ask for do not take the place of the others | `test_a_slow_server_of_emails_keeps_no_page`, `test_what_a_stranger_asks_for_leaves_room`, `test_one_that_fails_stops_no_other`, `test_a_server_that_does_not_answer_does_not_keep_the_service` |
+| A slow server of emails delays no page, and the emails that strangers ask for do not take the place of the others | `test_a_slow_server_of_emails_keeps_no_page`, `test_the_warnings_leave_first`, `test_strangers_do_not_fill_the_table`, `test_one_account_does_not_fill_the_table`, `test_no_connection_is_held_while_an_email_leaves` |
+| No email is lost at a restart, nor when the server of emails is down | `test_a_restart_loses_no_email`, `test_one_that_was_being_sent_leaves_again`, `test_a_server_that_comes_back_gets_everything`, `test_a_stop_keeps_what_did_not_leave`, `test_a_link_leaves_until_it_ends`, `test_a_warning_is_tried_for_days` |
+| Two processes send each email once, and one that leaves twice has one name | `test_two_processes_send_each_one_once`, `test_one_that_is_late_does_not_finish_for_another`, `test_one_that_left_twice_has_one_name` |
+| A try never ends a link that arrived | `test_a_try_ends_no_link_that_arrived` |
+| A change and its email are made together, or not at all | `test_a_change_that_fails_tells_nothing`, `test_a_change_that_cannot_be_told_is_not_made` |
+| An email that waits does not say who has an account, and goes away with its own | `test_an_unknown_address_makes_the_same_work`, `test_the_address_of_somebody_else_makes_the_same_work`, `test_the_emails_of_an_account_go_with_it` |
 | One address, or one large network, has a few requests at the same time, and who sends slowly keeps no place | `test_one_address_has_a_few_requests_at_the_same_time`, `test_a_large_network_is_one_caller`, `test_who_sends_slowly_keeps_no_place` |
 | Who was refused costs no more of the database, and a count does not wait for the disk | `test_who_was_refused_is_refused_again_without_the_database`, `test_a_count_does_not_wait_for_the_disk`, `test_who_tried_too_many_times_is_told_when_to_come_back` |
 | Nothing waits for ever in PostgreSQL, and the cleaning holds nothing for long | `test_nothing_waits_for_ever_in_the_database`, `test_a_line_that_is_held_does_not_keep_everybody_waiting`, `test_the_cleaning_holds_no_count_while_it_makes_a_key`, `test_many_counts_at_the_same_time_are_all_taken` |
@@ -249,7 +254,8 @@ after 90 days. The kinds do not change:
 `console-refused`, `log-exported`, `token-reused`, `token-revoked`, `keys-replaced`,
 `everything-ended`, `attack-began`, `attack-ended`.
 
-The metric `vps_auth_events` counts them by kind, with `throttled`, `mail-failed`, `unreadable`
+The metric `vps_auth_events` counts them by kind, with `throttled`, `mail-failed` (an email was
+given up), `mail-late` (its third try failed, others follow), `unreadable`
 (something encrypted), `no-address` (a request without the address of who calls), `crowded` (no place was
 free) and `too-many-at-once` (one address had too many). `vps_auth_attacks` has the attacks that last, by sign,
 `vps_auth_free_places` and `vps_auth_waiting` the places of each line, and `vps_auth_count_seconds` the time
