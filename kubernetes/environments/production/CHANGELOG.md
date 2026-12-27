@@ -2,6 +2,22 @@
 
 All notable changes to this component are documented here.
 
+## [0.6.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.12.0 → v0.13.0)
+
+- fix(kubernetes): only call slow a copy, not every job (03609d9)
+- feat(kubernetes): let step-ca sign the pages of the vpn (47771ae)
+- feat(kubernetes): add a gateway that only answers in the vpn (2ac69b6)
+- feat(kubernetes): run the gateway of the vpn in production (2e51374)
+- feat(kubernetes): open grafana to the devices of the vpn (b2b7c5a)
+- feat(kubernetes): keep a copy of the database on demand (a044f44)
+- feat(production): copy postgresql and openbao every 5 minutes (b46fa81)
+- feat(kubernetes): let step-ca sign the services of external-dns (3714c2d)
+- feat(kubernetes): add external-dns for the pages of the vpn (e1065cb)
+- feat(kubernetes): publish the pages of the vpn in development (cae6b9a)
+- feat(kubernetes): publish the pages of the vpn in production (3fe1163)
+
 ## [0.5.0] - 2026-12-26
 
 ### Upstream: kubernetes (v0.7.0 → v0.12.0)
