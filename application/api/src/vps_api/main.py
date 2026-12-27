@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
 from vps_api.database import DatabaseSession
+from vps_api.quatorze import routes as quatorze
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("uvicorn.error")
@@ -54,9 +55,13 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         openapi_url="/api/openapi.json",
     )
     app.state.sessions = sessions
+    quatorze.install(app)
     if cors_origins:
         app.add_middleware(
-            CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"]
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_methods=["*"],
+            allow_headers=["Authorization"],
         )
 
     @app.middleware("http")

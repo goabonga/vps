@@ -2,7 +2,6 @@
 # Copyright (c) 2026 Chris
 """Integration tests: the api, the page, the web app and the worker, together."""
 
-import re
 from pathlib import Path
 from typing import Any
 
@@ -19,28 +18,22 @@ from vps_run.tasks import VERSION
 ALEMBIC = Path(__file__).resolve().parents[2] / "bdd" / "alembic.ini"
 
 
-def shown(page: str, name: str) -> str | None:
-    found = re.search(rf'data-testid="{name}">([^<]*)<', page)
-    return found and found[1]
-
-
-def test_the_page_shows_what_the_api_answers(
-    stack: Any, versions: dict[str, str], tmp_path: Path
+def test_the_page_shows_the_sheet_of_the_api(
+    stack: Any, public_path: str, tmp_path: Path
 ) -> None:
-    page = stack.shown(tmp_path)
+    page = stack.shown(tmp_path, public_path)
 
-    assert shown(page, "api-health") == "healthy"
-    assert shown(page, "api-version") == versions["api"]
-    assert shown(page, "web-version") == versions["web"]
-    assert shown(page, "ssr-version") == versions["ssr"]
+    assert "Leek quiche" in page
+    assert "cereals containing gluten (wheat), eggs, milk" in page
 
 
-@pytest.mark.usefixtures("without_api")
-def test_the_page_says_that_the_api_is_away(stack: Any, tmp_path: Path) -> None:
-    page = stack.shown(tmp_path)
+def test_the_page_sends_to_the_staff_when_the_api_is_away(
+    stack: Any, public_path: str, without_api: None, tmp_path: Path
+) -> None:
+    page = stack.shown(tmp_path, public_path)
 
-    assert shown(page, "api-health") == "unavailable"
-    assert shown(page, "api-version") == "unknown"
+    assert "Ask the staff for the printed sheet" in page
+    assert "Leek quiche" not in page
 
 
 def test_the_page_may_only_call_the_api(stack: Any) -> None:

@@ -3,41 +3,52 @@
 
 import { useEffect, useState } from "react";
 
-import { type ApiState, fetchApiState } from "./api";
 import type { AppConfig } from "./config";
+import { Home } from "./quatorze/Home";
+import { Kitchen } from "./quatorze/Kitchen";
+import { PrintView } from "./quatorze/PrintView";
+import { PublicView } from "./quatorze/PublicView";
+import { type Route, readRoute } from "./quatorze/route";
 
 export function App({ config }: { config: AppConfig }) {
-  // undefined while the api has not answered, null when it cannot be reached.
-  const [api, setApi] = useState<ApiState | null>();
+  const [route, setRoute] = useState(() => readRoute(window.location.hash));
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetchApiState(config.apiUrl, controller.signal)
-      .then(setApi)
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setApi(null);
-        }
-      });
-    return () => controller.abort();
-  }, [config.apiUrl]);
+    const change = () => {
+      setRoute(readRoute(window.location.hash));
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
 
-  const health = api === undefined ? "…" : api?.healthy ? "healthy" : "unavailable";
+  return <Page route={route} apiUrl={config.apiUrl} />;
+}
 
-  return (
-    <main>
-      <h1>vps</h1>
-      <p>The application that runs in the cluster of the VPS.</p>
-      <dl>
-        <dt>api</dt>
-        <dd data-testid="api-health">{health}</dd>
-        <dt>api version</dt>
-        <dd data-testid="api-version">{api === undefined ? "…" : api?.version || "unknown"}</dd>
-        <dt>web version</dt>
-        <dd data-testid="web-version">{__APP_VERSION__}</dd>
-        <dt>ssr version</dt>
-        <dd data-testid="ssr-version">{config.ssrVersion || "development"}</dd>
-      </dl>
-    </main>
-  );
+function Page({ route, apiUrl }: { route: Route; apiUrl: string }) {
+  switch (route.page) {
+    case "kitchen":
+      return (
+        <Kitchen
+          key={route.secret}
+          apiUrl={apiUrl}
+          secret={route.secret}
+          view={route.view}
+          id={route.id}
+        />
+      );
+    case "print":
+      return (
+        <PrintView
+          key={`${route.menu}/${route.number}`}
+          apiUrl={apiUrl}
+          menu={route.menu}
+          number={route.number}
+        />
+      );
+    case "public":
+      return <PublicView key={route.code} apiUrl={apiUrl} code={route.code} />;
+    default:
+      return <Home apiUrl={apiUrl} />;
+  }
 }

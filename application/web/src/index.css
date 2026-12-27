@@ -1,20 +1,998 @@
+/* A French tea towel: white cloth, red and blue bands. The marks of the allergens are full for
+ * an ingredient and hollow for a trace: never by the colour only. */
 :root {
   color-scheme: light dark;
+  --cloth: #f3f6f7;
+  --paper: #ffffff;
+  --ink: #14212b;
+  --soft: #4d5d68;
+  --line: #c9d4da;
+  --edge: #758792;
+  --red: #b01e2e;
+  --blue: #1c4c86;
+  --on-strong: #ffffff;
+  --warn: #7a4600;
+  --warn-back: #fff0cd;
+  --good: #17613d;
   font-family: system-ui, sans-serif;
+  font-size: 106.25%;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--cloth);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cloth: #0f171d;
+    --paper: #18232b;
+    --ink: #e9eff2;
+    --soft: #a9b8c1;
+    --line: #33434e;
+    --edge: #7f929e;
+    --red: #ff8f8b;
+    --blue: #93c0f5;
+    --on-strong: #0f171d;
+    --warn: #ffd07a;
+    --warn-back: #382a0b;
+    --good: #86dba9;
+  }
+}
+
+/* What takes the focus is not under the tabs. */
+html {
+  scroll-padding: 1rem 0 9.5rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.9rem;
+  font-weight: 800;
+}
+
+h1:focus {
+  outline: none;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: var(--blue);
+}
+
+small {
+  font-size: 0.85em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
 }
 
 main {
-  max-width: 40rem;
-  margin: 4rem auto;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 3rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+section,
+form,
+details[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+/* The bands of the cloth. */
+.cloth {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  background:
+    linear-gradient(var(--red) 0 0) 0 0 / 100% 5px no-repeat,
+    linear-gradient(var(--red) 0 0) 0 8px / 100% 1px no-repeat,
+    linear-gradient(var(--blue) 0 0) 0 11px / 100% 1px no-repeat,
+    var(--paper);
+}
+
+.cloth .name {
+  flex: 1;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cloth > button {
+  margin-left: auto;
+}
+
+.cloth a {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+}
+
+.mark {
+  display: block;
+  width: 4.4rem;
+  fill: none;
+  stroke: var(--edge);
+}
+
+.mark .held {
+  fill: var(--red);
+  stroke: var(--red);
+}
+
+.soft {
+  color: var(--soft);
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+  font-weight: 600;
+}
+
+input:not([type="checkbox"]) {
+  font: inherit;
+  font-weight: 400;
+  width: 100%;
+  min-height: 3.1rem;
+  padding: 0.5rem 0.8rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--edge);
+  border-radius: 4px;
+}
+
+input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+button,
+.button {
+  font: inherit;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 3.1rem;
+  padding: 0.5rem 1.1rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--edge);
+  border-radius: 4px;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:hover,
+.button:hover {
+  border-color: var(--ink);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.strong:is(button, .button) {
+  color: var(--on-strong);
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.danger {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.danger.strong {
+  color: var(--on-strong);
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--blue);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.card {
+  width: 100%;
+  padding: 1.1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.problem,
+.ask,
+.warning,
+.notice {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  color: var(--warn);
+  background: var(--warn-back);
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.ask p {
+  width: 100%;
+}
+
+.example {
+  padding: 0.5rem 1rem;
+  text-align: center;
+  font-weight: 700;
+  color: var(--warn);
+  background: var(--warn-back);
+}
+
+details {
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+
+summary {
+  padding: 0.85rem 0;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.links li a {
+  display: flex;
+  align-items: center;
+  min-height: 2.9rem;
+  font-weight: 650;
+}
+
+/* Home */
+.home .brand {
+  font-weight: 800;
+  color: var(--red);
+}
+
+.home h1 {
+  font-size: clamp(2.1rem, 9vw, 3.4rem);
+  letter-spacing: -0.035em;
+  margin-top: -1rem;
+}
+
+.home .lead {
+  font-size: 1.1rem;
+  max-width: 36rem;
+}
+
+.home .aside {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
+.steps {
+  counter-reset: step;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+}
+
+.steps li::before {
+  content: counter(step);
+  grid-row: span 2;
+  font-weight: 800;
+  color: var(--red);
+}
+
+/* The tabs, under the thumb. */
+.kitchen main {
+  padding-bottom: 7rem;
+}
+
+.tabs {
+  position: fixed;
+  z-index: 2;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+.tabs a {
+  flex: 1;
+  max-width: 11rem;
+  display: grid;
+  place-items: center;
+  min-height: 3.6rem;
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: var(--soft);
+  text-decoration: none;
+  border-top: 4px solid transparent;
+}
+
+.tabs a[aria-current] {
+  color: var(--ink);
+  border-color: var(--red);
+}
+
+.menus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.menus a {
+  padding: 0.7rem 1rem;
+  border: 1.5px solid var(--edge);
+  border-radius: 4px;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.menus a[aria-current] {
+  border-color: var(--ink);
+  font-weight: 700;
+  box-shadow: inset 0 -4px var(--red);
+}
+
+/* A list of recipes, of ingredients or of dishes. */
+.tickets {
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+
+.tickets li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tickets h2,
+.tickets h3 {
+  flex: 1;
+  min-width: 11rem;
+  font-size: 1.08rem;
+  overflow-wrap: anywhere;
+}
+
+/* The whole line opens it. */
+.tickets a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tickets a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.tickets a:hover {
+  text-decoration: underline;
+}
+
+.tickets a:focus-visible {
+  outline: none;
+}
+
+.tickets a:focus-visible::after {
+  outline: 3px solid var(--blue);
+}
+
+.tickets .warning {
+  padding: 0.4rem 0.7rem;
+}
+
+.allergens {
+  display: flex;
+  align-items: start;
+  gap: 0.8rem;
+  width: 100%;
+}
+
+.fourteen {
+  flex: none;
+  width: 5.2rem;
+  margin-top: 0.15rem;
+  fill: none;
+  stroke: var(--line);
+}
+
+.fourteen .held {
+  fill: var(--red);
+  stroke: var(--red);
+}
+
+.fourteen .maybe {
+  stroke: var(--red);
+  stroke-width: 1.8;
+}
+
+.tag {
+  padding: 0.1rem 0.55rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.tag.ready {
+  color: var(--good);
+  border-color: transparent;
+}
+
+.tag.to_check,
+.tag.to_review {
+  color: var(--warn);
+  background: var(--warn-back);
+}
+
+.origins li {
+  padding: 0.25rem 0;
+}
+
+.result {
+  gap: 0.5rem;
+}
+
+.review {
+  display: grid;
+  gap: 0.6rem;
+}
+
+/* The sheet */
+.sheet {
+  border-top: 5px solid var(--good);
+}
+
+.sheet.late {
+  border-top-color: var(--warn);
+}
+
+.todo,
+.changes {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.public-link {
+  grid-template-columns: 9rem minmax(0, 1fr);
+}
+
+.public-link h2 {
+  grid-column: 1 / -1;
+}
+
+.public-link > div {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
+}
+
+.qr {
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+}
+
+.link {
+  width: 100%;
+  padding: 0.7rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+  border: 1px dashed var(--edge);
+}
+
+.organise {
+  width: 100%;
+}
+
+.organise li,
+.parts li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.organise li > span,
+.parts li > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.organise input:not([type="checkbox"]) {
+  min-height: 2.6rem;
+  font-size: 0.92rem;
+}
+
+.organise button,
+.parts li button {
+  min-width: 3.1rem;
+  padding: 0;
+}
+
+/* The forms */
+fieldset {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 0 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.parts {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.parts label {
+  font-weight: 600;
+}
+
+.entry {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.matches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.matches li {
+  padding: 0;
+  border: 0;
+}
+
+.matches li button {
   padding: 0 1rem;
 }
 
-dl {
+.tiles {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.5rem 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr));
+  gap: 0.5rem;
 }
 
-dd {
+.tiles button,
+.kinds button {
+  position: relative;
+  justify-content: start;
+  padding-right: 0.5rem;
+  padding-left: 1.9rem;
+  text-align: left;
+}
+
+/* The mark of a tile: a hollow square, then a full one. */
+.tiles button::before,
+.kinds button::before {
+  content: "";
+  position: absolute;
+  left: 0.6rem;
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 2px solid var(--edge);
+}
+
+.tiles button[aria-pressed="true"],
+.kinds button[aria-pressed="true"] {
+  border-color: var(--red);
+  box-shadow: inset 0 0 0 1.5px var(--red);
+}
+
+.tiles button[aria-pressed="true"]::before,
+.kinds button[aria-pressed="true"]::before {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.8rem 0 0.3rem;
+}
+
+.kinds p {
+  width: 100%;
+  font-weight: 600;
+}
+
+.confirm {
+  display: grid;
+  gap: 1rem;
+}
+
+.confirm h2 {
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  font-weight: 700;
+  color: var(--warn);
+}
+
+.stick {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(3.6rem + env(safe-area-inset-bottom));
+  width: 100%;
+  padding: 0.7rem 0;
+  background: var(--cloth);
+}
+
+.confirm .stick {
+  background: var(--paper);
+}
+
+.stick .strong {
+  flex: 1;
+}
+
+/* The public page */
+.public footer {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0 1rem 2rem;
+  color: var(--soft);
+}
+
+.public .notice {
+  font-size: 1.05rem;
+}
+
+.filter label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.1rem;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.94rem;
+  font-weight: 650;
+  background: var(--paper);
+  border: 1.5px solid var(--edge);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.filter label:has(:checked) {
+  border-color: var(--red);
+  box-shadow: inset 0 0 0 1.5px var(--red);
+}
+
+.filter label:has(:focus-visible) {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.filter input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
   margin: 0;
+  accent-color: var(--red);
+}
+
+.counts {
+  min-height: 1.5em;
+  font-weight: 700;
+}
+
+.counts:empty {
+  display: none;
+}
+
+.group {
+  padding-top: 0.6rem;
+  border-top: 5px solid var(--edge);
+}
+
+.group.contains {
+  border-color: var(--red);
+}
+
+.group.checking,
+.group.traces {
+  border-color: var(--warn);
+}
+
+/* What is printed: always dark on white, on the screen too. */
+main.print {
+  max-width: none;
+}
+
+.print-tools {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.print-tools [aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 -4px var(--red);
+}
+
+.paper {
+  color-scheme: light;
+  color: #000;
+  background: #fff;
+  font-size: 11pt;
+}
+
+.paper.table {
+  padding: 1rem;
+}
+
+.paper header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.paper h1 {
+  font-size: 20pt;
+}
+
+.paper .name {
+  font-weight: 700;
+}
+
+.paper figure {
+  flex: none;
+  width: 26mm;
+  margin: 0;
+  text-align: center;
+  font-size: 7.5pt;
+}
+
+.paper .replaced {
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  border: 2px solid #000;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.paper table {
+  width: 100%;
+  min-width: 62rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.paper th,
+.paper td {
+  padding: 1.4mm 0.6mm;
+  border: 0.5pt solid #777;
+  text-align: center;
+  font-size: 8pt;
+  overflow-wrap: anywhere;
+}
+
+.paper thead th {
+  font-size: 7pt;
+  letter-spacing: -0.01em;
+  overflow-wrap: normal;
+  vertical-align: bottom;
+  border-bottom: 2pt solid #000;
+}
+
+.paper th:first-child {
+  width: 17%;
+  padding-left: 2mm;
+  text-align: left;
+  font-size: 10pt;
+}
+
+.paper .section th {
+  font-size: 9pt;
+  background: #e8edf0;
+}
+
+.paper td small {
+  display: block;
+  font-size: 7pt;
+  line-height: 1.15;
+}
+
+.full,
+.half {
+  display: inline-block;
+  width: 3.4mm;
+  height: 3.4mm;
+  border: 0.8mm solid #000;
+  vertical-align: -0.5mm;
+}
+
+.full {
+  background: #000;
+  print-color-adjust: exact;
+}
+
+.half {
+  border-width: 0.4mm;
+}
+
+.legend {
+  padding: 0.6rem 0;
+}
+
+.legend .half {
+  margin-left: 1rem;
+}
+
+.note {
+  padding-top: 0.6rem;
+  font-weight: 600;
+}
+
+.labels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+}
+
+.labels li {
+  display: grid;
+  align-content: center;
+  gap: 1.5mm;
+  min-height: 50mm;
+  padding: 5mm;
+  text-align: center;
+  border: 0.5pt dashed #777;
+  break-inside: avoid;
+}
+
+.labels h2 {
+  font-size: 17pt;
+}
+
+.labels footer {
+  font-size: 7pt;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    background: #fff;
+    font-size: 100%;
+  }
+
+  main.print {
+    display: block;
+    padding: 0;
+  }
+
+  .print-tools {
+    display: none;
+  }
+
+  .paper.table {
+    padding: 0;
+  }
+
+  .paper table {
+    min-width: 0;
+  }
+
+  .scroll {
+    overflow: visible;
+  }
+
+  /* The names of the allergens come again on each page. */
+  .paper thead {
+    display: table-header-group;
+  }
+
+  .paper tr {
+    break-inside: avoid;
+  }
+
+  .labels {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+@page landscape {
+  size: A4 landscape;
+}
+
+.landscape {
+  page: landscape;
 }
