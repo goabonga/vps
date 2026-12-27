@@ -1,7 +1,7 @@
 # The accounts
 
-How to start [the accounts](../architecture/accounts.md), let the first person in, and manage them. They only answer
-in the VPN: **nobody reaches them from the Internet**, and no outside pentest was done.
+How to start [the accounts](../architecture/accounts.md), let the first person in, and manage them. They answer
+on the Internet, and **no outside pentest was done**. Their console only answers in the VPN.
 
 ## Start them the first time
 
@@ -13,7 +13,7 @@ them.
    [every page of the VPN](vpn.md#open-a-page-of-the-vpn).
 
 2. **The public record** of `auth_name`: it leads to the server, as the ones of the site. Let's Encrypt calls it on the
-   port 80 to give the certificate. Its other pages answer 404 from there. The console needs no record.
+   port 80 to give the certificate. The console needs no record.
 
 3. **The key** that encrypts what the accounts keep. OpenBao must run. Nobody sees the key, and it is made once:
 
