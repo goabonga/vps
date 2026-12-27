@@ -152,8 +152,8 @@ the ones that use it (the tests of `cilium` also run `k3s` and `firewall`).
 `multicz changed` names the other components that changed, and the ones that ship them: the
 images of `application/` are only built when one of them would be released, and `infra/` is only
 tested when one of its components changed. A file that nothing knows, such as `uv.lock`, runs
-everything, and so do `main` before a release and the run of every week. To see what the commits
-of a branch run:
+everything, and so does the run of every week. `main` does the same as a pull request, with what
+changed since the last release. To see what the commits of a branch run:
 
 ```sh
 uv run --only-group release scripts/changed-tests.py origin/main

@@ -12,8 +12,9 @@ each component has its own runner.
 
 For a pull request, multicz says which parts changed and what ships them, and a script,
 `scripts/changed-tests.py`, reads in the tests of the roles and of the components what they use. Only
-what the change needs is tested. `main` runs everything before a release, and so does the ci once a
-week: a download can disappear, or a vulnerability be published, without any change here.
+what the change needs is tested. `main` does the same before a release, with what changed since the
+last one. The ci tests everything once a week: a download can disappear, or a vulnerability be
+published, without any change here.
 
 ## Consequences
 

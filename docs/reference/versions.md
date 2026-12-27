@@ -46,6 +46,7 @@ The pipelines ask it what changed since a commit, instead of keeping lists of pa
 | Question | Asked by | Since |
 | --- | --- | --- |
 | What must a pull request test? | `scripts/changed-tests.py` | the base of the pull request |
+| What must `main` test? | the same script | the last release, but not the tags of the deployments |
 | What must be released, built and published? | the workflow `release` | the last release of each component |
 | Which plans must start? | `scripts/pending-plans.sh` | the branch that says what is deployed |
 
