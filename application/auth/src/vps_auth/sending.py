@@ -29,6 +29,9 @@ EVERY = 5.0
 TAKEN = timedelta(minutes=5)
 # After the first try. Each time four times longer, until the last one.
 FIRST_WAIT, LONGEST_WAIT = timedelta(seconds=30), timedelta(hours=1)
+# The try, some minutes after the first one, whose failure is counted: before the email is given
+# up, which takes days for a warning. Counted once, and not for a server that only restarts.
+LATE = 3
 # Seconds, for the emails that are being sent when the service stops.
 STOPS_IN = 8.0
 
@@ -107,6 +110,9 @@ def finish(service: Service, taken: Taken, why: str) -> None:
         later = service.now() + wait_after(taken.tries)
         next_at = func.least(later, WaitingEmail.expires_at)
         db.execute(update(WaitingEmail).where(*mine).values(next_at=next_at, why=why))
+    if taken.tries == LATE:
+        mail_failed(why, "mail-late")
+        return
     line = {"event": "mail-delayed", "why": why, "tries": taken.tries}
     logger.warning(json.dumps(line))
 

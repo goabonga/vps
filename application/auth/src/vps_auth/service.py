@@ -112,10 +112,13 @@ ATTACKED_DEVICE = Limit("attacked device start", 5, QUARTER)
 ATTACKED_CLIENT = Limit("attacked client address", 20, QUARTER)
 
 
-def mail_failed(why: str) -> None:
-    """Neither the address nor the link is in the log."""
-    EVENTS.labels("mail-failed").inc()
-    logger.error(json.dumps({"event": "mail-failed", "why": why}))
+def mail_failed(why: str, kind: str = "mail-failed") -> None:
+    """Neither the address nor the link is in the log.
+
+    kind: "mail-failed" when nobody tries again, "mail-late" when it takes long.
+    """
+    EVENTS.labels(kind).inc()
+    logger.error(json.dumps({"event": kind, "why": why}))
 
 
 @dataclass(frozen=True)
