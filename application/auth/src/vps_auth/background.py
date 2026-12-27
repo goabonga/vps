@@ -195,8 +195,8 @@ def record_change(service: Service, db: Session, change: Change) -> None:
 
 
 def warn(service: Service, changes: deque[Change]) -> None:
-    """Tells some of the owners of the accounts that are attacked. Not all at once: a slow
-    server of emails would keep the applications waiting for the end of a session."""
+    """Tells some of the owners of the accounts that are attacked. Not all at once: the emails
+    that tell of a change would wait behind them."""
     sent = 0
     while changes and sent < WARNED_TOGETHER:
         change = changes.popleft()

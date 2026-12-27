@@ -7,6 +7,7 @@ import secrets
 import subprocess
 import sys
 from collections.abc import Callable
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -202,7 +203,7 @@ def test_a_subject_with_two_lines_is_refused() -> None:
     email = texts.sign_up(settings, LINK)
 
     with pytest.raises(ValueError, match="linefeed"):
-        compose("a@auth.test", "b@mail.test", *email)
+        compose("a@auth.test", "b@mail.test", *email, "name", datetime.now(UTC))
 
 
 def test_a_sentence_about_an_account_stays_text(settings: Settings) -> None:

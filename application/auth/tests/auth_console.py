@@ -9,7 +9,6 @@ from html import unescape
 from typing import Any
 
 from auth_world import ISSUER, PASSWORD, Browser, World, clients
-from fastapi.testclient import TestClient
 
 from vps_auth.applications import Applications
 from vps_auth.keyring import Keyring
@@ -29,17 +28,12 @@ class Desk:
     email: str = BOSS
     address: str = "192.0.2.7"
     accounts: Browser = field(init=False)
-    console: TestClient = field(init=False)
+    console: Browser = field(init=False)
     secret: bytes = b""
 
     def __post_init__(self) -> None:
         self.accounts = self.world.browser(self.address)
-        self.console = TestClient(
-            self.app,
-            base_url=ADDRESS,
-            follow_redirects=False,
-            headers={"X-Forwarded-For": self.address},
-        )
+        self.console = self.world.browse(self.app, ADDRESS, self.address)
 
     def sign_in(self) -> None:
         """On the page of the accounts, with the second factor when there is one."""
