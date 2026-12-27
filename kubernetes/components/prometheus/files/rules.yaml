@@ -130,12 +130,12 @@ groups:
           runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-accounts-broken.md
       - alert: AccountsEmailFailing
         expr: >-
-          vps_auth_events_total{kind="mail-failed"} unless vps_auth_events_total{kind="mail-failed"} offset 15m
-          or increase(vps_auth_events_total{kind="mail-failed"}[15m]) > 0
+          vps_auth_events_total{kind=~"mail-(failed|late)"} unless vps_auth_events_total{kind=~"mail-(failed|late)"} offset 15m
+          or increase(vps_auth_events_total{kind=~"mail-(failed|late)"}[15m]) > 0
         labels:
           severity: warning
         annotations:
-          summary: The accounts could not send an email, somebody may wait for a link.
+          summary: An email of the accounts does not leave, somebody may wait for a link.
           runbook_url: https://github.com/goabonga/vps/blob/main/docs/runbooks/alert-accounts-email-failing.md
   # What an email cannot say when it is true: these are seen in Prometheus, and in Grafana.
   - name: alerting

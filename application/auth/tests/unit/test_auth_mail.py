@@ -6,6 +6,7 @@ import socketserver
 import ssl
 import threading
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,12 @@ def test_the_mail_is_off_until_all_of_it_is_there(tmp_path: Path) -> None:
     assert found
     assert (found.port, found.password) == (587, "secret")
     assert "password" not in repr(found)
+
+
+WHAT = (
+    *("b@mail.test", "Hello", "The link", "<p>The link</p>"),
+    *("the-name", datetime(2026, 12, 27, 10, 5, tzinfo=UTC)),
+)
 
 
 class SmtpServer(socketserver.ThreadingTCPServer):
@@ -116,30 +123,27 @@ def test_an_email_only_goes_in_tls(start_smtp: Any, tmp_path: Path) -> None:
         return MailServer("127.0.0.1", port, "a@auth.test", "me", "secret", trusted)
 
     good = start_smtp(server_context(authority, "127.0.0.1"))
-    mail(good).send("b@mail.test", "Hello", "The link", "<p>The link</p>")
+    mail(good).send(*WHAT)
     assert any("Hello" in line for line in good.encrypted)
     assert not any("AUTH" in line for line in good.clear)
 
     wrong_name = start_smtp(server_context(authority, "other.test"))
     with pytest.raises(ssl.SSLCertVerificationError):
-        mail(wrong_name).send("b@mail.test", "Hello", "The link", "<p>The link</p>")
+        mail(wrong_name).send(*WHAT)
     with pytest.raises(ssl.SSLCertVerificationError):
-        mail(good, None).send("b@mail.test", "Hello", "The link", "<p>The link</p>")
+        mail(good, None).send(*WHAT)
     without = start_smtp(None)
     with pytest.raises(Exception, match="STARTTLS"):
-        mail(without).send("b@mail.test", "Hello", "The link", "<p>The link</p>")
+        mail(without).send(*WHAT)
     for server in (wrong_name, without):
         assert not any(line.startswith(("AUTH", "MAIL")) for line in server.clear)
 
 
 def test_an_email_has_a_date_and_a_name() -> None:
-    first, second = (
-        compose("Us <a@auth.test>", "b@mail.test", "Hello", "Text", "<p>Text</p>")
-        for _ in "ab"
-    )
-    assert first["Date"]
-    assert first["Message-ID"].endswith("@auth.test>")
-    assert first["Message-ID"] != second["Message-ID"]
+    """The same ones for each try: a mailbox shows an email that left twice once."""
+    first, second = (compose("Us <a@auth.test>", *WHAT) for _ in "ab")
+    assert first["Date"] == second["Date"] == "Sun, 27 Dec 2026 10:05:00 -0000"
+    assert first["Message-ID"] == second["Message-ID"] == "<the-name@auth.test>"
 
 
 @pytest.mark.parametrize("place", range(3))
@@ -148,12 +152,14 @@ def test_a_header_has_one_line(place: int) -> None:
     values[place] += "\r\nBcc: other@mail.test"
     sender, to, subject = values
     with pytest.raises(ValueError, match="linefeed"):
-        compose(sender, to, subject, "Text", "<p>Text</p>")
+        compose(sender, to, subject, "Text", "<p>Text</p>", *WHAT[-2:])
 
 
 def test_the_text_comes_before_the_html() -> None:
     """RFC 2046, 5.1.4: a reader shows the last version that it knows."""
-    message = compose("a@auth.test", "b@mail.test", "Hello", "Text é", "<p>Page é</p>")
+    message = compose(
+        *("a@auth.test", "b@mail.test", "Hello", "Text é", "<p>Page é</p>"), *WHAT[-2:]
+    )
     assert message.get_content_type() == "multipart/alternative"
     kinds = [part.get_content_type() for part in message.iter_parts()]
     assert kinds == ["text/plain", "text/html"]

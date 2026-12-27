@@ -5,7 +5,7 @@
 import re
 import secrets
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -14,9 +14,8 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from vps_auth import addresses, texts
+from vps_auth import addresses, outbox, texts
 from vps_auth.addresses import REGRET
-from vps_auth.emails import Email
 from vps_auth.groups import groups_of
 from vps_auth.models import (
     Account,
@@ -29,7 +28,9 @@ from vps_auth.models import (
     PersonalToken,
     RecoveryCode,
     SignIn,
+    WaitingEmail,
 )
+from vps_auth.outbox import Message
 from vps_auth.protocol.clients import digest
 from vps_auth.service import (
     ATTACKED_FACTOR,
@@ -48,7 +49,6 @@ from vps_auth.service import (
     Refusal,
     Service,
     TooMany,
-    mail_failed,
     network_of,
     new_secret,
 )
@@ -411,6 +411,11 @@ def new_link(
     return f"{service.settings.issuer}/link?token={token}"
 
 
+def digest_of(link: str) -> str:
+    """What the database knows a link by."""
+    return digest(link.rpartition("token=")[2])
+
+
 def usable(service: Service, link: Link | None) -> bool:
     if link is None or service.now() >= link.expires_at:
         return False
@@ -430,49 +435,55 @@ def take_link(service: Service, db: Session, token: str) -> Link | None:
     return link if usable(service, link) else None
 
 
-@dataclass(frozen=True)
-class Message:
-    to: str
-    email: Email
+# What the emails that somebody asked for say: chosen when they are sent, long after the answer,
+# whose time says nothing about the address.
 
 
-def send(service: Service, message: Message | None) -> None:
-    """After what it tells is done: without an email, the audit log still has it."""
-    if message is None or service.settings.mail is None:
-        return
-    try:
-        service.settings.mail.send(message.to, *message.email)
-    except Exception as error:
-        mail_failed(type(error).__name__)
-
-
-def sign_up_message(service: Service, email: str) -> Message:
+def sign_up_message(service: Service, db: Session, email: str, _: str) -> Message:
     """The page says the same for an address that has an account: only its email tells."""
-    with service.sessions.begin() as db:
-        if addresses.account_of(db, email):
-            return Message(email, texts.known_address(service.settings))
-        if addresses.formerly(service, db, email):
-            # Another account with this address would close the way back to the first one.
-            return Message(email, texts.left_address(service.settings, REGRET.days))
-        link = new_link(service, db, SIGN_UP, email)
-    return Message(email, texts.sign_up(service.settings, link))
+    if addresses.account_of(db, email):
+        return Message(email, None, texts.known_address(service.settings))
+    if addresses.formerly(service, db, email):
+        # Another account with this address would close the way back to the first one.
+        told = texts.left_address(service.settings, REGRET.days)
+        return Message(email, None, told)
+    link = new_link(service, db, SIGN_UP, email)
+    return Message(email, None, texts.sign_up(service.settings, link), link)
 
 
-def recovery_message(service: Service, email: str) -> Message | None:
+def recovery_message(
+    service: Service, db: Session, email: str, _: str
+) -> Message | None:
     """Nothing for an unknown address: the page does not say so."""
-    with service.sessions.begin() as db:
-        account = addresses.account_of(db, email)
-        if account is None:
-            account = addresses.formerly(service, db, email)
-        if account is None or account.disabled_at is not None:
-            return None
-        known = addresses.find(db, account, email)
-        if known and not addresses.recovering(service, db, account, email):
-            until = moment_of(known.added_at + REGRET)
-            return Message(email, texts.waiting_address(service.settings, until))
-        link = new_link(service, db, RECOVERY, email, account.id)
-        service.record(db, "recovery-asked", account.id)
-    return Message(email, texts.recovery(service.settings, link, REGRET.days))
+    account = addresses.account_of(db, email)
+    if account is None:
+        account = addresses.formerly(service, db, email)
+    if account is None or account.disabled_at is not None:
+        return None
+    known = addresses.find(db, account, email)
+    if known and not addresses.recovering(service, db, account, email):
+        until = moment_of(known.added_at + REGRET)
+        told = texts.waiting_address(service.settings, until)
+        return Message(email, account.id, told)
+    link = new_link(service, db, RECOVERY, email, account.id)
+    service.record(db, "recovery-asked", account.id)
+    told = texts.recovery(service.settings, link, REGRET.days)
+    return Message(email, account.id, told, link)
+
+
+def new_email_message(service: Service, db: Session, email: str, link: str) -> Message:
+    """The page says the same for an address that another account has: only its mailbox tells."""
+    asks = db.get_one(Link, digest_of(link)).account_id
+    if addresses.account_of(db, email):
+        return Message(email, asks, texts.taken_address(service.settings), link)
+    return Message(email, asks, texts.new_address(service.settings, link), link)
+
+
+ANSWERS: Mapping[str, Callable[[Service, Session, str, str], Message | None]] = {
+    SIGN_UP: sign_up_message,
+    RECOVERY: recovery_message,
+    NEW_EMAIL: new_email_message,
+}
 
 
 def waiting(service: Service, db: Session, account: Account) -> list[Link]:
@@ -534,10 +545,12 @@ def open_account(
     return account
 
 
-def closed_message(service: Service, email: str, removed: bool = False) -> Message:
+def closed_message(
+    service: Service, account: Account, email: str, removed: bool = False
+) -> Message:
     """removed: it was an address of the account until then."""
     told = texts.closed_address(service.settings, moment_of(service.now()), removed)
-    return Message(email, told)
+    return Message(email, account.id, told)
 
 
 def recover(
@@ -578,15 +591,6 @@ def recover(
     return gone
 
 
-def new_email_message(service: Service, email: str, link: str) -> Message:
-    """The page says the same for an address that another account has: only its mailbox tells."""
-    with service.sessions() as db:
-        taken = addresses.account_of(db, email)
-    if taken:
-        return Message(email, texts.taken_address(service.settings))
-    return Message(email, texts.new_address(service.settings, link))
-
-
 def moment_of(moment: datetime) -> str:
     return moment.strftime("%d %B %Y at %H:%M UTC").lstrip("0")
 
@@ -599,25 +603,25 @@ def warn_attacked(service: Service, account: uuid.UUID, known: bool) -> None:
         service.throttle(WARNED, str(account), str(known))
     except TooMany:
         return
-    with service.sessions() as db:
+    told = texts.attacked(service.settings, moment_of(service.now()), known)
+    with service.sessions.begin() as db:
         owner = db.get(Account, account)
         there = owner is not None and owner.disabled_at is None
-        emails = addresses.emails(db, owner) if owner and there else []
-    told = texts.attacked(service.settings, moment_of(service.now()), known)
-    for email in emails:
-        send(service, Message(email, told))
+        for email in addresses.emails(db, owner) if owner and there else []:
+            outbox.put(service, db, Message(email, account, told))
 
 
-def notice(service: Service, email: str, what: str, waits: bool = False) -> Message:
+def notice(
+    service: Service, account: Account, email: str, what: str, waits: bool = False
+) -> Message:
     """Tells the person what happened, in case it was not them.
 
     No link in it opens or changes anything: whoever finds this email later gets nothing.
     waits: this address does not recover the account yet.
     """
     moment = moment_of(service.now())
-    return Message(
-        email, texts.notice(service.settings, what, moment, REGRET.days, waits)
-    )
+    told = texts.notice(service.settings, what, moment, REGRET.days, waits)
+    return Message(email, account.id, told)
 
 
 def set_password(service: Service, db: Session, account: Account, known: str) -> None:
@@ -688,6 +692,8 @@ def export(db: Session, account: Account) -> dict[str, Any]:
             *("name", "audience", "scopes", "roles"),
             *("created_at", "expires_at", "used_at"),
         ),
+        # What they say is encrypted, and is for the mailbox: it may have a link.
+        "waiting_emails": rows(WaitingEmail, "written_at", "expires_at"),
         "consents": rows(Consent, "client_id", "scopes", "audiences", "given_at"),
         "events": happened(),
         # What an administrator did to others.

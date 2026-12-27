@@ -2,6 +2,18 @@
 
 All notable changes to this component are documented here.
 
+## [0.18.0] - 2026-12-27
+
+### Added
+
+- **kubernetes**: keep the emails of the accounts through a restart (`bfb89e3`)
+
+## [0.17.0] - 2026-12-27
+
+### Added
+
+- **kubernetes**: alert when an email of the accounts takes long to leave (`4403cc1`)
+
 ## [0.16.0] - 2026-12-27
 
 ### Added

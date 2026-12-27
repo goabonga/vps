@@ -2,6 +2,14 @@
 
 All notable changes to this component are documented here.
 
+## [0.9.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.15.0 → v0.16.0)
+
+- feat(kubernetes): show the accounts in the dashboard of the application (8b369dd)
+- feat(kubernetes): add a dashboard for the accounts (ce65164)
+- fix(kubernetes): start an older image of the accounts on newer tables (001f596)
+
 ## [0.8.0] - 2026-12-27
 
 ### Upstream: kubernetes (v0.14.0 → v0.15.0)

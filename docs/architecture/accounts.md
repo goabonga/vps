@@ -55,9 +55,8 @@ places of another one:
 - A sign-in leaves a signed cookie for 90 days, `__Host-place`. It only says which account it was, in a form
   that nobody else can read, and only gives a place: 4 at the same time for one account, whatever the number of
   its browsers.
-- An email is sent once the answer has left, by threads of its own: a slow server of emails keeps no place. 1000
-  wait at most, in the memory of the process, and 500 of the ones that a stranger can ask for. The ones that tell what
-  happened to an account leave first. One that is lost is counted in `mail-failed`.
+- An email [waits in the database](#an-email-that-waits), and is sent by threads of its own: a slow server of emails
+  keeps no place.
 - A refusal is a status 503, or 429 for who has too much itself, with `Retry-After`. It is before the database
   and the passwords.
 
@@ -188,6 +187,33 @@ A browser where the owner signed in before has a count of its own.
 
 A warning goes to every address of the account. Who receives one that they do not expect has 3 days to
 [take the account back](#who-comes-back-after-a-thief).
+
+### An email that waits
+
+It is a line of the table `waiting_email`, until it is sent. So a restart loses none, and one that fails is tried again.
+
+- **An email that tells what happened is written in the transaction of what happened**: a change that is not made tells
+  nothing, and a change is not made when its email cannot be written.
+- What somebody asks for with an address is a line too, the same one whoever has the address. What the email says, a link
+  or that there is already an account, is only chosen when it is sent.
+- The line is encrypted with the key that is not in the database, as the secrets of the authenticators are. It has the
+  link, that is made once. The other way, a new link for each try, would keep nothing to encrypt. But when the server took
+  an email and its answer was lost, the next try would end the link that the person has.
+- A try that fails is followed by others, 30 seconds later, then 2 minutes, 8 minutes, 32 minutes, and each hour. An
+  email with a link is given up when its link ends, after an hour, or a day for an invitation. A warning is given up
+  after 3 days: later, a recovery takes nothing back any more.
+- An email whose link was used or replaced meanwhile does not leave. The ones of an account go away with it.
+- The warnings leave before what people ask for. 500 of the second ones wait at most, together, and 100 warnings for one
+  account. Past that, an email is not written, and is counted in `mail-failed`: a change is still made, so that an
+  owner can always act.
+- No transaction is open while the server of emails answers. Each line is taken for 5 minutes, so several processes can
+  send together.
+
+**An email may leave twice**, when the process ends after the sending and before the line is removed. Both have the same
+`Message-ID` and the same date, and most mailboxes show one.
+
+The commands write their emails in the same table, and the service sends them within 5 seconds. Without a server of
+emails, nothing is written. What waited when its settings were removed stays until they are back, or until it is given up.
 
 ## The addresses of an account
 

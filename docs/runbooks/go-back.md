@@ -29,7 +29,7 @@ are the cause: that makes two deployments, about an hour in all, estimated.
 
 ## Steps
 
-For the api, the page, the worker, Alloy and Grafana, a pipeline does the steps 1 to 3 up to the pull request. It puts the
+For the api, the page, the worker, the accounts, Alloy and Grafana, a pipeline does the steps 1 to 3 up to the pull request. It puts the
 files of the component back as an earlier release had them, with `scripts/go-back.sh`. Look at the dry run first:
 
 ```sh
@@ -75,6 +75,8 @@ Then go on from the checks of step 3. By hand, or for anything else:
 turned off undoes nothing: put the previous value back. **Terragrunt** too, but read its plan twice: a change of
 `image_id` reinstalls the server. See [Go back](../operations/deploy.md#go-back).
 
+The accounts (`vps-auth`) only go back to a release whose image starts on newer tables: the pipeline refuses the others.
+
 ### The tables
 
 Only when the tables are the cause: [The ways back](../operations/migrations.md#the-ways-back) compares it with the
@@ -102,6 +104,15 @@ others. **What was written in what the migrations added is lost.**
 
 `kubectl -n vps logs job/vps-bdd` then shows `Running downgrade`. Nothing migrates forward before a new version of the
 chart, whose migrations are repaired.
+
+**The tables of the accounts** go back with the same steps, with these differences:
+
+- In step 1, the service is `vps-auth`. In steps 2 and 3, the component is `vps-auth-tables`, with the same release.
+- Their pod undoes the migrations before it starts: the accounts do not answer meanwhile, and
+  `kubectl -n auth logs deployment/auth -c tables-back` shows `Running downgrade`.
+- **Before the next version of the accounts, remove the lines that `scripts/database-back.py` wrote** in
+  `kubernetes/components/vps-auth/release.yaml`, in the same commit. Left there, they would undo the new migrations at each
+  start. So they refuse another image: the release of `vps-auth` fails, in the cluster of the ci first.
 
 ## It worked when
 

@@ -282,7 +282,7 @@ def test_an_email_that_fails_changes_nothing(world: World, caplog: Any) -> None:
 
     object.__setattr__(world.mailbox, "send", fail)
     assert world.browser().submit("/recover", email=ME).status_code == 200
-    assert "mail-failed" in caplog.text
+    assert "mail-delayed" in caplog.text
     assert "somebody@" not in caplog.text
 
 
@@ -471,7 +471,8 @@ def test_a_line_that_is_held_does_not_keep_everybody_waiting(
     """The requests of one caller all wait for its count, each with a connection."""
     sessions = connect({"DATABASE_URL": auth_database_url}, PUBLIC_CONNECTIONS)
     service = replace(world.service, sessions=sessions)
-    bounded = replace(world, public=create(service, Keyring(service)))
+    public = create(service, Keyring(service))
+    bounded = replace(world, public=public, delivers=False)
 
     def ask(address: str) -> int:
         return int(bounded.browser(address).get("/link?token=wrong").status_code)
@@ -547,6 +548,8 @@ def test_a_try_that_cannot_be_counted_is_not_made(world: World, what: str) -> No
             answer = browser.submit("/device", user_code=shown["user_code"])
         return int(answer.status_code)
 
+    # This thread holds a connection.
+    world.delivers = False
     with world.service.sessions() as holder:
         holder.execute(update(Throttle).values(count=Throttle.count))
         assert attempt() == 503
@@ -570,6 +573,8 @@ def test_what_is_done_does_not_fail_for_a_count(world: World) -> None:
     ]
     csrf = re.findall(r'name="csrf" value="(\w+)"', page)[0]
     token = path.partition("=")[2]
+    # This thread holds a connection.
+    world.delivers = False
     with world.service.sessions() as holder:
         rows = select(Throttle).where(Throttle.key.in_(kept)).with_for_update()
         assert len(holder.scalars(rows).all()) == 2
@@ -777,6 +782,7 @@ def test_a_request_without_the_address_of_who_calls_is_refused(
 def test_who_was_refused_is_refused_again_without_the_database(world: World) -> None:
     """The limits of one address. They count again a little later."""
     asked: list[str] = []
+    world.delivers = False
 
     def ask_link() -> int:
         asked.clear()

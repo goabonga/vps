@@ -227,7 +227,7 @@ def test_what_is_restarted_exists():
             assert (kind, workload) in {(i["kind"].lower(), i["metadata"]["name"]) for i in items if "metadata" in i}
         assert f"namespace: {values['namespace']}" in text.lower().replace("targetnamespace", "namespace")
     for name in FILES["go-back"]["component"]:
-        assert (ROOT / "kubernetes" / "components" / name).is_dir()
+        assert (ROOT / "kubernetes" / "components" / name.removesuffix("-tables")).is_dir()
 
 
 def test_the_workflow_offers_every_runbook():

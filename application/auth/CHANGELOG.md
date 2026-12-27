@@ -2,6 +2,14 @@
 
 All notable changes to this component are documented here.
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- **auth**: add a table for the emails that wait (`83049c5`)
+- **auth**: keep the emails that wait in the database (`cf27852`)
+- **auth**: count the emails that take long to leave (`ecef1ec`)
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

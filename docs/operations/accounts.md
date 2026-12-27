@@ -74,7 +74,7 @@ scripts/accounts-email.py set
 ```
 
 The accounts restart, for less than a minute. Then ask for a new password on the page of the sign-in: the email
-arrives, or the alert `AccountsEmailFailing` starts.
+arrives, or the alert `AccountsEmailFailing` starts within 5 minutes.
 
 ## Who may do what
 

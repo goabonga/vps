@@ -370,6 +370,7 @@ def test_the_lines_of_an_attack_go_after_90_days(world: World) -> None:
 def warned(world: World) -> list[tuple[str, str]]:
     """The emails of the attacks: to whom, and what."""
     warn(world.service, deque(report(world.service)))
+    world.deliver()
     return [
         (to, text) for to, subject, text in world.mailbox.messages if "tries" in subject
     ]

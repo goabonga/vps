@@ -31,6 +31,7 @@ from vps_auth.console import log as console_log
 from vps_auth.console import people as console_people
 from vps_auth.keyring import Keyring
 from vps_auth.passwords import Busy
+from vps_auth.sending import Sender
 from vps_auth.service import (
     CONSOLE_CONNECTIONS,
     INTERNAL_CONNECTIONS,
@@ -254,11 +255,12 @@ def main() -> None:
     one = None if alone else MOST_FOR_ONE
     worker = Worker(service, keyring)
     # With the connections that the pages never hold.
+    sender = Sender(asked)
     reader = Reader(asked)
     reader.turn()
     for thread in (worker, reader):
         thread.start()
-    service.outbox.start()
+    sender.start()
     internal_keyring = Keyring(asked)
     others = [
         make_server(
@@ -282,7 +284,7 @@ def main() -> None:
         )
     finally:
         # The requests are over: nothing more comes.
-        service.outbox.stop()
+        sender.stop()
         worker.stop()
         reader.stop()
 

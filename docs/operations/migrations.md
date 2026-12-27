@@ -102,6 +102,9 @@ migrations, and its job fails. So `goBack`, in the values of the chart, names th
 migrate forward again, since Git says so. The next version of the chart ignores this value, and goes forward. When Flux
 goes back by itself after a failure, it runs no migration.
 
+The accounts have no job, so no such value. Their service first goes back to the earlier image, then its pod runs the last
+image once before it starts, to undo the migrations: see [The tables](../runbooks/go-back.md#the-tables).
+
 What nobody can promise:
 
 - A column that comes back with `downgrade()` is empty. Only a copy has its data.

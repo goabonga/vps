@@ -6,7 +6,7 @@ The accounts of the applications: an OpenID provider and its console, for the de
 
 |  |  |
 | --- | --- |
-| Runs | vps-auth `0.1.0` |
+| Runs | vps-auth `0.1.1` |
 | Waits for | [`gateway-vpn`](gateway-vpn.md), [`step-issuer`](step-issuer.md), [`external-secrets`](external-secrets.md), [`postgresql`](postgresql.md) |
 | When its files go away | it is removed |
 | Files | [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-auth/certificate.yaml), [`namespace.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-auth/namespace.yaml), [`policies.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-auth/policies.yaml), [`release.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-auth/release.yaml), [`route.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-auth/route.yaml), [`secret.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-auth/secret.yaml), [`source.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-auth/source.yaml) |
