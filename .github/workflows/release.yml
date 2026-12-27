@@ -42,6 +42,7 @@ jobs:
       commit: ${{ steps.artifacts.outputs.commit }}
       images: ${{ steps.artifacts.outputs.images }}
       charts: ${{ steps.artifacts.outputs.charts }}
+      documents: ${{ steps.artifacts.outputs.documents }}
     steps:
       # Everything the pipelines create (commits, tags, releases, PRs,
       # issues) is authored with the GH_PAT personal access token, never
@@ -131,7 +132,7 @@ jobs:
           fi
           rm bump-result.json
           echo "state=$state" >> "$GITHUB_OUTPUT"
-      - name: List the images and the charts to publish
+      - name: List the images, the charts and the documents to publish
         id: artifacts
         if: steps.publish.outputs.state == 'ready'
         env:
@@ -150,6 +151,7 @@ jobs:
             echo "commit=$(jq -r '.git.commit' bump-result.json)"
             echo "images=$(list docker)"
             echo "charts=$(list helm)"
+            echo "documents=$(list documents)"
           } | tee -a "$GITHUB_OUTPUT"
       - name: Create GitHub Releases
         # `bump` only tags and pushes. `--target` pins each release to the
@@ -157,12 +159,20 @@ jobs:
         if: steps.publish.outputs.state == 'ready'
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
+          DOCUMENTS: ${{ steps.artifacts.outputs.documents }}
         run: |
           set -euo pipefail
           COMMIT=$(jq -r '.git.commit' bump-result.json)
           for tag in $(jq -r '.git.tags[]' bump-result.json); do
             uv run --no-sync multicz release-notes --tag "$tag" --output md > "notes-${tag}.md"
-            gh release create "$tag" --target "$COMMIT" --title "$tag" --notes-file "notes-${tag}.md"
+            options=()
+            # Documents stay a pre-release until their files are there and all are approved: see
+            # publish-documents.
+            if jq -e --arg tag "$tag" 'any(.[]; .ref == $tag)' <<< "$DOCUMENTS" > /dev/null; then
+              options+=(--prerelease)
+              cat isms/release-notes.md >> "notes-${tag}.md"
+            fi
+            gh release create "$tag" --target "$COMMIT" --title "$tag" --notes-file "notes-${tag}.md" "${options[@]}"
           done
       - name: Summary
         if: always()
@@ -320,3 +330,98 @@ jobs:
           subject-name: ${{ matrix.image.name }}
           subject-digest: ${{ matrix.image.digest }}
           sbom-path: ${{ matrix.image.component }}.cdx.json
+
+  documents:
+    name: documents (${{ matrix.package.component }})
+    # Builds the PDF files of a released version, from the commit of its tag. No secret here.
+    needs: [release]
+    if: >-
+      needs.release.outputs.documents != '' &&
+      needs.release.outputs.documents != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.release.outputs.documents) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.release.outputs.commit }}
+          persist-credentials: false
+          fetch-depth: 0 # the title pages name the tag
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+      - name: Build the released documents
+        env:
+          PACKAGE: ${{ matrix.package.component }}
+          TAG: ${{ matrix.package.ref }}
+        run: |
+          set -euo pipefail
+          make -C isms build PACKAGE="$PACKAGE"
+          # Refuses the files of another version, or of sources that changed.
+          jq -e --arg tag "$TAG" '.edition == $tag' "isms/build/${PACKAGE}/MANIFEST.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: documents-${{ matrix.package.component }}
+          path: isms/build/${{ matrix.package.component }}/
+          retention-days: 7
+
+  publish-documents:
+    name: publish (${{ matrix.package.component }})
+    # Adds the files to the GitHub release. It runs nothing of what it publishes.
+    needs: [release, documents]
+    if: >-
+      needs.release.outputs.documents != '' &&
+      needs.release.outputs.documents != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.release.outputs.documents) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: documents-${{ matrix.package.component }}
+          path: documents
+      - name: Add the documents to the release
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ matrix.package.ref }}
+        run: |
+          set -euo pipefail
+          (cd documents && sha256sum --check --quiet SHA256SUMS)
+          gh release upload "$TAG" documents/* --clobber
+          if [ "$(jq .approved documents/MANIFEST.json)" = "true" ]; then
+            gh release edit "$TAG" --prerelease=false
+          fi
+
+  attest-documents:
+    name: attest (${{ matrix.package.component }})
+    # Signs that this repository built these files from this commit. This is not an approval: only
+    # the owner approves, with a key that the pipelines do not have.
+    needs: [release, publish-documents]
+    if: >-
+      needs.release.outputs.documents != '' &&
+      needs.release.outputs.documents != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.release.outputs.documents) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # the identity that signs
+      attestations: write # stores the attestations in this repository
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: documents-${{ matrix.package.component }}
+          path: documents
+      - name: Sign where they come from
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: documents/SHA256SUMS

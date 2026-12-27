@@ -1,0 +1,319 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+# yamllint disable rule:line-length
+
+# The risk register and the treatment plan.
+# likelihood and impact go from 1 to 4; the level is their product. They are proposals: "decision"
+# stays empty until the owner has decided, and the owner alone accepts a risk.
+scale:
+  likelihood:
+    1: {name: Unlikely, meaning: "needs rare means or several mistakes at once"}
+    2: {name: Likely, meaning: "was seen elsewhere, possible within three years"}
+    3: {name: Very likely, meaning: "possible within the year, or already seen here in a harmless form"}
+    4: {name: Almost certain, meaning: "happens or will happen without a change"}
+  impact:
+    1: {name: Minor, meaning: "a nuisance, without loss; repaired within the day"}
+    2: {name: Significant, meaning: "service stopped beyond 10 minutes, without loss of data"}
+    3: {name: Serious, meaning: "service stopped for hours, or more than 20 minutes of data lost, or a limited leak"}
+    4: {name: Critical, meaning: "takeover of the production or of the keys, permanent loss, or a stop of several days"}
+
+risks:
+  - id: R-01
+    title: Takeover of the administration computer
+    scenario: A malicious program or a theft gives the computer from which the platform is administered, and with it the accesses of the owner.
+    source: Cybercriminal, thief
+    assets: [AST-21, AST-01, AST-02, AST-03, AST-04, AST-06]
+    measures: The key of the root is encrypted by a password. The secrets are not in Git.
+    likelihood: 3
+    impact: 4
+    option: reduce
+    actions: [TA-03, TA-04, TA-11]
+    residual: {likelihood: 2, impact: 3}
+    controls: [A.8.1, A.8.24, A.5.17, A.7.7, A.7.9]
+    decision: null
+  - id: R-02
+    title: Harmful action of automation on production
+    scenario: Automation works with the owner's account and may have been allowed to merge and approve. It makes a mistake, or acts on hostile content that it reads, and nobody reads the change before it is applied.
+    source: Mistake, hostile content
+    assets: [AST-35, AST-20, AST-41]
+    measures: Every change goes through the tests and a plan that is compared before the apply. Flux undoes the changes made by hand.
+    likelihood: 3
+    impact: 4
+    option: reduce
+    actions: [TA-04, TA-01]
+    residual: {likelihood: 2, impact: 3}
+    controls: [A.5.3, A.8.2, A.8.32, A.5.16]
+    decision: null
+  - id: R-03
+    title: Known flaw exploited on an exposed service
+    scenario: A flaw of OpenSSH, OpenVPN, Ubuntu or the gateway is published. Nobody sees it, and it is exploited before the update.
+    source: Automated attack
+    assets: [AST-30, AST-31, AST-34]
+    measures: Four open ports, keys only, separated networks, containers without privilege. Our images and our packages are scanned.
+    likelihood: 3
+    impact: 4
+    option: reduce
+    actions: [TA-07, TA-18, TA-02]
+    residual: {likelihood: 1, impact: 4}
+    controls: [A.8.8, A.8.20, A.8.21, A.5.7]
+    decision: null
+  - id: R-04
+    title: Failure or intrusion that nobody sees
+    scenario: The server stops, the disk fills up or somebody gets in. No alert is sent, and the monitoring stops with the server. The owner learns it hours later.
+    source: Failure, attack
+    assets: [AST-20, AST-33]
+    measures: Five alert rules are evaluated, visible only in Grafana and Prometheus.
+    likelihood: 4
+    impact: 3
+    option: reduce
+    actions: [TA-02, TA-09]
+    residual: {likelihood: 2, impact: 2}
+    controls: [A.8.16, A.8.15, A.6.8]
+    decision: null
+  - id: R-05
+    title: Loss of the server or of its disk
+    scenario: Disk failure, disaster, reinstallation by mistake. Everything that is only on the server is lost, and the rebuild was never exercised.
+    source: Failure, disaster, mistake
+    assets: [AST-20, AST-08, AST-09, AST-11, AST-10]
+    measures: The configuration is entirely in the code. The code refuses to destroy the server and the storage of the states.
+    likelihood: 2
+    impact: 4
+    option: reduce
+    actions: [TA-01, TA-08, TA-19]
+    residual: {likelihood: 2, impact: 2}
+    controls: [A.8.13, A.8.14, A.5.30]
+    decision: null
+  - id: R-06
+    title: Theft of the pipeline token or of a GitHub account
+    scenario: The token, or the account, can change the code, the workflows and the protections, hence what is deployed.
+    source: Cybercriminal, phishing
+    assets: [AST-05, AST-41, AST-03, AST-12]
+    measures: Token tested every day, pinned actions, approval of the deployments, signed commits.
+    likelihood: 2
+    impact: 4
+    option: reduce
+    actions: [TA-05, TA-06, TA-16, TA-23]
+    residual: {likelihood: 1, impact: 4}
+    controls: [A.8.4, A.8.2, A.8.5, A.5.17]
+    decision: null
+  - id: R-07
+    title: Trapped dependency
+    scenario: An action, an image or a package is replaced by a malicious version, then adopted during an update.
+    source: Supply chain attacker
+    assets: [AST-43, AST-12, AST-31, AST-34]
+    measures: Versions pinned by digest, programs verified by SHA-256, builds kept apart from the secrets, attestations.
+    likelihood: 2
+    impact: 4
+    option: reduce
+    actions: [TA-07, TA-10]
+    residual: {likelihood: 1, impact: 4}
+    controls: [A.5.21, A.8.7, A.8.19]
+    decision: null
+  - id: R-08
+    title: Loss of the OVHcloud account
+    scenario: Stolen account, refused payment or closed account. The server and the states go together, and the planned backups would be at the same supplier.
+    source: Cybercriminal, dispute, unpaid invoice
+    assets: [AST-40, AST-20, AST-07]
+    measures: Accesses of the pipelines limited by storage and by action. The code can be deployed elsewhere, without a procedure.
+    likelihood: 2
+    impact: 4
+    option: reduce
+    actions: [TA-05, TA-13, TA-01]
+    residual: {likelihood: 1, impact: 4}
+    controls: [A.5.19, A.5.22, A.5.23, A.8.5]
+    decision: null
+  - id: R-09
+    title: Owner unavailable for a long time
+    scenario: Illness, accident or absence. Nobody else can repair or close the service.
+    source: Accident
+    assets: [AST-50, AST-42, AST-40]
+    measures: The guides are public. Nobody is designated.
+    likelihood: 2
+    impact: 4
+    option: reduce
+    actions: [TA-12, TA-14]
+    residual: {likelihood: 2, impact: 3}
+    controls: [A.5.2, A.5.29]
+    decision: null
+  - id: R-10
+    title: Keys lost without a copy
+    scenario: The place where the owner keeps the keys is lost. Without a copy, everything must be made again, and the OpenBao backups cannot be read.
+    source: Failure, mistake
+    assets: [AST-01, AST-02, AST-03, AST-11]
+    measures: The documentation says what to copy. No copy is recorded.
+    likelihood: 2
+    impact: 4
+    option: reduce
+    actions: [TA-03]
+    residual: {likelihood: 1, impact: 2}
+    controls: [A.8.24, A.5.17, A.7.10]
+    decision: null
+  - id: R-11
+    title: Faulty change in production
+    scenario: A change passes the tests and breaks the production. Going back takes a complete new round of the chain, about 30 minutes.
+    source: Mistake
+    assets: [AST-31, AST-34, AST-08]
+    measures: Tests on a real machine, reviewed plan, automatic return for Cilium, the api, the page and the worker. Two deployments of 24 December 2026 needed a correction (pull requests 87 and 88).
+    likelihood: 3
+    impact: 3
+    option: reduce
+    actions: [TA-08, TA-01]
+    residual: {likelihood: 3, impact: 2}
+    controls: [A.8.32, A.8.29, A.8.31]
+    decision: null
+  - id: R-12
+    title: Saturation or denial of service
+    scenario: A flood of requests or a program without a limit takes the memory, the disk or the network of a single server.
+    source: Automated attack, defect
+    assets: [AST-20, AST-34]
+    measures: Memory limits, limited rate of the logs, larger kernel queues.
+    likelihood: 3
+    impact: 3
+    option: reduce
+    actions: [TA-02, TA-20]
+    residual: {likelihood: 2, impact: 2}
+    controls: [A.8.6, A.8.26, A.8.20]
+    decision: null
+  - id: R-13
+    title: Loss of the domain name or of the DNS
+    scenario: Forgotten renewal or stolen account. The site disappears, and a third party can get a certificate in its name.
+    source: Oversight, cybercriminal
+    assets: [AST-42, AST-44]
+    measures: None recorded. The DNS is managed by hand, outside the code.
+    likelihood: 2
+    impact: 4
+    option: reduce
+    actions: [TA-14, TA-05]
+    residual: {likelihood: 1, impact: 3}
+    controls: [A.5.22, A.8.5]
+    decision: null
+  - id: R-14
+    title: Secret published by mistake
+    scenario: A secret enters a commit, a log or a public pull request. The repository is public, it is read within minutes.
+    source: Mistake
+    assets: [AST-05, AST-06, AST-12]
+    measures: Secret detection in the CI, complete plans outside GitHub, masked outputs. Secret scanning and push protection of GitHub, whose effect was not verified.
+    likelihood: 2
+    impact: 3
+    option: reduce
+    actions: [TA-05]
+    residual: {likelihood: 1, impact: 3}
+    controls: [A.8.12, A.5.12, A.5.14]
+    decision: null
+  - id: R-15
+    title: Traces lost after an intrusion
+    scenario: The server is taken over. The logs only exist there, so they are lost or can no longer be trusted.
+    source: Cybercriminal
+    assets: [AST-10]
+    measures: Logs gathered in Loki, 14 days. The traces of GitHub are elsewhere.
+    likelihood: 2
+    impact: 3
+    option: reduce
+    actions: [TA-09]
+    residual: {likelihood: 1, impact: 3}
+    controls: [A.8.15, A.5.28, A.5.33]
+    decision: null
+  - id: R-16
+    title: Internal certificate not renewed
+    scenario: step-ca stops, or its intermediate expires in December 2028. In less than a day the services refuse each other.
+    source: Oversight, failure
+    assets: [AST-32, AST-01]
+    measures: Automatic renewal 8 hours before the end, an alert that is not sent.
+    likelihood: 2
+    impact: 3
+    option: reduce
+    actions: [TA-02, TA-14]
+    residual: {likelihood: 1, impact: 3}
+    controls: [A.8.24, A.8.16]
+    decision: null
+  - id: R-17
+    title: VPN device lost or stolen
+    scenario: The profile holds its key. Whoever finds it reaches the network of the VPN until the device is removed.
+    source: Thief
+    assets: [AST-22, AST-11]
+    measures: A device can be removed alone and at once. SSH and the API still ask for a key.
+    likelihood: 2
+    impact: 2
+    option: reduce
+    actions: [TA-16, TA-11]
+    residual: {likelihood: 1, impact: 2}
+    controls: [A.7.9, A.8.1, A.5.18]
+    decision: null
+  - id: R-18
+    title: Personal data processed without a framework
+    scenario: A new feature stores visitor data before the record of processing, the information and the retention periods exist.
+    source: Oversight
+    assets: [AST-08, AST-10, AST-34]
+    measures: No table today.
+    likelihood: 2
+    impact: 3
+    option: avoid
+    actions: [TA-15]
+    residual: {likelihood: 1, impact: 2}
+    controls: [A.5.34, A.5.31, A.8.10]
+    decision: null
+  - id: R-19
+    title: Cluster component with broad rights diverted
+    scenario: External Secrets can read the secrets of every namespace, and Flux applies everything that its branch holds. A flaw in either has a wide effect.
+    source: Attacker already inside the cluster
+    assets: [AST-31, AST-32]
+    measures: Network policies, only signed commits accepted by Flux, containers without privilege.
+    likelihood: 1
+    impact: 4
+    option: accept
+    actions: [TA-07]
+    residual: {likelihood: 1, impact: 4}
+    controls: [A.8.2, A.8.18, A.8.22]
+    decision: null
+  - id: R-20
+    title: Deployment blocked at the wrong moment
+    scenario: GitHub, a registry or the storage does not answer while a repair is urgent. No other way was tried.
+    source: Failure of a supplier
+    assets: [AST-41, AST-43, AST-07]
+    measures: What runs does not depend on GitHub; the images that are present stay on the disk.
+    likelihood: 2
+    impact: 2
+    option: accept
+    actions: [TA-08]
+    residual: {likelihood: 2, impact: 2}
+    controls: [A.5.29, A.5.22]
+    decision: null
+  - id: R-21
+    title: Published weaknesses used against the platform
+    scenario: The documents of the ISMS are public, and they say what is missing. An attacker saves the time of looking for it. Publishing is not reversible. A later encryption hides nothing of what the history, the forks, the copies and the releases already hold.
+    source: Attacker who reads before acting
+    assets: [AST-13, AST-20, AST-41]
+    measures: Each document was read before its publication. It holds no secret and no private address, and describes no way to use a weakness. The project already published most of its limits.
+    likelihood: 3
+    impact: 3
+    option: reduce
+    actions: [TA-22, TA-01, TA-02, TA-06, TA-07]
+    residual: {likelihood: 2, impact: 3}
+    controls: [A.5.12, A.5.14, A.8.12]
+    decision: null
+
+# effort: order of magnitude of the work. horizon: a proposal, counted from the approval.
+actions:
+  - {id: TA-01, title: "Put the off-server backups in service, then try a restore", priority: 1, effort: "1 to 2 days", horizon: 1 month, state: "in progress: pull requests 107 and 110, drafts"}
+  - {id: TA-02, title: "Send the alerts, and watch the site from outside", priority: 1, effort: "1 day", horizon: 1 month, state: "to do"}
+  - {id: TA-03, title: "Encrypt the keys that the owner keeps, and store two encrypted copies in two other places", priority: 1, effort: "half a day", horizon: 2 weeks, state: "to do"}
+  - {id: TA-04, title: "Give the automation an identity of its own, without the right to approve and without direct access to production", priority: 1, effort: "1 day", horizon: 1 month, state: "to do"}
+  - {id: TA-05, title: "Enable secret scanning, push protection, Dependabot alerts and private reporting on GitHub; verify the second factor of each account", priority: 1, effort: "1 to 2 hours", horizon: 2 weeks, state: "in progress: protections enabled on 24 December 2026; second factor to do"}
+  - {id: TA-06, title: "Reduce the rights of the pipeline token and of the SSH key of the plan, protect the tags, and close the bypass of the approvals by the administrator", priority: 2, effort: "1 to 2 days", horizon: 3 months, state: "to do"}
+  - {id: TA-07, title: "Follow the updates of Ubuntu and of each component, and scan the images that run", priority: 1, effort: "2 to 4 days", horizon: 2 months, state: "in progress: pull requests 106, 108, 113 and 121, not merged"}
+  - {id: TA-08, title: "Exercise the disaster recovery plan on the development machine, and measure the durations", priority: 1, effort: "1 to 2 days", horizon: 2 months, state: "to do"}
+  - {id: TA-09, title: "Send the useful logs outside the server, and enable the audit of the cluster API", priority: 2, effort: "2 days", horizon: 4 months, state: "to do"}
+  - {id: TA-10, title: "Verify the origin of the images before they run", priority: 3, effort: "2 days", horizon: 6 months, state: "to do"}
+  - {id: TA-11, title: "Verify the protection of the administration computer against the policy, and record the date", priority: 1, effort: "half a day", horizon: 2 weeks, state: "to do"}
+  - {id: TA-12, title: "Designate a trusted person, and prepare the sealed envelope", priority: 2, effort: "half a day", horizon: 2 months, state: "to do"}
+  - {id: TA-13, title: "Evaluate the suppliers, collect their evidence, write an exit plan", priority: 2, effort: "1 to 2 days", horizon: 4 months, state: "to do"}
+  - {id: TA-14, title: "Keep a calendar of the due dates that nothing announces", priority: 2, effort: "1 hour", horizon: 1 month, state: "to do"}
+  - {id: TA-15, title: "Write the record of processing and the information of the visitors before the first table", priority: 2, effort: "1 day", horizon: before the first data, state: "to do"}
+  - {id: TA-16, title: "Review the accesses every quarter: accounts, keys, tokens, VPN devices", priority: 2, effort: "2 hours per quarter", horizon: 1 month, state: "to do"}
+  - {id: TA-17, title: "Have the ISMS audited by an independent person, then hold the management review", priority: 2, effort: "2 to 3 days, and a cost", horizon: 9 months, state: "to do"}
+  - {id: TA-18, title: "Study closing SSH to the Internet, in favour of the VPN and of the console", priority: 3, effort: "1 day", horizon: 6 months, state: "to decide"}
+  - {id: TA-19, title: "Decide on a standby server, the only studied way to meet 10 minutes after a loss", priority: 2, effort: "2 to 3 weeks", horizon: 6 months, state: "to decide"}
+  - {id: TA-20, title: "Limit the rate of the api before its first public feature", priority: 3, effort: "half a day", horizon: before the first feature, state: "to do"}
+  - {id: TA-21, title: "Check the time of the server in the code and with an alert", priority: 3, effort: "2 hours", horizon: 3 months, state: "to do"}
+  - {id: TA-22, title: "Choose which documents to encrypt, with which key, and stop publishing their new versions in clear text", priority: 2, effort: "1 day", horizon: 1 month, state: "to decide"}
+  - {id: TA-23, title: "Compare the settings of GitHub with the code by a scheduled check, which tells the owner of a difference", priority: 2, effort: "half a day", horizon: 3 months, state: "to do"}

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+package: sample
+title: Sample document of the production chain
+documents:
+  - id: ISMS-TST-01
+    title: Sample document
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Sample
+    owner: Sample
+    approver: null
+    state: to be approved
+    next_review: "2027-12-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version

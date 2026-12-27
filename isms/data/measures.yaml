@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# The measures of the indicators, one entry per reading. Written by isms/scripts/indicators.py --record:
+# add one, never correct a past measure.
+measures:
+  - date: '2026-12-24'
+    commit: 195580726b60e893fafa09e64cdd3454e2a99181
+    values:
+      verified_commits: 100% (513 of 513)
+      main_runs: 100% (10 of 10)
+      applies: 95% (21 of 22)
+      pinned_actions: 100% (7 of 7)
+      pinned_images: 100% (11 of 11)
+      audit: audit passed, application passed (on 2026-12-24)
+      github_protections: 0 of 4
+      controls: 11% (9 of 84)
+      major_nonconformities: '9'
+  - date: '2026-12-24'
+    commit: 195580726b60e893fafa09e64cdd3454e2a99181
+    note: Second reading of the day, after four protections were enabled on GitHub.
+    values:
+      verified_commits: 100% (513 of 513)
+      main_runs: 100% (10 of 10)
+      applies: 95% (21 of 22)
+      pinned_actions: 100% (7 of 7)
+      pinned_images: 100% (11 of 11)
+      audit: audit passed, application passed (on 2026-12-24)
+      github_protections: 4 of 4
+      controls: 11% (9 of 84)
+      major_nonconformities: '9'
+  - date: '2026-12-24'
+    commit: 195580726b60e893fafa09e64cdd3454e2a99181
+    note: Third reading of the day, after the control A.8.9 went from in place to partial (NC-24).
+    values:
+      verified_commits: 100% (513 of 513)
+      main_runs: 100% (10 of 10)
+      applies: 95% (21 of 22)
+      pinned_actions: 100% (7 of 7)
+      pinned_images: 100% (11 of 11)
+      audit: audit passed, application passed (on 2026-12-24)
+      github_protections: 4 of 4
+      controls: 10% (8 of 84)
+      major_nonconformities: '9'

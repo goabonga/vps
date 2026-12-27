@@ -1,0 +1,341 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# The metadata of every document of the package. A document is ISMS-....typ in documents/.
+# classification: every document is public, by decision of the owner on 24 December 2026.
+# otherwise: the classification that it would have without this decision. It says what to encrypt first.
+package: isms
+title: Information security management system
+# Written by multicz.
+edition: 0.0.0
+documents:
+  - id: ISMS-REG
+    title: Register of the documents
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: internal
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-CTX
+    title: Context, interested parties and scope
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: internal
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-ISP
+    title: Information security policy
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: internal
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-RSK-01
+    title: Risk assessment method
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: internal
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-RSK-02
+    title: Inventory of the assets
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-RSK-03
+    title: Risk register and risk treatment plan
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-SOA
+    title: Statement of applicability
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-POL-01
+    title: Policy on access and identities
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-POL-02
+    title: Policy on cryptography and keys
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-POL-03
+    title: Policy on development and changes
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-POL-04
+    title: Policy on the supply chain and vulnerabilities
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-POL-05
+    title: Policy on logging and monitoring
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-POL-06
+    title: Policy on backup and continuity
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-POL-07
+    title: Policy on incidents
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-POL-08
+    title: Policy on suppliers
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-POL-09
+    title: Policy on the administration computer and remote work
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-POL-10
+    title: Policy on classification and personal data
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-MGT-01
+    title: Internal audit programme
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: internal
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-MGT-02
+    title: Management review programme
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: internal
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-MGT-03
+    title: Objectives and indicators
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-MGT-04
+    title: Register of nonconformities and corrective actions
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: confidential
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version
+  - id: ISMS-MGT-05
+    title: Calendar of the year
+    version: "0.1"
+    date: "2026-12-24"
+    classification: public
+    otherwise: internal
+    author: Chris, owner
+    owner: The owner of the platform
+    approver: null
+    state: to be approved
+    next_review: "2027-06-24"
+    history:
+      - version: "0.1"
+        date: "2026-12-24"
+        change: First version

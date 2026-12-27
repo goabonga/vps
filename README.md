@@ -10,6 +10,7 @@ without a review.
 | `roles/`, `playbooks/`, `inventories/` | the Ansible collection `goabonga.vps`, which configures the system | |
 | `kubernetes/` | what Flux runs in the cluster | [kubernetes](kubernetes/README.md) |
 | `application/` | the api, the page and the worker | [application](application/README.md) |
+| `isms/` | the documents that manage its security: risks, policies, controls | [isms](isms/README.md) |
 
 ## Documentation
 

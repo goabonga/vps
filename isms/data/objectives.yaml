@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+# yamllint disable rule:line-length
+
+# The security objectives and their indicators. target was decided by the owner when decided is
+# true, otherwise it is a proposal.
+# measure: the name of a measure of isms/scripts/indicators.py, or null while nothing measures it.
+objectives:
+  - {id: OBJ-1, title: "Restore the service fast, without losing data"}
+  - {id: OBJ-2, title: "Only deploy changes that are verified and traced"}
+  - {id: OBJ-3, title: "Know and correct the vulnerabilities"}
+  - {id: OBJ-4, title: "Keep the keys and the accesses under control"}
+  - {id: OBJ-5, title: "Keep the ISMS alive"}
+
+indicators:
+  - {id: KPI-01, objective: OBJ-1, title: Duration of an interruption, definition: "from the first missing answer to the return, seen from outside", target: 10 minutes at most, decided: true, source: "external probe, to be created (TA-02)", frequency: at each incident, measure: null}
+  - {id: KPI-02, objective: OBJ-1, title: Age of the last backup, definition: "time since the last successful copy outside the server", target: 20 minutes at most, decided: true, source: "alerts of the backups, draft (TA-01)", frequency: continuously, measure: null}
+  - {id: KPI-03, objective: OBJ-1, title: Age of the last restore test, definition: "days since a successful and recorded restore", target: 180 days at most, decided: false, source: report of the exercise, frequency: each quarter, measure: null}
+  - {id: KPI-04, objective: OBJ-2, title: Verified commits, definition: "share of the commits of the main branch whose signature GitHub verifies", target: 100%, decided: false, source: GitHub API, frequency: each month, measure: verified_commits}
+  - {id: KPI-05, objective: OBJ-2, title: Successful main pipeline, definition: "share of the finished runs of the main branch pipeline that succeed, over 30 days", target: 90% at least, decided: false, source: GitHub API, frequency: each month, measure: main_runs}
+  - {id: KPI-06, objective: OBJ-2, title: Successful deployments, definition: "share of the finished deployments that succeed, over 90 days", target: 95% at least, decided: false, source: GitHub API, frequency: each month, measure: applies}
+  - {id: KPI-07, objective: OBJ-3, title: Pinned actions, definition: "share of the third-party actions named by a complete commit", target: 100%, decided: false, source: code, frequency: each month, measure: pinned_actions}
+  - {id: KPI-08, objective: OBJ-3, title: Pinned images, definition: "share of the images named in the cluster components with a digest", target: 100%, decided: false, source: code, frequency: each month, measure: pinned_images}
+  - {id: KPI-09, objective: OBJ-3, title: Fixable vulnerabilities, definition: "result of the last \"audit\" and \"application\" checks of the main branch, which fail if a known flaw has a fix (images: high or critical severity)", target: both passed, decided: false, source: GitHub API, frequency: each week, measure: audit}
+  - {id: KPI-10, objective: OBJ-4, title: Active GitHub protections, definition: "number of active protections among: secret scanning, push protection, Dependabot alerts, private vulnerability reporting", target: 4 of 4, decided: false, source: GitHub API, frequency: each month, measure: github_protections}
+  - {id: KPI-11, objective: OBJ-4, title: Keys with an encrypted copy, definition: "share of the keys of the inventory that have an encrypted copy in another place", target: 100%, decided: false, source: sheet kept by the owner, frequency: each quarter, measure: null}
+  - {id: KPI-12, objective: OBJ-4, title: Age of the access review, definition: "days since the last recorded review", target: 100 days at most, decided: false, source: report of the review, frequency: each quarter, measure: null}
+  - {id: KPI-13, objective: OBJ-5, title: Controls in place, definition: "share of the applicable controls of Annex A in the state \"in place\"", target: to be set by the owner, decided: false, source: statement of applicability, frequency: each quarter, measure: controls}
+  - {id: KPI-14, objective: OBJ-5, title: Open major nonconformities, definition: "number in the register, without those that are closed", target: "0 before the certification audit", decided: false, source: register, frequency: each month, measure: major_nonconformities}

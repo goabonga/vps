@@ -39,6 +39,7 @@ watches the server from outside.
 | `roles/`, `playbooks/`, `inventories/` | the Ansible collection `goabonga.vps`, and the settings of each environment |
 | `kubernetes/` | what Flux runs in the cluster |
 | `application/` | the api, the page, the worker and the migrations of their database |
+| `isms/` | the documents that manage the security: risks, policies, controls |
 | `scripts/` | the tools of the pipelines and of the owner |
 | `tests/` | the tests of the roles, of the components and of the ci |
 | `.github/` | the workflows, the environments and the rulesets |
