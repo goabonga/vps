@@ -6,7 +6,7 @@ The api of the application, behind the public gateway.
 
 |  |  |
 | --- | --- |
-| Runs | vps-api `0.3.0` |
+| Runs | vps-api `0.4.1` |
 | Waits for | [`vps`](vps.md), [`gateway`](gateway.md), [`step-issuer`](step-issuer.md), [`vps-bdd`](vps-bdd.md) |
 | When its files go away | it is removed |
 | Files | [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-api/certificate.yaml), [`release.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-api/release.yaml), [`route.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-api/route.yaml), [`source.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-api/source.yaml) |
