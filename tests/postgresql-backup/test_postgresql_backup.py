@@ -187,6 +187,10 @@ def test_a_database_that_is_closed_does_not_stop_the_others(storage, sql, copied
     assert storage.host.run(failed).rc == 0
     assert len(storage.names("postgresql")) > len(known[0])
     assert storage.names("accounts") == known[1]
+    # Nor does a deployment go on with the copy of the other one.
+    run = storage.script("copy-database.py")
+    assert run.returncode == 1
+    assert "Nothing was deployed" in run.stderr
     run = storage.backup("open")
     assert run.returncode == 0, run.stderr
     storage.copy("postgresql")
