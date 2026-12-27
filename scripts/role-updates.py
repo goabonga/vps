@@ -362,7 +362,7 @@ def suites(files):
     spec = importlib.util.spec_from_file_location("changed_tests", ROOT / "scripts" / "changed-tests.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return [name for name in module.select(ROOT, files) if (ROOT / "roles" / name).is_dir()]
+    return [name for name in module.sort(ROOT, module.select(ROOT, files))["roles"] if (ROOT / "roles" / name).is_dir()]
 
 
 def find(days, owner=None):

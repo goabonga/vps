@@ -350,7 +350,7 @@ class Finder:
 
 def tests_of(root, components):
     """The tests that start these components in a cluster, the fewest that touch them all."""
-    known = deployed_objects.script("changed-tests").suites(root)
+    known = deployed_objects.script("test-components").suites(root)
     clusters = {name: uses for name, uses in known.items() if "cluster.py" in uses}
     found, untested = set(), []
     for component in components:

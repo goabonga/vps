@@ -153,30 +153,21 @@ Used by scripts/ansible-check.sh, which names the file in CHANGES_FILE.
 [`scripts/changed-tests.py`](https://github.com/goabonga/vps/blob/main/scripts/changed-tests.py)
 
 ```text
-Prints what the ci must test for the files that changed since a commit.
+Prints what the ci must test, from the test components that `multicz changed` names.
 
-`multicz changed` names the components that changed, and the ones that ship them: the web app
-releases the ssr, which releases its chart. This says whether to test:
+Everything that is tested is a component of multicz.tests.toml. It is named when its files, or the
+ones of what it depends on, are not as they last passed on main: the ref refs/multicz/verified
+records these, whatever the commits in between. Without the record, everything is named.
 
-- services: the sources, the images and the stack of application/, when a component that
-  publishes an image changed;
-- charts: the charts of application/, when a component that publishes a chart changed;
-- infra: the modules and the wiring of infra/.
+- roles: the directories of tests/ that need a host each, named after a role or a component of
+  kubernetes/;
+- kubernetes: whether to run tests/kubernetes/;
+- services, charts, infra: the parts of application/ and of infra/.
 
-multicz versions what is shipped: a file of these directories that belongs to no component
-(their tests, a lock) runs all the tests of its directory, but documentation runs none.
+--all names everything, whatever the record.
 
-For multicz, all the roles are one component, and so is the whole of kubernetes/. Their tests
-take minutes, each on its own runner, so `hosts` is more precise. It lists directories of
-tests/, named after a role or a component of kubernetes/, and tests/kubernetes/. A test runs
-when its own files changed, or something it uses: the roles it calls with run_role(), the
-components it calls with run_components() and what they wait for, the modules it imports, and
-the scripts it names. This is read in the tests and in the development environment, so there
-is no list to keep. tests/kubernetes/ runs for every change of kubernetes/.
-
-A file that this script does not know runs everything, and so does a call without a commit.
-
-Usage: uv run --only-group release scripts/changed-tests.py [commit]
+Usage: uv run --only-group release scripts/changed-tests.py [--all]
+  After git fetch origin '+refs/multicz/verified:refs/multicz/verified'
 ```
 
 ### check-manifests.sh
