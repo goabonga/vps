@@ -19,6 +19,13 @@
       "url": "/d/overview",
       "icon": "dashboard",
       "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Accounts",
+      "url": "/d/accounts",
+      "icon": "dashboard",
+      "keepTime": true
     }
   ],
   "templating": {
