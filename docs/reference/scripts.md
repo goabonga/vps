@@ -964,13 +964,14 @@ Usage: scripts/plan-digest.sh DIR
 ```text
 Copies the credentials that the bootstrap created for the pipelines
 (bootstrap.ci_access in configs/<env>/config.yaml) into the secrets of the
-GitHub environments of the same name. The values are read from the remote
+GitHub environments of the same name, in the repository that the access names
+or else in owner/repo (default: this one). The values are read from the remote
 state and sent to gh on its standard input: they are never displayed.
 
 Needs gh, jq and the AWS_* variables of .env (the credential of the bootstrap,
 which must not be used by the pipelines). ENV selects the configuration
 (default: production). The GitHub environments must exist already
-(scripts/apply-environments.sh at the root of the repository).
+(scripts/apply-environments.sh at the root of the repository, for this one).
 
 Usage: scripts/push-secrets.sh [--check] [owner/repo]
   --check  only list the secrets that would be written
