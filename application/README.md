@@ -100,6 +100,33 @@ make stop-stack
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
 while it does not answer, the api is not ready, but Kubernetes does not restart it.
 
+### Who calls the api
+
+With `ACCOUNTS_URL`, the api asks [the accounts](#the-accounts) about the token of each request, and has two
+more routes. Without it, they do not exist, and nothing else changes.
+
+| Path | Answer |
+| --- | --- |
+| `/api/me` | the identifier and the roles of who signed in |
+| `/api/admin` | `{"status": "ok"}` for the role `admin`, else a status 403 |
+
+| Variable | Value |
+| --- | --- |
+| `ACCOUNTS_URL` | the internal port of the accounts, such as `http://127.0.0.1:8001` |
+| `ACCOUNTS_CLIENT` | the id of the api among their clients, `vps-api` by default. It declares the role `admin` |
+| `ACCOUNTS_SECRET_FILE` | the file with the secret of this client. It is read at each request |
+| `ACCOUNTS_TLS_CA_FILE` | the authority that signed the certificate of the accounts. With `https://`, the three files are needed |
+| `ACCOUNTS_TLS_CERT_FILE`, `ACCOUNTS_TLS_KEY_FILE` | the certificate of the api and its key. Renewed ones need no restart |
+
+- A token goes in `Authorization: Bearer`. A cookie is never read.
+- Nothing is kept: a sign-out, or a role that was taken away, counts at the next request.
+- 401 when the token is not worth anything, or is not for this api. 503 when the accounts did not answer within 2
+  seconds: the signature is not checked instead, since it does not say who signed out.
+- `/api/health`, `/api/ready` and `/api/version` do not ask the accounts.
+
+A route that needs somebody takes a `SignedIn` (`vps_api.accounts`). One that needs a role takes
+`Annotated[Person, Depends(has_role("admin"))]`. Both go in the router `personal`.
+
 Its image has no shell and no package manager, and does not run as root:
 
 ```sh
