@@ -82,6 +82,7 @@ def select(module):
         # network of Cilium.
         ("kubernetes/components/cilium/source.yaml", expected({"k3s", "cilium", "flux", "kubernetes"})),
         ("kubernetes/environments/development/flux.yaml", expected({"flux", "kubernetes"})),
+        ("kubernetes/components/sign-in/vps-api/kustomization.yaml", expected({"kubernetes"})),
         ("kubernetes/environments/production/kustomization.yaml", expected({"kubernetes"})),
         ("tests/k3s/test_k3s.py", expected({"k3s"})),
         ("tests/served.py", expected({"dns", "k3s", "flux", "kubernetes"})),
@@ -115,6 +116,12 @@ def test_runs_only_what_uses_the_file(select, path, decision):
     found = select(path)
     everything = decision["hosts"] == HOSTS
     assert {**found, "hosts": found["hosts"] - (set() if everything else COMPONENTS)} == decision
+
+
+def test_the_files_of_the_sign_in_test_the_component_that_they_change(select):
+    alone = select("kubernetes/components/vps-ssr/release.yaml")
+    assert "vps-ssr" in alone["hosts"]
+    assert select("kubernetes/components/sign-in/vps-ssr/secret.yaml") == alone
 
 
 def test_adds_what_each_file_needs(select):

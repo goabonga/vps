@@ -1,0 +1,20 @@
+---
+# The accounts tell the ssr that a session is over. The port of its pod, not the one of its service.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: auth-ssr
+  namespace: auth
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vps-auth
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: vps
+            app.kubernetes.io/name: vps-ssr
+      toPorts:
+        - ports:
+            - port: "8444"
+              protocol: TCP

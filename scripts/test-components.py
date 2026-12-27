@@ -132,6 +132,9 @@ def paths_of(root, name, uses):
         kind, _, rest = use.rpartition("/")
         if kind == "component" and (root / "kubernetes" / "components" / rest).is_dir():
             found |= {f"/kubernetes/components/{rest}/**", f"/kubernetes/environments/*/{rest}.yaml"}
+            if (root / "kubernetes" / "components" / "sign-in" / rest).is_dir():
+                # The same component, as the environments with the sign-in apply it.
+                found.add(f"/kubernetes/components/sign-in/{rest}/**")
         elif kind == "scripts":
             found.add(f"/{use}")
         elif not kind and (root / "roles" / use).is_dir():
