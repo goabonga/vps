@@ -11,5 +11,11 @@ spec:
       targetPort: {{ ternary "https" "http" .Values.mtls.enabled }}
       protocol: TCP
       name: {{ ternary "https" "http" .Values.mtls.enabled }}
+    {{- if .Values.internal.enabled }}
+    - port: {{ .Values.internal.port }}
+      targetPort: https-int
+      protocol: TCP
+      name: https-int
+    {{- end }}
   selector:
     {{- include "vps-api.selectorLabels" . | nindent 4 }}
