@@ -2,6 +2,19 @@
 
 All notable changes to this component are documented here.
 
+## [0.7.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.13.0 → v0.14.0)
+
+- feat(kubernetes): add a database for the accounts (45fe0df)
+- feat(kubernetes): let step-ca and openbao know the accounts (ce765e6)
+- feat(kubernetes): serve a public name to the vpn first (7bc4dfe)
+- feat(kubernetes): add the accounts, for the vpn only (112bbe8)
+- feat(kubernetes): run the accounts in production (a687169)
+- feat(kubernetes): warn when the accounts are attacked or broken (de444d7)
+- feat(kubernetes): declare grafana and its roles to the accounts (16a23e6)
+- feat(kubernetes): let the accounts open grafana (fad0a6a)
+
 ## [0.6.0] - 2026-12-27
 
 ### Upstream: kubernetes (v0.12.0 → v0.13.0)
