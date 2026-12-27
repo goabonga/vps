@@ -43,6 +43,15 @@ def test_the_page_says_that_the_api_is_away(stack: Any, tmp_path: Path) -> None:
     assert shown(page, "api-version") == "unknown"
 
 
+def test_the_page_opens_the_example_of_the_api(stack: Any, tmp_path: Path) -> None:
+    example = httpx.post(f"{stack.api_url}/api/remise/sheds/example").raise_for_status()
+
+    page = stack.shown(tmp_path, f"#/r/{example.json()['key']}/today")
+
+    assert "Promises in danger" in page
+    assert "Tilleuls petanque club" in page
+
+
 def test_the_page_may_only_call_the_api(stack: Any) -> None:
     policy = httpx.get(stack.page_url).headers["content-security-policy"]
 
