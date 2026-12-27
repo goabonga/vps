@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 
 import { type ApiState, fetchApiState } from "./api";
+import { Account } from "./Account";
 import type { AppConfig } from "./config";
 
 export function App({ config }: { config: AppConfig }) {
@@ -38,6 +39,7 @@ export function App({ config }: { config: AppConfig }) {
         <dt>ssr version</dt>
         <dd data-testid="ssr-version">{config.ssrVersion || "development"}</dd>
       </dl>
+      {config.signUp !== null && <Account signUp={config.signUp} />}
     </main>
   );
 }

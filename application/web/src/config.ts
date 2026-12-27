@@ -7,11 +7,17 @@ export interface AppConfig {
   apiUrl: string;
   /** Version of the server that rendered the page; empty in development. */
   ssrVersion: string;
+  /** Whether anybody may open an account; null when nobody signs in. */
+  signUp: boolean | null;
 }
 
 /** Reads the configuration the page carries in its `app-config` script. */
 export function readConfig(root: ParentNode = document): AppConfig {
   const text = root.querySelector("#app-config")?.textContent ?? "{}";
   const config = JSON.parse(text) as Partial<AppConfig>;
-  return { apiUrl: config.apiUrl ?? "", ssrVersion: config.ssrVersion ?? "" };
+  return {
+    apiUrl: config.apiUrl ?? "",
+    ssrVersion: config.ssrVersion ?? "",
+    signUp: config.signUp ?? null,
+  };
 }
