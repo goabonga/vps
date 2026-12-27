@@ -7,7 +7,7 @@
 It reads every file, so a new component needs nothing here. It understands:
 
 - an OCIRepository with a tag and a digest, a GitRepository with a tag and a commit;
-- an image written name:tag@sha256:..., wherever it is;
+- an image written name:tag@sha256:..., wherever it is, also in the text of a patch;
 - in the values of a HelmRelease, a tag with a digest next to it, or tag@sha256:... The chart
   gives the name of the image.
 
@@ -165,6 +165,19 @@ class File:
         for key, value in node.value:
             self.values(value, chart, (*keys, scalar(key)))
 
+    def patch(self, node):
+        """The images of a patch, which is a text for the one that holds it."""
+        for match in re.finditer(r"(?m)^\s*(?:- )?image: (\S+)", self.text[node.start_mark.index : node.end_mark.index]):
+            read = IMAGE.fullmatch(match[1])
+            if read is None or Tag.parse(read["tag"]) is None:
+                self.problem(f"the image {match[1]} is not written name:tag@sha256:...", node)
+                continue
+            start = node.start_mark.index + match.start(1)
+            tag, digest = (Spot(self.path, start + read.start(part), start + read.end(part)) for part in ("tag", "digest"))
+            name = read["repository"].rsplit("/", 1)[-1]
+            pin = Pin("image", self.path, name, read["repository"], read["tag"], read["digest"], (tag,), (digest,))
+            self.found.pins.append(pin)
+
     def walk(self, node, kind):
         """Every image, once: an alias is the same node as its anchor."""
         if id(node) in self.seen:
@@ -189,6 +202,8 @@ class File:
                     for item in value.value:
                         if isinstance(item, yaml.ScalarNode) and re.search(r"://|\.git\b|\?ref=|^github\.com", item.value):
                             self.problem(f"{item.value} is downloaded without a digest", item)
+                if name == "patch" and isinstance(value, yaml.ScalarNode):
+                    self.patch(value)
                 self.walk(value, kind)
 
 
