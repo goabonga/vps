@@ -35,6 +35,23 @@ def test_the_page_shows_what_the_api_answers(
     assert shown(page, "ssr-version") == versions["ssr"]
 
 
+def test_a_volunteer_opens_their_page(stack: Any, tmp_path: Path) -> None:
+    """The browser sends the secret of the link to the api, which is on another origin."""
+    api = f"{stack.api_url}/api/pied-leve"
+    answer = httpx.post(f"{api}/examples", timeout=30)
+    headers = {"Authorization": f"Bearer {answer.json()['secret']}"}
+    event = httpx.get(f"{api}/event", headers=headers).json()
+    volunteer = next(one for one in event["volunteers"] if one["shifts"])
+
+    page = stack.shown(tmp_path, f"/#/volunteer/{volunteer['secret']}")
+
+    assert event["name"] in page
+    assert volunteer["name"] in page
+    others = [one for one in event["volunteers"] if one is not volunteer]
+    assert not any(one["name"] in page or one["contact"] in page for one in others)
+    assert httpx.delete(f"{api}/event", headers=headers).status_code == 204
+
+
 @pytest.mark.usefixtures("without_api")
 def test_the_page_says_that_the_api_is_away(stack: Any, tmp_path: Path) -> None:
     page = stack.shown(tmp_path)
