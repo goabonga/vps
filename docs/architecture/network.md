@@ -39,8 +39,8 @@ flowchart LR
 | Inside the cluster | what the network policies open, service by service |
 
 **A page of the VPN is not on the Internet with a password: it does not answer there.** Its gateway has another
-address, takes other routes, and refuses the calls that do not come from the VPN or from a pod. Grafana and the
-accounts are there: see [gateway-vpn](../reference/components/gateway-vpn.md).
+address, takes other routes, and refuses the calls that do not come from the VPN, from a pod or from the server
+itself. Grafana and the accounts are there: see [gateway-vpn](../reference/components/gateway-vpn.md).
 
 ## The host
 
