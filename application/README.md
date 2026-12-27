@@ -125,7 +125,8 @@ more routes. Without it, they do not exist, and nothing else changes.
 - `/api/health`, `/api/ready` and `/api/version` do not ask the accounts.
 
 A route that needs somebody takes a `SignedIn` (`vps_api.accounts`). One that needs a role takes
-`Annotated[Person, Depends(has_role("admin"))]`. Both go in the router `personal`.
+`Annotated[Person, Depends(has_role("admin"))]`. Both go in the router `personal`, which refuses who did not
+sign in even when the route forgets to ask. A test lists every route with what it asks for.
 
 Its image has no shell and no package manager, and does not run as root:
 
