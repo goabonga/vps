@@ -7,6 +7,7 @@ They start as the first time in production: the owner makes the key while Flux w
 mail server later. tests/gateway-vpn checks with a real device who reaches the gateway of the VPN.
 """
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -15,6 +16,7 @@ import time
 from pathlib import Path
 
 import pytest
+import yaml
 from served import eventually
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
@@ -487,3 +489,30 @@ def test_an_older_image_starts_with_newer_tables(accounts):
         assert accounts.sql("select version_num from alembic_version") == "newer"
     finally:
         accounts.sql(f"update alembic_version set version_num = '{revision}'")  # noqa: S608
+
+
+def test_their_tables_go_back_before_they_start(accounts):
+    """What scripts/database-back.py writes, with the published image, which has nothing to undo yet."""
+    spec = importlib.util.spec_from_file_location("database_back", SCRIPTS / "database-back.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    image = accounts.pods()[0]["spec"]["initContainers"][0]["image"].rpartition(":")[2]
+    revision = accounts.sql("select version_num from alembic_version")
+
+    def go_back(running):
+        (written,) = yaml.safe_load(script.PATCH.format(image=running, last=image, revision=revision))
+        steps = json.dumps(yaml.safe_load(written["patch"])).replace("'", "'\\''")
+        return accounts.host.run(f"{KUBECTL} -n auth patch deployment auth --type=json -p '{steps}'")
+
+    assert go_back("another").rc != 0
+    done = go_back(image)
+    assert done.rc == 0, done.stderr
+    try:
+        accounts.kubectl("rollout status deployment/auth --timeout=180s")
+        assert eventually(accounts.answers, 60)
+        names = [status["name"] for status in accounts.pods()[0]["status"]["initContainerStatuses"]]
+        assert names == ["tables-back", "migrations"]
+        assert accounts.sql("select version_num from alembic_version") == revision
+    finally:
+        accounts.kubectl("rollout undo deployment/auth")
+        accounts.kubectl("rollout status deployment/auth --timeout=180s")

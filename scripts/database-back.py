@@ -2,16 +2,21 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
-"""Writes in kubernetes/ that the tables of the application go back to the ones of an earlier release.
+"""Writes in kubernetes/ that the tables of a database go back to the ones of an earlier release.
 
-scripts/go-back.sh calls it for vps-bdd. It says which migrations are undone, and which data go away
+scripts/go-back.sh calls it for vps-bdd and vps-auth-tables. It says which migrations are undone, and which data go away
 with them: LOSE_DATA must then be "true". It refuses a migration that cannot be undone, and a service
 that still runs with the newer tables: the services go back first, since they work with both.
 
-The image of the last migrations stays, as no other knows how to undo them. Flux cannot migrate
-forward again, since Git names the revision to stay at. The next version of the chart ignores it.
+Only the image of the last migrations knows how to undo them. Flux cannot migrate forward again,
+since Git names the revision to stay at.
 
-Usage: scripts/database-back.py <env> <release>, from an up-to-date main with its tags
+  bdd   its last image stays, and the value goBack of its chart tells it. The next version of the
+        chart ignores it.
+  auth  its image is already the earlier one: its pod first runs the last one, once more at each
+        start. The next version must remove these lines: they refuse to be applied to it.
+
+Usage: scripts/database-back.py bdd|auth <env> <release>, from an up-to-date main with its tags
   DRY_RUN    "true" only shows what would change
   LOSE_DATA  "true" accepts the loss of the data that it lists
 """
@@ -25,10 +30,40 @@ from pathlib import Path
 
 import yaml
 
-RELEASE = Path("kubernetes/components/vps-bdd/release.yaml")
-VERSIONS = "application/bdd/src/vps_bdd/migrations/versions/"
-# The services whose image holds the models.
-SERVICES = ("api", "run")
+# The services whose image holds the migrations of each database.
+SERVICES = {"bdd": ("api", "run"), "auth": ("auth",)}
+START = "          # The tables go back: written by scripts/database-back.py, to remove with the next version.\n"
+END = "          # The end of what scripts/database-back.py wrote.\n"
+# A copy of the container of the migrations, before it, with the last image. Upgrading first makes the
+# tables of an empty database, and does nothing to another one.
+PATCH = """\
+          - target:
+              kind: Deployment
+              name: auth
+            patch: |
+              - op: test
+                path: /spec/template/spec/initContainers/0/image
+                value: ghcr.io/goabonga/vps-auth:{image}
+              - op: copy
+                from: /spec/template/spec/initContainers/0
+                path: /spec/template/spec/initContainers/0
+              - op: replace
+                path: /spec/template/spec/initContainers/0/name
+                value: tables-back
+              - op: replace
+                path: /spec/template/spec/initContainers/0/image
+                value: ghcr.io/goabonga/vps-auth:{last}
+              - op: add
+                path: /spec/template/spec/initContainers/0/command
+                value: [/usr/bin/python3, -c]
+              - op: replace
+                path: /spec/template/spec/initContainers/0/args
+                value:
+                  - |
+                    from alembic.config import main
+                    main(["upgrade", "{revision}"])
+                    main(["downgrade", "{revision}"])
+"""
 
 
 def fail(message):
@@ -48,16 +83,22 @@ def chart(service, reference):
     return str(yaml.safe_load(text)["spec"]["ref"]["tag"])
 
 
-def migrations(service, reference):
-    """What the image that this commit installs knows: {revision: its variables}."""
+def image(service, reference):
+    """The version of the image that this commit of kubernetes/ runs."""
     path = f"application/{service}/charts/vps-{service}/Chart.yaml"
-    image = yaml.safe_load(git("show", f"chart-{service}-v{chart(service, reference)}:{path}"))["appVersion"]
+    return str(yaml.safe_load(git("show", f"chart-{service}-v{chart(service, reference)}:{path}"))["appVersion"])
+
+
+def migrations(database, service, reference):
+    """What the image that this commit runs knows of a database: {revision: its variables}."""
+    version = image(service, reference)
     known = {}
-    for name in git("ls-tree", "--name-only", f"{service}-v{image}", VERSIONS).split():
+    folder = f"application/{database}/src/vps_{database}/migrations/versions/"
+    for name in git("ls-tree", "--name-only", f"{service}-v{version}", folder).split():
         if name.endswith(".py"):
             found = {"file": Path(name).name, "breaks": {}, "loses": [], "irreversible": ""}
             # Read, never run.
-            for node in ast.parse(git("show", f"{service}-v{image}:{name}")).body:
+            for node in ast.parse(git("show", f"{service}-v{version}:{name}")).body:
                 target = node.targets[0] if isinstance(node, ast.Assign) else getattr(node, "target", None)
                 if isinstance(target, ast.Name) and target.id in (*found, "revision", "down_revision") and node.value:
                     found[target.id] = ast.literal_eval(node.value)
@@ -70,11 +111,35 @@ def head(known):
     return last
 
 
+def last(database, release):
+    """The commit whose image knows the most migrations since this release: a service that went back runs an older one."""
+    if database == "bdd":
+        return "HEAD"
+    source = f"kubernetes/components/vps-{database}/source.yaml"
+    commits = ["HEAD", *git("log", "--format=%H", f"{release}..HEAD", "--", source).split()]
+    return max(commits, key=lambda commit: len(migrations(database, database, commit)))
+
+
+def write_value(text, revision):
+    """The value of the chart of bdd."""
+    text = re.sub(r"^    goBack:\n(?:      .*\n)+", "", text, flags=re.MULTILINE)
+    block = f'  values:\n    goBack:\n      revision: "{revision}"\n      from: "{chart("bdd", "HEAD")}"\n'
+    return re.subn(r"^  values:\n", lambda _: block, text, flags=re.MULTILINE)
+
+
+def write_patch(text, revision, commit):
+    """The last patch of the release of auth: another one after it could change the order of the containers."""
+    text = re.sub(f"{re.escape(START)}.*?{re.escape(END)}", "", text, flags=re.DOTALL)
+    patch = PATCH.format(image=image("auth", "HEAD"), last=image("auth", commit), revision=revision)
+    return re.subn(r"^  values:\n", lambda found: f"{START}{patch}{END}{found[0]}", text, flags=re.MULTILINE)
+
+
 def main():
-    if len(sys.argv) != 3:
-        sys.exit("usage: scripts/database-back.py <env> <release>")
-    environment, release = sys.argv[1:]
-    known, wanted = migrations("bdd", "HEAD"), head(migrations("bdd", release))
+    if len(sys.argv) != 4 or sys.argv[1] not in SERVICES:
+        sys.exit("usage: scripts/database-back.py bdd|auth <env> <release>")
+    database, environment, release = sys.argv[1:]
+    commit = last(database, release)
+    known, wanted = migrations(database, database, commit), head(migrations(database, database, release))
     undone = []
     revision = head(known)
     while revision != wanted:
@@ -96,11 +161,14 @@ def main():
     if lost:
         print("The data of these are LOST:", *(f"  {item}" for item in lost), sep="\n")
     newer = {found["revision"] for found in undone}
-    for service in SERVICES:
-        if newer & migrations(service, f"refs/remotes/origin/kubernetes/{environment}").keys():
+    for service in SERVICES[database]:
+        if newer & migrations(database, service, f"refs/remotes/origin/kubernetes/{environment}").keys():
             fail(f"vps-{service} still runs with the newer tables: go back with it first, and deploy it")
+    if database == "auth" and head(migrations("auth", "auth", "HEAD")) != wanted:
+        # Each start would undo the migrations, then run them again.
+        fail("main does not run the vps-auth of this release: go back with it first, and deploy it")
     version = chart("bdd", "HEAD")
-    if "\ngoBack:" not in git("show", f"chart-bdd-v{version}:application/bdd/charts/vps-bdd/values.yaml"):
+    if database == "bdd" and "\ngoBack:" not in git("show", f"chart-bdd-v{version}:application/bdd/charts/vps-bdd/values.yaml"):
         fail(f"the version {version} of the chart cannot go back")
     if lost and os.environ.get("LOSE_DATA") != "true":
         message = 'say that you accept it, with lose_data set to "true"'
@@ -109,15 +177,14 @@ def main():
         print(f"To go on, {message}.")
     if os.environ.get("DRY_RUN") != "false":
         return
-    before = RELEASE.read_text()
-    text = re.sub(r"^    goBack:\n(?:      .*\n)+", "", before, flags=re.MULTILINE)
-    block = f'  values:\n    goBack:\n      revision: "{wanted}"\n      from: "{version}"\n'
-    text, count = re.subn(r"^  values:\n", block, text, flags=re.MULTILINE)
+    file = Path(f"kubernetes/components/vps-{database}/release.yaml")
+    before = file.read_text()
+    text, count = write_value(before, wanted) if database == "bdd" else write_patch(before, wanted, commit)
     if count != 1:
-        fail(f"{RELEASE} has no values")
+        fail(f"{file} has no place for it")
     if text == before:
         fail("kubernetes/ already goes back to these tables: deploy it")
-    RELEASE.write_text(text)
+    file.write_text(text)
 
 
 if __name__ == "__main__":
