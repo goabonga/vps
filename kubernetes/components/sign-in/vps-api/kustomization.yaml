@@ -1,0 +1,51 @@
+---
+# The api with the sign-in: it asks the accounts about the token of each request, and the ssr calls
+# it on a port of its own. An environment chooses these files, or the ones of the component alone.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../vps-api
+  - secret.yaml
+patches:
+  - target:
+      kind: HelmRelease
+      name: vps-api
+    patch: |
+      - op: add
+        path: /spec/values/accounts
+        value:
+          enabled: true
+          url: https://auth-internal.auth.svc:8001
+          secretName: api-accounts
+          mtls:
+            secretName: api-tls
+      - op: add
+        path: /spec/values/internal
+        value:
+          enabled: true
+          allowedDnsNames:
+            - ssr.vps.svc
+          ingress:
+            - fromEndpoints:
+                - matchLabels:
+                    app.kubernetes.io/name: vps-ssr
+      # This list replaces the one of the chart, which only holds the database: it is said again.
+      # For the accounts, it is the port of the pod, not the one of its service.
+      - op: add
+        path: /spec/values/ciliumNetworkPolicy/egress
+        value:
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: postgresql
+            toPorts:
+              - ports:
+                  - port: "5432"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: auth
+                  app.kubernetes.io/name: vps-auth
+            toPorts:
+              - ports:
+                  - port: "8444"
+                    protocol: TCP

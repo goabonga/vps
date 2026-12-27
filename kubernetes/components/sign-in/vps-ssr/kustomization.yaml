@@ -1,0 +1,68 @@
+---
+# The ssr with the sign-in: it is the application that the accounts know, and it keeps the sessions
+# in Redis. An environment chooses these files, or the ones of the component alone.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../vps-ssr
+  - secret.yaml
+  - network.yaml
+patches:
+  - target:
+      kind: HelmRelease
+      name: vps-ssr
+    patch: |
+      - op: add
+        path: /spec/values/signIn
+        value:
+          enabled: true
+          issuer: https://${auth_name}
+          # The ssr calls the accounts through the gateway of the VPN, as Grafana does: the call
+          # does not leave the server.
+          issuerAddress: ${vpn_gateway_address}
+          issuerCaFile: ${accounts_ca}
+          address: https://${ssr_name}
+          apiUrl: https://api.vps.svc:8001
+          redisUrl: rediss://redis.redis.svc:6379/0
+          secretName: ssr-sign-in
+          mtls:
+            secretName: ssr-tls
+      # Where the accounts say that a session is over.
+      - op: add
+        path: /spec/values/internal
+        value:
+          enabled: true
+          allowedDnsNames:
+            - auth.auth.svc
+          ingress:
+            - fromEndpoints:
+                - matchLabels:
+                    k8s:io.kubernetes.pod.namespace: auth
+                    app.kubernetes.io/name: vps-auth
+      # The ports of the pods, not the ones of their services.
+      - op: add
+        path: /spec/values/ciliumNetworkPolicy/egress
+        value:
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: auth
+                  app.kubernetes.io/name: vps-auth
+            toPorts:
+              - ports:
+                  - port: "8443"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  app.kubernetes.io/name: vps-api
+            toPorts:
+              - ports:
+                  - port: "8444"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: redis
+                  app.kubernetes.io/name: redis
+            toPorts:
+              - ports:
+                  - port: "6379"
+                    protocol: TCP
