@@ -37,6 +37,10 @@ spec:
           env:
             - name: CORS_ORIGINS
               value: {{ join "," .Values.corsOrigins | quote }}
+            {{- if .Values.hubeau.enabled }}
+            - name: HUBEAU_ENABLED
+              value: "true"
+            {{- end }}
             {{- with .Values.database }}
             - name: DATABASE_URL
               value: {{ printf "postgresql://%s@%s:%v/%s" .user .host .port .name | quote }}

@@ -30,6 +30,15 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
+          {{- if .Values.hubeau.enabled }}
+          # Cilium learns the addresses of a name from the answers of the DNS.
+          rules:
+            dns:
+              - matchPattern: "*"
+          {{- end }}
+    {{- if .Values.hubeau.enabled }}
+    {{- toYaml .Values.hubeau.egress | nindent 4 }}
+    {{- end }}
     {{- with .Values.ciliumNetworkPolicy.egress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

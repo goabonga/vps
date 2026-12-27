@@ -1,0 +1,901 @@
+111TCL	1,1,1-trichloroethane
+1122TCE	1,1,2,2-tetrachloroethane
+112TCE	1,1,2-trichloroethane
+11DCET	1,1-dichloroethylene
+11DCLE	1,1-dichloroethane
+12345CB	Pentachlorobenzene
+12BRE	1,2-dibromoethane
+12DCET	cis-1,2-dichloroethylene
+12DCLE	1,2-dichloroethane
+13DCPY	1,3-dichloropropylene, total
+13DCPYC	cis-1,3-dichloropropylene
+13DCPYT	trans-1,3-dichloropropylene
+14DAN	1,4 dioxane
+1NAPHT	1-naphthol
+2,4DMP	2,4-dimethylphenol
+245T	2,4,5-T
+245TCP	2,4,5-trichlorophenol
+24D	2,4-D
+24DB	2,4-DB
+24DCP	2,4-dichlorophenol
+24DIE	2,4-D-isopropyl ester
+25DCP	2,5-Dichlorophenol
+26DCB	2,6-dichlorobenzamide
+2ANIP	2-amino-N-iso-propylbenzamide
+34DCLA	3,4-dichloroaniline
+34DCPA	Propanil
+3CLP	3-chlorophenol
+3HXC	3-hydroxycarbofuran
+471811R	Chlorothalonil R471811
+4C2MPH	4-chloro-2-methylphenol
+4CP	4-chlorophenol
+4ISPRO	4-Isopropylaniline
+62FTSA	6:2 fluorotelomer sulfonic acid (6:2 FTSA)
+643PYRD	Pyridafol
+A2H	2-hydroxyatrazine
+ABATE	Temephos
+ACET	Acetamiprid
+ACETOCH	Acetochlor
+ACETSAA	Acetochlor SAA
+ACIFLUO	Acifluorfen
+ACNT	Acrinathrin
+ACP	Acephate
+ACPT	Acenaphthene
+ACRYL	Acrylamide
+ACTIK40	Beta activity from potassium-40
+ACTITR	Tritium activity
+ACTRN22	Radon-222 activity
+ACYINE	Alpha-cypermethrin
+AD2H	2-hydroxy-deisopropylatrazine
+ADBA	Dibromoacetic acid
+ADC	Aldicarb
+ADCA	Dichloroacetic acid
+ADET	Desethylatrazine
+ADET2	2-hydroxy-desethylatrazine
+ADETD	Desethyl-deisopropylatrazine
+ADSP	Deisopropylatrazine
+AHA_S1	Haloacetic acids
+ALCL	Alachlor
+ALDR	Aldrin
+ALDSN	Aldoxycarb
+ALDSY	Aldicarb sulfoxide
+ALKYL03	Nonylphenol
+ALKYL04	Branched 4-nonylphenol
+ALKYL05	4-n-nonylphenol
+ALLYXY	Allyxycarb
+ALTMICR	Total aluminium
+AMBA	Bromoacetic acid
+AMCA	Monochloroacetic acid
+AMETO	Ametoctradine
+AMIDIT	Amidithion
+AMIDOSU	Amidosulfuron
+AMINC	Aminocarb
+AMINP	Aminopyralid
+AMIPRM	Amiprofos-methyl
+AMNTZ	Amitrole
+AMPANP	AMPA
+AMTH	Ametryn
+ANI	Aniline
+ANILO	Anilophos
+ANTHRA	Anthracene
+ANTHRAD	Anthraquinone (PAH)
+ANTHRAQ	Anthraquinone (pesticide)
+AS	Arsenic
+ASDM	2-Aminosulfonyl-N,N-dimethylnicotin
+ASM	Acibenzolar-S-methyl
+ASP	Appearance (in words)
+ASULAME	Asulam
+ATCA	Trichloroacetic acid
+ATRATN	Atraton
+ATRZ	Atrazine
+ATRZMET	Atrazine and its metabolites
+AZACONA	Azaconazole
+AZAMETI	Azamethiphos
+AZIMSUL	Azimsulfuron
+AZIN	Azinphos-methyl
+AZINE	Azinphos-ethyl
+AZODRIN	Monocrotophos
+AZOXYST	Azoxystrobin
+AZYPRO	Aziprotryne
+BA	Barium
+BAM	Benalaxyl-M
+BAPYR	Benzo(a)pyrene
+BAX	Benalaxyl
+BBFLUO	Benzo(b)fluoranthene
+BEFLU	Beflubutamid
+BEND	Bendiocarb
+BENFURA	Benfuracarb
+BENOXA	Benoxacor
+BENSLD	Bensulide
+BENSULH	Bensulfuron-methyl
+BENVCI	Benthiavalicarb-isopropyl
+BENZ	Benzene
+BENZAN	Benzanthracene
+BENZENA	2-ethyl-6-methylaniline
+BENZETH	Ethylbenzene
+BENZOZ	benzotriazole
+BFINE	Bifenthrin
+BFLN	Benfluralin
+BFNX	Bifenox
+BGPERY	Benzo(g,h,i)perylene
+BIFE	Bifenazate
+BIPH	Biphenyl
+BIPHENY	Biphenyl
+BISPHEN	Bisphenol A
+BIX	Bixafen
+BKFLUO	Benzo(k)fluoranthene
+BMG	Boron
+BMUCON	Bromuconazole
+BOSCALI	Boscalid
+BRATE	Bromate
+BRF	Bromoform
+BRMCL	Bromacil
+BRMTH	Bioresmethrin
+BROD	Brodifacoum
+BROMADI	Bromadiolone
+BROMET	Bromomethane
+BROMOE	Bromophos-ethyl
+BRPH	Bromophos-methyl
+BRPPL	Bromopropylate
+BRXY	Bromoxynil
+BRXYOC	Bromoxynil octanoate
+BSIR	Sulphite-reducing bacteria and spores
+BTRON	Buturon
+BTTNL	Bitertanol
+BTZ	Bentazone
+BUFENC	Bufencarb
+BUPIRI	Bupirimate
+BUPROFZ	Buprofezine
+BUT	Butralin
+BUTAM	Butamifos
+BUTIL	Butilate
+BZCLON	Benzobicyclon
+BZDFPYR	Benzovindiflupyr
+CA	Calcium
+CADUSAF	Cadusafos
+CALCOC2	Calcium carbonate balance (corrosive or scaling water)
+CANT	Chlorantraniliprole
+CAPT	Captan
+CARB3M	Methyl-3-hydroxylphenylcarbamate
+CARBOX	Carboxin
+CARBR	Carbofuran
+CARFENE	Carfentrazone-ethyl
+CBDZ	Carbendazim
+CBPT	Carbophenothion
+CBRYL	Carbaryl
+CBTM	Carbetamide
+CCHOLIN	Choline chloride
+CD	Cadmium
+CDEPA	2-chloro-N-(2,6-diethylphenyl)acetamide
+CDT	Conductivity at 20°C
+CDT25	Conductivity at 25°C
+CETCESA	Acetochlor ESA
+CETCOXA	Acetochlor OXA
+CFVP	Chlorfenvinphos
+CHINE	Lambda-cyhalothrin
+CHLA	Chlorophyll a
+CHLORB	Chlorbufam
+CHLPM	Chlorpyrifos-methyl
+CHLX	Chloroxuron
+CHRYS	Chrysene
+CINOSUL	Cinosulfuron
+CL	Chloride
+CL2COMB	Combined chlorine
+CL2LIB	Free chlorine
+CL2TOT	Total chlorine
+CLAHA	alpha-chlordane
+CLAHB	beta-chlordane
+CLAN	Chlordane
+CLATE	Chlorate
+CLATE_T	Chlorate, where the treatment may form it
+CLBROMU	Chlorbromuron
+CLDZ	Chloridazon
+CLDZ_D	Desphenyl-chloridazon
+CLDZ_MD	Methyl-desphenyl-chloridazon
+CLETHO	Clethodim
+CLF	Chloroform
+CLFSON	Chlorfenson
+CLITEMG	Chlorite
+CLITE_T	Chlorite, where the treatment may form it
+CLMP	Chlormephos
+CLMPE	Chlorpyrifos
+CLMQ	Chlormequat
+CLO2	Chlorine dioxide
+CLO2RES	Residual chlorine dioxide
+CLODINA	Clodinafop-propargyl
+CLOFEN	Clofentezine
+CLOMAZO	Clomazone
+CLOPY	Clopyralid
+CLOQMEX	Cloquintocet-mexyl
+CLOT	Clothianidin
+CLRMTH	Chlorimuron-ethyl
+CLTHA4H	4-hydroxychlorothalonil
+CLTHAL	Chlorothalonil
+CLTHALS	Chlorothalonil R417888
+CLTHIO	Chlorthiophos
+CLTHSYN	Chlorothalonil metabolite SYN507900
+CLVYL	Vinyl chloride
+CMP	N-(2-Chloro-6-methylphenyl)-N'-(4-pyridinyl)urea
+CNEB	Chloroneb
+CNPA	Aclonifen
+CO2	Free carbon dioxide
+CO2A	Aggressive carbon dioxide
+CO2CAL	Free carbon dioxide, calculated
+CO3	Carbonates
+COMLI	Cycluron
+COT	Total organic carbon
+COULF	Colour
+COULQ	Colour (in words)
+COUM	Coumaphos
+COUMAF	Warfarin
+COUMATE	Coumatetralyl
+CPC	Chlorophacinone
+CPCNZ	Cyproconazole
+CPPH	Chlorpropham
+CR6	Hexavalent chromium
+CROTOX	Crotoxyphos
+CRT	Total chromium
+CRUFOM	Crufomate
+CSFU	Chlorsulfuron
+CTF	Coliform bacteria
+CTHF	Thermotolerant coliforms
+CTOL	Chlortoluron
+CU	Copper
+CUMEN	Cumene
+CYANFP	Cyanofenphos
+CYANT	Total cyanide
+CYANZ	Cyanazine
+CYAZOF	Cyazofamid
+CYBUT	Cybutryne
+CYCLOA	Cycloate
+CYCLOXY	Cycloxydim
+CYFLTH	Cyfluthrin
+CYFLU	Cyflufenamid
+CYHABU	Cyhalofop-butyl
+CYHAL	Cyhalothrin
+CYINE	Cypermethrin
+CYM	Cymoxanil
+CYROMAZ	Cyromazine
+CYSUL	Cyprosulfamide
+D-CTOL	Desmethylchlortoluron
+DAIMURO	Daimuron
+DALAPON	Dalapon
+DAL_SPD	Dalapon
+DAMZD	Daminozide
+DBENZAN	Dibenzo(a,h)anthracene
+DBRMCL	Dibromochloromethane
+DBT	Dibutyltin cation
+DC42443	N-(2,6-dimethylphenyl)-N-(2-methoxyethyl) acetamide
+DCAMB	Dicamba
+DCBUT	Diclobutrazol
+DCFL	Dicofol
+DCFMT	Diclofop-methyl
+DCFT	Dichlofenthion
+DCHLOPH	Dichlorophen
+DCLE	trans-1,2-dichloroethylene
+DCLFNFD	Dichlofluanid
+DCLM	Dichloromethane
+DCLMBR	Bromodichloromethane
+DCLORMI	Dichlormid
+DCP	Dichlorprop
+DCPADH	Chlorthal-dimethyl
+DCPMU	1-(3,4-dichlorophenyl)-3-methylurea
+DCPP	Dichlorprop-P
+DCPU	1-(3,4-dichlorophenyl)urea
+DCP_S1	Sum of 2,4- and 2,5-dichlorophenol
+DDD24	2,4'-DDD
+DDD44	4,4'-DDD
+DDE24	2,4'-DDE
+DDE44	4,4'-DDE
+DDT24	2,4'-DDT
+DDT44	4,4'-DDT
+DDTS	DDT, sum
+DDVP	Dichlorvos
+DEA	2,6-Diethylaniline
+DEET	N,N-Diethyl-m-toluamide (DEET)
+DEHAME	Desmedipham
+DEP	Diethyl phthalate
+DFB	Diflubenzuron
+DFF	Diflufenicanil
+DI	Indicative dose of radioactivity
+DIAZ	Diazinon
+DICHLB	Dichlobenil
+DICOUM	Difenacoum
+DICRO	Dicrotophos
+DIFENOC	Difenoconazole
+DIFXUR	Difenoxuron
+DILONE	Difethialone
+DIM1ESA	CGA 369873
+DIM2ESA	CGA 354742
+DIMEFUR	Dimefuron
+DIMEP	Dimepiperate
+DIMET	Dimethylvinphos
+DIMETAC	Dimetachlor
+DIMOX	Dimoxystrobin
+DIMTH	Dimethoate
+DINICO	Diniconazole
+DIOXA	Dioxacarb
+DIPHAM	Diphenylamine
+DIQUAT	Diquat
+DITHIAN	Dithianon
+DIU	Diuron
+DLL	Diallate
+DMSA	N,N-dimethyl-N'-phenylsulfamide (DMSA)
+DMST	N,N-dimethyl-N'-tolylsulfamide (DMST)
+DMT	Demeton
+DMTE	Demeton-S-methyl sulfone
+DMTH	Dimethenamid
+DMTHESA	Dimethenamid ESA
+DMTHOXA	Dimethenamid OXA
+DMTHP	Dimethenamid-P
+DMTHY	Dimethametryn
+DMTM	Dimethomorph
+DMTRY	Desmetryn
+DMTS	Demeton-S
+DMTSM	Demeton-S-methyl
+DNOC	Dinitro-ortho-cresol (DNOC)
+DNOCP	Dinocap
+DNP	2,4-dinitrophenol
+DODINE	Dodine
+DPU	Diphenylurea
+DSEB	Dinoseb
+DSPHOS	Phosphonate anion
+DSYST	Disulfoton
+DTERB	Dinoterb
+DTFC	Diethofencarb
+DTINE	Deltamethrin
+ECOLI	Escherichia coli
+ECOL_MP	Escherichia coli
+ECO_NPP	Escherichia coli (most probable number)
+EDIF	Edifenphos
+EFOSITE	Fosetyl-aluminium
+EKALUX	Quinalphos
+ENDOA	alpha-endosulfan
+ENDOB	beta-endosulfan
+ENDOS	Endosulfan sulfate
+ENDOT	Total endosulfan
+ENDR	Endrin
+EPICL	Epichlorohydrin
+EPN	EPN
+EPOXCZ	Epoxyconazole
+EPROP	Ethoprophos
+EPTC	EPTC
+ESAFLU	Flufenacet ESA
+ESFENV	Esfenvalerate
+ETDMR	Ethidimuron
+ETFS	Ethofumesate
+ETHAMH	Ethametsulfuron-methyl
+ETHION	Ethion
+ETHIOPH	Ethiofencarb
+ETHPH	Ethephon
+ETNUR	Ethyleneurea
+ETOF	Etofenprox
+ETRIM	Etrimfos
+ETSN	Ethiofencarb sulfone
+ETSY	Ethiofencarb sulfoxide
+ETU	Ethylenethiourea
+ETXSUL	Ethoxysulfuron
+EUR	Ethylurea
+FAMOXAD	Famoxadone
+FAMP	Famphur
+FCLAZE	Fenchlorazole-ethyl
+FCLRD	Flurochloridone
+FCLURO	Forchlorfenuron
+FED	Dissolved iron
+FEINE	Fenpropathrin
+FENAMID	Fenamidone
+FENAZAQ	Fenazaquin
+FENBUCO	Fenbuconazole
+FENCL	Fenchlorphos
+FENFU	Fenfuran
+FENHEXA	Fenhexamid
+FENIS	Fenizon
+FENIT	Fenitrothion
+FENOB	Fenobucarb
+FENOT	Fenothiocarb
+FENOXA	Fenoxaprop-ethyl
+FENOXY	Fenoxycarb
+FENSUFN	Fenthion-sulfone
+FENSUFX	Fenthion-sulfoxide
+FENTH	Fenthion
+FERI	Fenarimol
+FET	Total iron
+FIPRO	Fipronil
+FIPRO01	Desulfinyl fipronil
+FIPRO02	Fipronil sulfone
+FLAMPM	Flamprop-methyl
+FLAZASU	Flazasulfuron
+FLOAMD	Flonicamid
+FLORAS	Florasulam
+FLPIDE	Fluopicolide
+FLUAZB	Fluazifop-butyl
+FLUAZF	Fluazifop
+FLUAZN	Fluazinam
+FLUDIOX	Fludioxonil
+FLUMIOX	Flumioxazin
+FLUOPYR	Fluopyram
+FLUORA	Fluoranthene
+FLUORE	Fluorene
+FLUPYR	Flupyrsulfuron-methyl
+FLUQUIN	Fluquinconazole
+FLURIDO	Fluridone
+FLURPRI	Flurprimidol
+FLURTAM	Flurtamone
+FLUTHI	Flufenacet
+FLUTO	Flutolanil
+FLUXA	Fluxapyroxad
+FLUXR	Flufenoxuron
+FMG	Fluoride
+FMTH	Fluometuron
+FNAP	Fenoxaprop
+FNFS	Fenamiphos
+FNP	Mecoprop
+FNUR	Fenuron
+FOLPEL	Folpet
+FOMESAF	Fomesafen
+FONO	Fonofos
+FORASUL	Foramsulfuron
+FORMA	Formaldehyde
+FORME	Formetanate
+FOSETYL	Fosetyl
+FOSTHIA	Fosthiazate
+FPPMP	Fenpropimorph
+FPRO	Fenpropidin
+FPYR	Fluroxypir
+FPYRM	Fluroxypir-meptyl
+FRAZ	Furilazole
+FSLZ	Flusilazole
+FTFL	Flutriafol
+FURALAX	Furalaxyl
+FURATHI	Furathiocarb
+FVAL	Fenvalerate
+FXAS	Fluoxastrobin
+GFST	Glufosinate
+GPST	Glyphosate
+GT22_68	Culturable bacteria at 22°C, 68 h
+GT36_44	Culturable bacteria at 36°C, 44 h
+HALOX	Haloxyfop
+HALOXYR	Haloxyfop-P-methyl
+HASULM	Halosulfuron-methyl
+HBUT	Hexachlorobutadiene
+HCB	Hexachlorobenzene
+HCHA	alpha-HCH
+HCHB	beta-HCH
+HCHD	delta-HCH
+HCHE	epsilon-HCH
+HCHG	gamma-HCH (lindane)
+HCHTOT4	HCH, sum of alpha, beta, delta and gamma
+HCO3	Hydrogen carbonates
+HEOD	Dieldrin
+HEP	Heptachlor
+HEPE	Heptachlor epoxide
+HEPEC	cis-heptachlor epoxide
+HEPET	trans-heptachlor epoxide
+HEPTENO	Heptenophos
+HG	Mercury
+HPAT	Polycyclic aromatic hydrocarbons (6 substances)
+HPAT16	Polycyclic aromatic hydrocarbons (16 substances)
+HPAT4	Polycyclic aromatic hydrocarbons (4 substances)
+HTZ	Hexythiazox
+HXCZ	Hexaconazole
+HXPEE	Haloxyfop-ethoxyethyl
+HXZN	Hexazinone
+HYDMAL	Maleic hydrazide
+HYMEX	Hymexazol
+IALDR	Isodrin
+IBP	Iprobenfos (IBP)
+IMAMOX	Imazamox
+IMAT	Imazamethabenz
+IMATMET	Imazamethabenz-methyl
+IMAZ	Imazalil
+IMAZAPY	Imazapyr
+IMAZAQU	Imazaquin
+IMBCAZ	Imibenconazole
+IMETS	Metsulfuron-methyl
+IMIDA	Imidacloprid
+INDOXAC	Indoxacarb
+INDPYR	Indeno(1,2,3-cd)pyrene
+IODO	Iodocarb
+IODOFEN	Iodofenphos
+IODOSU	Iodosulfuron-methyl-sodium
+IOXY	Ioxynil
+IOXYM	Ioxynil-methyl
+IOXYOCT	Ioxynil octanoate
+IPCONA	Ipconazole
+IPD	Iprodione
+IPPMU	Desmethylisoproturon
+IPPU	1-(4-isopropylphenyl)urea
+IPROVAL	Iprovalicarb
+ISAZO	Isazophos
+ISMTZN	Isomethiozin
+ISNRRN	Isonoruron
+ISOPC	Isoprocarb
+ISOXADI	Isoxadifen-ethyl
+ISOXAFL	Isoxaflutole
+ISOXAT	Isoxathion
+ISP	Isoproturon
+ISPV	Isofenphos
+IXB	Isoxaben
+K	Potassium
+KARBUT	Karbutilate
+KEPONE	Chlordecone
+KRESOXI	Kresoxim-methyl
+LARSON	Larson index
+LCLESA	Alachlor ESA
+LEROY	Leroy index
+LFLAM	Flamprop-isopropyl
+LNCE	Lenacil
+LNR	Linuron
+LUFENUR	Lufenuron
+MALAOX	Malaoxon
+MALTH	Malathion
+MANC	Mancozeb
+MANDIP	Mandipropamid
+MCB	Chlorobenzene
+MCP2EE	MCPP- 2-ethylhexyl ester
+MCPA	MCPA
+MCPB	2,4-MCPB
+MCPME	MCPP-methyl ester
+MCPNIB	Mecoprop-n/iso-butyl ester (mixture)
+MCPO	Mecoprop-1-octyl ester
+MCPP	Fenoprop
+MCPPP	Mecoprop-P
+MCTOAEL	Total microcystins (ELISA test)
+MDNOCP	Meptyldinocap
+MEFENA	Mefenacet
+MEFENPD	Mefenpyr-diethyl
+MEFLUID	Mefluidide
+MEPHOS	Mephosfolan
+MEPIQUA	Mepiquat
+MEPRONI	Mepronil
+MERPHO	Merphos
+MESOSUL	Mesosulfuron-methyl
+MESOTRI	Mesotrione
+METACET	Metaldehyde
+METAL	Metalaxyl
+METALM	Mefenoxam
+METCONA	Metconazol
+METHACR	Methacrifos
+METIL	Dimetilan
+METOSUL	Metosulam
+METRAF	Metrafenone
+METX108	Metalaxyl CGA 108906
+METZCL	Metazachlor
+MEXAC	Mexacarbate
+MFTC	Mefentrifluconazole
+MG	Magnesium
+MIR	Mirex
+MITC	Methyl isothiocyanate
+MLNR	Monolinuron
+MN	Total manganese
+MNR	Monuron
+MOL	Molinate
+MPNI	Mepanipyrim
+MTBR	Metobromuron
+MTBZ	Metribuzin
+MTBZTZ	Methabenzthiazuron
+MTC	Metolachlor
+MTC3577	Metolachlor metabolite CGA 357704
+MTC3682	Metolachlor metabolite CGA 368208
+MTCESA	Metolachlor ESA
+MTCNOA	Metolachlor NOA 413173
+MTCOXA	Metolachlor OXA
+MTFEN	Methoxyfenozide
+MTHC	Methiocarb
+MTHDP	Methamidophos
+MTHION	Methidathion
+MTMI	Metamitron
+MTMY	Methomyl
+MTOLC	Metolcarb
+MTX	Methoxychlor
+MTZ	Metoxuron
+MTZCESA	Metazachlor ESA
+MTZCOXA	Metazachlor OXA
+MVPH	Mevinphos
+MYCLOSS	Myclobutanil
+NA	Sodium
+NALED	Naled
+NAPHTA	Naphthalene
+NAPR	Napropamide
+NBR	Neburon
+NDMS	N,N-Dimethylsulfamide
+NFZ	Norflurazon
+NH4	Ammonium (as NH4)
+NH4_NAT	Ammonium of natural origin
+NI	Nickel
+NICOSUL	Nicosulfuron
+NITROF	Nitrofen
+NO2	Nitrites (as NO2)
+NO3	Nitrates (as NO3)
+NO3_NO2	Nitrates/50 + nitrites/3
+NORFLDM	Desmethylnorflurazon
+NPA	Naptalam
+NUARIMO	Nuarimol
+OCHA	Oxychlordane
+ODQ	Smell (in words)
+ODSAVQ	Smell and taste (in words)
+ODX	Oxadixyl
+OESTR02	17-beta-estradiol
+OFURACE	Ofurace
+OOA	Omethoate
+ORZ	Oryzalin
+OXADIM	Dimethachlor OXA
+OXAFLU	Flufenacet OXA
+OXALCL	Alachlor OXA
+OXDG	Oxadiargyl
+OXDM	Oxydemeton-methyl
+OXDZ	Oxadiazon
+OXSULFH	Oxasulfuron
+OXYFLUO	Oxyfluorfen
+OXYM	Oxamyl
+P48H	Rainfall over 48 h
+PACLOBU	Paclobutrazol
+PARAOX	Paraoxon
+PARM	Paraoxon-methyl
+PARTH	Parathion
+PARTHM	Parathion-methyl
+PB	Lead
+PCB101	PCB 101
+PCB118	PCB 118
+PCB138	PCB 138
+PCB149	PCB 149
+PCB153	PCB 153
+PCB170	PCB 170
+PCB180	PCB 180
+PCB28	PCB 28
+PCB35	PCB 35
+PCB52	PCB 52
+PCB54	PCB 54
+PCH	Propamocarb hydrochloride
+PCLAT	Perchlorate
+PCLR	Prochloraz
+PCP	Pentachlorophenol
+PCRE	para-cresol
+PDM	Pendimethalin
+PECNZ	Penconazole
+PENCYCU	Pencycuron
+PENOXU	Penoxsulam
+PESTOT	Total pesticides analysed
+PETHO	Pethoxamid
+PFBA	Perfluorobutanoic acid (PFBA)
+PFBS	Perfluorobutane sulfonic acid (PFBS)
+PFDA	Perfluorodecanoic acid (PFDA)
+PFDODA	Perfluorododecanoic acid (PFDoDA)
+PFDODS	Perfluorododecane sulfonic acid (PFDoDS)
+PFDS	Perfluorodecane sulfonic acid (PFDS)
+PFHPA	Perfluoroheptanoic acid (PFHpA)
+PFHPS	Perfluoroheptane sulfonic acid (PFHpS)
+PFHXA	Perfluorohexanoic acid (PFHxA)
+PFHXS	Perfluorohexane sulfonic acid (PFHxS)
+PFNA	Perfluorononanoic acid (PFNA)
+PFNS	Perfluorononane sulfonic acid (PFNS)
+PFOA	Perfluorooctanoic acid (PFOA)
+PFOS	Perfluorooctane sulfonic acid (PFOS)
+PFPEA	Perfluoropentanoic acid (PFPEA)
+PFPS	Perfluoropentane sulfonic acid (PFPeS)
+PFTRDA	Perfluorotridecanoic acid (PFTrDA)
+PFTRDS	Perfluorotridecane sulfonic acid (PFTrDS)
+PFUNA	Perfluoroundecanoic acid (PFUnDA)
+PFUNDS	Perfluoroundecane sulfonic acid (PFUnDS)
+PH	pH
+PHE	Equilibrium pH at the temperature of the sample
+PHE20	Equilibrium pH calculated at 20°C
+PHENAN	Phenanthrene
+PHENM	Phenmedipham
+PHENTHO	Phenthoate
+PHM	Phoxim
+PHNTN	Phenothrin
+PHOSL	Phosalone
+PHOSMET	Phosmet
+PHRT	Phorate
+PHTHA	Phthalimide
+PH_EC	Gap between the pH and the equilibrium pH
+PICLO	Picloram
+PICONA	Picolinafen
+PICOX	Picoxystrobin
+PIFODM	Desmethyl-formamido-pirimicarb
+PINOX	Pinoxaden
+PIPERO	Piperophos
+PIRIDM	Desmethylpirimicarb
+PLVACR	Sample taken under accreditation
+PMC	Pirimicarb
+PMPA	Cyprodinil
+PMPT	Pirimiphos-ethyl
+PNCB	Quintozene
+PO4	Orthophosphates (as PO4)
+PPBTX	Piperonyl butoxide
+PPCBS	Propoxycarbazone
+PPCHL	Propachlor
+PPCHL_E	Propachlor ESA
+PPCHL_O	Propachlor OXA
+PPCNZ	Propiconazole
+PPHM	Propham
+PPIT	Propargite
+PPMD	Phosphamidon
+PPTP	Propetamphos
+PPX	Propoxur
+PRETILA	Pretilachlor
+PRIM	Primisulfuron-methyl
+PRMTN	Pyrimethanil
+PROCYM	Procymidone
+PRODES	Prothioconazole-Desthio
+PROFENO	Profenofos
+PROFOX	Profoxydim
+PROM	Prometryn
+PROME	Promecarb
+PROMN	Prometon
+PROP	Propazine
+PROPAMO	Propamocarb
+PROPAQU	Propaquizafop
+PROQUI	Proquinazid
+PROSULF	Prosulfuron
+PROTHIO	Prothioconazole
+PRP2H	2-hydroxypropazine
+PRPA	Propaphos
+PRPZ	Propyzamide
+PRQT	Paraquat
+PRT	Permethrin
+PRTC	cis-permethrin
+PRTT	trans-permethrin
+PRXP	Proximphan
+PSFC	Prosulfocarb
+PUV	UV transmittance at 254 nm
+PYBUT	Pyributicarb
+PYCL	Pyraclofos
+PYDAP	Pyridaphenthion
+PYFE	Pyraflufen-ethyl
+PYMET	Pymetrozine
+PYR	Pyrene
+PYRAC	Pyraclostrobin
+PYRAZET	Pyrazosulfuron-ethyl
+PYRAZXF	Pyrazoxyfen
+PYRD	Pyridate
+PYRETHR	Pyrethrins
+PYRIDAB	Pyridaben
+PYRMM	Pirimiphos-methyl
+PYROX	Pyroxsulam
+PYRPF	Pyriproxyfen
+PYRX	Pyrifenox
+PZP	Pyrazophos
+QUINMR	Quinmerac
+QUINO	Quinoclamine
+QUINOXY	Quinoxyfen
+QUIZO	Quizalofop
+QUIZOET	Quizalofop-ethyl
+QUIZPE	Quizalofop-P-ethyl
+RALPHA2	Gross alpha activity
+RBETA2	Gross beta activity
+RBETA2R	Residual gross beta activity
+ROTENON	Rotenone
+RSFU	Rimsulfuron
+S4PFAS	Sum of 4 PFAS (PFOA + PFNA + PFHxS + PFOS)
+SAVQ	Taste (in words)
+SB	Antimony
+SBAZ2H	2-hydroxysebuthylazine
+SCT	Sulcotrione
+SDDTDE	Sum of DDT, DDD and DDE
+SE	Selenium
+SEBUT	Sebuthylazine
+SEBUT2H	Desethylsebuthylazine
+SECB	Secbumeton
+SEDAX	Sedaxane
+SETHOX	Sethoxydim
+SFOMTH	Sulfomethuron-methyl
+SHYD	2-hydroxysimazine
+SIDURON	Siduron
+SILTF	Silthiofam
+SITN	Simetryn
+SMETOLA	S-metolachlor
+SMZ	Simazine
+SO4	Sulphates
+SPFAS	Sum of 20 perfluoroalkyl substances (PFAS)
+SPINO	Spinosad
+SPIROX	Spiroxamine
+SPITET	Spirotetramat
+STRF	Enterococci
+STYR	Styrene
+SULFOSA	Sulfosate
+SULFRN	Sulfosulfuron
+SULPRO	Sulprofos
+SYSTOX	Demeton-O
+TA	Alkalinity to phenolphthalein
+TAC	Total alkalinity
+TAIR	Air temperature
+TAM	Tebutam
+TAUFLU	tau-fluvalinate
+TBCZ	Tebuconazole
+TBIL	Terbacil
+TBPYR	Tebufenpyrad
+TBTCAT	Tributyltin cation
+TBTR	Tebuthiuron
+TBUC	Terbucarb
+TBZ	Terbuthylazine
+TBZDE	Tebufenozide
+TBZDES	Desethylterbuthylazine
+TBZDESH	2-hydroxy-desethylterbuthylazine
+TBZH	2-hydroxyterbuthylazine
+TBZLM5	Terbuthylazine metabolite LM5
+TBZLM6	Terbuthylazine metabolite LM6
+TBZMETA	Terbuthylazine and its metabolites
+TCBAZ	Tiocarbazil
+TCEY	Tetrachloroethylene
+TCEYTCL	Tetrachloroethylene + trichloroethylene
+TCF	Trichlorfon
+TCLC	Carbon tetrachloride
+TCLEY	Trichloroethylene
+TCM	Thiencarbazone-methyl
+TCNZ	Tetraconazole
+TCPY	Triclopyr
+TCVP	Tetrachlorvinphos
+TDMF	Triadimefon
+TDMN	Triadimenol
+TEAU	Water temperature
+TEBUPI	Tebupirimfos
+TECNAZ	Tecnazene
+TEDP	Sulfotepp
+TEFLUTH	Tefluthrin
+TEMBO	Tembotrione
+TEMPDOM	Water temperature
+TEMP_PH	Temperature of the pH measurement
+TERB	Terbufos
+TERBM	Terbumeton
+TERBMDE	Desethylterbumeton
+TERBU	Terbutryn
+TETRAS	Tetrasul
+TFA	Trifluoroacetic acid (TFA)
+TFBZURO	Teflubenzuron
+TFU	Thiazfluron
+TH	Total hardness
+THBZ	Thiabendazole
+THIACLO	Thiacloprid
+THIAMET	Thiamethoxam
+THIDIAZ	Thidiazuron
+THIOBEN	Thiobencarb
+THIODIC	Thiodicarb
+THIOPE	Thiophanate-ethyl
+THIOPM	Thiophanate-methyl
+THIR	Thiram
+THISUME	Thifensulfuron-methyl
+THM4	Trihalomethanes (4 substances)
+THPL	Tetrahydrophthalimide
+TITCNZ	Triticonazole
+TLFND	Tolylfluanid
+TLL	Triallate
+TMETH	Tetramethrin
+TMT	Thiometon
+TNC	trans-nonachlor
+TOL	Toluene
+TOLM	Tolclofos-methyl
+TRAZ2H	2-hydroxytrietazine
+TRAZDE	Desethyltrietazine
+TRBNURO	Tribenuron-methyl
+TRCYCLA	Tricyclazole
+TRFLUM	Triflumuron
+TRIASUL	Triasulfuron
+TRIAZ	Triazoxide
+TRICS	Triclosan
+TRIF	Trifluralin
+TRIFLX	Trifloxystrobin
+TRIFORI	Triforine
+TRIMC	Trimethacarb
+TRINEXA	Trinexapac-ethyl
+TRITO	Tritosulfuron
+TRSULFM	Triflusulfuron-methyl
+TRZAMAT	Triazamate
+TRZPH	Triazophos
+TSON	Thiofanox sulfone
+TSXY	Thiofanox sulfoxide
+TTAZINE	Trietazine
+TTCB	1,2,4,5-tetrachlorobenzene
+TTDIFON	Tetradifon
+TURBNFU	Turbidity
+T_CDT25	Temperature of the conductivity measurement
+UNCAZ	Uniconazole
+URAN	Uranium
+VALIF	Valifenalate
+VCLZ	Vinclozolin
+VMDT	Vamidothion
+XYLMEPA	Xylenes (meta + para)
+XYLO	ortho-xylene
+ZCYINE	Zeta-cypermethrin
+ZOXAMID	Zoxamide

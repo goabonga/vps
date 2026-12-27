@@ -27,6 +27,20 @@ database:
     enabled: false
     secretName: ""
 
+# Carafe asks Hub'Eau (https://hubeau.eaufrance.fr) for the official analyses of the tap water:
+# it is the only service of the internet that the api calls. Without it, the page only shows its
+# example and the copies that the database already holds.
+hubeau:
+  enabled: false
+  # What ciliumNetworkPolicy lets through for it, once enabled.
+  egress:
+    - toFQDNs:
+        - matchName: hubeau.eaufrance.fr
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+
 service:
   type: ClusterIP
   port: 8000
