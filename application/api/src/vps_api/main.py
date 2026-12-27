@@ -4,20 +4,31 @@
 
 import logging
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
+from vps_api.accounts import PRIVATE, Accounts, Person, SignedIn, has_role
 from vps_api.database import DatabaseSession
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/api")
+# For somebody who signed in. These routes only exist when the api knows the accounts.
+personal = APIRouter(
+    prefix="/api",
+    responses={
+        401: {"description": "Nobody signed in, or the token is over"},
+        503: {"description": "The accounts do not answer"},
+    },
+)
 
 
 @router.get("/health")
@@ -43,8 +54,41 @@ def version() -> dict[str, str]:
     return {"name": "vps-api", "version": __version__}
 
 
-def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> FastAPI:
-    """Builds the API; cors_origins are the origins of the pages calling it."""
+@personal.get("/me")
+def me(person: SignedIn, response: Response) -> dict[str, str | list[str]]:
+    """Who calls, and their roles in this API."""
+    response.headers.update(PRIVATE)
+    return {"id": person.id, "roles": sorted(person.roles)}
+
+
+@personal.get("/admin", responses={403: {"description": "Without the role admin"}})
+def admin(
+    _: Annotated[Person, Depends(has_role("admin"))], response: Response
+) -> dict[str, str]:
+    """Only answers to an administrator of this API."""
+    response.headers.update(PRIVATE)
+    return {"status": "ok"}
+
+
+def create_app(
+    cors_origins: list[str],
+    sessions: sessionmaker[Session],
+    accounts: Accounts | None = None,
+) -> FastAPI:
+    """Builds the API; cors_origins are the origins of the pages calling it.
+
+    accounts say who calls. Without them, nothing needs somebody who signed in.
+    """
+
+    @asynccontextmanager
+    async def with_accounts(app: FastAPI) -> AsyncIterator[None]:
+        if accounts is None:
+            yield
+            return
+        app.state.accounts = accounts
+        async with accounts.open() as app.state.accounts_client:
+            yield
+
     app = FastAPI(
         title="vps-api",
         description="HTTP API of the application.",
@@ -52,6 +96,7 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",
+        lifespan=with_accounts,
     )
     app.state.sessions = sessions
     if cors_origins:
@@ -69,6 +114,8 @@ def create_app(cors_origins: list[str], sessions: sessionmaker[Session]) -> Fast
         return response
 
     app.include_router(router)
+    if accounts:
+        app.include_router(personal)
     return app
 
 
@@ -78,4 +125,8 @@ def origins_from_environment() -> list[str]:
     return [origin.strip() for origin in value.split(",") if origin.strip()]
 
 
-app = create_app(origins_from_environment(), create_sessions(create_engine(os.environ)))
+app = create_app(
+    origins_from_environment(),
+    create_sessions(create_engine(os.environ)),
+    Accounts.from_environment(os.environ),
+)

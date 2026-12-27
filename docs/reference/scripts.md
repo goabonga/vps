@@ -5,6 +5,26 @@ the ones of `infra/scripts/` from `infra/`.
 
 <!-- BEGIN scripts -->
 
+### accounts-email.py
+
+[`scripts/accounts-email.py`](https://github.com/goabonga/vps/blob/main/scripts/accounts-email.py)
+
+```text
+Gives the accounts the settings of the emails that they send: the links and the warnings.
+
+Nothing that is given is ever printed, nor kept on this computer: it goes to OpenBao. Until then
+the accounts run without emails: an invitation is a link that a command prints.
+
+  set    asks for the mail server, its port, the sender, the user and the password, and shows
+         none of them while they are typed. Without a terminal, reads them as JSON on the
+         standard input: host, port, from, username, password. Then restarts the accounts, which
+         do not answer for less than a minute. Call it again to change them: all are asked.
+
+Usage: scripts/accounts-email.py set
+  KUBECTL  how to reach the cluster, "kubectl" by default, for instance
+           "ssh <host> sudo k3s kubectl"
+```
+
 ### alert-email.py
 
 [`scripts/alert-email.py`](https://github.com/goabonga/vps/blob/main/scripts/alert-email.py)
@@ -14,9 +34,9 @@ Gives the cluster the settings of the emails that its alerts send, and tries the
 
 Nothing that is given is ever printed, nor kept on this computer: it goes to OpenBao.
 
-  set    asks for the mail server, its port, the sender, the recipient, the user and the
-         password, and shows none of them while they are typed. Without a terminal, reads them
-         as JSON on the standard input: host, port, from, to, username, password. Then restarts
+  set    asks for the mail server, its port, the sender, the user, the password and the
+         recipient, and shows none of them while they are typed. Without a terminal, reads them
+         as JSON on the standard input: host, port, from, username, password, to. Then restarts
          Alertmanager, which uses them. Call it again to change them: all of them are asked.
   test   has Alertmanager send an email that says that it is a test, then another one that says
          that it is over, and tells whether the mail server took the first one.
@@ -83,25 +103,28 @@ times of the copies, in UTC, such as 2026-12-24T101502Z.
   init     reads the output "backup" of the bootstrap on its standard input. It makes the key
            of the copies of PostgreSQL if there is none, checks that the accesses of the server
            cannot read nor remove a copy, writes them in OpenBao, and lets the role of the copies
-           into the database. It keeps in the directory:
+           into the databases. It keeps in the directory:
            - postgresql.key, the only thing that reads these copies: keep it out of the server;
            - storage.json, an access that only reads the buckets.
            Call it again after a change of the accesses.
+  open     only lets the role of the copies into the databases: after a database that is new.
   list     lists the copies that can be restored.
   restore  postgresql: into another database, vps_restored, next to the live one, which is not
            touched. With --replace, does "swap" afterwards.
+           accounts: the same for the database of the accounts, auth, into auth_restored.
            openbao: replaces everything that OpenBao holds, so it asks for --replace. OpenBao
            must run with the same seal.key.
            The last copy, or the one of --name, or the last one --before a time. With
            --dry-run, gets the copy and checks it, and changes nothing in the cluster.
-  swap     gives the name of the live database, vps, to a restored one. The old one stays under
-           the name vps_replaced_<time>, where nobody can connect.
+  swap     gives the name of the live database, vps or auth, to a restored one. The old one stays
+           under the name <database>_replaced_<time>, where nobody can connect.
 
 Usage: scripts/backup.py init <env> < backup.json
-       scripts/backup.py list <env> postgresql|openbao
-       scripts/backup.py restore <env> postgresql|openbao [--name <name> | --before <name>]
+       scripts/backup.py open <env>
+       scripts/backup.py list <env> postgresql|accounts|openbao
+       scripts/backup.py restore <env> postgresql|accounts|openbao [--name <name> | --before <name>]
                          [--database <database>] [--replace] [--dry-run]
-       scripts/backup.py swap <env> [--database <database>]
+       scripts/backup.py swap <env> [postgresql|accounts] [--database <database>]
   --directory    where the keys are, ~/.local/share/goabonga-vps/backup/<env> by default
   --show-errors  prints what a command says when it fails. It may show data
   KUBECTL        how to reach the cluster, "kubectl" by default, for instance
@@ -174,6 +197,49 @@ Usage: scripts/check-manifests.sh
   Needs trivy, kubectl, helm, and python with PyYAML.
 ```
 
+### copy-database.py
+
+[`scripts/copy-database.py`](https://github.com/goabonga/vps/blob/main/scripts/copy-database.py)
+
+```text
+Copies the databases now, with the job of the backup, and keeps this copy as long as the daily ones.
+
+It ends with 0 once the copy is in the storage, and prints its name, that scripts/backup.py takes.
+Otherwise it ends with 1, and nothing that needs this copy may go on.
+
+With an environment and a commit, it is the gate of a deployment: it only makes the copy when the
+commit changes what migrates a database since the last deployment that was recorded. An
+environment whose backup_suspended is "true" has no copies: it says so, and lets the migration run.
+
+Usage: scripts/copy-database.py [<env> <commit>]
+  KUBECTL            how to reach the cluster, "kubectl" by default
+  GITHUB_STEP_SUMMARY  where to write the name of the copy too, if it is set
+```
+
+### database-back.py
+
+[`scripts/database-back.py`](https://github.com/goabonga/vps/blob/main/scripts/database-back.py)
+
+```text
+Writes in kubernetes/ that the tables of a database go back to the ones of an earlier release.
+
+scripts/go-back.sh calls it for vps-bdd and vps-auth-tables. It says which migrations are undone, and which data go away
+with them: LOSE_DATA must then be "true". It refuses a migration that cannot be undone, and a service
+that still runs with the newer tables: the services go back first, since they work with both.
+
+Only the image of the last migrations knows how to undo them. Flux cannot migrate forward again,
+since Git names the revision to stay at.
+
+  bdd   its last image stays, and the value goBack of its chart tells it. The next version of the
+        chart ignores it.
+  auth  its image is already the earlier one: its pod first runs the last one, once more at each
+        start. The next version must remove these lines: they refuse to be applied to it.
+
+Usage: scripts/database-back.py bdd|auth <env> <release>, from an up-to-date main with its tags
+  DRY_RUN    "true" only shows what would change
+  LOSE_DATA  "true" accepts the loss of the data that it lists
+```
+
 ### deployed_objects.py
 
 [`scripts/deployed_objects.py`](https://github.com/goabonga/vps/blob/main/scripts/deployed_objects.py)
@@ -221,19 +287,62 @@ Usage: scripts/deployment-request.sh open <deployment> <commit> <title> <summary
 
 ```text
 Creates and drives the VM of the development environment on local KVM
-(libvirt, system connection): the same Ubuntu cloud image as the VPS, at the
-fixed address of inventories/development/hosts.yml.
+(libvirt, system connection): the same Ubuntu cloud image as the VPS, alone on
+a network of its own, at the fixed address of inventories/development/hosts.yml.
+The network is the /24 of this address: change it there if something else uses it.
 
 Everything generated lives in .dev/ (not committed): the SSH key pair used by
 Ansible, created once, and the downloaded image, so neither is recreated
 when the VM is. The disks are volumes of the libvirt storage pool below.
 
 Usage: scripts/dev-vm.sh up|down|destroy|status|ssh [command...]
-  up       create the VM if needed, start it with 8 GB of memory and wait for SSH
+       scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
+       scripts/dev-vm.sh reset
+       scripts/dev-vm.sh pages [--password]
+  up       create the VM and its network if needed, start them with 8 GB of memory
+           and wait for SSH
   down     shut the VM down (its disk is kept)
-  destroy  delete the VM and its disks (the key and the image are kept)
+  destroy  delete the VM, its disks and its network (the key and the image are kept)
   status   state of the VM
   ssh      open a shell (or run a command) on the VM
+  deploy   run the whole stack in the VM from the working tree, or from a branch, and
+           build the images of application/ from this code: see scripts/dev_deploy.py
+  reset    follow main on GitHub again, and remove what deploy made
+  pages    open the pages of the VPN, such as Grafana, from this computer until Ctrl+C
+```
+
+### dev_deploy.py
+
+[`scripts/dev_deploy.py`](https://github.com/goabonga/vps/blob/main/scripts/dev_deploy.py)
+
+```text
+Runs the whole stack in the development VM from the code of this computer.
+
+scripts/dev-vm.sh calls it, and tells it how to reach the VM. Nothing is pushed to GitHub
+nor to a registry: the VM holds a Git repository, whose commits are signed by a key made
+there, and Flux follows it. The images are built in the VM by BuildKit, as in the ci.
+
+  deploy  makes the VM run the files of the working tree, with the changes that are not
+          committed. It starts the VM, runs the playbook when what it reads changed, makes
+          the keys of step-ca, OpenBao and the accounts that it lacks, builds the services
+          of application/ that changed since main, and waits until everything is ready.
+          The other services run the images that kubernetes/ names.
+  reset   makes Flux follow main on GitHub again, with the released images, and removes
+          from the VM what deploy put there. The data stays: "scripts/dev-vm.sh destroy"
+          gives a new VM.
+  pages   opens the pages of the VPN from this computer, without its VPN, until Ctrl+C: a
+          tunnel of SSH from 127.0.0.2 to the VM, which calls the gateway. It asks sudo for
+          the port 443, since the pages only work at their real addresses, and says which
+          line /etc/hosts needs.
+
+Usage: scripts/dev-vm.sh deploy [--branch <name>] [--build <service>,...]
+       scripts/dev-vm.sh reset
+       scripts/dev-vm.sh pages [--password]
+  --branch  a branch, a tag or a commit that this computer has, instead of the working
+            tree, which is left as it is. Its playbook runs on this computer, with your
+            rights: read the code of somebody else, or of a fork, before.
+  --build   the services to build, changed or not, or "all", instead of the changed ones
+  --password  prints the password of the user "admin" of Grafana too
 ```
 
 ### docs-reference.py
@@ -257,6 +366,17 @@ this script writes what is between them:
 
 Usage: scripts/docs-reference.py [--check]
   --check  only say which pages are not up to date; exits with 1 when there are some
+```
+
+### email_settings.py
+
+[`scripts/email_settings.py`](https://github.com/goabonga/vps/blob/main/scripts/email_settings.py)
+
+```text
+Asks for the settings of a mail server, and gives them to a program of the cluster.
+
+What the scripts that give a mail server share. Nothing that is given is ever
+printed, nor kept on this computer: it goes to OpenBao, and External Secrets copies it from there.
 ```
 
 ### emails.py
@@ -296,9 +416,14 @@ Opens the pull request that puts a component of the cluster back as an earlier r
 kubernetes/ had it. Its settings in kubernetes/environments/ stay: it says so when they changed.
 The commit is signed by the key that git is set to use.
 
+vps-bdd and vps-auth-tables, the tables of the accounts, do not get earlier files: the last image is
+the one that undoes the migrations, see scripts/database-back.py.
+
 Usage: scripts/go-back.sh <component> <release>, from an up-to-date main with its tags
-  DRY_RUN   "true" only shows the files that would change
-  GH_TOKEN  a token that may push and open pull requests
+  DRY_RUN      "true" only shows the files that would change
+  ENVIRONMENT  for the tables, where the services run
+  LOSE_DATA    for the tables, "true" accepts the loss of the data that it lists
+  GH_TOKEN     a token that may push and open pull requests
 ```
 
 ### image-updates.py
@@ -352,6 +477,7 @@ looks for collections:
   - `<env>`: the release pinned in inventories/<env>/requirements.yml. With
     GH_TOKEN set, git authenticates with it for this command only (nothing is
     written to any git config); a public repository does not need it.
+What it needs is installed first, from requirements.yml. Ansible Galaxy is never called.
 
 Usage: scripts/install-collection.sh [local|<env>]
 ```
@@ -457,6 +583,47 @@ Usage: scripts/kubernetes_pins.py
   Prints what it finds, and exits with 1 when there is a problem.
 ```
 
+### local-secrets.py
+
+[`scripts/local-secrets.py`](https://github.com/goabonga/vps/blob/main/scripts/local-secrets.py)
+
+```text
+Copies the secrets that this project keeps on your computer, and puts them back.
+
+It takes what its inventory names, and nothing else: "list" shows it. It never prints a
+secret, and never writes one in clear anywhere but in its place. gpg and pass ask for the
+passphrases themselves.
+
+  list    says what a copy would hold and what is missing. It reads no secret.
+  export  to a directory, such as a USB stick: one new file, goabonga-vps-<time>.tar.gpg,
+          always encrypted with a passphrase. The passphrase is asked once more at the end,
+          to open the file that was written and compare it.
+          to pass: one entry for each file, under goabonga-vps/.
+  check   opens a copy, compares it with this computer, and changes nothing.
+  import  puts back what is missing. When a file is already there with another content, it
+          writes nothing at all and says which one.
+
+Usage: scripts/local-secrets.py list
+       scripts/local-secrets.py export <directory>|pass [--vpn] [--replace] [--allow-remote]
+       scripts/local-secrets.py check <file>|pass
+       scripts/local-secrets.py import <file>|pass [--replace]
+  --without <name>  leaves an item out, or all the ones of a directory of the inventory such
+                    as "development". Can be repeated
+  --vpn             also takes the authority and the devices of the VPN, that only the server
+                    has, through SSH. They are never written in clear on this computer
+  --replace         import: replaces the files that differ, and keeps the previous ones in
+                    ~/.local/share/goabonga-vps/replaced/<time>/
+                    export to pass: replaces the entries that differ, and keeps the previous
+                    ones under goabonga-vps/replaced/<time>/
+  --allow-remote    writes in a store of pass that has a Git remote
+  VPS_HOST          the name or the address of the server, for its line of known_hosts and for
+                    --vpn
+
+It ends with 0 when all is done, 1 when something failed, 2 when a parameter is wrong, and 3
+when it is done but something required is missing or differs. It needs gpg and ssh-keygen,
+and pass or ssh when they are asked for.
+```
+
 ### main-state.sh
 
 [`scripts/main-state.sh`](https://github.com/goabonga/vps/blob/main/scripts/main-state.sh)
@@ -512,9 +679,15 @@ OpenBao, nor its backups.
   put    writes a secret of an application: kv/<namespace>/<service>/<name>, in the field
          "value". It is asked for, or read from the standard input. The application must be
          in kubernetes/components/openbao/config/applications to read it.
+  make   writes 32 random bytes in base64 as such a secret, unless it exists: a key that is
+         replaced loses what it encrypted. Nobody sees them.
+  share  writes one new random secret for two applications, that prove themselves to each other
+         with it. Nobody sees it. Call it again to replace it, then restart both.
 
 Usage: scripts/openbao.py init <env> [--directory <path>]
        scripts/openbao.py put <namespace>/<service> <name>
+       scripts/openbao.py make <namespace>/<service> <name>
+       scripts/openbao.py share <namespace>/<service> <namespace>/<service> <name>
   KUBECTL  how to reach the cluster, "kubectl" by default, for instance
            "ssh <host> sudo k3s kubectl"
 ```
@@ -791,13 +964,14 @@ Usage: scripts/plan-digest.sh DIR
 ```text
 Copies the credentials that the bootstrap created for the pipelines
 (bootstrap.ci_access in configs/<env>/config.yaml) into the secrets of the
-GitHub environments of the same name. The values are read from the remote
+GitHub environments of the same name, in the repository that the access names
+or else in owner/repo (default: this one). The values are read from the remote
 state and sent to gh on its standard input: they are never displayed.
 
 Needs gh, jq and the AWS_* variables of .env (the credential of the bootstrap,
 which must not be used by the pipelines). ENV selects the configuration
 (default: production). The GitHub environments must exist already
-(scripts/apply-environments.sh at the root of the repository).
+(scripts/apply-environments.sh at the root of the repository, for this one).
 
 Usage: scripts/push-secrets.sh [--check] [owner/repo]
   --check  only list the secrets that would be written

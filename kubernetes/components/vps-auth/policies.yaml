@@ -1,0 +1,21 @@
+---
+# The server of the emails is a secret, so its name is not here: the ports of the emails are open
+# to any address of the Internet, and the accounts check the certificate of the one that they call.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: auth-email
+  namespace: auth
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vps-auth
+  egress:
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "465"
+              protocol: TCP
+            - port: "587"
+              protocol: TCP

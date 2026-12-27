@@ -15,15 +15,17 @@ components, with other settings.
 | [`cert-manager`](cert-manager.md) | Asks for certificates, renews them and puts them in Secrets. approver-policy refuses the ones that no policy allows, trust-manager copies the authorities to trust into the namespaces. | cert-manager `v1.22.0`, cert-manager-approver-policy `v0.29.0`, trust-manager `v0.26.0` |
 | [`gateway`](gateway.md) | The entrance from the Internet, at the address of the server, with its certificate. | none of its own |
 | [`letsencrypt`](letsencrypt.md) | The issuers of the certificates that browsers trust. | none of its own |
+| [`gateway-vpn`](gateway-vpn.md) | The entrance for the devices of the VPN, at an address of its own that nobody else reaches. | none of its own |
 | [`step-ca`](step-ca.md) | The internal authority: it signs the certificates that the services prove themselves with, for 24 hours at most. | step-ca `0.31.0` |
 | [`step-issuer-definitions`](step-issuer-definitions.md) | The definitions of the issuers of step-issuer. | step-issuer `v0.12.1` |
 | [`step-issuer`](step-issuer.md) | The issuer `internal`: it has step-ca sign the requests of cert-manager, for each namespace its own names. | step-issuer `0.12.1` |
+| [`external-dns`](external-dns.md) | Gives the pages of the VPN their names, in the DNS of the server. | external-dns `v0.24.0`, ghostunnel `v1.12.0-distroless` |
 | [`redis`](redis.md) | The queue of the worker of the application. | redis `8.12.2-alpine` |
 | [`cloudnative-pg`](cloudnative-pg.md) | The operator that runs PostgreSQL, limited to the namespace `postgresql`. | cloudnative-pg `0.30.0` |
-| [`postgresql`](postgresql.md) | The database of the application, one instance. | postgresql `18.7-minimal-trixie` |
+| [`postgresql`](postgresql.md) | The databases of the application and of the accounts, one instance. | postgresql `18.7-minimal-trixie` |
 | [`openbao`](openbao.md) | The secrets of the applications, each one read with the certificate of its application. | openbao `2.7.4` |
 | [`external-secrets`](external-secrets.md) | Copies the secrets of an application from OpenBao into its namespace. | external-secrets `3.0.0` |
-| [`postgresql-backup`](postgresql-backup.md) | A copy of the database every 5 minutes, encrypted for the owner and sent to a bucket. | postgresql `18.7-minimal-trixie`, rclone `1.76.1` |
+| [`postgresql-backup`](postgresql-backup.md) | A copy of the databases every 5 minutes, encrypted for the owner and sent to a bucket. | postgresql `18.7-minimal-trixie`, rclone `1.76.1` |
 | [`openbao-backup`](openbao-backup.md) | A snapshot of OpenBao every 5 minutes, sent to a bucket. | openbao `2.7.4`, rclone `1.76.1` |
 | [`monitoring`](monitoring.md) | The namespace of what measures the server and keeps its logs, closed by default. | none of its own |
 | [`alertmanager`](alertmanager.md) | Sends the alerts of Prometheus to the owner by email, once the owner has given a mail server. | alertmanager `v0.35.1` |
@@ -36,6 +38,7 @@ components, with other settings.
 | [`vps-api`](vps-api.md) | The api of the application, behind the public gateway. | vps-api `0.3.0` |
 | [`vps-ssr`](vps-ssr.md) | The page of the application, behind the public gateway, and the server that renders it. | vps-ssr `0.2.1` |
 | [`vps-run`](vps-run.md) | The worker of the application, which takes its tasks from the queue. | vps-run `0.1.0` |
+| [`vps-auth`](vps-auth.md) | The accounts of the applications: an OpenID provider and its console, for the devices of the VPN only. | vps-auth `0.1.1` |
 
 <!-- END -->
 

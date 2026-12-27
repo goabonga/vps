@@ -1,0 +1,45 @@
+# Ansible managed
+# Collection: goabonga.vps
+# Role: dns
+
+[Unit]
+Description=Copies the certificate of the webhook of the DNS out of the cluster
+After=k3s.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/goabonga-vps-dns-webhook-certificate
+# In memory: the key is never on the disk.
+RuntimeDirectory={{ dns_certificate_directory | basename }}
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=60
+# It runs every minute: only what it says is kept, not each of its starts.
+SyslogLevel=notice
+LogLevelMax=notice
+
+# Root, to read the access of k3s and to start the webhook. It only calls this host.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_UNIX
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077

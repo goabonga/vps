@@ -5,8 +5,9 @@
 import smtplib
 import ssl
 from dataclasses import dataclass, field
+from datetime import datetime
 from email.message import EmailMessage
-from email.utils import formatdate, make_msgid, parseaddr
+from email.utils import formatdate, parseaddr
 from pathlib import Path
 from typing import Self
 
@@ -15,14 +16,26 @@ NAMES = ("host", "port", "from", "username", "password")
 TIMEOUT = 15
 
 
-def compose(sender: str, to: str, subject: str, text: str, html: str) -> EmailMessage:
-    """A header with a line break is refused by EmailMessage."""
+def compose(
+    sender: str,
+    to: str,
+    subject: str,
+    text: str,
+    html: str,
+    name: str,
+    written: datetime,
+) -> EmailMessage:
+    """A header with a line break is refused by EmailMessage.
+
+    name and written are the ones of the email, not of the try: a mailbox that receives it
+    twice can tell.
+    """
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = sender, to, subject
     # RFC 5322, 3.6: without them, a server adds its own, or takes the message for spam.
-    message["Date"] = formatdate()
+    message["Date"] = formatdate(written.timestamp())
     domain = parseaddr(sender)[1].rpartition("@")[2]
-    message["Message-ID"] = make_msgid(domain=domain or "localhost")
+    message["Message-ID"] = f"<{name}@{domain or 'localhost'}>"
     message["Auto-Submitted"] = "auto-generated"
     # A reader shows the last version that it knows: the text comes first.
     message.set_content(text)
@@ -59,9 +72,17 @@ class MailServer:
             password=values["password"],
         )
 
-    def send(self, to: str, subject: str, text: str, html: str) -> None:
+    def send(
+        self,
+        to: str,
+        subject: str,
+        text: str,
+        html: str,
+        name: str,
+        written: datetime,
+    ) -> None:
         """The certificate and its name are checked before anything is said."""
-        message = compose(self.sender, to, subject, text, html)
+        message = compose(self.sender, to, subject, text, html, name, written)
         context = ssl.create_default_context(cafile=self.authority)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         with self.connect(context) as server:

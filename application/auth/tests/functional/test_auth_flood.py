@@ -20,6 +20,7 @@ from auth_world import ISSUER, ME, PASSWORD, SECRETS, TOOL, Browser, World
 from sqlalchemy.exc import OperationalError
 
 from vps_auth.main import create
+from vps_auth.sending import Sender
 from vps_auth.service import Service
 from vps_auth.watch import CROWD
 from vps_auth.web import connections, lines
@@ -146,7 +147,9 @@ def test_a_slow_server_of_emails_keeps_no_page(
         sent.append(to)
 
     monkeypatch.setattr(type(world.mailbox), "send", send)
-    world.service.outbox.start()
+    world.delivers = False
+    sender = Sender(world.service)
+    sender.start()
     browser = world.browser()
     csrf = re.findall(r'name="csrf" value="(\w+)"', browser.get("/sign-up").text)[0]
     more = f"Cookie: {cookies(browser)}\r\nOrigin: {ISSUER}\r\n"
@@ -159,7 +162,10 @@ def test_a_slow_server_of_emails_keeps_no_page(
     assert ask(crowd.port, "/sign-in", "X-Forwarded-For: 192.0.2.50\r\n") == 200
     assert time.monotonic() - since < 5 and not sent
     crowd.free.set()
-    world.service.outbox.stop()
+    until = time.monotonic() + 20
+    while len(sent) < 6 and time.monotonic() < until:
+        time.sleep(0.05)
+    sender.stop()
     assert len(sent) == 6
 
 

@@ -1,7 +1,7 @@
 # Rotate the seal key
 
 **First: are there secrets in OpenBao? If the list of
-`kubernetes/components/openbao/config/applications` is empty, as today, start again from nothing: this page. If it is
+`kubernetes/components/openbao/config/applications` is empty, start again from nothing: this page. If it is
 not, stop: a rotation is not possible today.**
 
 | | |
@@ -47,7 +47,7 @@ Whoever has `seal.key` **and** a copy of the data can read them. The key alone o
     ```
 
 4. Once `openbao-0` is ready, call `scripts/openbao.py init production` again: it makes the recovery key.
-5. Copy both keys to your safe place, and delete `production.old` everywhere.
+5. [Copy both keys](../operations/local-secrets.md) to your safe place, and delete `production.old` everywhere.
 
 ### Once OpenBao holds secrets
 

@@ -4,13 +4,14 @@
 #
 # Copies the credentials that the bootstrap created for the pipelines
 # (bootstrap.ci_access in configs/<env>/config.yaml) into the secrets of the
-# GitHub environments of the same name. The values are read from the remote
+# GitHub environments of the same name, in the repository that the access names
+# or else in owner/repo (default: this one). The values are read from the remote
 # state and sent to gh on its standard input: they are never displayed.
 #
 # Needs gh, jq and the AWS_* variables of .env (the credential of the bootstrap,
 # which must not be used by the pipelines). ENV selects the configuration
 # (default: production). The GitHub environments must exist already
-# (scripts/apply-environments.sh at the root of the repository).
+# (scripts/apply-environments.sh at the root of the repository, for this one).
 #
 # Usage: scripts/push-secrets.sh [--check] [owner/repo]
 #   --check  only list the secrets that would be written
@@ -37,27 +38,30 @@ if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
 fi
 
 repo=${1:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
-credentials=$(cd "$root/bootstrap" && BOOTSTRAP_BACKEND=s3 terragrunt output -json ci_credentials)
+outputs=$(cd "$root/bootstrap" && BOOTSTRAP_BACKEND=s3 terragrunt output -json \
+  | jq '{credentials: .ci_credentials.value, repositories: (.ci_repositories.value // {})}')
+credentials=$(jq .credentials <<< "$outputs")
 
 # Checked before the first write, so that an incomplete output changes nothing.
 if ! jq -e 'length > 0 and all(.[][]; type == "string" and length > 0)' <<< "$credentials" > /dev/null; then
   echo "push-secrets.sh: no credential, or an empty one, in the ci_credentials output" >&2
   exit 1
 fi
-names=$(jq -r 'to_entries[] | .key as $env | .value | keys[] | "\($env) \(.)"' <<< "$credentials")
-while read -r environment _; do
-  if ! gh api "repos/${repo}/environments/${environment}" --silent; then
-    echo "push-secrets.sh: cannot read the GitHub environment ${environment}" >&2
+names=$(jq -r --arg repo "$repo" '.repositories as $repositories | .credentials | to_entries[]
+  | .key as $env | .value | keys[] | "\($repositories[$env] // $repo) \($env) \(.)"' <<< "$outputs")
+while read -r repository environment _; do
+  if ! gh api "repos/${repository}/environments/${environment}" --silent; then
+    echo "push-secrets.sh: cannot read the GitHub environment ${environment} of ${repository}" >&2
     exit 1
   fi
 done <<< "$names"
 
-while read -r environment secret; do
+while read -r repository environment secret; do
   if [ "$check" -eq 1 ]; then
-    echo "would write ${secret} in ${environment}"
+    echo "would write ${secret} in ${environment} of ${repository}"
     continue
   fi
   jq -j --arg e "$environment" --arg s "$secret" '.[$e][$s]' <<< "$credentials" \
-    | gh secret set "$secret" --env "$environment" --repo "$repo"
-  echo "wrote ${secret} in ${environment}"
+    | gh secret set "$secret" --env "$environment" --repo "$repository"
+  echo "wrote ${secret} in ${environment} of ${repository}"
 done <<< "$names"

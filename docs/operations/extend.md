@@ -82,6 +82,23 @@ change, every 16 hours.** In a test, `run_components` makes the authority when t
 
 `kubernetes/components/vps-api/route.yaml` is an example.
 
+## Offer a service to the VPN only
+
+The same steps, with the [gateway of the VPN](../reference/components/gateway-vpn.md):
+
+1. Choose a name under the domain of the root. Add it to `vpn_gateway_names` in
+   `kubernetes/environments/<env>/gateway-vpn.yaml`, to `step_ca_pages` in `step-ca.yaml`, and to
+   `step_issuer_pages` in `step-issuer.yaml`: step-ca restarts. It needs no DNS record:
+   [external-dns](../reference/components/external-dns.md) gives it one in the VPN, once the route below exists.
+2. Give the namespace the label `vpn-gateway: allowed`, and not the one of the public gateway.
+3. Add an `HTTPRoute` with `parentRefs: [{name: vpn, namespace: gateway}]`, the network policy and the
+   `BackendTLSPolicy`.
+
+A network policy cannot tell the two gateways apart: the entity `ingress` is both. The label of the namespace is
+what keeps a service out of the Internet.
+
+`kubernetes/components/grafana/route.yaml` is an example.
+
 ## Give secrets to an application
 
 1. Add the application to the list `kubernetes/components/openbao/config/applications`. OpenBao restarts
@@ -172,6 +189,8 @@ A program that cannot ask for a certificate is read in clear, by the port of its
    uid, `prometheus` or `loki`. Write a variable `$name`: the form with braces is for Flux, and a test refuses it.
 4. Set `noValue` on a panel that is empty when all is well, such as a list of errors: it says what empty
    means. The tests refuse any other panel that shows nothing.
+   A count that nothing made yet ends with `or vector(0)`, to say 0. A counter with labels only exists from its first
+   event, which `increase()` does not see: the panels of Accounts add it.
 5. Set its tag to the name of the folder: the page Overview lists it by its tag.
 6. Check the files, without a cluster: `uv run pytest tests/grafana/test_dashboards.py`.
 

@@ -141,6 +141,14 @@ aws s3 ls s3://<bucket> --endpoint-url https://s3.gra.io.cloud.ovh.net --region 
 | `terragrunt-<env>-plan` | read | writes its own | read |
 | `terragrunt-<env>-apply` | read, write and unlock | reads the ones of Terragrunt | the servers and the addresses |
 
+Another project can keep its states in the same bucket, under its own name. Its accesses name their `repository`, and
+their secrets go there. They cannot read the states of the servers, but they see the names of the objects of the bucket:
+
+| GitHub environment of [`hf-models`](https://github.com/goabonga/hf-models) | States under `hf-models/production/` |
+| --- | --- |
+| `hub-production-plan` | read. It cannot take the lock: plan with `-lock=false` |
+| `hub-production-apply` | read, write and unlock |
+
 The plans of the pipelines are under `plans/` in the bucket, which deletes them after
 `bootstrap.plans_retention_days` days, 7 today.
 
@@ -175,7 +183,8 @@ bucket. Object lock keeps each version of a copy for `retention_days`: sending a
 name hides the first one, which can still be read. The mode is *governance*: an administrator of the
 OVHcloud account can still remove a copy before its time.
 
-**Not verified:** nobody ran this against OVHcloud yet. The rights come from
+Created in production on 26 December 2026. `scripts/backup.py init` then checked, against OVHcloud, that the
+accesses of the writers can add a copy, and neither read nor remove one. The rights come from
 [its documentation](https://docs.ovhcloud.com/en/guides/storage-and-backup/object-storage/s3-identity-and-access-management).
 
 The credentials are in the output `backup` of the state, which the credentials of `infra/.env` can read.

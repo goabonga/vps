@@ -1,0 +1,52 @@
+---
+# What external-dns proves itself with: the webhook on the server only accepts this name.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: external-dns
+  namespace: external-dns
+spec:
+  secretName: external-dns-tls
+  commonName: external-dns.external-dns.svc
+  dnsNames:
+    - external-dns.external-dns.svc
+  usages:
+    - digital signature
+    - server auth
+    - client auth
+  duration: 24h
+  renewBefore: 8h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal
+---
+# What the webhook answers with. No pod uses it: the server copies it, see the role dns.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: webhook
+  namespace: external-dns
+spec:
+  secretName: webhook-tls
+  commonName: webhook.external-dns.svc
+  dnsNames:
+    - webhook.external-dns.svc
+  usages:
+    - digital signature
+    - server auth
+    - client auth
+  duration: 24h
+  renewBefore: 8h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: certmanager.step.sm
+    kind: StepClusterIssuer
+    name: internal

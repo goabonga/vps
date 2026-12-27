@@ -153,19 +153,16 @@ def test_somebody_with_several_addresses(desk: Desk) -> None:
     assert sorted(told) == [ME, other]
 
 
-def test_a_slow_server_of_emails_keeps_no_page_waiting(
-    desk: Desk, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Every email of the console waits in the outbox, with threads of its own."""
-    world, waiting = desk.world, list[Callable[[], None]]()
+def test_a_slow_server_of_emails_keeps_no_page_waiting(desk: Desk) -> None:
+    """Every email of the console waits in the database, for threads of their own."""
+    world = desk.world
     world.add_totp(world.signed_in())
     world.mailbox.messages.clear()
-    monkeypatch.setattr(world.service.outbox, "put", waiting.append)
+    world.delivers = False
     desk.send("/people/invite", "/people", email="new@mail.test")
     assert do(desk, "reset-factors").status_code == 303
     assert not world.mailbox.messages
-    for job in waiting:
-        job()
+    world.deliver()
     assert [to for to, _, _ in world.mailbox.messages] == [
         *(BOSS, "new@mail.test"),
         *(BOSS, ME),

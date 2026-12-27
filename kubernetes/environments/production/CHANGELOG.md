@@ -2,6 +2,92 @@
 
 All notable changes to this component are documented here.
 
+## [0.10.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.16.0 → v0.18.0)
+
+- feat(kubernetes): alert when an email of the accounts takes long to leave (4403cc1)
+- feat(kubernetes): keep the emails of the accounts through a restart (bfb89e3)
+
+## [0.9.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.15.0 → v0.16.0)
+
+- feat(kubernetes): show the accounts in the dashboard of the application (8b369dd)
+- feat(kubernetes): add a dashboard for the accounts (ce65164)
+- fix(kubernetes): start an older image of the accounts on newer tables (001f596)
+
+## [0.8.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.14.0 → v0.15.0)
+
+- feat(kubernetes): back up the database of the accounts (c5dd1b4)
+
+## [0.7.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.13.0 → v0.14.0)
+
+- feat(kubernetes): add a database for the accounts (45fe0df)
+- feat(kubernetes): let step-ca and openbao know the accounts (ce765e6)
+- feat(kubernetes): serve a public name to the vpn first (7bc4dfe)
+- feat(kubernetes): add the accounts, for the vpn only (112bbe8)
+- feat(kubernetes): run the accounts in production (a687169)
+- feat(kubernetes): warn when the accounts are attacked or broken (de444d7)
+- feat(kubernetes): declare grafana and its roles to the accounts (16a23e6)
+- feat(kubernetes): let the accounts open grafana (fad0a6a)
+
+## [0.6.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.12.0 → v0.13.0)
+
+- fix(kubernetes): only call slow a copy, not every job (03609d9)
+- feat(kubernetes): let step-ca sign the pages of the vpn (47771ae)
+- feat(kubernetes): add a gateway that only answers in the vpn (2ac69b6)
+- feat(kubernetes): run the gateway of the vpn in production (2e51374)
+- feat(kubernetes): open grafana to the devices of the vpn (b2b7c5a)
+- feat(kubernetes): keep a copy of the database on demand (a044f44)
+- feat(production): copy postgresql and openbao every 5 minutes (b46fa81)
+- feat(kubernetes): let step-ca sign the services of external-dns (3714c2d)
+- feat(kubernetes): add external-dns for the pages of the vpn (e1065cb)
+- feat(kubernetes): publish the pages of the vpn in development (cae6b9a)
+- feat(kubernetes): publish the pages of the vpn in production (3fe1163)
+
+## [0.5.0] - 2026-12-26
+
+### Upstream: kubernetes (v0.7.0 → v0.12.0)
+
+- docs(kubernetes): move the guides of the readme to the site (25f4fa0)
+- feat(step-ca): keep the settings of a development VM in its cluster (132624d)
+- feat(kubernetes): measure the dns of the cluster (a957763)
+- feat(kubernetes): measure postgresql (18966f5)
+- feat(kubernetes): measure how long the services take to answer (9b72d99)
+- feat(kubernetes): put the dashboards of grafana in folders (f48f846)
+- feat(kubernetes): show where the memory of the server goes (c10bb52)
+- feat(kubernetes): show what flux left suspended (a6d959a)
+- feat(kubernetes): show when each certificate is renewed (502af14)
+- feat(kubernetes): count the lines of the logs in bars (49fc627)
+- feat(kubernetes): show the network of the cluster in grafana (f45c39a)
+- feat(kubernetes): show what is not collected in grafana (ef9e8ad)
+- feat(kubernetes): show postgresql in grafana (c95443a)
+- feat(kubernetes): show openbao in grafana (5da7877)
+- feat(kubernetes): show the application in grafana (50fa0ef)
+- feat(kubernetes): show in one page whether everything is well (2eeef5a)
+- feat(kubernetes): show the containers that are close to their limit (0e4490d)
+- feat(kubernetes): link the dashboards of grafana to the overview (15b3e85)
+- feat(kubernetes): open grafana on the overview (35b07f0)
+- feat(kubernetes): end sooner the requests that make no progress (9bcde22)
+- feat(kubernetes): let a certificate read the whole database (5be4e2b)
+- feat(kubernetes): let certificates take and put back snapshots of openbao (54cb85e)
+- feat(kubernetes): copy the database to a bucket every 5 minutes (bd32a9a)
+- feat(kubernetes): copy openbao to a bucket every 5 minutes (c6f86c6)
+- feat(kubernetes): measure the scheduled jobs (8cae425)
+- feat(kubernetes): measure the size of the backups (8b7ac14)
+- feat(kubernetes): warn when a backup is late, slow or large (25c913e)
+- feat(kubernetes): let alertmanager have secrets in openbao (825cf0c)
+- feat(kubernetes): add alertmanager, which sends emails once they are set (130ce66)
+- feat(development): run alertmanager (8373361)
+- … and 5 more
+
 ## [0.4.0] - 2026-12-24
 
 ### Upstream: kubernetes (v0.6.2 → v0.7.0)

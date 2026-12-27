@@ -2,6 +2,69 @@
 
 All notable changes to this component are documented here.
 
+## [0.18.0] - 2026-12-27
+
+### Added
+
+- **kubernetes**: keep the emails of the accounts through a restart (`bfb89e3`)
+
+## [0.17.0] - 2026-12-27
+
+### Added
+
+- **kubernetes**: alert when an email of the accounts takes long to leave (`4403cc1`)
+
+## [0.16.0] - 2026-12-27
+
+### Added
+
+- **kubernetes**: show the accounts in the dashboard of the application (`8b369dd`)
+- **kubernetes**: add a dashboard for the accounts (`ce65164`)
+
+### Fixed
+
+- **kubernetes**: start an older image of the accounts on newer tables (`001f596`)
+
+## [0.15.0] - 2026-12-27
+
+### Added
+
+- **kubernetes**: back up the database of the accounts (`c5dd1b4`)
+
+## [0.14.0] - 2026-12-27
+
+### Added
+
+- **kubernetes**: add a database for the accounts (`45fe0df`)
+- **kubernetes**: let step-ca and openbao know the accounts (`ce765e6`)
+- **kubernetes**: serve a public name to the vpn first (`7bc4dfe`)
+- **kubernetes**: add the accounts, for the vpn only (`112bbe8`)
+- **kubernetes**: run the accounts in production (`a687169`)
+- **kubernetes**: warn when the accounts are attacked or broken (`de444d7`)
+- **kubernetes**: declare grafana and its roles to the accounts (`16a23e6`)
+- **kubernetes**: let the accounts open grafana (`fad0a6a`)
+
+## [0.13.0] - 2026-12-26
+
+### Added
+
+- **kubernetes**: let step-ca sign the pages of the vpn (`47771ae`)
+- **kubernetes**: add a gateway that only answers in the vpn (`2ac69b6`)
+- **kubernetes**: run the gateway of the vpn in production (`2e51374`)
+- **kubernetes**: open grafana to the devices of the vpn (`b2b7c5a`)
+- **kubernetes**: keep a copy of the database on demand (`a044f44`)
+- **production**: copy postgresql and openbao every 5 minutes (`b46fa81`)
+- **kubernetes**: let step-ca sign the services of external-dns (`3714c2d`)
+- **kubernetes**: add external-dns for the pages of the vpn (`e1065cb`)
+- **kubernetes**: publish the pages of the vpn in development (`cae6b9a`)
+- **kubernetes**: publish the pages of the vpn in production (`3fe1163`)
+
+## [0.12.1] - 2026-12-26
+
+### Fixed
+
+- **kubernetes**: only call slow a copy, not every job (`03609d9`)
+
 ## [0.12.0] - 2026-12-25
 
 ### Added

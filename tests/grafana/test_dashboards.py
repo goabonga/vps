@@ -12,6 +12,7 @@ import yaml
 
 COMPONENT = Path(__file__).resolve().parents[2] / "kubernetes" / "components" / "grafana"
 FILES = {str(path.relative_to(COMPONENT)): json.loads(path.read_text()) for path in COMPONENT.rglob("*.json")}
+DATABASE = COMPONENT.parent / "postgresql" / "cluster.yaml"
 SOURCES = yaml.safe_load((COMPONENT / "datasources.yaml").read_text())["datasources"]
 # What a ConfigMap may hold.
 LIMIT = 1 << 20
@@ -89,6 +90,16 @@ def test_the_sources_are_named_by_their_uid(dashboard):
     for panel in panels(dashboard):
         for target in [panel, *panel["targets"]]:
             assert (target["datasource"]["type"], target["datasource"]["uid"]) in known, panel["title"]
+
+
+def test_the_limit_of_the_accounts_is_the_one_of_the_database():
+    """No measure has it."""
+    roles = yaml.safe_load(DATABASE.read_text())["spec"]["managed"]["roles"]
+    limit = next(role["connectionLimit"] for role in roles if role["name"] == "auth")
+    panels = FILES["dashboards/application/accounts.json"]["panels"]
+    panel = next(panel for panel in panels if panel["title"] == "Connections to the database")
+    assert panel["fieldConfig"]["defaults"]["thresholds"]["steps"][-1]["value"] == limit
+    assert f"gives them {limit}," in panel["description"]
 
 
 @every_dashboard

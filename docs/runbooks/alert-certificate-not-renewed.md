@@ -1,7 +1,7 @@
 # A certificate is not renewed
 
-**First: the name in the alert decides. `public` is the certificate of the site, and there should be weeks left.
-Any other one has less than 6 hours left.**
+**First: the name in the alert decides. `public` is the certificate of the site, `vpn-public` the one of the accounts, and there
+should be weeks left. Any other one has less than 6 hours left.**
 
 | | |
 | --- | --- |
@@ -24,7 +24,8 @@ An internal certificate lasts 24 hours and is renewed 8 hours before its end. Th
 kubectl get certificates --all-namespaces
 ```
 
-- Only `gateway/public` is not `True`: go to [Public certificate](public-certificate.md).
+- Only `gateway/public` or `gateway/vpn-public` is not `True`: go to [Public certificate](public-certificate.md). For
+  the second one, write `vpn-public` instead of `public` in its commands, and look at the name of the accounts.
 - Several internal ones are not: the authority is the cause, go to [Internal certificates](internal-authority.md).
 - Only one is not: stay here.
 

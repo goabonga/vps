@@ -9,9 +9,11 @@ resources:
   - cert-manager.yaml
   - gateway.yaml
   - letsencrypt.yaml
+  - gateway-vpn.yaml
   - step-ca.yaml
   - step-issuer-definitions.yaml
   - step-issuer.yaml
+  - external-dns.yaml
   - redis.yaml
   - cloudnative-pg.yaml
   - postgresql.yaml
@@ -30,3 +32,4 @@ resources:
   - vps-api.yaml
   - vps-ssr.yaml
   - vps-run.yaml
+  - vps-auth.yaml

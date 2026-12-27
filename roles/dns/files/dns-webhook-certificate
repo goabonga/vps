@@ -1,0 +1,74 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+"""Copies the certificate of the webhook out of the cluster of this host, as root.
+
+cert-manager renews it there, in a Secret. When it changed, it is written in the directory of
+the settings, in memory, and the webhook starts again with it. The webhook does not run before.
+"""
+
+import base64
+import http.client
+import json
+import os
+import ssl
+import subprocess
+import sys
+from pathlib import Path
+
+SETTINGS = Path("/etc/goabonga-vps-dns/certificate.json")
+# The access of k3s to its own API.
+ACCESS = Path("/var/lib/rancher/k3s/server/tls")
+
+
+def secret(path):
+    """What the Secret holds, or None while it does not exist."""
+    if not (ACCESS / "client-admin.key").exists():
+        return None
+    context = ssl.create_default_context(cafile=ACCESS / "server-ca.crt")
+    context.load_cert_chain(ACCESS / "client-admin.crt", ACCESS / "client-admin.key")
+    connection = http.client.HTTPSConnection("127.0.0.1", 6443, timeout=10, context=context)
+    connection.request("GET", path)
+    answer = connection.getresponse()
+    body = answer.read()
+    if answer.status == 404:
+        return None
+    if answer.status != 200:
+        sys.exit(f"The API answers {answer.status}.")
+    data = json.loads(body).get("data") or {}
+    found = {name: base64.b64decode(data.get(name, "")).decode() for name in ("tls.key", "tls.crt", "ca.crt")}
+    # The Secret comes before its content.
+    return found if all(found.values()) else None
+
+
+def write(path, content):
+    """Whether the file changed."""
+    if path.exists() and path.read_text() == content:
+        return False
+    temporary = path.with_name(f".{path.name}")
+    temporary.write_text(content)
+    os.replace(temporary, path)
+    return True
+
+
+def main():
+    os.umask(0o077)
+    settings = json.loads(SETTINGS.read_text())
+    try:
+        found = secret(settings["secret"])
+    except OSError as error:
+        # The cluster starts, or stops: the next turn tells.
+        sys.exit(f"The API does not answer: {error}")
+    if not found:
+        return
+    directory = Path(settings["directory"])
+    changed = write(directory / "ca.pem", found["ca.crt"])
+    changed = write(directory / "webhook.pem", found["tls.key"] + found["tls.crt"]) or changed
+    action = "restart" if changed else "start"
+    subprocess.run(["/usr/bin/systemctl", "--no-block", action, settings["unit"]], check=True)
+    if changed:
+        print("The webhook has a new certificate.")
+
+
+if __name__ == "__main__":
+    main()

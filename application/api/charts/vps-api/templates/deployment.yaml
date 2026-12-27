@@ -24,6 +24,9 @@ spec:
       {{- if and .Values.mtls.forGateway (not .Values.mtls.enabled) }}
       {{- fail "mtls.forGateway needs mtls.enabled" }}
       {{- end }}
+      {{- if and .Values.internal.enabled (not .Values.mtls.enabled) }}
+      {{- fail "internal.enabled needs mtls.enabled: this port always asks for a certificate" }}
+      {{- end }}
       containers:
         - name: api
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -48,6 +51,20 @@ spec:
             - name: DATABASE_TLS_KEY_FILE
               value: /database-tls/tls.key
             {{- end }}
+            {{- end }}
+            {{- if .Values.accounts.enabled }}
+            - name: ACCOUNTS_URL
+              value: {{ required "accounts.url is the internal port of the accounts" .Values.accounts.url | quote }}
+            - name: ACCOUNTS_CLIENT
+              value: {{ .Values.accounts.client | quote }}
+            - name: ACCOUNTS_SECRET_FILE
+              value: /accounts/client-secret
+            - name: ACCOUNTS_TLS_CA_FILE
+              value: /accounts-tls/ca.crt
+            - name: ACCOUNTS_TLS_CERT_FILE
+              value: /accounts-tls/tls.crt
+            - name: ACCOUNTS_TLS_KEY_FILE
+              value: /accounts-tls/tls.key
             {{- end }}
           {{- if .Values.mtls.enabled }}
           # The kubelet cannot reach 127.0.0.1 in the pod: the check runs in the container. The
@@ -84,6 +101,14 @@ spec:
             {{- if .Values.database.mtls.enabled }}
             - name: database-tls
               mountPath: /database-tls
+              readOnly: true
+            {{- end }}
+            {{- if .Values.accounts.enabled }}
+            - name: accounts
+              mountPath: /accounts
+              readOnly: true
+            - name: accounts-tls
+              mountPath: /accounts-tls
               readOnly: true
             {{- end }}
         {{- if .Values.mtls.enabled }}
@@ -141,6 +166,51 @@ spec:
             - name: tls
               mountPath: /tls
               readOnly: true
+        {{- if .Values.internal.enabled }}
+        # The other port, which always asks for a certificate.
+        - name: mtls-internal
+          image: "{{ .Values.mtls.image.repository }}:{{ .Values.mtls.image.tag }}@{{ .Values.mtls.image.digest }}"
+          imagePullPolicy: {{ .Values.mtls.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          args:
+            - --cert=/tls/tls.crt
+            - --key=/tls/tls.key
+            - --cacert=/tls/ca.crt
+            - --timed-reload=60s
+            - --shutdown-timeout=20s
+            - --status=http://0.0.0.0:6061
+            - server
+            - --listen=0.0.0.0:8444
+            - --target=127.0.0.1:8000
+            - --target-status=http://127.0.0.1:8000/api/health
+            {{- range .Values.internal.allowedDnsNames }}
+            - --allow-dns={{ . }}
+            {{- else }}
+            {{- fail "internal.allowedDnsNames must name the clients" }}
+            {{- end }}
+          ports:
+            - name: https-int
+              containerPort: 8444
+              protocol: TCP
+            - name: status-int
+              containerPort: 6061
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: https-int
+          readinessProbe:
+            httpGet:
+              path: /_status
+              port: status-int
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.mtls.resources | nindent 12 }}
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+        {{- end }}
         {{- end }}
       volumes:
         {{- if .Values.mtls.enabled }}
@@ -154,6 +224,17 @@ spec:
         - name: database-tls
           secret:
             secretName: {{ required "database.mtls.secretName must name the secret of the certificate" .Values.database.mtls.secretName }}
+            defaultMode: 0440
+        {{- end }}
+        {{- if .Values.accounts.enabled }}
+        - name: accounts
+          secret:
+            secretName: {{ required "accounts.secretName must name the secret of the client" .Values.accounts.secretName }}
+            optional: true
+            defaultMode: 0440
+        - name: accounts-tls
+          secret:
+            secretName: {{ required "accounts.mtls.secretName must name the secret of the certificate" .Values.accounts.mtls.secretName }}
             defaultMode: 0440
         {{- end }}
         # The root filesystem is read-only.

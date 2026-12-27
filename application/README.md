@@ -100,6 +100,33 @@ make stop-stack
 none by default. The database is the one of `DATABASE_URL` (see [The database](#the-database)):
 while it does not answer, the api is not ready, but Kubernetes does not restart it.
 
+### Who calls the api
+
+With `ACCOUNTS_URL`, the api asks [the accounts](#the-accounts) about the token of each request, and has two
+more routes. Without it, they do not exist, and nothing else changes.
+
+| Path | Answer |
+| --- | --- |
+| `/api/me` | the identifier and the roles of who signed in |
+| `/api/admin` | `{"status": "ok"}` for the role `admin`, else a status 403 |
+
+| Variable | Value |
+| --- | --- |
+| `ACCOUNTS_URL` | the internal port of the accounts, such as `http://127.0.0.1:8001` |
+| `ACCOUNTS_CLIENT` | the id of the api among their clients, `vps-api` by default. It declares the role `admin` |
+| `ACCOUNTS_SECRET_FILE` | the file with the secret of this client. It is read at each request |
+| `ACCOUNTS_TLS_CA_FILE` | the authority that signed the certificate of the accounts. With `https://`, the three files are needed |
+| `ACCOUNTS_TLS_CERT_FILE`, `ACCOUNTS_TLS_KEY_FILE` | the certificate of the api and its key. Renewed ones need no restart |
+
+- A token goes in `Authorization: Bearer`. A cookie is never read.
+- Nothing is kept: a sign-out, or a role that was taken away, counts at the next request.
+- 401 when the token is not worth anything, or is not for this api. 503 when the accounts did not answer within 2
+  seconds: the signature is not checked instead, since it does not say who signed out.
+- `/api/health`, `/api/ready` and `/api/version` do not ask the accounts.
+
+A route that needs somebody takes a `SignedIn` (`vps_api.accounts`). One that needs a role takes
+`Annotated[Person, Depends(has_role("admin"))]`. Both go in the router `personal`.
+
 Its image has no shell and no package manager, and does not run as root:
 
 ```sh
@@ -112,6 +139,10 @@ Its chart, `api/charts/vps-api`, deploys the image of its `appVersion`. With
 namespace, and only reaches the DNS of the cluster and PostgreSQL. `database.mtls.enabled`
 connects to it with the certificate of the secret `database.mtls.secretName`. It can also have
 the mutual TLS described below.
+
+`accounts.enabled` gives it the variables of [Who calls the api](#who-calls-the-api). It starts without the
+secret `accounts.secretName`, and refuses who signed in until it is there. `internal.enabled` adds a port to the
+service, for the other services of the application: it always asks for a certificate, and names who may call.
 
 ## The accounts
 
@@ -206,7 +237,8 @@ The image `vps-bdd` runs the migrations, and its chart, `bdd/charts/vps-bdd`, ma
 it for each release. They run in one transaction: when one fails, the database stays as it was,
 and so does the release. The previous api and worker still run meanwhile, so a migration only
 adds what they can ignore. What they use is removed by a later release, once nothing uses it.
-`downgrade` is for development: a cluster only goes forward.
+`migration_checks.py` checks it on a real PostgreSQL, for each migration, with its way back.
+A cluster only runs `downgrade` when somebody asks for it: see `docs/operations/migrations.md`.
 
 ## The page
 

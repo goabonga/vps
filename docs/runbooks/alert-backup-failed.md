@@ -36,6 +36,7 @@ kubectl -n <name> get cronjob <name>-backup -o jsonpath='{.status.lastSuccessful
     | the database or OpenBao does not answer | [PostgreSQL is down](postgresql-down.md), or [OpenBao is sealed or lost](openbao.md) |
     | `attempt 1 failed`, and the next ones | something kept a table, such as a long migration: the next copy tries again |
     | `the copy has ... tables of ...` | nothing was sent. If the next copy says it too, the copies are not whole: **do not wait** |
+    | `permission denied for database` | the database is new, and closed to the copies. The others are copied. From your computer: `scripts/backup.py open production` |
     | a certificate that is refused | [A certificate is not renewed](alert-certificate-not-renewed.md) |
     | `AccessDenied`, `InvalidAccessKeyId`, `403` | the storage refuses the access: see [Backup and recovery](../operations/backup.md) to give it again with `scripts/backup.py init` |
     | the storage does not answer | OVHcloud has a problem: wait, the next copy tries again |

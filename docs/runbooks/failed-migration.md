@@ -44,11 +44,11 @@ vps-bdd vps-api` are `True`.
 
 ## Go back
 
-**Do not deploy a previous release of `vps-bdd`** once a newer one has changed the tables: its job fails. See
-[Only go forward](../operations/migrations.md#only-go-forward).
+**Do not deploy a previous release of `vps-bdd`** once a newer one has changed the tables: its job fails.
+[The tables](go-back.md#the-tables) go back with the last one.
 
 ## If it fails
 
 The migration passed but the data is wrong: write another migration that repairs it. What the first one removed is
 only in a copy made before it: [restore it next to the live database](../operations/backup.md#restore-postgresql), and take
-what is missing. While the copies are [off](../operations/backup.md#turn-it-on), it is lost.
+what is missing.

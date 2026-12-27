@@ -38,15 +38,20 @@
             "*.openbao.svc.cluster.local",
             "*.external-secrets.svc",
             "*.external-secrets.svc.cluster.local",
+            "*.external-dns.svc",
+            "*.external-dns.svc.cluster.local",
             "*.monitoring.svc",
             "*.monitoring.svc.cluster.local",
             "*.redis.svc",
             "*.redis.svc.cluster.local",
             "*.postgresql.svc",
             "*.postgresql.svc.cluster.local",
+            "*.auth.svc",
+            "*.auth.svc.cluster.local",
             "*.vps.svc",
             "*.vps.svc.cluster.local",
-            "*.${step_ca_devices}"
+            "*.${step_ca_devices}",
+            ${step_ca_pages}
           ]
         }
       }

@@ -105,7 +105,7 @@ def test_only_the_operators_run_a_runbook(runbook, action, who, allowed):
         {**RESTART, "COMPONENT": "$(id)"},
         {**RESTART, "COMPONENT": "api\nssr"},
         {**GO_BACK, "COMPONENT": "../../.github"},
-        {**GO_BACK, "COMPONENT": "vps-bdd"},
+        {**GO_BACK, "COMPONENT": "postgresql"},
         {**GO_BACK, "RELEASE": ""},
         {**GO_BACK, "RELEASE": "main"},
         {**GO_BACK, "RELEASE": "--upload-pack=id"},
@@ -227,7 +227,7 @@ def test_what_is_restarted_exists():
             assert (kind, workload) in {(i["kind"].lower(), i["metadata"]["name"]) for i in items if "metadata" in i}
         assert f"namespace: {values['namespace']}" in text.lower().replace("targetnamespace", "namespace")
     for name in FILES["go-back"]["component"]:
-        assert (ROOT / "kubernetes" / "components" / name).is_dir()
+        assert (ROOT / "kubernetes" / "components" / name.removesuffix("-tables")).is_dir()
 
 
 def test_the_workflow_offers_every_runbook():

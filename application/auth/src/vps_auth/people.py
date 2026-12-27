@@ -12,8 +12,9 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, addresses, personal_tokens, texts
+from vps_auth import accounts, addresses, outbox, personal_tokens, texts
 from vps_auth.models import Account, Address, Event, Group, Membership, Passkey
+from vps_auth.outbox import Message
 from vps_auth.service import Refusal, Service
 from vps_auth.sign_ins import end_all
 
@@ -36,19 +37,21 @@ def end_sessions(service: Service, db: Session, account: Account) -> None:
 
 
 def reset_factors(service: Service, db: Session, account: Account) -> None:
+    """The person is told, at every address."""
     accounts.remove_second_factors(service, db, account)
+    told = "Its second factors were removed by who administers the accounts."
+    for email in addresses.emails(db, account):
+        outbox.put(service, db, accounts.notice(service, account, email, told))
     end(service, db, account)
 
 
-def forget_addresses(
-    service: Service, db: Session, account: Account
-) -> list[accounts.Message]:
+def forget_addresses(service: Service, db: Session, account: Account) -> None:
     """Who reads them loses the way back: they are told, by these emails."""
     told = texts.closed_address(
         service.settings, accounts.moment_of(service.now()), administrator=True
     )
-    left = addresses.forget(service, db, account)
-    return [accounts.Message(email, told) for email in left]
+    for email in addresses.forget(service, db, account):
+        outbox.put(service, db, Message(email, account.id, told))
 
 
 def end(service: Service, db: Session, account: Account) -> None:

@@ -6,6 +6,7 @@ import ipaddress
 import json
 import logging
 import secrets
+import threading
 import time
 import uuid
 from collections.abc import Callable, Mapping
@@ -19,7 +20,6 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_auth.models import DEFAULT_DATABASE, Event, Throttle
-from vps_auth.outbox import Outbox
 from vps_auth.passwords import Passwords
 from vps_auth.protocol.clients import digest
 from vps_auth.settings import Settings
@@ -112,10 +112,13 @@ ATTACKED_DEVICE = Limit("attacked device start", 5, QUARTER)
 ATTACKED_CLIENT = Limit("attacked client address", 20, QUARTER)
 
 
-def mail_failed(why: str) -> None:
-    """Neither the address nor the link is in the log."""
-    EVENTS.labels("mail-failed").inc()
-    logger.error(json.dumps({"event": "mail-failed", "why": why}))
+def mail_failed(why: str, kind: str = "mail-failed") -> None:
+    """Neither the address nor the link is in the log.
+
+    kind: "mail-failed" when nobody tries again, "mail-late" when it takes long.
+    """
+    EVENTS.labels(kind).inc()
+    logger.error(json.dumps({"event": kind, "why": why}))
 
 
 @dataclass(frozen=True)
@@ -140,7 +143,8 @@ class Service:
     # Until when each caller that was just refused is refused again.
     refused: dict[tuple[str, str], float] = field(default_factory=dict)
     watch: Watch = field(default_factory=Watch)
-    outbox: Outbox = field(default_factory=lambda: Outbox(mail_failed))
+    # Set once an email was written in the database: nobody waits for the next look.
+    mail_waits: threading.Event = field(default_factory=threading.Event)
     # Written in each line of the audit log. None for what people do themselves.
     actor: Actor | None = None
 

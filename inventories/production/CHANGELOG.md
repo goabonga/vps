@@ -2,6 +2,40 @@
 
 All notable changes to this component are documented here.
 
+## [0.9.1] - 2026-12-27
+
+### Upstream: collection (v0.10.0 → v0.11.0)
+
+- fix(firewall): ignore the number of addresses that the limit follows (08aaa0a)
+- feat(openvpn): make profiles for computers with their own dnsmasq (f51824c)
+
+## [0.9.0] - 2026-12-27
+
+### Added
+
+- **production**: name the devices of the vpn and answer them (`f4b92b6`)
+- **production**: let the cluster publish names for the vpn (`246fcbe`)
+
+### Upstream: collection (v0.9.0 → v0.10.0)
+
+- feat(openvpn): give dns names to the devices (a49dc16)
+- feat(openvpn): tell the devices which dns server to ask (f8a6147)
+- feat(dns): add role answering the devices of the vpn (ab2f9b2)
+- feat(dns): apply role in the site playbook (9e62326)
+- feat(dns): let external-dns publish the names of a domain (3a13d48)
+
+## [0.8.0] - 2026-12-26
+
+### Added
+
+- **production**: limit the callers of the web (`d905c33`)
+
+### Upstream: collection (v0.8.1 → v0.9.0)
+
+- chore: say where the updates of k3s are published (60dc0c8)
+- chore: say where the updates of helm are published (03022ff)
+- feat(firewall): limit the new connections of one address (6516a4c)
+
 ## [0.7.1] - 2026-12-24
 
 ### Upstream: collection (v0.8.0 → v0.8.1)

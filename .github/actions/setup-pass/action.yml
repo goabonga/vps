@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris
+
+# Installs a pinned pass release, checked against its SHA-256. The archive is the one of Ubuntu: the
+# site of pass often refuses to answer. To upgrade: change the version and the checksum, once the
+# files are the ones of the archive that https://www.passwordstore.org gives.
+
+name: setup-pass
+description: Installs a pinned pass release after checking its checksum.
+
+runs:
+  using: composite
+  steps:
+    - name: Install pass
+      shell: bash
+      env:
+        VERSION: 1.7.4
+        SHA256: cfa9faf659f2ed6b38e7a7c3fb43e177d00edbacc6265e6e32215ff40e3793c0
+      run: |
+        set -euo pipefail
+        curl -sSfL --retry 3 -o "${RUNNER_TEMP}/pass.tar.xz" \
+          "https://archive.ubuntu.com/ubuntu/pool/universe/p/password-store/password-store_${VERSION}.orig.tar.xz"
+        echo "${SHA256}  ${RUNNER_TEMP}/pass.tar.xz" | sha256sum -c -
+        tar -xJf "${RUNNER_TEMP}/pass.tar.xz" -C "$RUNNER_TEMP"
+        sudo make -C "${RUNNER_TEMP}/password-store-${VERSION}" install WITH_ALLCOMP=no
+        pass version

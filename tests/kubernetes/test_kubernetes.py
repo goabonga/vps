@@ -5,11 +5,8 @@
 
 import json
 import os
-import re
 import subprocess
-import urllib.error
-import urllib.parse
-import urllib.request
+import sys
 from pathlib import Path
 
 import pytest
@@ -17,9 +14,12 @@ import yaml
 from served import GIT, WORK
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from registry import Registry  # noqa: E402
+
 DIRECTORY = ROOT / "kubernetes"
 ENVIRONMENTS = sorted(path.name for path in (DIRECTORY / "environments").iterdir())
-MANIFESTS = "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json"
 SOURCES = [
     source
     for path in sorted(DIRECTORY.glob("components/*/source.yaml"))
@@ -34,32 +34,12 @@ def test_every_environment_applies_all_its_files():
         assert sorted(listed) == sorted(path.name for path in directory.glob("*.yaml") if path.name != "kustomization.yaml")
 
 
-def digest(url, tag):
-    """The digest that a registry has for a tag, asked without an account."""
-    registry, repository = url.removeprefix("oci://").split("/", 1)
-    registry = {"docker.io": "registry-1.docker.io"}.get(registry, registry)
-    address = f"https://{registry}/v2/{repository}/manifests/{tag}"
-    headers = {"Accept": MANIFESTS}
-    try:
-        answer = urllib.request.urlopen(urllib.request.Request(address, headers=headers), timeout=30)
-    except urllib.error.HTTPError as error:
-        if error.code != 401:
-            raise
-        asked = dict(re.findall(r'(\w+)="([^"]*)"', error.headers["WWW-Authenticate"]))
-        query = urllib.parse.urlencode({"service": asked.get("service", ""), "scope": f"repository:{repository}:pull"})
-        with urllib.request.urlopen(f"{asked['realm']}?{query}", timeout=30) as token:
-            headers["Authorization"] = f"Bearer {json.load(token)['token']}"
-        answer = urllib.request.urlopen(urllib.request.Request(address, headers=headers), timeout=30)
-    with answer:
-        return answer.headers["Docker-Content-Digest"]
-
-
 @pytest.mark.parametrize("source", SOURCES, ids=lambda source: source["metadata"]["name"])
 def test_what_is_installed_is_what_the_tag_says(source):
     """Only the digest, or the commit, is installed: a tag changed alone would change nothing."""
     url, ref = source["spec"]["url"], source["spec"]["ref"]
     if source["kind"] == "OCIRepository":
-        assert digest(url, ref["tag"]) == ref["digest"]
+        assert Registry().digest(url.removeprefix("oci://"), ref["tag"]) == ref["digest"]
         return
     assert source["kind"] == "GitRepository", "a source of this kind has no digest"
     tag = f"refs/tags/{ref['tag']}"

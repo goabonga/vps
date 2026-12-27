@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
-"""What the database keeps. A code, a token or a link is only kept as a hash."""
+"""What the database keeps. A code, a token or a link is only kept as a hash, but for the link
+of an email that waits: it is encrypted."""
 
 import uuid
 from datetime import datetime
@@ -373,6 +374,28 @@ class LogoutNotice(Base):
     session: Mapped[uuid.UUID]
     tries: Mapped[int] = mapped_column(server_default="0")
     next_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class WaitingEmail(Base):
+    """An email that has not left yet. It goes away once it is sent, or given up."""
+
+    __tablename__ = "waiting_email"
+
+    # Also its Message-ID, the same for each try.
+    id: Mapped[uuid.UUID] = identifier()
+    # Whose account it is about. Nothing when there is none, or when a stranger asked and
+    # nobody looked yet.
+    account_id: Mapped[uuid.UUID | None] = belongs_to("account.id", nullable=True)
+    # Somebody who proved nothing asked for it: it leaves after the others.
+    asked: Mapped[bool]
+    # To whom, and what it says, encrypted: a link that still works may be in it.
+    sealed: Mapped[bytes]
+    written_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+    tries: Mapped[int] = mapped_column(server_default="0")
+    next_at: Mapped[datetime] = mapped_column(index=True)
+    # The name of the last error.
+    why: Mapped[str | None] = mapped_column(String(60))
 
 
 class StoredKey(Base):

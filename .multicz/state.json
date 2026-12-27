@@ -1,12 +1,27 @@
 {
   "version": 1,
-  "git_head": "63fae3b814f5bd78565c403fd3149802ad326978",
-  "git_head_short": "63fae3b",
-  "timestamp": "2026-12-26T15:06:11Z",
+  "git_head": "d93da2d33d11afcf7bc9158a125896eb6e9090ad",
+  "git_head_short": "d93da2d",
+  "timestamp": "2026-12-27T15:00:35Z",
   "components": {
-    "terragrunt-production": {
+    "api": {
+      "version": "0.3.0",
+      "tag": "api-v0.3.0",
+      "tag_sha": null
+    },
+    "chart-api": {
       "version": "0.4.0",
-      "tag": "terragrunt-production-v0.4.0",
+      "tag": "chart-api-v0.4.0",
+      "tag_sha": null
+    },
+    "infra": {
+      "version": "0.4.0",
+      "tag": "infra-v0.4.0",
+      "tag_sha": null
+    },
+    "module-bootstrap": {
+      "version": "0.5.0",
+      "tag": "module-bootstrap-v0.5.0",
       "tag_sha": null
     }
   }

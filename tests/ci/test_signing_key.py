@@ -3,10 +3,13 @@
 
 """Tests of the signing-key action, with a repository and a key made for them."""
 
+import re
 import tempfile
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / ".github" / "actions" / "signing-key" / "import.sh"
+GITHUB = Path(__file__).resolve().parents[2] / ".github"
+SCRIPT = GITHUB / "actions" / "signing-key" / "import.sh"
+WORKFLOWS = GITHUB / "workflows"
 
 
 def test_git_signs_as_the_key_says(clone, keyring):
@@ -19,6 +22,18 @@ def test_git_signs_as_the_key_says(clone, keyring):
         shown = clone("git", "log", "-1", "--format=%G? %cn <%ce>", GNUPGHOME=home)
         clone("gpgconf", "--kill", "gpg-agent", GNUPGHOME=home)
     assert shown in (f"G {keyring.signer}", f"U {keyring.signer}")
+
+
+def test_the_passphrase_is_kept_longer_than_a_job_lasts(clone, keyring):
+    with tempfile.TemporaryDirectory(dir="/tmp") as home:
+        clone(str(SCRIPT), GNUPGHOME=home, GPG_PRIVATE_KEY=keyring.key, GPG_PASSPHRASE=keyring.passphrase)
+        options = [line.split(":") for line in clone("gpgconf", "--list-options", "gpg-agent", GNUPGHOME=home).splitlines()]
+        clone("gpgconf", "--kill", "gpg-agent", GNUPGHOME=home)
+    kept = {option[0]: int(option[9] or 0) for option in options if option[0].endswith("-cache-ttl")}
+    longest = max(
+        int(minutes) for file in WORKFLOWS.glob("*.yml") for minutes in re.findall(r"timeout-minutes: (\d+)", file.read_text())
+    )
+    assert min(kept["default-cache-ttl"], kept["max-cache-ttl"]) > longest * 60
 
 
 def test_the_key_is_required(clone):

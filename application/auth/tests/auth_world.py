@@ -6,6 +6,7 @@ import base64
 import re
 import time
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from html import unescape
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from vps_auth.mail import MailServer
 from vps_auth.models import Account
 from vps_auth.protocol.clients import Client, digest
 from vps_auth.protocol.pkce import challenge_of
+from vps_auth.sending import Sender
 from vps_auth.service import Service
 from vps_auth.settings import Sizes
 
@@ -36,10 +38,21 @@ VERIFIER = "v" * 43
 class Mailbox(MailServer):
     messages: list[tuple[str, str, str]] = field(default_factory=list)
     pages: list[str] = field(default_factory=list)
+    # What each one is called, and when it was written.
+    names: list[tuple[str, datetime]] = field(default_factory=list)
 
-    def send(self, to: str, subject: str, text: str, html: str) -> None:
+    def send(
+        self,
+        to: str,
+        subject: str,
+        text: str,
+        html: str,
+        name: str,
+        written: datetime,
+    ) -> None:
         self.messages.append((to, subject, text))
         self.pages.append(html)
+        self.names.append((name, written))
 
 
 @dataclass
@@ -96,6 +109,17 @@ WRITTEN = {"X-Forwarded-For": "203.0.113.50"}
 class Browser(TestClient):
     """Somebody's browser: its cookies, and the forms of our pages."""
 
+    world: "World"
+
+    def request(self, *arguments: Any, **options: Any) -> httpx.Response:
+        """The emails leave right after the answer."""
+        try:
+            answer: httpx.Response = super().request(*arguments, **options)
+            return answer
+        finally:
+            if self.world.delivers:
+                self.world.deliver()
+
     def submit(self, path: str, page: str | None = None, **values: str) -> Any:
         """Sends a form, with what the page has for it."""
         found = self.get(page or path)
@@ -117,17 +141,33 @@ class World:
     mailbox: Mailbox
     public: Any
     internal: Any
+    # Whether the emails leave by themselves.
+    delivers: bool = True
+
+    def deliver(self) -> None:
+        """Sends what is due, as the threads of the service do."""
+        sender = Sender(self.service)
+        while sender.turn():
+            pass
 
     def browser(self, address: str = "192.0.2.1") -> Browser:
-        return Browser(
-            self.public,
-            base_url=ISSUER,
+        return self.browse(self.public, ISSUER, address)
+
+    def browse(self, app: Any, site: str, address: str) -> Browser:
+        browser = Browser(
+            app,
+            base_url=site,
             follow_redirects=False,
             headers={"X-Forwarded-For": address, "User-Agent": "Test browser"},
         )
+        browser.world = self
+        return browser
 
     def admin(self, *arguments: str) -> str:
-        return admin.run(self.service, arguments)
+        said = admin.run(self.service, arguments)
+        if self.delivers:
+            self.deliver()
+        return said
 
     def open_account(
         self, email: str = ME, password: str = PASSWORD, *options: str

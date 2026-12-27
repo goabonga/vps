@@ -32,3 +32,33 @@ spec:
       group: certmanager.step.sm
       kind: StepClusterIssuer
       name: internal
+---
+# The pages of the VPN, for the namespace of its gateway only, and never to call a service. It is
+# here to be ready before the gateway asks: "internal" alone would refuse, and cert-manager then
+# waits for an hour.
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: gateway-vpn
+spec:
+  allowed:
+    dnsNames:
+      required: true
+      values: ${step_issuer_pages}
+    usages:
+      - digital signature
+      - server auth
+  constraints:
+    maxDuration: 24h
+    privateKey:
+      algorithm: ECDSA
+      minSize: 256
+      maxSize: 256
+  selector:
+    issuerRef:
+      group: certmanager.step.sm
+      kind: StepClusterIssuer
+      name: internal
+    namespace:
+      matchNames:
+        - gateway

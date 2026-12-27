@@ -1,5 +1,5 @@
 ---
-# A pod every 5 minutes: it makes a copy, checks it and sends it.
+# A pod every 5 minutes: it makes a copy of each database, checks it and sends it.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -39,7 +39,6 @@ spec:
             fsGroup: 26
             seccompProfile:
               type: RuntimeDefault
-          # What fails here sends nothing.
           initContainers:
             - name: dump
               image: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:ab3f69f6704b134a409636e74c0f7f6c6550826511687d9ae720ff0488612da0
@@ -51,8 +50,9 @@ spec:
                   value: ${backup_bucket}
                 - name: PGHOST
                   value: postgresql.postgresql.svc.cluster.local
-                - name: PGDATABASE
-                  value: vps
+                # One after the other: the role of the copies has few connections.
+                - name: DATABASES
+                  value: vps auth
                 - name: PGUSER
                   value: backup
                 - name: PGCONNECT_TIMEOUT
@@ -89,6 +89,12 @@ spec:
           containers:
             - name: send
               image: ghcr.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              # What dump.sh could not copy makes the job fail, once the rest is sent.
+              command:
+                - sh
+                - -c
+                - rclone "$@" && test ! -e /work/failed
+                - send
               # Each directory of /work/copy is a bucket. The access may only add: it cannot
               # look at what is there first.
               args:

@@ -52,6 +52,11 @@ output "ci_credentials" {
   sensitive = true
 }
 
+output "ci_repositories" {
+  description = "GitHub repository of the environments of ci_access that are not in the one of this configuration, by name."
+  value       = { for name, access in var.ci_access : name => access.repository if access.repository != null }
+}
+
 output "backup" {
   description = "Where the backups go, and the credential of each writer and of \"restore\"; null when none."
   value = var.backup == null ? null : {

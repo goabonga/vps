@@ -1,0 +1,22 @@
+---
+# The accounts have a namespace of their own, that the public gateway does not accept: no route
+# can put them, nor their console, on the Internet by mistake.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: auth
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    vpn-gateway: allowed
+---
+# Nothing goes in or out but what the chart and policies.yaml allow.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny
+  namespace: auth
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
