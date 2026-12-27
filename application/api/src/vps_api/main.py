@@ -15,15 +15,17 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from vps_api import __version__
-from vps_api.accounts import PRIVATE, Accounts, Person, SignedIn, has_role
+from vps_api.accounts import PRIVATE, Accounts, Person, SignedIn, has_role, signed_in
 from vps_api.database import DatabaseSession
 from vps_bdd.engine import create_engine, create_sessions
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/api")
-# For somebody who signed in. These routes only exist when the api knows the accounts.
+# For somebody who signed in: the router asks for it, so a route that forgets it is not public.
+# These routes only exist when the api knows the accounts.
 personal = APIRouter(
     prefix="/api",
+    dependencies=[Depends(signed_in)],
     responses={
         401: {"description": "Nobody signed in, or the token is over"},
         503: {"description": "The accounts do not answer"},
