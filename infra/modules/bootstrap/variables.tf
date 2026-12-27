@@ -106,10 +106,13 @@ variable "ci_access" {
     and its own OAuth2 service account when
     `iam_policies` grants it something (same format as iam_policies). The
     state of the bootstrap holds every credential: no access can reach it.
+    `repository` (owner/name) is the one of the GitHub environment, when it is
+    not the one of this configuration.
   EOT
   type = map(object({
-    read  = optional(list(string), [])
-    write = optional(list(string), [])
+    repository = optional(string)
+    read       = optional(list(string), [])
+    write      = optional(list(string), [])
     iam_policies = optional(map(object({
       resources = list(string)
       allow     = list(string)
@@ -122,6 +125,14 @@ variable "ci_access" {
       for access in var.ci_access : length(concat(access.read, access.write)) > 0
     ])
     error_message = "Each access needs at least one prefix to read or write."
+  }
+
+  validation {
+    condition = alltrue([
+      for access in var.ci_access :
+      access.repository == null || can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", access.repository))
+    ])
+    error_message = "A repository is written owner/name."
   }
 
   # At least two levels: a single one (production/) would cover the state of
