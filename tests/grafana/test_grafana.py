@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -25,6 +26,19 @@ FORWARD = "goabonga-vps-grafana-test"
 CALLER = "grafana.monitoring.svc"
 # Opens the page and the api again and again, as visitors do.
 VISIT = "curl -sk --max-time 5 -o /dev/null --resolve {name}:443:{address} https://{name}{path}"
+VPN, ACCOUNTS, CONSOLE = "10.8.0.254", "auth.dev.goabonga.com", "auth.admin.dev.goabonga.com"
+IMAGE = (
+    "registry.k8s.io/e2e-test-images/agnhost:2.53"
+    "@sha256:99c6b4bb4a1e1df3f0b3752168c89358794d02258ebebc26bf21c29399011a85"
+)
+# What the accounts may write, with what no page may show.
+SOMEBODY, NUMBER = "somebody@example.invalid", "0b7e1c2a-1111-4222-8333-444455556666"
+LINES = (
+    f'INFO {{"event": "attack-began", "account": "{NUMBER}", "detail": "account-guessed"}}',
+    f'INFO {{"event": "invited", "detail": "{SOMEBODY} of the errors"}}',
+    f'ERROR {{"event": "unreadable", "what": "authenticator", "of": "{NUMBER}"}}',
+    f"ValueError: an error about {SOMEBODY}",
+)
 
 
 def without_choices(expression):
@@ -84,6 +98,17 @@ class Grafana:
         frames = answer["results"][target["refId"]].get("frames", [])
         return [value for frame in frames for column in frame["data"]["values"][1:] for value in column if value is not None]
 
+    def panel(self, dashboard, title):
+        panels = next(found["panels"] for _, found in DASHBOARDS if found["uid"] == dashboard)
+        return next(panel for panel in panels if panel["title"] == title)
+
+    def push(self, labels, *lines):
+        """Gives lines to Loki, which listens in clear in its pod only."""
+        values = [[str(time.time_ns() + number), line] for number, line in enumerate(lines)]
+        content = json.dumps({"streams": [{"stream": labels, "values": values}]})
+        push = "curl -sS --fail --json @- http://127.0.0.1:3100/loki/api/v1/push"
+        return self.host.run(f"{push} <<'JSON'\n{content}\nJSON").rc == 0
+
     def prometheus(self, path):
         return self.admin(f"/api/datasources/proxy/uid/prometheus/api/v1/{path}")["data"]
 
@@ -122,12 +147,24 @@ class Grafana:
 def grafana(cluster, run_components, shell, tmp_path_factory):
     """Grafana with everything that its dashboards show."""
     grafana = Grafana(cluster)
+    over = threading.Event()
+
+    def owner():
+        """Makes what the accounts wait for, once OpenBao answers."""
+        left = [("make", "auth/auth", "encryption-keys"), ("share", "auth/auth", "monitoring/grafana", "grafana-client")]
+        while left and not over.wait(5):
+            command = [ROOT / "scripts" / "openbao.py", *left[0]]
+            if subprocess.run(command, env=environment, capture_output=True, check=False).returncode == 0:
+                left.pop(0)
+
+    thread = threading.Thread(target=owner)
     try:
         # OpenBao does not start without its key.
         environment = {**os.environ, "KUBECTL": f"{shell} /usr/local/bin/k3s kubectl"}
         keys = ["init", "development", "--directory", tmp_path_factory.mktemp("openbao")]
         subprocess.run([ROOT / "scripts" / "openbao.py", *keys], env=environment, check=True)
-        with run_components("grafana", "alloy", "openbao", "vps-api", "vps-run", "vps-ssr", seconds=1200):
+        thread.start()
+        with run_components("grafana", "alloy", "openbao", "vps-api", "vps-auth", "vps-run", "vps-ssr", seconds=1500):
             jsonpath = "jsonpath='{.items[0].status.addresses[?(@.type==\"InternalIP\")].address}'"
             address = cluster.kubectl(f"get nodes -o {jsonpath}")
             pages = [("vps.test", "/"), ("api.vps.test", "/api/version")]
@@ -135,6 +172,11 @@ def grafana(cluster, run_components, shell, tmp_path_factory):
             cluster.host.check_output(
                 f"systemd-run --quiet --collect --unit={FORWARD}-visits sh -c 'while true; do {visits}; sleep 5; done'"
             )
+            # As a device of the VPN: tests/gateway-vpn checks who else cannot.
+            pages = [(ACCOUNTS, "/sign-in"), (CONSOLE, "/")]
+            visits = "; ".join(VISIT.format(name=name, path=path, address=VPN) for name, path in pages)
+            cluster.kubectl(f"-n default run visitor --image={IMAGE} --command -- sh -c 'while true; do {visits}; sleep 5; done'")
+            cluster.kubectl("-n default wait --for=condition=Ready pod/visitor --timeout=120s")
             grafana.kubectl(
                 "get configmap internal-ca -o jsonpath='{.data.ca\\.crt}' > /root/grafana-test-ca.crt"
             )
@@ -143,6 +185,9 @@ def grafana(cluster, run_components, shell, tmp_path_factory):
             grafana.read_password()
             yield grafana
     finally:
+        over.set()
+        if thread.ident:
+            thread.join()
         grafana.describe()
         cluster.host.run(f"systemctl stop '{FORWARD}-*'; rm -f /root/grafana-test-ca.crt")
 
@@ -162,7 +207,8 @@ def test_refuses_the_usual_password(grafana):
 def test_no_secret_nor_log_holds_the_password(grafana):
     assert grafana.password not in grafana.kubectl("logs deployment/grafana --all-containers")
     names = {item["metadata"]["name"] for item in grafana.cluster.get("-n monitoring secrets")}
-    assert not {name for name in names if "tls" not in name}
+    # The one that Grafana shares with the accounts is not a password of somebody.
+    assert {name for name in names if "tls" not in name} <= {"grafana-accounts"}
 
 
 def test_the_sources_answer_to_the_certificate(grafana):
@@ -170,21 +216,17 @@ def test_the_sources_answer_to_the_certificate(grafana):
     status, answer = grafana.query({"refId": "A", "expr": "vector(42)", "instant": True}, "prometheus")
     assert status == 200, answer
     assert answer["results"]["A"]["frames"][0]["data"]["values"][1] == [42]
-    # Loki listens in clear in its pod only, where the API server can bring us.
+    # The API server brings us to its pod.
     grafana.forward("pod/loki-0", 3100)
-    line = json.dumps({"streams": [{"stream": {"namespace": "test"}, "values": [[str(time.time_ns()), "a test line"]]}]})
-    push = "curl -sS --fail --json @- http://127.0.0.1:3100/loki/api/v1/push"
-    assert eventually(lambda: grafana.host.run(f"{push} <<'JSON'\n{line}\nJSON").rc == 0, 30)
+    assert eventually(lambda: grafana.push({"namespace": "test"}, "a test line"), 30)
     logs = {"refId": "A", "expr": '{namespace="test"}', "queryType": "range"}
     assert eventually(lambda: "a test line" in json.dumps(grafana.query(logs, "loki")))
 
 
 def test_the_gateway_of_the_vpn_offers_it(grafana):
     """A pod calls this gateway as a device does: tests/gateway-vpn checks who else cannot."""
-    image = "registry.k8s.io/e2e-test-images/agnhost:2.53"
-    image += "@sha256:99c6b4bb4a1e1df3f0b3752168c89358794d02258ebebc26bf21c29399011a85"
     cluster, name = grafana.cluster, "grafana.dev.goabonga.com"
-    cluster.kubectl(f"-n default run caller --image={image} --command -- sleep 3600")
+    cluster.kubectl(f"-n default run caller --image={IMAGE} --command -- sleep 3600")
     try:
         cluster.kubectl("-n default wait --for=condition=Ready pod/caller --timeout=120s")
         node = cluster.get("nodes")[0]["status"]["addresses"]
@@ -194,9 +236,9 @@ def test_the_gateway_of_the_vpn_offers_it(grafana):
             curl = f"curl -sk --max-time 5 -w '%{{http_code}}' --resolve {name}:443:{address} https://{name}{path}"
             return grafana.host.run(f"/usr/local/bin/k3s kubectl -n default exec caller -- {curl}").stdout
 
-        health = call("10.8.0.254", "/api/health")
+        health = call(VPN, "/api/health")
         assert '"database": "ok"' in health and health.endswith("200"), health
-        assert call("10.8.0.254", "/api/search").endswith("401")
+        assert call(VPN, "/api/search").endswith("401")
         assert call(public, "/api/health") == "404"
     finally:
         cluster.kubectl("-n default delete pod caller --now")
@@ -238,15 +280,42 @@ def test_the_panels_show_what_is_measured(grafana, dashboard):
 
 def test_the_services_are_seen_through_the_gateway(grafana):
     """These panels may be empty, when nobody comes: with visits, they are not."""
-    dashboard = next(dashboard for _, dashboard in DASHBOARDS if dashboard["uid"] == "application")
     for title in ("Requests by service", "Time to answer, 95 %"):
-        target = next(panel for panel in dashboard["panels"] if panel["title"] == title)["targets"][0]
+        target = grafana.panel("application", title)["targets"][0]
 
         def services(target=target):
             frames = grafana.query(target, "prometheus")[1]["results"]["A"].get("frames", [])
             return {field.get("labels", {}).get("service") for frame in frames for field in frame["schema"]["fields"][1:]}
 
-        assert eventually(lambda: services() >= {"api", "ssr"}, 300), (title, services())
+        assert eventually(lambda: services() >= {"api", "ssr", "auth", "auth-console"}, 300), (title, services())
+
+
+def test_the_answers_to_the_vpn_are_counted_with_the_others(grafana):
+    """Only the console of the accounts sends its visitor somewhere else."""
+    (target,) = grafana.panel("application", "Answers by code")["targets"]
+
+    def codes():
+        frames = grafana.query(target, "prometheus")[1]["results"]["A"].get("frames", [])
+        return {field["labels"]["envoy_response_code_class"] for frame in frames for field in frame["schema"]["fields"][1:]}
+
+    assert eventually(lambda: codes() >= {"2", "3"}, 300), codes()
+
+
+def test_the_logs_of_the_accounts_show_nobody(grafana):
+    """Neither an address nor the number of an account."""
+    assert eventually(lambda: grafana.push({"namespace": "auth", "container": "auth"}, *LINES), 30)
+    for dashboard, title, wanted in (
+        ("application", "Errors in the logs", "an error about (hidden)"),
+    ):
+        (target,) = grafana.panel(dashboard, title)["targets"]
+
+        def said(target=target):
+            return json.dumps(grafana.query(target, "loki")[1]["results"]["A"].get("frames", []))
+
+        assert eventually(lambda text=wanted, said=said: text in said(), 60), title
+        assert "unreadable" in said(), title
+        for secret in (SOMEBODY, NUMBER, "invited"):
+            assert secret not in said(), title
 
 
 def test_asks_nothing_to_the_internet(grafana):
