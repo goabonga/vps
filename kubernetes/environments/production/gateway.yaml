@@ -25,3 +25,5 @@ spec:
     substitute:
       gateway_names: '["goabonga.com", "www.goabonga.com", "api.goabonga.com"]'
       gateway_issuer: letsencrypt-production
+      # vpn_public_name in gateway-vpn.yaml, whose certificate it uses.
+      auth_name: auth.goabonga.com

@@ -23,7 +23,7 @@ DOMAIN = "dev.goabonga.com"
 INSIDE, HIDDEN, PUBLIC = f"inside.{DOMAIN}", f"hidden.{DOMAIN}", "public.test"
 WAITING = "waiting.test"
 SETTINGS = {
-    "gateway": {"gateway_names": json.dumps([PUBLIC])},
+    "gateway": {"gateway_names": json.dumps([PUBLIC]), "auth_name": WAITING},
     "step-ca": {"step_ca_pages": f'"{INSIDE}", "{HIDDEN}"'},
     "step-issuer": {"step_issuer_pages": json.dumps([INSIDE, HIDDEN])},
     "gateway-vpn": {
@@ -73,6 +73,17 @@ metadata: {{name: to-{gateway}, namespace: {name}}}
 spec:
   parentRefs: [{{name: {gateway}, namespace: gateway}}]
   hostnames: [{hosts}]
+  rules: [{{backendRefs: [{{name: web, port: 8080}}]}}]
+"""
+
+# The accounts, which both gateways offer under one name, and what somebody could write by mistake.
+SHARED = """
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {{name: {route}, namespace: accounts}}
+spec:
+  parentRefs: {parents}
+  hostnames: [{host}]
   rules: [{{backendRefs: [{{name: web, port: 8080}}]}}]
 """
 
@@ -232,6 +243,9 @@ def test_a_public_name_without_its_certificate_does_not_block_the_others(gateway
     assert {c["type"]: c["status"] for c in waiting["status"]["conditions"]}["Ready"] == "False"
     assert gateway.call(DEVICE, WAITING, ADDRESS)[1] in ("000", "404")
     assert gateway.call(DEVICE, INSIDE, ADDRESS) == ("web", "200")
+    # The public gateway waits for the same one.
+    assert gateway.call(STRANGER, WAITING, gateway.public)[1] in ("000", "404")
+    assert gateway.call(STRANGER, PUBLIC, gateway.public) == ("web", "200")
 
 
 def test_the_service_knows_which_device_calls(gateway):
@@ -303,3 +317,53 @@ def test_a_namespace_is_only_offered_to_the_gateway_of_its_label(gateway):
     assert found["inside/to-vpn"] == found["published/to-public"] == {"Accepted"}
     assert found["inside/to-public"] == found["published/to-vpn"] == {"NotAllowedByListeners"}
     assert gateway.call(DEVICE, HIDDEN, ADDRESS) == ("", "404")
+
+
+@pytest.fixture(scope="module")
+def accounts(gateway):
+    """A service that both gateways offer under one name, once the certificate of this name is there."""
+    labels = "vpn-gateway: allowed, public-auth-gateway: allowed"
+    gateway.apply(SERVICE.format(name="accounts", label=labels, image=IMAGE))
+    gateway.cluster.kubectl("-n accounts wait --for=condition=Ready pod/web --timeout=120s")
+    parents = [
+        {"name": "vpn", "namespace": "gateway", "sectionName": "https-public"},
+        {"name": "public", "namespace": "gateway", "sectionName": "https-auth"},
+    ]
+    gateway.apply(SHARED.format(route="accounts", parents=json.dumps(parents), host=WAITING))
+    gateway.host.check_output(
+        f"cd {WORK} && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -noenc -days 2"
+        f" -keyout shared.key -out shared.crt -subj /CN={WAITING} -addext subjectAltName=DNS:{WAITING} 2>&1"
+    )
+    gateway.cluster.kubectl(f"-n gateway create secret tls vpn-public-tls --cert={WORK}/shared.crt --key={WORK}/shared.key")
+    return gateway
+
+
+@pytest.mark.parametrize("caller", [DEVICE, STRANGER])
+def test_the_accounts_answer_on_both_gateways_and_know_who_calls(accounts, caller):
+    address = ADDRESS if caller == DEVICE else accounts.public
+    seen = accounts.device if caller == DEVICE else LINKS[STRANGER][2]
+    trusted = f"--cacert {WORK}/shared.crt --no-insecure"
+    ready = eventually(lambda: accounts.call(caller, WAITING, address, options=trusted) == ("web", "200"), 120)
+    assert ready, accounts.call(caller, WAITING, address, options=trusted)
+    assert accounts.call(caller, WAITING, address, "/header?key=X-Forwarded-For")[0] == seen
+
+
+@pytest.mark.parametrize("section", [None, "https", "https-auth"])
+def test_what_is_beside_the_accounts_does_not_become_public(accounts, section):
+    """Their console is in the same namespace: only the name of the accounts leaves the VPN."""
+    name = f"console.{DOMAIN}"
+    parent = {"name": "public", "namespace": "gateway", **({"sectionName": section} if section else {})}
+    accounts.apply(SHARED.format(route="mistake", parents=json.dumps([parent]), host=name))
+
+    def seen():
+        """The gateway looked at the route."""
+        return json.loads(accounts.cluster.kubectl("-n accounts get httproute mistake -o json")).get("status", {}).get("parents")
+
+    try:
+        assert eventually(seen, 60)
+        assert not eventually(lambda: accounts.call(STRANGER, name, accounts.public) != ("", "404"), 10)
+        # Nor with the name of the accounts in the TLS, and this one in the request.
+        assert accounts.call(STRANGER, WAITING, accounts.public, options=f"-H 'Host: {name}'") == ("", "404")
+        assert accounts.call(STRANGER, WAITING, accounts.public) == ("web", "200")
+    finally:
+        accounts.cluster.kubectl("-n accounts delete httproute mistake")

@@ -48,7 +48,7 @@ spec:
           selector:
             matchLabels:
               vpn-gateway: allowed
-    # A name that may be public one day, so its certificate is one that every device trusts.
+    # A name that the public gateway serves too, with the same certificate: every device trusts it.
     - name: https-public
       hostname: ${vpn_public_name}
       port: 443

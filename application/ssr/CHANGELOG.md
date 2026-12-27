@@ -2,6 +2,16 @@
 
 All notable changes to this component are documented here.
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- **ssr**: sign people in with the accounts (`6696fa9`)
+
+### Dependencies
+
+- Track `web` `0.2.0`
+
 ## [0.1.1] - 2026-12-24
 
 ### Fixed

@@ -119,6 +119,13 @@ ACCOUNTS := --set accounts.enabled=true --set accounts.url=https://accounts.test
 	--set accounts.secretName=test --set accounts.mtls.secretName=test --set internal.enabled=true \
 	--set "internal.allowedDnsNames={client.test.svc}" \
 	--set "internal.ingress[0].fromEndpoints[0].matchLabels.app=client"
+# The ssr with the sign-in, and with a port for the accounts.
+SIGN_IN := --set signIn.enabled=true --set signIn.issuer=https://auth.test \
+	--set signIn.address=https://site.test --set signIn.issuerAddress=192.0.2.1 \
+	--set signIn.apiUrl=https://api.test.svc:8001 --set signIn.redisUrl=rediss://redis.test.svc:6379/0 \
+	--set signIn.secretName=test --set signIn.mtls.secretName=test --set internal.enabled=true \
+	--set "internal.allowedDnsNames={client.test.svc}" \
+	--set "internal.ingress[0].fromEndpoints[0].matchLabels.app=client"
 # What a chart that is closed by default must refuse, and accept once it is asked for.
 OPEN := mtls.enabled=false ciliumNetworkPolicy.enabled=false database.mtls.enabled=false \
 	service.type=NodePort service.type=LoadBalancer \
@@ -159,6 +166,18 @@ chart-lint: ## Check the charts and what they render.
 				fi; \
 			done; \
 			if $(HELM) template test $$chart $(ACCOUNTS) > /dev/null 2>&1; then \
+				echo "$$chart: internal.enabled without mtls.enabled must be refused"; exit 1; \
+			fi; \
+		fi; \
+		if grep -q '^signIn:' $$chart/values.yaml; then \
+			$(HELM) lint --strict --quiet $$chart $(GATEWAY) $(SIGN_IN) || exit 1; \
+			for refused in internal.allowedDnsNames=null signIn.enabled=false signIn.issuer= \
+				signIn.address= signIn.apiUrl= signIn.redisUrl= signIn.secretName= signIn.mtls.secretName=; do \
+				if $(HELM) template test $$chart $(GATEWAY) $(SIGN_IN) --set "$$refused" > /dev/null 2>&1; then \
+					echo "$$chart: $$refused must be refused"; exit 1; \
+				fi; \
+			done; \
+			if $(HELM) template test $$chart $(SIGN_IN) > /dev/null 2>&1; then \
 				echo "$$chart: internal.enabled without mtls.enabled must be refused"; exit 1; \
 			fi; \
 		fi; \

@@ -18,10 +18,20 @@ describe("readConfig", () => {
         '{"apiUrl": "http://api.test", "ssrVersion": "1.2.3"}</script>',
     );
 
-    expect(readConfig(root)).toEqual({ apiUrl: "http://api.test", ssrVersion: "1.2.3" });
+    expect(readConfig(root)).toEqual({
+      apiUrl: "http://api.test",
+      ssrVersion: "1.2.3",
+      signUp: null,
+    });
   });
 
   it("defaults to the origin of the page", () => {
-    expect(readConfig(page(""))).toEqual({ apiUrl: "", ssrVersion: "" });
+    expect(readConfig(page(""))).toEqual({ apiUrl: "", ssrVersion: "", signUp: null });
+  });
+
+  it("reads whether anybody may open an account", () => {
+    const root = page('<script id="app-config" type="application/json">{"signUp": false}</script>');
+
+    expect(readConfig(root).signUp).toBe(false);
   });
 });

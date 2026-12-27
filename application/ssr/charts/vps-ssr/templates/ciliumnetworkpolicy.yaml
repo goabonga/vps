@@ -20,6 +20,15 @@ spec:
     # Nothing calls the service.
     - {}
     {{- end }}
+    {{- if .Values.internal.enabled }}
+    {{- range .Values.internal.ingress }}
+    - {{ toYaml . | indent 6 | trim }}
+      toPorts:
+        - ports:
+            - port: "8444"
+              protocol: TCP
+    {{- end }}
+    {{- end }}
   egress:
     # Names are resolved by the DNS of the cluster.
     - toEndpoints:

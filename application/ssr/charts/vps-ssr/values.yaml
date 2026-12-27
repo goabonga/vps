@@ -14,9 +14,51 @@ fullnameOverride: ""
 # then allow the origin of the page. Empty when the page and the api share a host.
 apiUrl: ""
 
+# The sign-in, with the accounts (vps-auth). Off, the ssr calls nothing. On, the page only calls
+# the ssr, which keeps the sessions in Redis and calls the api with the token of who signed in.
+signIn:
+  enabled: false
+  # Where the browser reaches the accounts, such as https://auth.example.com. The ssr calls them
+  # at the same address.
+  issuer: ""
+  # The address of the accounts inside the cluster, when their name does not lead there: it is
+  # written in the hosts file of the pod.
+  issuerAddress: ""
+  # The authority of the certificate of the issuer, a file of the image or "/tls-internal/ca.crt".
+  # Empty for the authorities that the image trusts.
+  issuerCaFile: ""
+  # Where the browser reaches the page, such as https://example.com.
+  address: ""
+  # The id of the ssr among the clients of the accounts.
+  client: vps-ssr
+  # Whether the accounts let anybody open one: the page then offers it.
+  signUp: false
+  # The internal address of the api, such as https://api.vps.svc:8001.
+  apiUrl: ""
+  # The Redis of the sessions, such as rediss://redis.redis.svc:6379/0.
+  redisUrl: ""
+  # A secret with "client-secret", the one of this client, and "session-keys", a key of 32 bytes
+  # in base64 on each line, the newest first. The page answers without it, and nobody signs in
+  # until it is there: neither it nor a new one needs a restart.
+  secretName: ""
+  # What the ssr shows the api and Redis, and the authority that it trusts: a secret with
+  # tls.crt, tls.key and ca.crt. A renewed one is used at the next connection.
+  mtls:
+    secretName: ""
+
 service:
   type: ClusterIP
   port: 8000
+
+# A second port of the service, for the accounts, which tell there that a session is over: it
+# always asks for a certificate. It needs mtls.enabled and signIn.enabled.
+internal:
+  enabled: false
+  port: 8001
+  # The DNS names of the certificates of who may call. It cannot be empty.
+  allowedDnsNames: []
+  # Who may call it: Cilium ingress rules, restricted to its port. Nobody by default.
+  ingress: []
 
 # Mutual TLS: a ghostunnel sidecar serves the port of the service in HTTPS, and only accepts the
 # clients whose certificate has one of the DNS names of allowedDnsNames, which cannot be empty. The ssr then listens on 127.0.0.1

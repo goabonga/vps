@@ -62,7 +62,7 @@ gets the date in its name.
 
 ## Open the pages of the VPN
 
-Grafana and the accounts only answer to the devices of the VPN, in the VM as in production. To open them from this
+Grafana and the console of the accounts only answer to the devices of the VPN, in the VM as in production. To open them from this
 computer, without a device:
 
 ```sh

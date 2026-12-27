@@ -125,7 +125,8 @@ more routes. Without it, they do not exist, and nothing else changes.
 - `/api/health`, `/api/ready` and `/api/version` do not ask the accounts.
 
 A route that needs somebody takes a `SignedIn` (`vps_api.accounts`). One that needs a role takes
-`Annotated[Person, Depends(has_role("admin"))]`. Both go in the router `personal`.
+`Annotated[Person, Depends(has_role("admin"))]`. Both go in the router `personal`, which refuses who did not
+sign in even when the route forgets to ask. A test lists every route with what it asks for.
 
 Its image has no shell and no package manager, and does not run as root:
 
@@ -258,6 +259,55 @@ Its image is built as the one of the api, after the web app. Its chart, `ssr/cha
 takes `API_URL` from `apiUrl`, and has the same network policy.
 
 It can also have the mutual TLS described below.
+
+### Who signs in
+
+With `SIGN_IN_ISSUER`, people sign in with [the accounts](#the-accounts). Without it, none of this exists.
+
+The ssr is the application that the accounts know. The browser never has a token: it has a cookie, that only
+names a session of the ssr. The page then calls its own origin only, and the ssr calls the api.
+
+| Path | Answer |
+| --- | --- |
+| `/sign-in?back=/` | leads to the accounts, then back to this path of the site |
+| `/sign-in/back` | where the accounts send the browser back. It opens the session |
+| `/sign-up` | leads to the page of the accounts that opens one, when `SIGN_UP` is `true`. The person then comes back to the site and signs in |
+| `POST /sign-out` | ends the session and its tokens, and gives the address where the session of the accounts ends: `{"next": "https://..."}` |
+| `POST /sign-in/ended` | the accounts say there that a session is over |
+| `/api/me` | the answer of the api, for who signed in. 401 for nobody |
+| `/api/health`, `/api/version` | the answers of the api, for everybody |
+
+No other path of the api is reached through the ssr.
+
+| Variable | Value |
+| --- | --- |
+| `SIGN_IN_ISSUER` | where the browser and the ssr reach the accounts, such as `https://auth.example.com` |
+| `SIGN_IN_ADDRESS` | where the browser reaches the page, such as `https://example.com` |
+| `SIGN_IN_CLIENT` | the id of the ssr among the clients of the accounts, `vps-ssr` by default |
+| `SIGN_IN_SECRET_FILE` | the file with the secret of this client |
+| `SIGN_IN_KEYS_FILE` | the file with the keys of the sessions: 32 bytes in base64 on each line, the newest first |
+| `SIGN_IN_CA_FILE` | the authority of the certificate of the accounts, when it is not a public one |
+| `SIGN_UP` | `true` when the accounts let anybody open one, `false` by default |
+| `INTERNAL_API_URL` | where the ssr reaches the api |
+| `REDIS_URL` | the Redis of the sessions. Every key that the ssr writes starts with `vps-ssr:` |
+| `INTERNAL_TLS_CA_FILE`, `INTERNAL_TLS_CERT_FILE`, `INTERNAL_TLS_KEY_FILE` | mutual TLS with the api and with Redis. With `https://` and `rediss://`, the three files are needed |
+
+The accounts must know this client: the scopes `openid` and `roles`, the api among its `audiences`,
+`<address>/sign-in/back` to come back, `<address>/` after a sign-out, and the address of `/sign-in/ended`.
+
+- A session ends after an hour without a visit, and after 12 hours in any case. One person has at most 10, and
+  there are at most 2000.
+- Redis has the hash of the identifier of a session, and its tokens encrypted with a key that needs this
+  identifier. Who reads or writes Redis can end the sessions, and can neither use nor make one.
+- A sign-in that started is in an encrypted cookie for ten minutes: strangers write nothing in Redis.
+- `/api/me` and `/sign-out` only answer to the script of the page: `Sec-Fetch-Site`, `Origin` and the header
+  `X-Vps-Page` are checked.
+- The files are read when they are used. To replace the key of the sessions, add the new one as the first line,
+  and remove the old one 12 hours later.
+- When the accounts, Redis or a secret are away, the page still answers, and nobody signs in.
+
+In the chart, these are the values of `signIn`. `internal.enabled` adds a port that always asks for a
+certificate, for the accounts, which call `/sign-in/ended`.
 
 ## Mutual TLS
 

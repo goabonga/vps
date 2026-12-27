@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.10.1] - 2026-12-27
+
+### Upstream: kubernetes (v0.18.0 → v0.18.1)
+
+- fix(kubernetes): drop the lines of the port probes from the logs (efe7e93)
+
 ## [0.10.0] - 2026-12-27
 
 ### Upstream: kubernetes (v0.16.0 → v0.18.0)

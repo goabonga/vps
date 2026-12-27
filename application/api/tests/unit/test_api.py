@@ -51,8 +51,9 @@ def test_openapi_describes_the_api() -> None:
     assert {"/api/health", "/api/ready", "/api/version"} <= set(schema["paths"])
 
 
-def test_unknown_path_is_not_found() -> None:
-    assert client.get("/api/unknown").status_code == 404
+@pytest.mark.parametrize("path", ["/api/unknown", "/docs/oauth2-redirect"])
+def test_unknown_path_is_not_found(path: str) -> None:
+    assert client.get(path).status_code == 404
 
 
 @pytest.mark.parametrize("path", ["/api/version", "/api/openapi.json", "/missing"])

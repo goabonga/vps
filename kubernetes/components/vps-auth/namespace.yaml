@@ -1,6 +1,6 @@
 ---
-# The accounts have a namespace of their own, that the public gateway does not accept: no route
-# can put them, nor their console, on the Internet by mistake.
+# The accounts have a namespace of their own. The public gateway only accepts it for the name of the
+# accounts. Never "public-gateway: allowed" here: a route of the console could then be public.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -8,6 +8,7 @@ metadata:
   labels:
     pod-security.kubernetes.io/enforce: restricted
     vpn-gateway: allowed
+    public-auth-gateway: allowed
 ---
 # Nothing goes in or out but what the chart and policies.yaml allow.
 apiVersion: networking.k8s.io/v1

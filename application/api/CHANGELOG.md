@@ -2,6 +2,16 @@
 
 All notable changes to this component are documented here.
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- **api**: ask who calls on every personal route (`1cc5a81`)
+
+### Fixed
+
+- **api**: serve no sign-in page for the documentation (`f2db449`)
+
 ## [0.3.0] - 2026-12-27
 
 ### Added
