@@ -95,6 +95,8 @@ def create_app(
         version=__version__,
         docs_url="/api/docs",
         redoc_url=None,
+        # Nobody signs in from the documentation.
+        swagger_ui_oauth2_redirect_url=None,
         openapi_url="/api/openapi.json",
         lifespan=with_accounts,
     )
