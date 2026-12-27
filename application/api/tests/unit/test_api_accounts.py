@@ -20,7 +20,7 @@ import trustme
 from fastapi.testclient import TestClient
 
 from vps_api.accounts import LONGEST_TOKEN, Accounts, Certificate
-from vps_api.main import create_app
+from vps_api.main import create_app, personal
 from vps_bdd.engine import create_engine, create_sessions
 
 # Nothing listens there.
@@ -306,3 +306,74 @@ def test_it_shows_its_certificate_and_a_renewed_one(
         server.shutdown()
         thread.join()
         server.server_close()
+
+
+# What each route asks for. A new route is written here too: none is public by accident.
+ROUTES = {
+    "GET /api/docs": "nothing",
+    "GET /api/openapi.json": "nothing",
+    "GET /api/health": "nothing",
+    "GET /api/ready": "nothing",
+    "GET /api/version": "nothing",
+    "GET /api/me": "somebody",
+    "GET /api/admin": "admin",
+}
+
+
+def names_of(app: Any) -> set[str]:
+    """Each method of each route, those of the included routers too."""
+    found = set()
+    waiting = list(app.routes)
+    for route in waiting:
+        inside = getattr(route, "effective_route_contexts", None)
+        if inside:
+            waiting += inside()
+            continue
+        methods = set(getattr(route, "methods", None) or {"ANY"}) - {"HEAD"}
+        found |= {f"{method} {route.path}" for method in methods}
+    return found
+
+
+def test_every_route_says_what_it_asks_for(secret_file: Path) -> None:
+    accounts = Accounts("https://accounts.test", "vps-api", secret_file)
+
+    assert names_of(create_app([], SESSIONS, accounts)) == set(ROUTES)
+
+
+@pytest.mark.parametrize("name", ROUTES)
+def test_a_route_only_opens_to_who_it_is_for(secret_file: Path, name: str) -> None:
+    method, path = name.split(" ")
+    wanted = {"nothing": 0, "somebody": 1}.get(ROUTES[name], 2)
+
+    def refused(roles: list[str], headers: dict[str, str]) -> bool:
+        with open_api(secret_file, says({**GOOD, "roles": roles})) as api:
+            answer = api.request(method, path, headers=headers)
+        return answer.status_code in {401, 403}
+
+    assert refused(["admin"], {}) == (wanted > 0)
+    assert refused(["reader"], BEARER) == (wanted > 1)
+    assert not refused([ROUTES[name]], BEARER)
+
+
+def test_a_personal_route_that_asks_for_nothing_is_not_public(
+    secret_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(personal, "routes", list(personal.routes))
+    personal.add_api_route("/forgotten", lambda: "open", methods=["GET"])
+
+    with open_api(secret_file, says(GOOD)) as api:
+        assert api.get("/api/forgotten").status_code == 401
+        assert api.get("/api/forgotten", headers=BEARER).status_code == 200
+
+
+def test_the_accounts_are_asked_once_for_a_request(secret_file: Path) -> None:
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(200, json={**GOOD, "roles": ["admin"]})
+
+    with open_api(secret_file, answer) as api:
+        assert api.get("/api/admin", headers=BEARER).status_code == 200
+
+    assert len(asked) == 1
