@@ -12,6 +12,10 @@ patches:
       kind: HelmRelease
       name: vps-auth
     patch: |
+      # Whether anybody can open an account. It also needs the settings of the emails.
+      - op: add
+        path: /spec/values/signUp
+        value: ${sign_up}
       - op: add
         path: /spec/values/clients/-
         value:

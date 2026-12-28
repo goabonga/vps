@@ -49,3 +49,5 @@ spec:
       vpn_gateway_address: 10.8.0.254
       # The public authorities, in the image of the ssr.
       accounts_ca: /etc/ssl/certs/ca-certificates.crt
+      # Anybody can open an account. As in vps-auth.yaml.
+      sign_up: "true"
