@@ -58,7 +58,8 @@ ROOT = Path(__file__).resolve().parent.parent
 KIND = "kubernetes"
 MOVED = f"{KIND}/moved-tags"
 # The settings of the cluster that matters.
-ENVIRONMENT = "production"
+# What production does not run is read in development.
+ENVIRONMENTS = ("production", "development")
 GITHUB = re.compile(r"(?:https|git)://github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?(?:/.*)?")
 DOCS = "docs/reference/components/"
 PLAN, REHEARSAL = "plan.json", "rehearsal.patch"
@@ -129,11 +130,12 @@ class Finder:
         self.dates = {}
 
     def releases_of_flux(self):
-        """The objects of the repository with the settings of the environment, by kind and name."""
+        """The objects of the repository with the settings of their environment, by kind and name."""
         if not self.objects:
-            for _, content in deployed_objects.script("kubernetes-render").render(self.root, ENVIRONMENT):
-                for item in deployed_objects.objects_of(content):
-                    self.objects[item["kind"], item["metadata"]["name"]] = item
+            for environment in ENVIRONMENTS:
+                for _, content in deployed_objects.script("kubernetes-render").render(self.root, environment):
+                    for item in deployed_objects.objects_of(content):
+                        self.objects.setdefault((item["kind"], item["metadata"]["name"]), item)
         return self.objects
 
     def images(self, chart, digest, without=()):
@@ -285,6 +287,9 @@ class Finder:
                     continue
                 name = names[pin.digest]
                 tags = chosen.get(name, set())
+                if not tags and pin.tag == unit.lead.tag:
+                    # The chart only names it when we do. It is released with the chart.
+                    tags = {found[unit.lead.digest]["to_tag"]}
                 if len(tags) != 1:
                     raise deployed_objects.NotUnderstood(
                         f"{unit.name} {version} does not use the image {name}, that {pin.path} pins"
@@ -743,6 +748,15 @@ def prepare(place, name):
         commit(f"chore: update {name}")
 
 
+def environment_of(root, components):
+    """The first environment that runs all these components."""
+    for environment in ENVIRONMENTS:
+        place = root / "kubernetes" / "environments" / environment
+        if all((place / f"{name}.yaml").exists() for name in components):
+            return environment
+    raise deployed_objects.NotUnderstood(f"no environment runs {', '.join(components)}")
+
+
 def main():
     commands = {"find": 1, "rehearse": 2, "prepare": 1, "compare": 3, "tested": 4, "publish": 2}
     if len(sys.argv) < 2 or len(sys.argv) - 2 < commands.get(sys.argv[1], 99):
@@ -780,7 +794,8 @@ def main():
     if command == "compare":
         name, directory = arguments
         components = named(plan, name)["components"]
-        for test, passed, text in kubernetes_compare.compare(ROOT, "HEAD~1", "HEAD", ENVIRONMENT, components, registry):
+        environment = environment_of(ROOT, components)
+        for test, passed, text in kubernetes_compare.compare(ROOT, "HEAD~1", "HEAD", environment, components, registry):
             keep(directory, test, passed, text)
             print(f"## {test}\n{text}\n")
     if command == "publish":

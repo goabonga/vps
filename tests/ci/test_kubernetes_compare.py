@@ -136,6 +136,13 @@ def test_the_images_given_to_a_program_are_seen():
     }
 
 
+def test_the_images_in_a_configuration_are_seen():
+    """The ones that a program starts by itself."""
+    text = f'helper = "quay.io/project/helper:1.0@{DIGEST}"\nbase = "quay.io/project/base:2.0"\nurl = "https://a.test/x:1.0"\n'
+    config = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "app"}, "data": {"app.toml": text}}
+    assert images([config]) == {("quay.io/project/helper", "1.0", DIGEST), ("quay.io/project/base", "2.0", None)}
+
+
 def test_the_vulnerabilities_are_the_ones_of_the_images_that_change():
     reports = {"1.0.0": ["CVE-1", "CVE-2"], "1.1.0": ["CVE-2", "CVE-3"]}
 
