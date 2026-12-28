@@ -24,6 +24,7 @@ IMAGE = re.compile(
     r"(?<![\w./-])(?P<name>(?:[a-z0-9-]+\.)+[a-z]+(?::\d+)?/[a-z0-9._/-]+)"
     r"(?::(?P<tag>[\w][\w.-]*))?(?:@(?P<digest>sha256:[0-9a-f]{64}))?(?![\w/])"
 )
+QUOTED = re.compile(r'"([^"\s]+)"')
 RIGHTS = ("Role", "ClusterRole", "RoleBinding", "ClusterRoleBinding")
 WEBHOOKS = ("MutatingWebhookConfiguration", "ValidatingWebhookConfiguration", "MutatingAdmissionPolicy")
 # A chart writes its version on everything: it says nothing of what changes.
@@ -72,6 +73,12 @@ def images(objects):
             match = IMAGE.fullmatch(text)
             if match and match["digest"]:
                 found.add((match["name"], match["tag"], match["digest"]))
+        # The images that a program starts by itself, in its configuration.
+        for text in (item.get("data") or {}).values() if item["kind"] == "ConfigMap" else ():
+            for quoted in QUOTED.findall(text):
+                match = IMAGE.fullmatch(quoted)
+                if match and (match["digest"] or Tag.parse(match["tag"] or "")):
+                    found.add((match["name"], match["tag"], match["digest"]))
     return found
 
 

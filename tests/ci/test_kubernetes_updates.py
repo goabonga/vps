@@ -208,6 +208,33 @@ def test_an_image_that_the_new_chart_drops_is_a_problem(world, monkeypatch):
     assert "does not use the image ghcr.io/project/app" in result["problems"][0]
 
 
+def test_an_image_released_with_its_chart_takes_its_version(world, monkeypatch):
+    """The chart only names it when our values do."""
+    (old, _) = world.image("ghcr.io/project/app", "1.0.0", "1.4.0")
+    world.write("kubernetes/components/app/release.yaml", RELEASE.format(tag="1.0.0", digest=old))
+    commit(world)
+    world.chart("1.4.0", "v2.0.0")
+    before = world.template
+    hidden = lambda *arguments: before(*arguments) if "tag" in arguments[2].get("image", {}) else []  # noqa: E731
+    monkeypatch.setattr(deployed_objects, "Cluster", lambda root: SimpleNamespace(template=hidden))
+    result = world.find()
+    assert result["problems"] == []
+    changed = {change["repository"]: change["to_tag"] for change in result["updates"][0]["changes"].values()}
+    assert changed["ghcr.io/project/app"] == "1.4.0"
+
+
+def test_a_component_is_compared_where_it_runs(tmp_path):
+    for environment, components in (("production", ["app"]), ("development", ["app", "trial"])):
+        place = tmp_path / "kubernetes" / "environments" / environment
+        place.mkdir(parents=True)
+        for name in components:
+            (place / f"{name}.yaml").write_text("")
+    assert pipeline.environment_of(tmp_path, ["app"]) == "production"
+    assert pipeline.environment_of(tmp_path, ["app", "trial"]) == "development"
+    with pytest.raises(deployed_objects.NotUnderstood):
+        pipeline.environment_of(tmp_path, ["other"])
+
+
 def test_a_major_version_is_apart(world):
     world.image("ghcr.io/project/data", "18.2", "19.0")
     result = world.find()
