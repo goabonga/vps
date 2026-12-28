@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# The infrastructure, infra/: its format and its documentation, then the tests of its modules, with
+# OpenTofu and Terragrunt. It reaches no provider: the plans are in terragrunt-plan.yml. Called by
+# ci.yml.
+
+name: terraform
+
+on:
+  workflow_call:
+    inputs:
+      tests:
+        description: what scripts/changed-tests.py chose, in JSON
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    name: format
+    if: fromJSON(inputs.tests).infra[0]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.2
+          tofu_wrapper: false
+      - uses: ./.github/actions/setup-terragrunt # zizmor: ignore[self-repository]
+      - name: Check the formatting
+        shell: bash
+        run: make -C infra fmt-check 2>&1 | tee infra-fmt.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "infra formatting (tofu fmt, terragrunt hcl format)" "$JOB_STATUS" --file infra-fmt.txt
+
+  docs:
+    name: docs
+    if: fromJSON(inputs.tests).infra[0]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-terraform-docs # zizmor: ignore[self-repository]
+      - name: Check that the module docs are up to date
+        shell: bash
+        run: make -C infra docs-check 2>&1 | tee infra-docs.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "infra docs (terraform-docs)" "$JOB_STATUS" --file infra-docs.txt
+
+  test:
+    name: test
+    needs: [format, docs]
+    if: fromJSON(inputs.tests).infra[0]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.2
+          tofu_wrapper: false
+      - name: Test the modules
+        shell: bash
+        run: make -C infra test 2>&1 | tee infra-test.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "infra tests (tofu test)" "$JOB_STATUS" --file infra-test.txt --tail 60
+
+  # The required check of main: its name stays the same whatever ran.
+  passed:
+    name: passed
+    needs: [format, docs, test]
+    # GitHub takes a skipped check for a success: always run, and look.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check that what had to run passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          TESTS: ${{ inputs.tests }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e --argjson tests "$TESTS" '. as $needs
+            | [(if $tests.infra == [] then empty else "format", "docs", "test" end)]
+            | all($needs[.].result == "success")
+              and ([$needs[].result] | all(. == "success" or . == "skipped"))' <<< "$NEEDS"

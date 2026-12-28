@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = "scripts/changed-tests.py"
 # The directories of tests/ that change a host.
 HOSTS = {path.parent.name for path in ROOT.glob("tests/*/test_*.py")} - {"ci", "collection", "environments"}
+ROLES = {path.name for path in (ROOT / "roles").iterdir()}
 # Each one needs a cluster, as tests/kubernetes: the expected results do not name them.
 COMPONENTS = {path.name for path in (ROOT / "kubernetes" / "components").iterdir()} - {"cilium", "flux"}
 SERVICES = {"api", "auth", "bdd", "run", "ssr", "web"}
@@ -34,7 +35,8 @@ NOTHING = expected()
 def read(decision):
     """What the script prints, with tests/kubernetes among the others that need a host."""
     kubernetes = {"kubernetes"} if decision["kubernetes"] else set()
-    return expected(kubernetes | set(decision["roles"]), decision["services"], decision["charts"], decision["infra"])
+    hosts = kubernetes | {*decision["roles"], *decision["components"]}
+    return expected(hosts, decision["services"], decision["charts"], decision["infra"])
 
 
 @pytest.fixture(scope="module")
@@ -48,6 +50,35 @@ def module():
 @pytest.fixture(scope="module")
 def select(module):
     return lambda *files: read(module.sort(ROOT, module.select(ROOT, files)))
+
+
+@pytest.mark.parametrize(
+    ("path", "parts", "images", "integration"),
+    [
+        # The image of the ssr holds the web app: it is the one that is built again.
+        ("application/web/src/App.tsx", {"ssr", "web"}, {"ssr"}, True),
+        ("application/run/Dockerfile", {"run"}, {"run"}, True),
+        # A chart is only checked.
+        ("application/bdd/charts/vps-bdd/values.yaml", {"bdd"}, set(), False),
+        ("application/uv.lock", SERVICES, SERVICES - {"web"}, True),
+        ("roles/ssh/tasks/main.yml", set(), set(), False),
+    ],
+)
+def test_the_steps_of_the_application(module, path, parts, images, integration):
+    decision = module.sort(ROOT, module.select(ROOT, [path]))
+    assert (set(decision["parts"]), set(decision["images"]), decision["integration"]) == (parts, images, integration)
+
+
+def test_a_host_is_for_a_role_or_for_a_component(module):
+    decision = module.sort(ROOT, ["test-ssh", "test-cilium", "test-grafana", "test-kubernetes"])
+    # cilium is both: its role installs it.
+    assert (decision["roles"], decision["components"]) == (["ssh", "cilium"], ["grafana"])
+    decision = module.sort(ROOT, module.select(ROOT, [".github/workflows/kubernetes.yml"]))
+    assert (decision["roles"], {*decision["components"], "kubernetes"}) == ([], HOSTS - ROLES)
+
+
+def test_the_accounts_do_not_run_in_the_stack(module):
+    assert not module.sort(ROOT, ["test-auth"])["integration"]
 
 
 @pytest.mark.parametrize(
@@ -95,6 +126,13 @@ def select(module):
         ("uv.lock", expected(HOSTS)),
         # How the ci tests.
         (".github/workflows/ci.yml", ALL),
+        (".github/workflows/application.yml", expected(services=SERVICES, charts=CHARTS)),
+        (".github/workflows/service.yml", expected(services=SERVICES, charts=CHARTS)),
+        (".github/workflows/terraform.yml", expected(infra=INFRA)),
+        (".github/workflows/host.yml", expected(hosts=HOSTS)),
+        (".github/workflows/ansible.yml", expected(hosts=HOSTS & ROLES)),
+        (".github/workflows/kubernetes.yml", expected(hosts={"kubernetes"})),
+        (".github/workflows/web.yml", expected(services={"ssr", "web"})),
         (SCRIPT, ALL),
         # Nothing to run for these ones.
         ("README.md", NOTHING),

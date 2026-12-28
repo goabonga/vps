@@ -6,6 +6,10 @@ import json
 import re
 
 import httpx
+import pytest
+
+# They run the image, when there is one.
+pytestmark = pytest.mark.image
 
 CONFIG = re.compile(r'<script id="app-config" type="application/json">(.*?)</script>')
 SCRIPT = re.compile(r'<script type="module" src="(/assets/[^"]+)"></script>')

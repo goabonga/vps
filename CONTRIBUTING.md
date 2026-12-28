@@ -132,11 +132,14 @@ testinfra: they run the role on a real kernel, look at the host, and put back wh
 they changed. Add the path of a test file, or `-k <words>`, to run only some. They
 live outside of the roles: the collection does not ship them.
 
-The ci finds them by itself, and runs each role on its own runner, a virtual
-machine that the tests may change. The `roles` check sums them up, so a role with
-tests needs no change in the workflow nor in the branch protection.
+The ci runs each role on its own runner, a virtual
+machine that the tests may change. The check `ansible / passed` sums them up, and
+`kubernetes / passed` the ones of the components, so the branch
+protection never changes. A role or a component with tests has a job of its own in
+`.github/workflows/ansible.yml` or `kubernetes.yml`, by its name: add it there, with the job `passed`
+that needs it. The `lint` check fails when it is missing.
 
-These tests use their own values, never the ones of `inventories/`. The `syntax` check looks at
+These tests use their own values, never the ones of `inventories/`. The `ansible / syntax` check looks at
 those for every pull request, without a host: `tests/environments/` gives the values of each
 environment to the checks of the roles, and refuses a variable that nothing reads, such as a
 misspelt one. A value that only the host can refuse is found by the plan of the deployment. To run
@@ -252,9 +255,9 @@ through the deployment pull request the plan workflow opens; see
 
 Every commit that reaches `main` must be signed. If a pull request fails the
 `signatures` check, ask the owner to add the `resign` label: the pipeline
-re-signs the commits. The `lint`, `syntax`, `collection`, `roles`, `workflows`,
-`kubernetes`, `application`, `audit`, `infra-fmt`, `infra-test`, `infra-docs` and `multicz` checks must
-pass too (see [GitHub](docs/reference/github.md#protections)).
+re-signs the commits. The `lint`, `workflows`, `audit` and `multicz` checks must pass too, with the one that
+ends each part of the ci: `terraform / passed`, `ansible / passed`, `kubernetes / passed` and
+`application / passed` (see [GitHub](docs/reference/github.md#protections)).
 
 ## Reporting bugs and asking for features
 

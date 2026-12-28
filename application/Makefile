@@ -4,17 +4,28 @@
 UV ?= uv
 NPM ?= npm
 
+# The services that the targets are about, or only some: make lint typecheck test PARTS="api web".
+ALL_PYTHON := $(patsubst %/pyproject.toml,%,$(wildcard */pyproject.toml))
+ALL_NODE := $(patsubst %/package.json,%,$(wildcard */package.json))
+PARTS ?= $(ALL_PYTHON) $(ALL_NODE)
+UNKNOWN := $(filter-out $(ALL_PYTHON) $(ALL_NODE),$(PARTS))
+$(if $(UNKNOWN),$(error no such service: $(UNKNOWN)))
+PYTHON := $(filter $(ALL_PYTHON),$(PARTS))
+NODE := $(filter $(ALL_NODE),$(PARTS))
+
 # Runs a script of each package.json.
 define npm-run
-	@for file in */package.json; do \
-		$(NPM) --prefix $$(dirname $$file) run --silent $(1) || exit 1; \
+	@for folder in $(NODE); do \
+		$(NPM) --prefix $$folder run --silent $(1) || exit 1; \
 	done
 endef
 
-# The sources and the tests of each Python service.
-PYTHON := $(dir $(wildcard */pyproject.toml))
-PYTHON_FOLDERS := $(wildcard $(addsuffix src,$(PYTHON)) $(addsuffix tests,$(PYTHON))) \
-	tests/integration tests/migrations
+# What the Python services share is checked with each of them.
+SHARED := conftest.py emails.py migration_checks.py tests/integration tests/migrations
+PYTHON_FOLDERS := $(if $(PYTHON),$(SHARED) $(wildcard $(addsuffix /src,$(PYTHON)) $(addsuffix /tests,$(PYTHON))))
+PYTHON_FILES := $(if $(PYTHON),$(wildcard *.py) tests $(PYTHON))
+# The checks of the migrations are tested with bdd.
+PYTHON_TESTS := $(PYTHON) $(if $(filter bdd,$(PYTHON)),tests/migrations)
 
 DOCKER ?= docker
 # The services that have an image, or only some: make images SERVICES=api.
@@ -28,9 +39,9 @@ help: ## Show the targets.
 
 .PHONY: install
 install: ## Install the workspace in .venv, and the web app in web/node_modules.
-	$(UV) sync --locked --all-packages
-	@for file in */package.json; do \
-		$(NPM) --prefix $$(dirname $$file) ci --no-audit --no-fund || exit 1; \
+	$(if $(PYTHON),$(UV) sync --locked --all-packages)
+	@for folder in $(NODE); do \
+		$(NPM) --prefix $$folder ci --no-audit --no-fund || exit 1; \
 	done
 
 .PHONY: run-api
@@ -77,27 +88,27 @@ TEST_PROCESSES ?= 4
 
 .PHONY: test
 test: ## Run the unit and functional tests.
-	$(UV) run --all-packages pytest --numprocesses $(TEST_PROCESSES) --dist loadfile
+	$(if $(PYTHON),$(UV) run --all-packages pytest --numprocesses $(TEST_PROCESSES) --dist loadfile $(PYTHON_TESTS))
 	$(call npm-run,test)
 
 .PHONY: format
 format: ## Format the sources.
-	$(UV) run --all-packages ruff format .
+	$(if $(PYTHON),$(UV) run --all-packages ruff format $(PYTHON_FILES))
 	$(call npm-run,format)
 
 .PHONY: format-check
 format-check: ## Check the format of the sources.
-	$(UV) run --all-packages ruff format --check .
+	$(if $(PYTHON),$(UV) run --all-packages ruff format --check $(PYTHON_FILES))
 	$(call npm-run,format-check)
 
 .PHONY: lint
 lint: ## Analyse the sources.
-	$(UV) run --all-packages ruff check .
+	$(if $(PYTHON),$(UV) run --all-packages ruff check $(PYTHON_FILES))
 	$(call npm-run,lint)
 
 .PHONY: typecheck
 typecheck: ## Check the types of the sources and of the tests.
-	@for folder in conftest.py emails.py migration_checks.py $(PYTHON_FOLDERS); do \
+	@for folder in $(PYTHON_FOLDERS); do \
 		$(UV) run --all-packages mypy $$folder || exit 1; \
 	done
 	$(call npm-run,typecheck)
@@ -140,7 +151,7 @@ OPEN := mtls.enabled=false ciliumNetworkPolicy.enabled=false database.mtls.enabl
 
 .PHONY: chart-lint
 chart-lint: ## Check the charts and what they render.
-	@for chart in */charts/*; do \
+	@for chart in $(wildcard $(addsuffix /charts/*,$(PARTS))); do \
 		$(HELM) lint --strict --quiet $$chart || exit 1; \
 		$(HELM) lint --strict --quiet $$chart --set ciliumNetworkPolicy.enabled=true || exit 1; \
 		$(HELM) template test $$chart --set ciliumNetworkPolicy.enabled=true > /dev/null || exit 1; \
@@ -197,21 +208,27 @@ chart-lint: ## Check the charts and what they render.
 		fi; \
 	done
 
+# A directory that holds web/dist, for the image of the ssr to take this build of the web app, and
+# not to make its own: it stands for the stage "web" of ssr/Dockerfile.
+WEB ?=
+
 .PHONY: images
 images: ## Build the image of each service, vps-<service>:test.
 	@for service in $(SERVICES); do \
-		$(DOCKER) build --file $$service/Dockerfile --tag vps-$$service:test . || exit 1; \
+		$(DOCKER) build --file $$service/Dockerfile --tag vps-$$service:test \
+			$(if $(WEB),--build-context web=$(WEB)) . || exit 1; \
 	done
 
 # Run as in the cluster: without any right, and unable to write in the image. A service that
 # exposes a port is called on <SERVICE>_BASE_URL. The tests of the others, and the ones that
-# need a database, run the image themselves, <SERVICE>_IMAGE.
+# need a database, run the image themselves, <SERVICE>_IMAGE. Only the tests marked "image": the
+# others never touch it, and "make test" runs them.
 .PHONY: test-images
 test-images: ## Run the functional tests of each service against its image.
 	@for service in $(SERVICES); do \
 		if ! grep -q '^EXPOSE' $$service/Dockerfile; then \
 			env "$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
-				$(UV) run --all-packages pytest $$service/tests/functional || exit 1; \
+				$(UV) run --all-packages pytest -m image $$service/tests/functional || exit 1; \
 			continue; \
 		fi; \
 		id=$$($(DOCKER) run --detach --read-only --cap-drop ALL --publish 127.0.0.1::8000 vps-$$service:test) || exit 1; \
@@ -219,7 +236,7 @@ test-images: ## Run the functional tests of each service against its image.
 		curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors $$url && \
 			env "$$(echo $$service | tr a-z A-Z)_BASE_URL=$$url" \
 			"$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
-			$(UV) run --all-packages pytest $$service/tests/functional; \
+			$(UV) run --all-packages pytest -m image $$service/tests/functional; \
 		status=$$?; \
 		if [ $$status -ne 0 ]; then $(DOCKER) logs $$id; fi; \
 		$(DOCKER) rm --force $$id > /dev/null; \

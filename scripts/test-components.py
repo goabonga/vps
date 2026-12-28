@@ -60,6 +60,7 @@ CONFIGURATION = ["multicz.component.toml"]
 HOSTS = [
     "/tests/conftest.py",
     "/tests/role.yml",
+    "/.github/workflows/host.yml",
     "/ansible.cfg",
     "/galaxy.yml",
     "/meta/**",
@@ -185,18 +186,22 @@ def components(root):
 
     add("hosts", [*HOSTS, *shared], ["workflow"])
     for name, uses in known.items():
-        add(name, paths_of(root, name, uses), ["hosts"])
+        workflow = "ansible" if (root / "roles" / name).is_dir() else "kubernetes"
+        add(name, [*paths_of(root, name, uses), f"/.github/workflows/{workflow}.yml"], ["hosts"])
 
     needed = services(root)
     folders = [f"/application/{name}/**" for name in needed]
-    add("application", ["/application/**", "/.github/actions/**"], ["workflow"], folders)
+    whole = ["/application/**", "/.github/actions/**", *(f"/.github/workflows/{name}.yml" for name in ("application", "service"))]
+    add("application", whole, ["workflow"], folders)
     for name, others in needed.items():
         charts = f"/application/{name}/charts/**"
-        add(name, [f"/application/{name}/**"], ["application", *others], [charts])
+        own = f".github/workflows/{name}.yml"
+        workflow = [f"/{own}"] if (root / own).is_file() else []
+        add(name, [f"/application/{name}/**", *workflow], ["application", *others], [charts])
         if (root / "application" / name / "charts").is_dir():
             add(f"chart-{name}", [charts], ["application"])
 
-    add("infra", ["/infra/**", "/.github/actions/**"], ["workflow"], ["/infra/modules/**"])
+    add("infra", ["/infra/**", "/.github/actions/**", "/.github/workflows/terraform.yml"], ["workflow"], ["/infra/modules/**"])
     for path in sorted((root / "infra" / "modules").iterdir()):
         module = f"/infra/modules/{path.name}"
         add(f"module-{path.name}", [f"{module}/**"], ["infra"])

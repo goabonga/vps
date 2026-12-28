@@ -46,37 +46,25 @@
             "context": "lint"
           },
           {
-            "context": "syntax"
-          },
-          {
-            "context": "collection"
-          },
-          {
-            "context": "roles"
-          },
-          {
-            "context": "kubernetes"
-          },
-          {
-            "context": "application"
-          },
-          {
             "context": "workflows"
           },
           {
             "context": "audit"
           },
           {
-            "context": "infra-fmt"
-          },
-          {
-            "context": "infra-test"
-          },
-          {
-            "context": "infra-docs"
-          },
-          {
             "context": "multicz"
+          },
+          {
+            "context": "terraform / passed"
+          },
+          {
+            "context": "ansible / passed"
+          },
+          {
+            "context": "kubernetes / passed"
+          },
+          {
+            "context": "application / passed"
           },
           {
             "context": "signatures"

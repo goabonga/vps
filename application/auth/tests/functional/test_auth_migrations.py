@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from migration_checks import check_migrations
@@ -15,6 +16,9 @@ from sqlalchemy import inspect, text
 
 from vps_auth.service import BOUNDS
 from vps_bdd.engine import create_engine
+
+# They run the image, when there is one.
+pytestmark = pytest.mark.image
 
 DIRECTORY = Path(__file__).resolve().parents[2]
 

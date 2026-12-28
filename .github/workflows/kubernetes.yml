@@ -1,0 +1,233 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# The stack of the cluster, kubernetes/: each component that changed, or that uses what changed, on a
+# cluster of its own, and the whole directory as Flux applies it. Called by ci.yml.
+
+name: kubernetes
+
+on:
+  workflow_call:
+    inputs:
+      tests:
+        description: what scripts/changed-tests.py chose, in JSON
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # A job for each component that has tests, by its name. tests/ci refuses one that is missing.
+  alertmanager:
+    name: alertmanager
+    if: contains(fromJSON(inputs.tests).components, 'alertmanager')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: alertmanager
+
+  alloy:
+    name: alloy
+    if: contains(fromJSON(inputs.tests).components, 'alloy')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: alloy
+
+  cert-manager:
+    name: cert-manager
+    if: contains(fromJSON(inputs.tests).components, 'cert-manager')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: cert-manager
+
+  external-dns:
+    name: external-dns
+    if: contains(fromJSON(inputs.tests).components, 'external-dns')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: external-dns
+
+  external-secrets:
+    name: external-secrets
+    if: contains(fromJSON(inputs.tests).components, 'external-secrets')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: external-secrets
+
+  gateway:
+    name: gateway
+    if: contains(fromJSON(inputs.tests).components, 'gateway')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: gateway
+
+  gateway-vpn:
+    name: gateway-vpn
+    if: contains(fromJSON(inputs.tests).components, 'gateway-vpn')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: gateway-vpn
+
+  grafana:
+    name: grafana
+    if: contains(fromJSON(inputs.tests).components, 'grafana')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: grafana
+
+  loki:
+    name: loki
+    if: contains(fromJSON(inputs.tests).components, 'loki')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: loki
+
+  openbao:
+    name: openbao
+    if: contains(fromJSON(inputs.tests).components, 'openbao')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: openbao
+
+  openbao-backup:
+    name: openbao-backup
+    if: contains(fromJSON(inputs.tests).components, 'openbao-backup')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: openbao-backup
+
+  openshell:
+    name: openshell
+    if: contains(fromJSON(inputs.tests).components, 'openshell')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: openshell
+
+  postgresql:
+    name: postgresql
+    if: contains(fromJSON(inputs.tests).components, 'postgresql')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: postgresql
+
+  postgresql-backup:
+    name: postgresql-backup
+    if: contains(fromJSON(inputs.tests).components, 'postgresql-backup')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: postgresql-backup
+
+  prometheus:
+    name: prometheus
+    if: contains(fromJSON(inputs.tests).components, 'prometheus')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: prometheus
+
+  redis:
+    name: redis
+    if: contains(fromJSON(inputs.tests).components, 'redis')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: redis
+
+  step-ca:
+    name: step-ca
+    if: contains(fromJSON(inputs.tests).components, 'step-ca')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: step-ca
+
+  step-issuer:
+    name: step-issuer
+    if: contains(fromJSON(inputs.tests).components, 'step-issuer')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: step-issuer
+
+  vps-api:
+    name: vps-api
+    if: contains(fromJSON(inputs.tests).components, 'vps-api')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: vps-api
+
+  vps-auth:
+    name: vps-auth
+    if: contains(fromJSON(inputs.tests).components, 'vps-auth')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: vps-auth
+
+  vps-bdd:
+    name: vps-bdd
+    if: contains(fromJSON(inputs.tests).components, 'vps-bdd')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: vps-bdd
+
+  vps-run:
+    name: vps-run
+    if: contains(fromJSON(inputs.tests).components, 'vps-run')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: vps-run
+
+  vps-ssr:
+    name: vps-ssr
+    if: contains(fromJSON(inputs.tests).components, 'vps-ssr')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: vps-ssr
+
+  cluster:
+    name: cluster
+    # Flux applies kubernetes/ to a cluster that this runner really runs.
+    if: fromJSON(inputs.tests).kubernetes
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: kubernetes
+
+  # The required check of main: its name stays the same whatever ran.
+  passed:
+    name: passed
+    needs:
+      - alertmanager
+      - alloy
+      - cert-manager
+      - external-dns
+      - external-secrets
+      - gateway
+      - gateway-vpn
+      - grafana
+      - loki
+      - openbao
+      - openbao-backup
+      - openshell
+      - postgresql
+      - postgresql-backup
+      - prometheus
+      - redis
+      - step-ca
+      - step-issuer
+      - vps-api
+      - vps-auth
+      - vps-bdd
+      - vps-run
+      - vps-ssr
+      - cluster
+    # GitHub takes a skipped check for a success: always run, and look.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check that what had to run passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          TESTS: ${{ inputs.tests }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e --argjson tests "$TESTS" '. as $needs
+            | [$tests.components[], (if $tests.kubernetes then "cluster" else empty end)]
+            | all($needs[.].result == "success")
+              and ([$needs[].result] | all(. == "success" or . == "skipped"))' <<< "$NEEDS"

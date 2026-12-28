@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Ansible: the roles, the playbooks, the values of the environments and the collection. What is
+# written is checked each time, then the roles that changed are tested, or the ones that use what
+# changed. Called by ci.yml.
+
+name: ansible
+
+on:
+  workflow_call:
+    inputs:
+      tests:
+        description: what scripts/changed-tests.py chose, in JSON
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ansible-lint
+      - run: uv sync --frozen
+      - name: ansible-lint
+        shell: bash
+        run: uv run --no-sync ansible-lint 2>&1 | tee ansible-lint.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "ansible-lint" "$JOB_STATUS" --file ansible-lint.txt
+
+  syntax:
+    name: syntax
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+      - run: uv sync --frozen
+      - name: Install the collection of the working tree
+        run: scripts/install-collection.sh local
+      - name: ansible-playbook --syntax-check
+        shell: bash
+        env:
+          # The inventory reads VPS_HOST; any value is fine for a syntax check.
+          VPS_HOST: 127.0.0.1
+        run: |
+          for playbook in playbooks/*.yml; do
+            echo "== ${playbook}"
+            uv run --no-sync ansible-playbook -i inventories/production "$playbook" --syntax-check
+          done 2>&1 | tee syntax.txt
+      - name: Check the values of each environment
+        shell: bash
+        run: |
+          # Production reads the versions of its components in the branch that Flux follows.
+          git fetch --quiet --depth 1 origin '+refs/heads/kubernetes/*:refs/remotes/origin/kubernetes/*'
+          uv run --no-sync pytest tests/environments -q 2>&1 | tee -a syntax.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "playbook syntax" "$JOB_STATUS" --file syntax.txt
+
+  collection:
+    name: collection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: ${{ github.job }}
+      - run: uv sync --frozen
+      - name: Build and install the collection
+        shell: bash
+        run: |
+          uv run --no-sync ansible-galaxy collection build --output-path dist
+          uv run --no-sync ansible-galaxy collection install -r requirements.yml --offline -p "$RUNNER_TEMP/collections"
+          uv run --no-sync ansible-galaxy collection install dist/*.tar.gz --offline -p "$RUNNER_TEMP/collections"
+          echo "Content of the tarball:"
+          tar tzf dist/*.tar.gz
+      - name: Test what the collection holds
+        run: uv run --no-sync pytest tests/collection -q
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          ls dist/ > collection.txt 2>/dev/null || true
+          tar tzf dist/*.tar.gz >> collection.txt 2>/dev/null || true
+          scripts/summary.sh "collection build" "$JOB_STATUS" --file collection.txt --tail 40
+
+  # A job for each role that has tests, by its name. tests/ci refuses one that is missing.
+  cilium:
+    name: cilium
+    needs: [lint, syntax, collection]
+    if: contains(fromJSON(inputs.tests).roles, 'cilium')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: cilium
+
+  dns:
+    name: dns
+    needs: [lint, syntax, collection]
+    if: contains(fromJSON(inputs.tests).roles, 'dns')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: dns
+
+  firewall:
+    name: firewall
+    needs: [lint, syntax, collection]
+    if: contains(fromJSON(inputs.tests).roles, 'firewall')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: firewall
+
+  flux:
+    name: flux
+    needs: [lint, syntax, collection]
+    if: contains(fromJSON(inputs.tests).roles, 'flux')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: flux
+
+  k3s:
+    name: k3s
+    needs: [lint, syntax, collection]
+    if: contains(fromJSON(inputs.tests).roles, 'k3s')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: k3s
+
+  openvpn:
+    name: openvpn
+    needs: [lint, syntax, collection]
+    if: contains(fromJSON(inputs.tests).roles, 'openvpn')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: openvpn
+
+  ssh:
+    name: ssh
+    needs: [lint, syntax, collection]
+    if: contains(fromJSON(inputs.tests).roles, 'ssh')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: ssh
+
+  sysctl:
+    name: sysctl
+    needs: [lint, syntax, collection]
+    if: contains(fromJSON(inputs.tests).roles, 'sysctl')
+    uses: ./.github/workflows/host.yml # zizmor: ignore[self-repository]
+    with:
+      suite: sysctl
+
+  # The required check of main: its name stays the same whatever ran.
+  passed:
+    name: passed
+    needs: [lint, syntax, collection, cilium, dns, firewall, flux, k3s, openvpn, ssh, sysctl]
+    # GitHub takes a skipped check for a success: always run, and look.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check that what had to run passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          TESTS: ${{ inputs.tests }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e --argjson tests "$TESTS" '. as $needs
+            | ["lint", "syntax", "collection", $tests.roles[]]
+            | all($needs[.].result == "success")
+              and ([$needs[].result] | all(. == "success" or . == "skipped"))' <<< "$NEEDS"

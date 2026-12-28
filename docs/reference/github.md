@@ -13,23 +13,43 @@ The header of each file tells what it does.
 | --- | --- |
 | [`.github/workflows/ansible-apply.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/ansible-apply.yml) | a push to `ansible/*` |
 | [`.github/workflows/ansible-plan.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/ansible-plan.yml) | on demand; every week |
+| [`.github/workflows/ansible.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/ansible.yml) | called by `ci` |
+| [`.github/workflows/application.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/application.yml) | called by `ci` |
 | [`.github/workflows/ci.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/ci.yml) | a pull request to `main`; called by `main`; every week |
+| [`.github/workflows/host.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/host.yml) | called by `ansible`, `kubernetes` |
 | [`.github/workflows/image-updates.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/image-updates.yml) | every day; on demand; a pull request to `main` |
 | [`.github/workflows/kubernetes-apply.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/kubernetes-apply.yml) | a push to `kubernetes/*` |
 | [`.github/workflows/kubernetes-plan.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/kubernetes-plan.yml) | on demand |
 | [`.github/workflows/kubernetes-updates.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/kubernetes-updates.yml) | every week; on demand; a pull request to `main` |
+| [`.github/workflows/kubernetes.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/kubernetes.yml) | called by `ci` |
 | [`.github/workflows/main.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/main.yml) | a push to `main` |
 | [`.github/workflows/provider-updates.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/provider-updates.yml) | every week; on demand; a pull request to `main` |
 | [`.github/workflows/release.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/release.yml) | called by `main` |
 | [`.github/workflows/resign.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/resign.yml) | a pull request to `main` that gets a label |
 | [`.github/workflows/role-updates.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/role-updates.yml) | every week; on demand; a pull request to `main` |
 | [`.github/workflows/runbook.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/runbook.yml) | on demand |
+| [`.github/workflows/service.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/service.yml) | called by `application` |
 | [`.github/workflows/signatures.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/signatures.yml) | a pull request to `main` |
+| [`.github/workflows/terraform.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/terraform.yml) | called by `ci` |
 | [`.github/workflows/terragrunt-apply.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/terragrunt-apply.yml) | a push to `terragrunt/*` |
 | [`.github/workflows/terragrunt-plan.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/terragrunt-plan.yml) | on demand; every week |
 | [`.github/workflows/token.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/token.yml) | every day; on demand |
+| [`.github/workflows/web.yml`](https://github.com/goabonga/vps/blob/main/.github/workflows/web.yml) | called by `application` |
 
 <!-- END -->
+
+`ci` chooses what to test, checks what the whole repository shares, and calls a workflow for each part:
+
+| Part | What it does |
+| --- | --- |
+| `terraform` | the format and the documentation of `infra/`, then the tests of its modules |
+| `ansible` | ansible-lint, the playbooks, the values of the environments and the collection, then the roles |
+| `kubernetes` | each component on a cluster of its own, and the whole of `kubernetes/` as Flux applies it |
+| `application` | each service: checks, tests, image. Then all of them together |
+
+They run one after the other, in this order: a part only starts when the previous one passed, and does nothing
+when nothing of it changed. It is one run: a job can take what another one made, as the image of the ssr takes the
+build of the web app. Each part ends with a job `passed`, the only one of the part that `main` requires.
 
 *On demand* is by hand, or by another workflow: `main` starts the plans that have something to deploy,
 and an apply that refuses a plan starts it again.
@@ -42,12 +62,12 @@ The steps that several workflows share are local actions:
 | --- | --- | --- |
 | [`.github/actions/setup-cosign`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-cosign) | Installs a pinned cosign release after checking its checksum. | `image-updates` |
 | [`.github/actions/setup-pass`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-pass) | Installs a pinned pass release after checking its checksum. | `ci` |
-| [`.github/actions/setup-terraform-docs`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-terraform-docs) | Installs a pinned terraform-docs release after checking its checksum. | `ci`, `provider-updates` |
-| [`.github/actions/setup-terragrunt`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-terragrunt) | Installs a pinned Terragrunt release after checking its checksum. | `ci`, `provider-updates`, `terragrunt-apply`, `terragrunt-plan` |
-| [`.github/actions/setup-trivy`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-trivy) | Installs a pinned Trivy release after checking its checksum. | `ci`, `image-updates`, `kubernetes-updates`, `release` |
+| [`.github/actions/setup-terraform-docs`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-terraform-docs) | Installs a pinned terraform-docs release after checking its checksum. | `provider-updates`, `terraform` |
+| [`.github/actions/setup-terragrunt`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-terragrunt) | Installs a pinned Terragrunt release after checking its checksum. | `provider-updates`, `terraform`, `terragrunt-apply`, `terragrunt-plan` |
+| [`.github/actions/setup-trivy`](https://github.com/goabonga/vps/blob/main/.github/actions/setup-trivy) | Installs a pinned Trivy release after checking its checksum. | `ci`, `image-updates`, `kubernetes-updates`, `release`, `service` |
 | [`.github/actions/signing-key`](https://github.com/goabonga/vps/blob/main/.github/actions/signing-key) | Imports and unlocks the GPG key of the pipelines, and sets git to sign with it. | `ansible-apply`, `image-updates`, `kubernetes-apply`, `kubernetes-updates`, `main`, `provider-updates`, `release`, `role-updates`, `runbook`, `terragrunt-apply` |
 | [`.github/actions/ssh`](https://github.com/goabonga/vps/blob/main/.github/actions/ssh) | Writes the SSH key of the VPS and the host key that it must have. | `ansible-apply`, `ansible-plan`, `kubernetes-apply`, `runbook` |
-| [`.github/actions/test-images`](https://github.com/goabonga/vps/blob/main/.github/actions/test-images) | Builds the images of the application, tests them, and scans them. | `ci`, `image-updates` |
+| [`.github/actions/test-images`](https://github.com/goabonga/vps/blob/main/.github/actions/test-images) | Builds the images of the application, tests them, and scans them. | `application`, `image-updates`, `service` |
 
 <!-- END -->
 

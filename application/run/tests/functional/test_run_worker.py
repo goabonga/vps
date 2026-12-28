@@ -14,6 +14,9 @@ from sqlalchemy import text
 from vps_bdd.engine import create_engine, create_sessions
 from vps_run.app import create_app
 
+# They run the image, when there is one.
+pytestmark = pytest.mark.image
+
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 REDIS_CONF = (
     Path(__file__).resolve().parents[4]

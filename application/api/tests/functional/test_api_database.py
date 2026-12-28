@@ -13,6 +13,9 @@ from typing import Any
 import httpx
 import pytest
 
+# They run the image, when there is one.
+pytestmark = pytest.mark.image
+
 
 def eventually(what: Callable[[], bool], seconds: float = 20) -> bool:
     deadline = time.monotonic() + seconds

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# One directory of tests/ that needs a host: a role, a component of kubernetes/, or the whole of
+# kubernetes/. The tests really change their host: each one has its own runner, a virtual machine
+# thrown away afterwards. Called by ansible.yml and kubernetes.yml.
+
+name: host
+
+on:
+  workflow_call:
+    inputs:
+      suite:
+        description: a directory of tests/
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: host
+      - run: uv sync --frozen
+      - name: Test it on this host
+        shell: bash
+        env:
+          SUITE: ${{ inputs.suite }}
+        run: uv run --no-sync pytest "tests/${SUITE}" --target runner -v 2>&1 | tee host.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          SUITE: ${{ inputs.suite }}
+        run: scripts/summary.sh "${SUITE}" "$JOB_STATUS" --file host.txt --tail 60

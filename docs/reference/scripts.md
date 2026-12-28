@@ -161,10 +161,13 @@ Everything that is tested is a component of multicz.tests.toml. It is named when
 ones of what it depends on, are not as they last passed on main: the ref refs/multicz/verified
 records these, whatever the commits in between. Without the record, everything is named.
 
-- roles: the directories of tests/ that need a host each, named after a role or a component of
-  kubernetes/;
+- roles, components: the directories of tests/ that need a host each, named after a role or after a
+  component of kubernetes/;
 - kubernetes: whether to run tests/kubernetes/;
-- services, charts, infra: the parts of application/ and of infra/.
+- services, charts, infra: the parts of application/ and of infra/;
+- parts: the services to check, for themselves or for their chart;
+- images: the services whose image is built and tested, web being in the one of the ssr;
+- integration: whether one of these images runs with the others, in application/tests/compose.yaml.
 
 --all names everything, whatever the record.
 
