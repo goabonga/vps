@@ -2,6 +2,13 @@
 
 All notable changes to this component are documented here.
 
+## [0.23.0] - 2026-12-28
+
+### Added
+
+- **kubernetes**: limit sandboxes for ai agents in development (`2a8e607`)
+- **kubernetes**: run openshell in development (`f8c0c01`)
+
 ## [0.22.0] - 2026-12-28
 
 ### Added
