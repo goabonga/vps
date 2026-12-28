@@ -16,6 +16,7 @@ The accounts of the applications: an OpenID provider, public, and its console, f
 | `auth_console_name` | `auth.admin.dev.goabonga.com` | `auth.admin.goabonga.com` |
 | `auth_name` | `auth.dev.goabonga.com` | `auth.goabonga.com` |
 | `grafana_name` | `grafana.dev.goabonga.com` | `grafana.goabonga.com` |
+| `ssr_name` | `vps.test` | empty |
 
 <!-- END -->
 
@@ -32,6 +33,9 @@ what the owner makes by hand.
   Without a mail server, only the emails are off.
 - **Its applications are in `release.yaml`**: today [grafana](grafana.md), with its three roles. Each one proves itself with
   a secret from OpenBao, and the pod waits for all of them.
+- **With the sign-in of the page**, `kubernetes/components/sign-in/vps-auth` replaces these files in an environment: two
+  more applications, the [ssr](vps-ssr.md) and the [api](vps-api.md), whose secrets the pod waits for too. The sidecar
+  `to-ssr` shows the certificate of the accounts to the ssr when they tell it that a session is over.
 - The keys that sign the tokens are in its database, encrypted with this key.
 - It has a database of its own in [postgresql](postgresql.md), and at most 8 connections. **An update stops the old pod
   first**: less than a minute without an answer.

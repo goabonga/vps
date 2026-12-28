@@ -27,7 +27,13 @@ IMAGE = (
 KUBECTL = "/usr/local/bin/k3s kubectl"
 NAME, CONSOLE, VPN = "auth.dev.goabonga.com", "auth.admin.dev.goabonga.com", "10.8.0.254"
 GRAFANA = "grafana.dev.goabonga.com"
-SHARE = ("share", "auth/auth", "monitoring/grafana", "grafana-client")
+PAGE = "vps.test"
+SECRETS = (
+    ("share", "auth/auth", "monitoring/grafana", "grafana-client"),
+    ("share", "auth/auth", "vps/api", "api-client"),
+    ("share", "auth/auth", "vps/ssr", "ssr-client"),
+    ("make", "vps/ssr", "session-keys"),
+)
 # scripts/accounts-email.py gives them, with email_settings.py.
 SETTINGS = {
     "host": "smtp.example.invalid",
@@ -94,7 +100,8 @@ BROWSER = """
 import html.parser, http.cookiejar, json, socket, ssl, sys, urllib.error, urllib.parse, urllib.request
 
 found = socket.getaddrinfo
-socket.getaddrinfo = lambda name, *others, **more: found("{vpn}", *others, **more)
+places = {{"{page}": "{public}"}}
+socket.getaddrinfo = lambda name, *others, **more: found(places.get(name, "{vpn}"), *others, **more)
 
 
 class Form(html.parser.HTMLParser):
@@ -116,15 +123,20 @@ class Form(html.parser.HTMLParser):
         self.over = self.over or tag == "form"
 
 
-trusted = urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile="/ca/ca.crt"))
-cookies = urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+context = ssl.create_default_context(cafile="/ca/ca.crt")
+if "{checked}" == "no":
+    # The certificate of the public names is self-signed here.
+    context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
+trusted = urllib.request.HTTPSHandler(context=context)
+jar = http.cookiejar.CookieJar()
+cookies = urllib.request.HTTPCookieProcessor(jar)
 browser = urllib.request.build_opener(trusted, cookies, urllib.request.ProxyHandler({{}}))
 
 
 def visit(address, fields=None):
     data = urllib.parse.urlencode(fields).encode() if fields else None
     # The accounts refuse a form without it.
-    headers = {{"Origin": "/".join(address.split("/")[:3])}} if fields else {{}}
+    headers = {{"Origin": "/".join(address.split("/")[:3])}} if fields else {{"Sec-Fetch-Site": "same-origin"}}
     try:
         with browser.open(urllib.request.Request(address, data, headers), timeout=20) as answer:
             return answer.status, answer.url, answer.read().decode()
@@ -141,11 +153,22 @@ email, password, link = sys.argv[1:4]
 if link != "-":
     opened = send(visit(link), password=password)
     assert opened[0] == 200, opened
+"""
+# In Grafana, which knows people by the accounts.
+IN_GRAFANA = """
 page = visit("https://{grafana}/login/generic_oauth")
 assert page[0] == 200 and page[1].startswith("https://{name}/"), page
 page = send(page, email=email, password=password)
 status, _, orgs = visit("https://{grafana}/api/user/orgs")
 print(json.dumps({{"at": page[1], "status": status, "roles": [one["role"] for one in json.loads(orgs)] if status == 200 else []}}))
+"""
+# On our page: the browser ends with a cookie that only names a session.
+IN_THE_PAGE = """
+page = visit("https://{page}/sign-in")
+assert page[0] == 200 and page[1].startswith("https://{name}/"), page
+page = send(page, email=email, password=password)
+kept = {{cookie.name: cookie.value for cookie in jar if cookie.domain.startswith("{page}")}}
+print(json.dumps({{"at": page[1], "status": page[0], "cookies": kept}}))
 """
 READ_SETTINGS = """
 import dataclasses, json, pathlib
@@ -187,9 +210,11 @@ class Accounts:
         page, _, status = said.rpartition("\n")
         return page, status
 
-    def browse(self, email, link="-"):
-        """Signs in to Grafana as a person does, and says where this led, and with which role."""
-        program = BROWSER.format(vpn=VPN, grafana=GRAFANA, name=NAME)
+    def browse(self, email, link="-", steps=IN_GRAFANA, checked="yes"):
+        """Signs in as a person does, to Grafana or to the page, and says where this led."""
+        program = (BROWSER + steps).format(
+            vpn=VPN, public=self.public(), grafana=GRAFANA, name=NAME, page=PAGE, checked=checked
+        )
         command = f"{KUBECTL} -n default exec -i browser -- /usr/bin/python3 - {email} '{PASSWORD}' '{link}'"
         done = self.host.run(f"{command} <<'PYTHON'\n{program}\nPYTHON")
         assert done.rc == 0, done.stderr
@@ -241,18 +266,19 @@ def accounts(cluster, shell, run_components, tmp_path_factory):
     over = threading.Event()
 
     def owner():
-        """Makes the key and the secret of Grafana once the pod waits for them, as who did not know."""
+        """Makes the key and the secrets of the applications once the pod waits for them, as who did not know."""
         phases = "get pods -l app.kubernetes.io/name=vps-auth -o jsonpath='{.items[*].status.phase}'"
         while not over.wait(5):
             if host.run(f"{KUBECTL} -n auth {phases}").stdout.strip() == "Pending":
                 accounts.waited.append(host.run(f"{KUBECTL} -n auth get secret auth-keys").rc != 0)
-                if accounts.make_key().returncode == accounts.script("openbao.py", *SHARE).returncode == 0:
+                made = [accounts.make_key(), *(accounts.script("openbao.py", *secret) for secret in SECRETS)]
+                if not any(run.returncode for run in made):
                     return
 
     thread = threading.Thread(target=owner)
     thread.start()
     try:
-        with run_components("vps-auth", "openbao", "grafana", "alloy", seconds=1200):
+        with run_components("vps-auth", "openbao", "grafana", "alloy", "vps-api", "vps-ssr", seconds=1200):
             cluster.kubectl(f"-n default run caller --image={IMAGE} --command -- sleep 86400")
             cluster.kubectl("-n default wait --for=condition=Ready pod/caller --timeout=120s")
             assert eventually(accounts.answers, 120), accounts.call(VPN, path="/jwks.json")
@@ -267,6 +293,9 @@ def accounts(cluster, shell, run_components, tmp_path_factory):
             "-n auth logs deployment/auth --all-containers --tail=60",
             "-n auth top pods --containers",
             "-n monitoring logs deployment/grafana -c grafana --tail=60",
+            "-n vps get pods,externalsecrets,secretstores -o wide",
+            "-n vps logs deployment/ssr -c ssr --tail=60",
+            "-n vps logs deployment/api -c api --tail=60",
             "-n postgresql get databases -o yaml",
         ):
             print(host.run(f"{KUBECTL} {command}").stdout[-6000:])
@@ -359,15 +388,19 @@ def test_the_first_administrator_comes_by_a_command(accounts):
 
 
 @pytest.fixture(scope="module")
-def grafana(accounts):
+def browser(accounts):
+    image = accounts.pods()[0]["spec"]["containers"][0]["image"]
+    accounts.host.check_output(f"{KUBECTL} apply -f - <<'YAML'\n{BROWSER_POD.format(image=image)}\nYAML")
+    accounts.cluster.kubectl("-n default wait --for=condition=Ready pod/browser --timeout=120s")
+
+
+@pytest.fixture(scope="module")
+def grafana(accounts, browser):
     """Grafana, which read the secret that it shares with the accounts, and a person with a browser."""
     kubectl = accounts.cluster.kubectl
     assert eventually(lambda: accounts.host.run(f"{KUBECTL} -n monitoring get secret grafana-accounts").rc == 0, 330)
     kubectl("-n monitoring rollout restart deployment/grafana")
     kubectl("-n monitoring rollout status deployment/grafana --timeout=180s")
-    image = accounts.pods()[0]["spec"]["containers"][0]["image"]
-    accounts.host.check_output(f"{KUBECTL} apply -f - <<'YAML'\n{BROWSER_POD.format(image=image)}\nYAML")
-    kubectl("-n default wait --for=condition=Ready pod/browser --timeout=120s")
     assert eventually(lambda: accounts.call(VPN, GRAFANA, "/api/health")[1] == "200", 60)
 
 
@@ -406,6 +439,86 @@ def test_the_local_administrator_enters_without_the_accounts(accounts, grafana):
         accounts.kubectl("scale deployment/auth --replicas=1")
         accounts.kubectl("rollout status deployment/auth --timeout=180s")
         assert eventually(accounts.answers, 60)
+
+
+class Visitor:
+    """Somebody who signed in to the page. Everything behind it runs as in an environment with the sign-in."""
+
+    def __init__(self, accounts, email):
+        self.accounts, self.email = accounts, email
+        self.public = accounts.public()
+        self.cookie = ""
+
+    def sign_in(self, link="-"):
+        found = self.accounts.browse(self.email, link, IN_THE_PAGE, checked="no")
+        self.cookie = found["cookies"].get("__Host-vps-session", "")
+        return found
+
+    def ask(self, path="/api/me", options=""):
+        ours = "-H 'Sec-Fetch-Site: same-origin' -H 'X-Vps-Page: 1'"
+        cookie = f"-H 'Cookie: __Host-vps-session={self.cookie}'"
+        page, status = self.accounts.call(self.public, PAGE, path, options=f"{ours} {cookie} {options}")
+        return status, page
+
+    def roles(self):
+        status, page = self.ask()
+        assert status == "200", (status, page)
+        return json.loads(page)["roles"]
+
+    def said(self):
+        return self.accounts.cluster.kubectl("-n vps logs deployment/ssr -c ssr --tail=-1")
+
+
+@pytest.fixture(scope="module")
+def visitor(accounts, browser):
+    visitor = Visitor(accounts, "visitor@example.invalid")
+    # The secrets are copied every 5 minutes, and the kubelet gives them to the pods a little later.
+    ready = "-H 'Sec-Fetch-Site: same-origin' -o /dev/null"
+    assert eventually(lambda: accounts.call(visitor.public, PAGE, "/sign-in", options=ready)[1] == "303", 480)
+    assert eventually(lambda: accounts.host.run(f"{KUBECTL} -n vps get secret api-accounts").rc == 0, 330)
+    link = next(word for word in accounts.admin(f"invite {visitor.email}").split() if "://" in word)
+    found = visitor.sign_in(link)
+    assert (found["status"], found["at"]) == (200, f"https://{PAGE}/"), found
+    # The kubelet may give its secret to the api after the one of the ssr.
+    assert eventually(lambda: visitor.ask()[0] == "200", 180), visitor.ask()
+    return visitor
+
+
+def test_somebody_signs_in_to_the_page(visitor):
+    """The ssr calls the accounts, the api and Redis, and the api asks the accounts who calls."""
+    assert json.loads(visitor.ask()[1])["id"]
+    assert visitor.roles() == []
+    page = visitor.accounts.call(visitor.public, PAGE, "/api/me", options="-H 'Sec-Fetch-Site: same-origin' -H 'X-Vps-Page: 1'")
+    assert page[1] == "401"
+
+
+def test_the_role_of_a_group_counts_at_once_in_the_api(accounts, visitor):
+    accounts.admin("group create api-group")
+    try:
+        accounts.admin("group give api-group vps-api admin")
+        accounts.admin(f"group add api-group {visitor.email}")
+        assert visitor.roles() == ["admin"]
+    finally:
+        accounts.admin("group delete api-group")
+    assert visitor.roles() == []
+
+
+def test_the_accounts_tell_the_ssr_that_a_session_is_over(accounts, visitor):
+    """Through the sidecar that shows their certificate."""
+    before = visitor.said().count("the accounts ended 1 sessions")
+    accounts.admin(f"sign-out {visitor.email}")
+    # Before anybody asks for the page: only the notice ends the session in Redis.
+    assert eventually(lambda: visitor.said().count("the accounts ended 1 sessions") > before, 120), visitor.said()
+    assert visitor.ask()[0] == "401"
+
+
+def test_signing_out_of_the_page_ends_the_session(visitor):
+    assert visitor.sign_in()["at"] == f"https://{PAGE}/"
+    assert visitor.ask()[0] == "200"
+    status, page = visitor.ask("/sign-out", f"-X POST -H 'Origin: https://{PAGE}'")
+    assert status == "200", page
+    assert json.loads(page)["next"].startswith(f"https://{NAME}/logout?")
+    assert visitor.ask()[0] == "401"
 
 
 def test_they_only_open_their_own_database(accounts):

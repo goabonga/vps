@@ -10,7 +10,7 @@ flowchart TB
   pr["Pull request to main"] --> main["main"]
   main --> sign["sign: is every commit signed?"]
   sign -- "no: sign them,<br>move main, start again" --> main
-  sign -- "yes" --> ci["ci: every test"]
+  sign -- "yes" --> ci["ci: the tests of<br>what changed"]
   ci --> release["release: versions, tags,<br>images, charts"]
   release -- "something is<br>not deployed yet" --> plan["plan: what would change<br>in production?"]
   plan -- "nothing" --> stop["no deployment"]
@@ -25,9 +25,11 @@ Everything up to the start of the plans is one run of the workflow **main**, in 
 1. **sign** looks at the commits since the last release. When some have no signature, as after a *Rebase
    and merge*, it signs them, moves `main`, and the run ends there, as a success. The push of the signed
    commits starts the run that does the rest.
-2. **ci** runs every test.
+2. **ci** tests what is not as it last passed on `main`, and what uses it. The job **verified** then records
+   what passed, also when something else failed.
 3. **release** gives a version, a tag, a changelog and a GitHub release to each component that changed,
    then publishes the images and the charts of `application/`.
+   The versions it writes do not make anything be tested again: the job **released** says so in the record.
 4. **plans** starts the plan of each deployment that may have something to ship, and no other
    (`scripts/pending-plans.sh`).
 

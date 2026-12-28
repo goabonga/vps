@@ -153,30 +153,21 @@ Used by scripts/ansible-check.sh, which names the file in CHANGES_FILE.
 [`scripts/changed-tests.py`](https://github.com/goabonga/vps/blob/main/scripts/changed-tests.py)
 
 ```text
-Prints what the ci must test for the files that changed since a commit.
+Prints what the ci must test, from the test components that `multicz changed` names.
 
-`multicz changed` names the components that changed, and the ones that ship them: the web app
-releases the ssr, which releases its chart. This says whether to test:
+Everything that is tested is a component of multicz.tests.toml. It is named when its files, or the
+ones of what it depends on, are not as they last passed on main: the ref refs/multicz/verified
+records these, whatever the commits in between. Without the record, everything is named.
 
-- services: the sources, the images and the stack of application/, when a component that
-  publishes an image changed;
-- charts: the charts of application/, when a component that publishes a chart changed;
-- infra: the modules and the wiring of infra/.
+- roles: the directories of tests/ that need a host each, named after a role or a component of
+  kubernetes/;
+- kubernetes: whether to run tests/kubernetes/;
+- services, charts, infra: the parts of application/ and of infra/.
 
-multicz versions what is shipped: a file of these directories that belongs to no component
-(their tests, a lock) runs all the tests of its directory, but documentation runs none.
+--all names everything, whatever the record.
 
-For multicz, all the roles are one component, and so is the whole of kubernetes/. Their tests
-take minutes, each on its own runner, so `hosts` is more precise. It lists directories of
-tests/, named after a role or a component of kubernetes/, and tests/kubernetes/. A test runs
-when its own files changed, or something it uses: the roles it calls with run_role(), the
-components it calls with run_components() and what they wait for, the modules it imports, and
-the scripts it names. This is read in the tests and in the development environment, so there
-is no list to keep. tests/kubernetes/ runs for every change of kubernetes/.
-
-A file that this script does not know runs everything, and so does a call without a commit.
-
-Usage: uv run --only-group release scripts/changed-tests.py [commit]
+Usage: uv run --only-group release scripts/changed-tests.py [--all]
+  After git fetch origin '+refs/multicz/verified:refs/multicz/verified'
 ```
 
 ### check-manifests.sh
@@ -573,7 +564,7 @@ Finds the versions that kubernetes/ pins, and replaces them without touching any
 It reads every file, so a new component needs nothing here. It understands:
 
 - an OCIRepository with a tag and a digest, a GitRepository with a tag and a commit;
-- an image written name:tag@sha256:..., wherever it is;
+- an image written name:tag@sha256:..., wherever it is, also in the text of a patch;
 - in the values of a HelmRelease, a tag with a digest next to it, or tag@sha256:... The chart
   gives the name of the image.
 
@@ -881,6 +872,36 @@ a collapsible block (open when the job failed).
 Usage: summary.sh <title> <status> [--note TEXT] [--file PATH] [--tail N]
 ```
 
+### test-components.py
+
+[`scripts/test-components.py`](https://github.com/goabonga/vps/blob/main/scripts/test-components.py)
+
+```text
+Writes multicz.tests.toml: a component of multicz for each thing that the ci tests.
+
+They have no version. `multicz changed` names the ones whose files, or the files of what they depend
+on, are not the ones that last passed on main.
+
+A test uses more than the directory that has its name, and this is read in the tests, so there is
+no list to keep:
+
+- a directory of tests/ named after a role or a component of kubernetes/: the roles it calls with
+  run_role(), the components it calls with run_components() and what they wait for in the
+  development environment, the modules it imports, and the scripts it names;
+- tests/kubernetes/: the same, and the whole of kubernetes/;
+- a service of application/: its files, and the services that it imports or copies in its image;
+- a chart of application/, a module of infra/: its files.
+
+What several of them share is a component too, on which they depend. What the jobs that always run
+look at is `test-checks`. Documentation belongs to none.
+
+After a change of a test, or a new role, component, service, chart or module, run it again. A test
+of tests/ci runs --check, which prints the lines that are missing, and the files that no test
+component holds.
+
+Usage: uv run --only-group release scripts/test-components.py [--check]
+```
+
 ### updates.py
 
 [`scripts/updates.py`](https://github.com/goabonga/vps/blob/main/scripts/updates.py)
@@ -899,6 +920,30 @@ they are about, to which version, and the commits that the pipeline pushed.
 - An issue closed as not planned, or a pull request closed without a merge, refuses this version:
   only another one is proposed again.
 - A branch that holds something else than what the pipeline pushed is left alone.
+```
+
+### verified-tests.py
+
+[`scripts/verified-tests.py`](https://github.com/goabonga/vps/blob/main/scripts/verified-tests.py)
+
+```text
+Records on GitHub which test components passed on main, for the next `multicz changed`.
+
+  record           reads the result of each job of this run, and records the components that every
+                   job testing them passed. A job that failed, was skipped or cancelled, or did not
+                   run proves nothing: what was recorded before stays, for the files of that time.
+  follow <commit>  after a release, gives the commit that is checked out what passed at the one
+                   that was tested: only the versions changed. Does nothing when something else did.
+
+What only others share has no job: it is recorded when nothing that depends on it is left to test.
+
+The record is the ref refs/multicz/verified, which no branch nor tag shows. Two runs may write it at
+the same time: the second one reads it again, and starts again.
+
+Usage: uv run --only-group release scripts/verified-tests.py record | follow <commit>
+  GH_TOKEN           for gh, may write contents and read actions
+  GITHUB_REPOSITORY  owner/name
+  GITHUB_RUN_ID      the run whose jobs are read
 ```
 
 ### bootstrap.sh

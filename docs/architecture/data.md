@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | [PostgreSQL](../reference/components/postgresql.md) | the database `vps` | certificates of `api.vps.svc`, `bdd.vps.svc` and `run.vps.svc`; to read only, of `backup.postgresql.svc` | by the migrations and the api, without a table yet |
 | the same | the database `auth` | certificate of `auth.auth.svc` | by the accounts |
-| [Redis](../reference/components/redis.md) | the tasks of the worker and their results | certificate of `run.vps.svc` | by the worker only: nothing sends tasks |
+| [Redis](../reference/components/redis.md) | the tasks of the worker and their results. The sessions of the page, encrypted, where its sign-in is on | certificate of `run.vps.svc`, or of `ssr.vps.svc` | by the worker: nothing sends tasks. By the ssr with the sign-in |
 | [OpenBao](../reference/components/openbao.md) | the secrets of the applications | certificate of each application | by the accounts, Alertmanager and the backups |
 | [Loki](../reference/components/loki.md) | logs, 14 days | Alloy, Grafana | yes |
 | [Prometheus](../reference/components/prometheus.md) | measures, 15 days or 2 GB | Alloy, Grafana | yes |

@@ -2,6 +2,13 @@
 
 All notable changes to this component are documented here.
 
+## [0.11.0] - 2026-12-27
+
+### Upstream: kubernetes (v0.18.1 → v0.19.0)
+
+- feat(kubernetes): add a listener for the accounts to the public gateway (8210194)
+- feat(kubernetes): publish the accounts on the internet (cb4af54)
+
 ## [0.10.1] - 2026-12-27
 
 ### Upstream: kubernetes (v0.18.0 → v0.18.1)

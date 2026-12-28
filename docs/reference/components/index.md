@@ -35,8 +35,8 @@ components, with other settings.
 | [`grafana`](grafana.md) | The pages that show the measures and the logs. | grafana `13.4.1`, ghostunnel `v1.12.0-distroless` |
 | [`vps`](vps.md) | The namespace of the application, closed by default, whose routes may use the public gateway. | none of its own |
 | [`vps-bdd`](vps-bdd.md) | The migrations of the database, which run before the api. | vps-bdd `0.1.0` |
-| [`vps-api`](vps-api.md) | The api of the application, behind the public gateway. | vps-api `0.3.0` |
-| [`vps-ssr`](vps-ssr.md) | The page of the application, behind the public gateway, and the server that renders it. | vps-ssr `0.2.1` |
+| [`vps-api`](vps-api.md) | The api of the application, behind the public gateway. | vps-api `0.4.1` |
+| [`vps-ssr`](vps-ssr.md) | The page of the application, behind the public gateway, and the server that renders it. | vps-ssr `0.3.0` |
 | [`vps-run`](vps-run.md) | The worker of the application, which takes its tasks from the queue. | vps-run `0.1.0` |
 | [`vps-auth`](vps-auth.md) | The accounts of the applications: an OpenID provider, public, and its console, for the devices of the VPN only. | vps-auth `0.1.1` |
 

@@ -14,13 +14,17 @@
 # - kubernetes/: what Flux applies in the clusters, and `kubernetes-<env>`;
 # - application/<service>/: each service, and its Helm chart (`chart-<service>`).
 #
-# There are two kinds of components:
+# multicz.tests.toml, which a script writes, holds what the ci tests (`test-<name>`).
+#
+# There are three kinds of components:
 #
 # - a library is released on every push to `main` that touches its paths;
 # - a deployment, whose name starts with `ansible-`, `terragrunt-` or `kubernetes-`, is the
 #   state of an environment. It is left out of that release, and bumped only after a successful
 #   apply. `depends_on` lists what it ships: the `upstream-notes` plugin pulls those commits into
-#   its changelog, and `multicz changed` says when it has something to deploy.
+#   its changelog, and `multicz changed` says when it has something to deploy;
+# - a test, whose name starts with `test-`, has no version. `multicz changed` compares its files
+#   with the ones that last passed on `main`, which the ref `refs/multicz/verified` records.
 #
 # `multicz config` prints the whole configuration, and `multicz config --source` its files.
 
@@ -81,6 +85,9 @@ path = "inventories"
 
 [[component.path]]
 path = "kubernetes"
+
+[[component.path]]
+path = "multicz.tests.toml"
 
 # --- collection: roles, playbooks - the reusable content ----------------
 [components.collection]

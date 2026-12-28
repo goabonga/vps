@@ -16,7 +16,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: cluster
-  path: ./kubernetes/components/vps-auth
+  path: ./kubernetes/components/sign-in/vps-auth
   # Its data is in PostgreSQL and in OpenBao.
   prune: true
   # Not everything: until the owner gives a mail server its Secret is missing, and only the emails
@@ -31,7 +31,8 @@ spec:
       kind: HelmRelease
       name: vps-auth
       namespace: flux-system
-    # It waits for "scripts/openbao.py make auth/auth encryption-keys".
+    # It waits for "scripts/openbao.py make auth/auth encryption-keys", and for the secret of each
+    # application.
     - apiVersion: apps/v1
       kind: Deployment
       name: auth
@@ -44,3 +45,5 @@ spec:
       auth_console_name: auth.admin.dev.goabonga.com
       # As in grafana.yaml.
       grafana_name: grafana.dev.goabonga.com
+      # The page, as in vps-ssr.yaml: the accounts only send people back there.
+      ssr_name: vps.test

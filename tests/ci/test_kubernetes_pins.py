@@ -68,6 +68,16 @@ def test_a_replacement_only_changes_the_versions(files):
     assert "# with its digest" in text
 
 
+def test_the_image_of_a_patch_is_found_and_replaced(files):
+    text = "patches:\n  - patch: |\n      - op: add\n        value:\n          image: {}\n"
+    found = files(kustomization=text.format(f"ghcr.io/project/app:1.0.0@{OLD}"))
+    assert found.problems == []
+    assert [(pin.repository, pin.tag, pin.digest) for pin in found.pins] == [("ghcr.io/project/app", "1.0.0", OLD)]
+    changed = kubernetes_pins.replace(files.root, {OLD: ("1.0.0", "1.1.0", NEW)})
+    assert changed == {"kubernetes/components/app/kustomization.yaml": text.format(f"ghcr.io/project/app:1.1.0@{NEW}")}
+    assert "is not written" in files(kustomization=text.format("ghcr.io/project/app:1.0.0")).problems[0]
+
+
 def test_an_anchor_is_replaced_once_and_its_alias_follows(files):
     content = f"a: {{image: &image ghcr.io/project/app:1.0.0-alpine@{OLD}}}\nb: {{image: *image}} # the same\n"
     found = files(pod=content)

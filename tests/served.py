@@ -85,6 +85,6 @@ def serve(host):
 
 def eventually(check, timeout=90):
     deadline = time.monotonic() + timeout
-    while not check() and time.monotonic() < deadline:
+    while not (done := check()) and time.monotonic() < deadline:
         time.sleep(1)
-    return check()
+    return done

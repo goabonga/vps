@@ -1,0 +1,106 @@
+---
+# The accounts with the two clients of the application: the ssr, which signs people in, and the api,
+# which asks about their tokens. An environment chooses these files, or the ones of the component
+# alone. The accounts do not start before the secrets of both are there.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../vps-auth
+  - network.yaml
+patches:
+  - target:
+      kind: HelmRelease
+      name: vps-auth
+    patch: |
+      - op: add
+        path: /spec/values/clients/-
+        value:
+          id: vps-ssr
+          name: vps
+          redirect_uris:
+            - https://${ssr_name}/sign-in/back
+          post_logout_redirect_uris:
+            - https://${ssr_name}/
+          # The sidecar below, which shows the certificate of the accounts to the ssr.
+          backchannel_logout_uri: http://127.0.0.1:8450/sign-in/ended
+          audiences:
+            - vps-api
+          scopes:
+            - openid
+            - roles
+          # It is ours: nobody is asked whether it may know them.
+          first_party: true
+      # It only asks: nobody signs in with it. Its roles are the ones that its routes ask for.
+      - op: add
+        path: /spec/values/clients/-
+        value:
+          id: vps-api
+          name: api of vps
+          roles:
+            - admin
+      - op: add
+        path: /spec/values/internal/allowedDnsNames/-
+        value: api.vps.svc
+      - op: add
+        path: /spec/values/internal/ingress/-
+        value:
+          fromEndpoints:
+            - matchLabels:
+                k8s:io.kubernetes.pod.namespace: vps
+                app.kubernetes.io/name: vps-api
+      - op: add
+        path: /spec/postRenderers/0/kustomize/patches/-
+        value:
+          target:
+            kind: Deployment
+            name: auth
+          patch: |
+            # The accounts tell the ssr that a session is over through it: they have no certificate
+            # to show by themselves. It only listens inside the pod.
+            - op: add
+              path: /spec/template/spec/containers/-
+              value:
+                name: to-ssr
+                image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless@sha256:ad682888ab92d159c569eab690c86fbe2bfd408c0e066532d92412f8a05269be
+                args:
+                  - --cert=/tls/tls.crt
+                  - --key=/tls/tls.key
+                  - --cacert=/tls/ca.crt
+                  - --timed-reload=60s
+                  - client
+                  - --listen=127.0.0.1:8450
+                  - --target=ssr.vps.svc:8001
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+                  limits:
+                    memory: 64Mi
+                volumeMounts:
+                  - name: tls
+                    mountPath: /tls
+                    readOnly: true
+  - target:
+      kind: ExternalSecret
+      name: auth-clients
+    patch: |
+      - op: add
+        path: /spec/data/-
+        value:
+          secretKey: vps-ssr
+          remoteRef:
+            key: auth/auth/ssr-client
+            property: value
+      - op: add
+        path: /spec/data/-
+        value:
+          secretKey: vps-api
+          remoteRef:
+            key: auth/auth/api-client
+            property: value

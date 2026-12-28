@@ -1,0 +1,1422 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# Written by scripts/test-components.py: do not edit it, run the script again.
+#
+# What the ci tests, one component for each. They have no version: `multicz changed` compares their
+# files with the ones that last passed on main.
+#
+# They are here, and not next to their files, because a test uses files of several directories.
+
+[components.test-workflow]
+versioned = false
+paths = [
+    "/.github/workflows/ci.yml",
+    "/scripts/changed-tests.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+
+[components.test-checks]
+versioned = false
+paths = [
+    "/.github/**",
+    "/scripts/**",
+    "/playbooks/**",
+    "/inventories/**",
+    "/tests/ci/**",
+    "/tests/collection/**",
+    "/tests/environments/**",
+    "/.gitleaks.toml",
+    "/.trivyignore.yaml",
+    "/multicz.toml",
+    "/multicz.tests.toml",
+    "multicz.component.toml",
+    "/roles/version/**",
+]
+exclude_paths = [
+    "*.md",
+]
+
+[components.test-hosts]
+versioned = false
+paths = [
+    "/tests/conftest.py",
+    "/tests/role.yml",
+    "/ansible.cfg",
+    "/galaxy.yml",
+    "/meta/**",
+    "/requirements.yml",
+    "/pyproject.toml",
+    "/uv.lock",
+    "/.python-version",
+    "/.gitignore",
+    "/scripts/dev-vm.sh",
+    "/scripts/install-collection.sh",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-workflow",
+]
+
+[components.test-alertmanager]
+versioned = false
+paths = [
+    "/kubernetes/components/alertmanager/**",
+    "/kubernetes/components/alloy/**",
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/external-secrets/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/loki/**",
+    "/kubernetes/components/monitoring/**",
+    "/kubernetes/components/openbao/**",
+    "/kubernetes/components/prometheus/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/alertmanager.yaml",
+    "/kubernetes/environments/*/alloy.yaml",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/external-secrets.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/loki.yaml",
+    "/kubernetes/environments/*/monitoring.yaml",
+    "/kubernetes/environments/*/openbao.yaml",
+    "/kubernetes/environments/*/prometheus.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/alert-email.py",
+    "/scripts/email_settings.py",
+    "/scripts/emails.py",
+    "/scripts/openbao.py",
+    "/scripts/step-ca.py",
+    "/scripts/summary.sh",
+    "/tests/alertmanager/**",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-alloy]
+versioned = false
+paths = [
+    "/kubernetes/components/alloy/**",
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/loki/**",
+    "/kubernetes/components/monitoring/**",
+    "/kubernetes/components/prometheus/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/alloy.yaml",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/loki.yaml",
+    "/kubernetes/environments/*/monitoring.yaml",
+    "/kubernetes/environments/*/prometheus.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/openbao.py",
+    "/scripts/step-ca.py",
+    "/tests/alloy/**",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-cert-manager]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/registry.py",
+    "/tests/cert-manager/**",
+    "/tests/cluster.py",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-cilium]
+versioned = false
+paths = [
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/roles/cilium/**",
+    "/roles/firewall/**",
+    "/roles/k3s/**",
+    "/scripts/registry.py",
+    "/tests/cilium/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-dns]
+versioned = false
+paths = [
+    "/roles/dns/**",
+    "/roles/openvpn/**",
+    "/tests/dns/**",
+    "/tests/served.py",
+    "/tests/vpn.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-external-dns]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/external-dns/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/gateway-vpn/**",
+    "/kubernetes/components/gateway/**",
+    "/kubernetes/components/letsencrypt/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/external-dns.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/gateway-vpn.yaml",
+    "/kubernetes/environments/*/gateway.yaml",
+    "/kubernetes/environments/*/letsencrypt.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/dns/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/roles/openvpn/**",
+    "/scripts/registry.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/external-dns/**",
+    "/tests/served.py",
+    "/tests/storage.py",
+    "/tests/vpn.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-external-secrets]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/external-secrets/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/openbao/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/external-secrets.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/openbao.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/openbao.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/external-secrets/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-firewall]
+versioned = false
+paths = [
+    "/roles/firewall/**",
+    "/tests/firewall/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-flux]
+versioned = false
+paths = [
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/tests/flux/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-gateway]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/gateway/**",
+    "/kubernetes/components/letsencrypt/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/gateway.yaml",
+    "/kubernetes/environments/*/letsencrypt.yaml",
+    "/roles/cilium/**",
+    "/roles/firewall/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/registry.py",
+    "/tests/cluster.py",
+    "/tests/gateway/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-gateway-vpn]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/gateway-vpn/**",
+    "/kubernetes/components/gateway/**",
+    "/kubernetes/components/letsencrypt/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/gateway-vpn.yaml",
+    "/kubernetes/environments/*/gateway.yaml",
+    "/kubernetes/environments/*/letsencrypt.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/roles/openvpn/**",
+    "/scripts/dev-vm.sh",
+    "/scripts/registry.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/gateway-vpn/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-grafana]
+versioned = false
+paths = [
+    "/kubernetes/components/alloy/**",
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/cloudnative-pg/**",
+    "/kubernetes/components/external-secrets/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/gateway-vpn/**",
+    "/kubernetes/components/gateway/**",
+    "/kubernetes/components/grafana/**",
+    "/kubernetes/components/letsencrypt/**",
+    "/kubernetes/components/loki/**",
+    "/kubernetes/components/monitoring/**",
+    "/kubernetes/components/openbao/**",
+    "/kubernetes/components/postgresql/**",
+    "/kubernetes/components/prometheus/**",
+    "/kubernetes/components/redis/**",
+    "/kubernetes/components/sign-in/vps-api/**",
+    "/kubernetes/components/sign-in/vps-auth/**",
+    "/kubernetes/components/sign-in/vps-ssr/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/components/vps-api/**",
+    "/kubernetes/components/vps-auth/**",
+    "/kubernetes/components/vps-bdd/**",
+    "/kubernetes/components/vps-run/**",
+    "/kubernetes/components/vps-ssr/**",
+    "/kubernetes/components/vps/**",
+    "/kubernetes/environments/*/alloy.yaml",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/cloudnative-pg.yaml",
+    "/kubernetes/environments/*/external-secrets.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/gateway-vpn.yaml",
+    "/kubernetes/environments/*/gateway.yaml",
+    "/kubernetes/environments/*/grafana.yaml",
+    "/kubernetes/environments/*/letsencrypt.yaml",
+    "/kubernetes/environments/*/loki.yaml",
+    "/kubernetes/environments/*/monitoring.yaml",
+    "/kubernetes/environments/*/openbao.yaml",
+    "/kubernetes/environments/*/postgresql.yaml",
+    "/kubernetes/environments/*/prometheus.yaml",
+    "/kubernetes/environments/*/redis.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/kubernetes/environments/*/vps-api.yaml",
+    "/kubernetes/environments/*/vps-auth.yaml",
+    "/kubernetes/environments/*/vps-bdd.yaml",
+    "/kubernetes/environments/*/vps-run.yaml",
+    "/kubernetes/environments/*/vps-ssr.yaml",
+    "/kubernetes/environments/*/vps.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/openbao.py",
+    "/scripts/registry.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/grafana/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-k3s]
+versioned = false
+paths = [
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/roles/cilium/**",
+    "/roles/k3s/**",
+    "/scripts/registry.py",
+    "/tests/cluster.py",
+    "/tests/k3s/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-kubernetes]
+versioned = false
+paths = [
+    "/kubernetes/**",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/kubernetes-render.py",
+    "/scripts/kubernetes-wait.py",
+    "/scripts/registry.py",
+    "/tests/cluster.py",
+    "/tests/kubernetes/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-loki]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/loki/**",
+    "/kubernetes/components/monitoring/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/loki.yaml",
+    "/kubernetes/environments/*/monitoring.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/loki/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-openbao]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/openbao/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/openbao.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/openbao.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/openbao/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-openbao-backup]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/external-secrets/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/openbao-backup/**",
+    "/kubernetes/components/openbao/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/external-secrets.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/openbao-backup.yaml",
+    "/kubernetes/environments/*/openbao.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/backup.py",
+    "/scripts/openbao.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/openbao-backup/**",
+    "/tests/served.py",
+    "/tests/storage.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-openvpn]
+versioned = false
+paths = [
+    "/roles/openvpn/**",
+    "/tests/openvpn/**",
+    "/tests/vpn.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-postgresql]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/cloudnative-pg/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/postgresql/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/cloudnative-pg.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/postgresql.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/postgresql/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-postgresql-backup]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/cloudnative-pg/**",
+    "/kubernetes/components/external-secrets/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/openbao/**",
+    "/kubernetes/components/postgresql-backup/**",
+    "/kubernetes/components/postgresql/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/cloudnative-pg.yaml",
+    "/kubernetes/environments/*/external-secrets.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/openbao.yaml",
+    "/kubernetes/environments/*/postgresql-backup.yaml",
+    "/kubernetes/environments/*/postgresql.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/backup.py",
+    "/scripts/copy-database.py",
+    "/scripts/openbao.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/postgresql-backup/**",
+    "/tests/served.py",
+    "/tests/storage.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-prometheus]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/monitoring/**",
+    "/kubernetes/components/prometheus/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/monitoring.yaml",
+    "/kubernetes/environments/*/prometheus.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/prometheus/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-redis]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/redis/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/redis.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/runbook.py",
+    "/scripts/runbooks/**",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/redis/**",
+    "/tests/runbook.py",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-ssh]
+versioned = false
+paths = [
+    "/roles/ssh/**",
+    "/tests/ssh/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-step-ca]
+versioned = false
+paths = [
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/openbao.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/served.py",
+    "/tests/step-ca/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-step-issuer]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/openbao.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/served.py",
+    "/tests/step-issuer/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-sysctl]
+versioned = false
+paths = [
+    "/roles/sysctl/**",
+    "/tests/sysctl/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-vps-api]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/cloudnative-pg/**",
+    "/kubernetes/components/external-secrets/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/gateway/**",
+    "/kubernetes/components/postgresql/**",
+    "/kubernetes/components/sign-in/vps-api/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/components/vps-api/**",
+    "/kubernetes/components/vps-bdd/**",
+    "/kubernetes/components/vps/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/cloudnative-pg.yaml",
+    "/kubernetes/environments/*/external-secrets.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/gateway.yaml",
+    "/kubernetes/environments/*/postgresql.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/kubernetes/environments/*/vps-api.yaml",
+    "/kubernetes/environments/*/vps-bdd.yaml",
+    "/kubernetes/environments/*/vps.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/registry.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/served.py",
+    "/tests/vps-api/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-vps-auth]
+versioned = false
+paths = [
+    "/kubernetes/components/alloy/**",
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/cloudnative-pg/**",
+    "/kubernetes/components/external-secrets/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/gateway-vpn/**",
+    "/kubernetes/components/gateway/**",
+    "/kubernetes/components/grafana/**",
+    "/kubernetes/components/letsencrypt/**",
+    "/kubernetes/components/loki/**",
+    "/kubernetes/components/monitoring/**",
+    "/kubernetes/components/openbao/**",
+    "/kubernetes/components/postgresql/**",
+    "/kubernetes/components/prometheus/**",
+    "/kubernetes/components/redis/**",
+    "/kubernetes/components/sign-in/vps-api/**",
+    "/kubernetes/components/sign-in/vps-auth/**",
+    "/kubernetes/components/sign-in/vps-ssr/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/components/vps-api/**",
+    "/kubernetes/components/vps-auth/**",
+    "/kubernetes/components/vps-bdd/**",
+    "/kubernetes/components/vps-ssr/**",
+    "/kubernetes/components/vps/**",
+    "/kubernetes/environments/*/alloy.yaml",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/cloudnative-pg.yaml",
+    "/kubernetes/environments/*/external-secrets.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/gateway-vpn.yaml",
+    "/kubernetes/environments/*/gateway.yaml",
+    "/kubernetes/environments/*/grafana.yaml",
+    "/kubernetes/environments/*/letsencrypt.yaml",
+    "/kubernetes/environments/*/loki.yaml",
+    "/kubernetes/environments/*/monitoring.yaml",
+    "/kubernetes/environments/*/openbao.yaml",
+    "/kubernetes/environments/*/postgresql.yaml",
+    "/kubernetes/environments/*/prometheus.yaml",
+    "/kubernetes/environments/*/redis.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/kubernetes/environments/*/vps-api.yaml",
+    "/kubernetes/environments/*/vps-auth.yaml",
+    "/kubernetes/environments/*/vps-bdd.yaml",
+    "/kubernetes/environments/*/vps-ssr.yaml",
+    "/kubernetes/environments/*/vps.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/accounts-email.py",
+    "/scripts/backup.py",
+    "/scripts/database-back.py",
+    "/scripts/email_settings.py",
+    "/scripts/openbao.py",
+    "/scripts/registry.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/served.py",
+    "/tests/vps-auth/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-vps-bdd]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/cloudnative-pg/**",
+    "/kubernetes/components/external-secrets/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/gateway/**",
+    "/kubernetes/components/postgresql/**",
+    "/kubernetes/components/sign-in/vps-api/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/components/vps-api/**",
+    "/kubernetes/components/vps-bdd/**",
+    "/kubernetes/components/vps/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/cloudnative-pg.yaml",
+    "/kubernetes/environments/*/external-secrets.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/gateway.yaml",
+    "/kubernetes/environments/*/postgresql.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/kubernetes/environments/*/vps-api.yaml",
+    "/kubernetes/environments/*/vps-bdd.yaml",
+    "/kubernetes/environments/*/vps.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/served.py",
+    "/tests/vps-bdd/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-vps-run]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/redis/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/components/vps-run/**",
+    "/kubernetes/components/vps/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/redis.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/kubernetes/environments/*/vps-run.yaml",
+    "/kubernetes/environments/*/vps.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/registry.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/served.py",
+    "/tests/vps-run/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-vps-ssr]
+versioned = false
+paths = [
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/cloudnative-pg/**",
+    "/kubernetes/components/external-secrets/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/gateway/**",
+    "/kubernetes/components/postgresql/**",
+    "/kubernetes/components/redis/**",
+    "/kubernetes/components/sign-in/vps-api/**",
+    "/kubernetes/components/sign-in/vps-ssr/**",
+    "/kubernetes/components/step-ca/**",
+    "/kubernetes/components/step-issuer-definitions/**",
+    "/kubernetes/components/step-issuer/**",
+    "/kubernetes/components/vps-api/**",
+    "/kubernetes/components/vps-bdd/**",
+    "/kubernetes/components/vps-ssr/**",
+    "/kubernetes/components/vps/**",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/cloudnative-pg.yaml",
+    "/kubernetes/environments/*/external-secrets.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/gateway.yaml",
+    "/kubernetes/environments/*/postgresql.yaml",
+    "/kubernetes/environments/*/redis.yaml",
+    "/kubernetes/environments/*/step-ca.yaml",
+    "/kubernetes/environments/*/step-issuer-definitions.yaml",
+    "/kubernetes/environments/*/step-issuer.yaml",
+    "/kubernetes/environments/*/vps-api.yaml",
+    "/kubernetes/environments/*/vps-bdd.yaml",
+    "/kubernetes/environments/*/vps-ssr.yaml",
+    "/kubernetes/environments/*/vps.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/registry.py",
+    "/scripts/step-ca.py",
+    "/tests/authority.py",
+    "/tests/cluster.py",
+    "/tests/served.py",
+    "/tests/vps-ssr/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
+[components.test-application]
+versioned = false
+paths = [
+    "/application/**",
+    "/.github/actions/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+    "/application/api/**",
+    "/application/auth/**",
+    "/application/bdd/**",
+    "/application/run/**",
+    "/application/ssr/**",
+    "/application/web/**",
+]
+depends_on = [
+    "test-workflow",
+]
+
+[components.test-api]
+versioned = false
+paths = [
+    "/application/api/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+    "/application/api/charts/**",
+]
+depends_on = [
+    "test-application",
+    "test-bdd",
+]
+
+[components.test-chart-api]
+versioned = false
+paths = [
+    "/application/api/charts/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-application",
+]
+
+[components.test-auth]
+versioned = false
+paths = [
+    "/application/auth/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+    "/application/auth/charts/**",
+]
+depends_on = [
+    "test-application",
+    "test-bdd",
+]
+
+[components.test-chart-auth]
+versioned = false
+paths = [
+    "/application/auth/charts/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-application",
+]
+
+[components.test-bdd]
+versioned = false
+paths = [
+    "/application/bdd/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+    "/application/bdd/charts/**",
+]
+depends_on = [
+    "test-application",
+]
+
+[components.test-chart-bdd]
+versioned = false
+paths = [
+    "/application/bdd/charts/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-application",
+]
+
+[components.test-run]
+versioned = false
+paths = [
+    "/application/run/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+    "/application/run/charts/**",
+]
+depends_on = [
+    "test-application",
+    "test-bdd",
+]
+
+[components.test-chart-run]
+versioned = false
+paths = [
+    "/application/run/charts/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-application",
+]
+
+[components.test-ssr]
+versioned = false
+paths = [
+    "/application/ssr/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+    "/application/ssr/charts/**",
+]
+depends_on = [
+    "test-application",
+    "test-api",
+    "test-auth",
+    "test-bdd",
+    "test-web",
+]
+
+[components.test-chart-ssr]
+versioned = false
+paths = [
+    "/application/ssr/charts/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-application",
+]
+
+[components.test-web]
+versioned = false
+paths = [
+    "/application/web/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+    "/application/web/charts/**",
+]
+depends_on = [
+    "test-application",
+]
+
+[components.test-infra]
+versioned = false
+paths = [
+    "/infra/**",
+    "/.github/actions/**",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+    "/infra/modules/**",
+]
+depends_on = [
+    "test-workflow",
+]
+
+[components.test-module-bootstrap]
+versioned = false
+paths = [
+    "/infra/modules/bootstrap/**",
+]
+exclude_paths = [
+    "/infra/modules/bootstrap/CHANGELOG.md",
+]
+depends_on = [
+    "test-infra",
+]
+
+[components.test-module-vps]
+versioned = false
+paths = [
+    "/infra/modules/vps/**",
+]
+exclude_paths = [
+    "/infra/modules/vps/CHANGELOG.md",
+]
+depends_on = [
+    "test-infra",
+]

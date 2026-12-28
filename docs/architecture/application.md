@@ -16,7 +16,7 @@ flowchart LR
 | Service | What it does today |
 | --- | --- |
 | `api` | FastAPI: `/api/health`, `/api/ready` (does the database answer?), `/api/version` and its documentation on `/api/docs` |
-| `ssr` | sends the page, with its configuration. It never calls the api: the browser does |
+| `ssr` | sends the page, with its configuration. The browser calls the api. Where [the sign-in](../operations/accounts.md#turn-the-sign-in-of-the-page-on) is on, which is in development only, it signs people in, and calls the api for them |
 | `auth` | the accounts of the applications: [an OpenID provider](accounts.md), whose console is in the VPN only. Grafana is its only application |
 | `run` | a Celery worker with one task, which gives its version |
 

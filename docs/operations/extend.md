@@ -209,6 +209,7 @@ them, the check `application` tests it without a change of the workflows. It als
 - its own `multicz.component.toml`: its version, its chart, and how they are published;
 - its place in `application/tests/compose.yaml`, to be tested with the other services;
 - its scopes in CONTRIBUTING.md;
+- its test components: run `scripts/test-components.py`;
 - a component `kubernetes/components/vps-<service>/`, to run.
 
 ## Upgrade a component

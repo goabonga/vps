@@ -36,24 +36,27 @@ a `multicz.component.toml`.
   the ssr, which embeds it, then the chart of the ssr, which deploys it.
 - What is released on `main` is a library. What is released after an apply is
   [the state of an environment](../decisions/deployed-state.md): its changelog lists what was shipped.
+- The components of [`multicz.tests.toml`](https://github.com/goabonga/vps/blob/main/multicz.tests.toml),
+  `test-<name>`, are not in this table: they are [what the ci tests](../decisions/tests-on-real-hosts.md), and
+  have no version.
 - `feat` gives a minor version, `fix`, `perf` and `revert` a patch. `docs`, `test`, `ci`, `chore` and the
   others give none.
 
 ## What multicz decides
 
-The pipelines ask it what changed since a commit, instead of keeping lists of paths:
+The pipelines ask it what changed, instead of keeping lists of paths:
 
 | Question | Asked by | Since |
 | --- | --- | --- |
-| What must a pull request test? | `scripts/changed-tests.py` | the base of the pull request |
+| What must a pull request or `main` test? | `scripts/changed-tests.py` | the files that last passed on `main` |
 | What must be released, built and published? | the workflow `release` | the last release of each component |
 | Which plans must start? | `scripts/pending-plans.sh` | the branch that says what is deployed |
 
-For multicz, all the roles are one component, and so is the whole of `kubernetes/`. `changed-tests.py` is more
-precise for them: it reads in their tests [what they use](../decisions/tests-on-real-hosts.md).
+A file belongs to the component that ships it, and to each test that uses it. A role belongs to `collection`,
+to its own test, and to the ones of the roles and components that need it.
 
 ```sh
 uv run --only-group release multicz plan                        # the next versions
-uv run --only-group release multicz changed --since origin/main # what this branch changes
+uv run --only-group release multicz changed                     # what must be tested, and released
 uv run --only-group release multicz config                      # the whole configuration
 ```
