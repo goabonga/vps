@@ -22,6 +22,8 @@ patches:
           issuerAddress: ${vpn_gateway_address}
           issuerCaFile: ${accounts_ca}
           address: https://${ssr_name}
+          # As in the accounts: the page then offers it.
+          signUp: ${sign_up}
           apiUrl: https://api.vps.svc:8001
           redisUrl: rediss://redis.redis.svc:6379/0
           secretName: ssr-sign-in

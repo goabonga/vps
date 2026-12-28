@@ -15,6 +15,7 @@ The page of the application, behind the public gateway, and the server that rend
 | --- | --- | --- |
 | `accounts_ca` | `/tls-internal/ca.crt` | `/etc/ssl/certs/ca-certificates.crt` |
 | `auth_name` | `auth.dev.goabonga.com` | `auth.goabonga.com` |
+| `sign_up` | `false` | `true` |
 | `ssr_api_url` | `https://api.vps.test` | `https://api.goabonga.com` |
 | `ssr_name` | `vps.test` | `goabonga.com` |
 | `ssr_redirected_name` | `www.vps.test` | `www.goabonga.com` |

@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.22.0] - 2026-12-28
+
+### Added
+
+- **kubernetes**: let anybody open an account in production (`ae6c554`)
+
 ## [0.21.0] - 2026-12-28
 
 ### Added

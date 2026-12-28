@@ -49,3 +49,5 @@ spec:
       vpn_gateway_address: 10.8.0.254
       # step-ca signs this name here.
       accounts_ca: /tls-internal/ca.crt
+      # No emails here: nobody can open an account by themselves. As in vps-auth.yaml.
+      sign_up: "false"

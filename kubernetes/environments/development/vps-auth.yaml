@@ -47,3 +47,5 @@ spec:
       grafana_name: grafana.dev.goabonga.com
       # The page, as in vps-ssr.yaml: the accounts only send people back there.
       ssr_name: vps.test
+      # No emails here: nobody can open an account by themselves. As in vps-ssr.yaml.
+      sign_up: "false"
