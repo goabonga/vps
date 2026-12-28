@@ -2,6 +2,17 @@
 
 All notable changes to this component are documented here.
 
+## [0.12.0] - 2026-12-28
+
+### Upstream: kubernetes (v0.19.0 → v0.20.0)
+
+- feat(kubernetes): deploy the api that can ask the accounts (933d2d0)
+- feat(kubernetes): deploy the ssr that can sign people in (2982916)
+- feat(kubernetes): give the worker and the ssr their own keys in redis (c499081)
+- feat(kubernetes): let the api and the ssr read their secrets (62439cf)
+- feat(kubernetes): add the files of the sign-in of the page (3bef218)
+- feat(development): sign people in to the page (af20d90)
+
 ## [0.11.0] - 2026-12-27
 
 ### Upstream: kubernetes (v0.18.1 → v0.19.0)

@@ -7,7 +7,7 @@ The api of the application, behind the public gateway.
 |  |  |
 | --- | --- |
 | Runs | vps-api `0.4.1` |
-| Waits for | [`vps`](vps.md), [`gateway`](gateway.md), [`step-issuer`](step-issuer.md), [`vps-bdd`](vps-bdd.md) |
+| Waits for | [`vps`](vps.md), [`gateway`](gateway.md), [`step-issuer`](step-issuer.md), [`vps-bdd`](vps-bdd.md), [`external-secrets`](external-secrets.md) |
 | When its files go away | it is removed |
 | Files | [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-api/certificate.yaml), [`release.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-api/release.yaml), [`route.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-api/route.yaml), [`source.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/vps-api/source.yaml) |
 
@@ -33,7 +33,7 @@ the ones of another can.
 
 With `kubernetes/components/sign-in/vps-api` in the place of these files, the api asks [the accounts](vps-auth.md) about
 the token of each request, in mutual TLS and with a secret from OpenBao. `/api/me` and `/api/admin` then exist, and the
-[ssr](vps-ssr.md) calls the api on a port of its own. It is on in development only.
+[ssr](vps-ssr.md) calls the api on a port of its own.
 
 Not in mutual TLS: the call of the [gateway](gateway.md), and the probes of the kubelet, which read
 the state of the sidecar on a port that no service nor network policy opens.

@@ -142,6 +142,10 @@ The rulesets of `.github/rulesets/` are applied with `scripts/apply-rulesets.sh`
 - no ruleset asks for an approval of a pull request. What protects production is the approval of
   the GitHub environments of the applies.
 
+The same script applies the policies of GitHub Actions, in `.github/policies/`. GitHub refuses the event
+`pull_request_target` in a public repository, as it gives the secrets to a run that a pull request starts. The policy
+`resign` allows it for the workflow `resign` only, and only when the owner starts it.
+
 ### Unsigned commits
 
 - **In a pull request**, the check `signatures` fails. The owner can add the label `resign`: the workflow

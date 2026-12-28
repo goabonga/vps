@@ -99,6 +99,15 @@ def test_the_accounts_have_one_name_on_both_gateways(environment):
 
 
 @pytest.mark.parametrize("environment", ENVIRONMENTS, ids=lambda path: path.name)
+def test_the_page_and_the_accounts_know_each_other(environment):
+    """Each one holds the name of the other: with a mistake, nobody comes back from the sign-in."""
+    page, accounts = substituted(environment, "vps-ssr"), substituted(environment, "vps-auth")
+    assert page["auth_name"] == accounts["auth_name"]
+    assert accounts["ssr_name"] == page["ssr_name"]
+    assert page["vpn_gateway_address"] == substituted(environment, "gateway-vpn")["vpn_gateway_address"]
+
+
+@pytest.mark.parametrize("environment", ENVIRONMENTS, ids=lambda path: path.name)
 def test_the_dns_of_the_vpn_accepts_the_pages_of_the_cluster(environment):
     """The role and the cluster each hold the address of the webhook, and the one of the gateway."""
     listed = ansible("ansible-inventory", "-i", str(environment), "--list")

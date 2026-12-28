@@ -12,12 +12,29 @@ spec:
     - name: vps
     - name: gateway
     - name: step-issuer
+    - name: external-secrets
+    # Its namespace.
+    - name: redis
   sourceRef:
     kind: GitRepository
     name: cluster
-  path: ./kubernetes/components/vps-ssr
+  path: ./kubernetes/components/sign-in/vps-ssr
   prune: true
-  wait: true
+  # Not everything: until the owner makes its secrets the page answers, and nobody signs in.
+  wait: false
+  healthChecks:
+    - apiVersion: cert-manager.io/v1
+      kind: Certificate
+      name: ssr
+      namespace: vps
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: vps-ssr
+      namespace: flux-system
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: ssr
+      namespace: vps
   postBuild:
     substitute:
       ssr_name: goabonga.com
@@ -26,3 +43,9 @@ spec:
       # Where the browser finds the api, which must accept the origin of the page
       # (api_cors_origins, in vps-api.yaml).
       ssr_api_url: https://api.goabonga.com
+      # The accounts, as in vps-auth.yaml, and the address of the gateway of the VPN, where the ssr
+      # calls them too.
+      auth_name: auth.goabonga.com
+      vpn_gateway_address: 10.8.0.254
+      # The public authorities, in the image of the ssr.
+      accounts_ca: /etc/ssl/certs/ca-certificates.crt
