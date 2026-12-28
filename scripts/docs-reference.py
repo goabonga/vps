@@ -93,8 +93,13 @@ def deployed(name, environment):
     return yaml.safe_load(path.read_text())["spec"] if path.exists() else None
 
 
+def described(name):
+    """How production runs a component, or development when production does not have it."""
+    return deployed(name, "production") or deployed(name, "development")
+
+
 def waits(name):
-    needs = [need["name"] for need in deployed(name, "production").get("dependsOn", [])]
+    needs = [need["name"] for need in described(name).get("dependsOn", [])]
     return ", ".join(f"[`{need}`]({need}.md)" for need in needs) or "nothing"
 
 
@@ -112,17 +117,18 @@ def setting(built, key):
 
 def component(name):
     directory = ROOT / "kubernetes" / "components" / name
-    production = deployed(name, "production")
     files = [path for path in sorted(directory.rglob("*")) if path.is_file() and path.name != "kustomization.yaml"]
     rows = [
         ["Runs", versions(name)],
         ["Waits for", waits(name)],
-        ["When its files go away", "it is removed" if production["prune"] else "it stays in the cluster"],
+        ["When its files go away", "it is removed" if described(name)["prune"] else "it stays in the cluster"],
         [
             "Files",
             ", ".join(f"[`{path.relative_to(directory)}`]({SOURCES}/{path.relative_to(ROOT)})" for path in files),
         ],
     ]
+    if not deployed(name, "production"):
+        rows.insert(0, ["Runs in", "development only"])
     text = table(["", ""], rows)
     built = {env: (deployed(name, env) or {}).get("postBuild", {}) for env in CLUSTERS}
     names = sorted(set().union(*(found.get("substitute", {}) for found in built.values())))
@@ -133,12 +139,17 @@ def component(name):
 
 
 def components():
-    listed = yaml.safe_load((ROOT / "kubernetes/environments/production/kustomization.yaml").read_text())
+    listed = {}
+    for environment in reversed(CLUSTERS):
+        path = ROOT / "kubernetes" / "environments" / environment / "kustomization.yaml"
+        # In the order of production, then the ones that only development has.
+        listed |= dict.fromkeys(file.removesuffix(".yaml") for file in yaml.safe_load(path.read_text())["resources"])
     rows = []
-    for name in (file.removesuffix(".yaml") for file in listed["resources"]):
+    for name in listed:
         page = (DOCS / "reference" / "components" / f"{name}.md").read_text()
         # The first paragraph after the title.
-        rows.append([f"[`{name}`]({name}.md)", page.split("\n\n")[1], versions(name)])
+        text = page.split("\n\n")[1] + ("" if deployed(name, "production") else " Development only.")
+        rows.append([f"[`{name}`]({name}.md)", text, versions(name)])
     return table(["Component", "What it does", "Runs"], rows)
 
 
