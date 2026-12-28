@@ -1,0 +1,17 @@
+---
+# The digest is what is installed, the tag tells which release it is: change them together, and
+# the images in release.yaml with them.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: openshell
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: oci://quay.io/ai-openshell/charts/openshell
+  ref:
+    tag: 0.1.14
+    digest: sha256:a3d29262c9dc3bd4ebb642657ad67ceac1604463645437bbb40ad30c16692b8a
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy

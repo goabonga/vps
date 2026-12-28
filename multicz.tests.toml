@@ -662,6 +662,38 @@ depends_on = [
     "test-hosts",
 ]
 
+[components.test-openshell]
+versioned = false
+paths = [
+    "/kubernetes/components/agent-sandbox/**",
+    "/kubernetes/components/cert-manager/**",
+    "/kubernetes/components/cilium/**",
+    "/kubernetes/components/flux/**",
+    "/kubernetes/components/gateway-api/**",
+    "/kubernetes/components/openshell/**",
+    "/kubernetes/environments/*/agent-sandbox.yaml",
+    "/kubernetes/environments/*/cert-manager.yaml",
+    "/kubernetes/environments/*/cilium.yaml",
+    "/kubernetes/environments/*/flux.yaml",
+    "/kubernetes/environments/*/gateway-api.yaml",
+    "/kubernetes/environments/*/openshell.yaml",
+    "/roles/cilium/**",
+    "/roles/flux/**",
+    "/roles/k3s/**",
+    "/scripts/registry.py",
+    "/scripts/summary.sh",
+    "/tests/cluster.py",
+    "/tests/openshell/**",
+    "/tests/served.py",
+]
+exclude_paths = [
+    "*.md",
+    "multicz.component.toml",
+]
+depends_on = [
+    "test-hosts",
+]
+
 [components.test-openvpn]
 versioned = false
 paths = [

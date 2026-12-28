@@ -40,6 +40,7 @@ ones with other settings, but for those marked "Development only".
 | [`vps-run`](vps-run.md) | The worker of the application, which takes its tasks from the queue. | vps-run `0.1.0` |
 | [`vps-auth`](vps-auth.md) | The accounts of the applications: an OpenID provider, public, and its console, for the devices of the VPN only. | vps-auth `0.1.1` |
 | [`agent-sandbox`](agent-sandbox.md) | The definition of a sandbox for an AI agent, the controller that makes its pod and its volume, and the namespace where the sandboxes run. Development only. | agent-sandbox `v1.0.15`, agent-sandbox-controller `v1.0.15` |
+| [`openshell`](openshell.md) | The gateway of OpenShell: it starts AI agents in sandboxes, and only opens to each one the network and the credentials that its policy gives. Development only. | openshell `0.1.14` |
 
 <!-- END -->
 

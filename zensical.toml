@@ -161,6 +161,7 @@ nav = [
       "reference/components/vps-run.md",
       "reference/components/vps-auth.md",
       "reference/components/agent-sandbox.md",
+      "reference/components/openshell.md",
     ] },
     { "Terraform modules" = "reference/modules.md" },
     { "Accounts" = "reference/accounts.md" },

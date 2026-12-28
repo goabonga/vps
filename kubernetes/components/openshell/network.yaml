@@ -1,0 +1,130 @@
+---
+# Nothing goes in or out but what follows. The probes of the kubelet always pass, and so does a
+# port-forward, which comes from the kubelet too.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny
+  namespace: openshell
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# The gateway makes the sandboxes, and the job of the chart makes the key that signs their
+# tokens.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: api-server
+  namespace: openshell
+spec:
+  endpointSelector: {}
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: supervisors
+  namespace: openshell
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: openshell
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: sandboxes
+            openshell.ai/component: supervisor
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+# The telemetry: this name and no other one. A supervisor sends none, it gives its counts to the
+# gateway.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: telemetry
+  namespace: openshell
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: openshell
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchName: events.telemetry.data.nvidia.com
+    - toFQDNs:
+        - matchName: events.telemetry.data.nvidia.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+# The supervisor of a sandbox opens every connection of its agent, once the policy of the sandbox
+# allows it. This is the wall behind that policy: the web and the gateway, never the server, the
+# API, another service of the cluster, the VPN nor a private network. The pod of the agent reaches
+# its supervisor only, with a policy that the gateway writes.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: supervisors
+  namespace: sandboxes
+spec:
+  endpointSelector:
+    matchLabels:
+      openshell.ai/component: supervisor
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: openshell
+            app.kubernetes.io/name: openshell
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # Cilium never takes the server or a pod for one of these addresses.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.0.0.0/24
+            - 192.168.0.0/16
+            - 198.18.0.0/15
+            - 224.0.0.0/3
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "80"
+              protocol: TCP
