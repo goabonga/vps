@@ -65,3 +65,6 @@ def create_engine(
 def create_sessions(engine: Engine) -> sessionmaker[Session]:
     """Makes the sessions: `with sessions.begin() as session:` commits at the end."""
     return sessionmaker(engine)
+
+
+# Try which tests this file starts.
