@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from urllib.parse import unquote_plus
 
 from vps_auth.protocol.errors import ProtocolError
-from vps_auth.protocol.redirects import check_registered
+from vps_auth.protocol.redirects import check_registered, origin
 
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 SHORTEST_SECRET = 32
@@ -69,6 +69,9 @@ class Client:
     # Its own pages ask for the password, and its server brings it here: it reads the passwords
     # of the people who sign in there. Only the settings can say so.
     authorization_challenge: bool = False
+    # The page of this application where somebody who asked it for an account chooses their
+    # password: the link of the email leads there, and not to our page.
+    sign_up_uri: str = ""
     # A service that receives tokens: what an application can be allowed to do there, each with
     # the words that a person reads before they accept. An application that calls it has
     # "<service>:<name>" in its own scopes, then asks for it.
@@ -94,6 +97,16 @@ class Client:
             raise ValueError(f"{self.id}: a device is always accepted by somebody")
         if self.authorization_challenge and (self.device or not self.first_party):
             raise ValueError(f"{self.id}: only an application of ours asks a password")
+        if self.sign_up_uri:
+            check_registered(self.sign_up_uri)
+            hosts = {origin(uri) for uri in self.redirect_uris}
+            if (
+                not self.authorization_challenge
+                or origin(self.sign_up_uri) not in hosts
+            ):
+                raise ValueError(
+                    f"{self.id}: sign_up_uri is a page that asks a password"
+                )
         for uri in (*self.redirect_uris, *self.post_logout_redirect_uris):
             check_registered(uri)
         if self.backchannel_logout_uri:

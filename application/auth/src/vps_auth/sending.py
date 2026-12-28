@@ -88,7 +88,9 @@ def read(service: Service, taken: Taken) -> tuple[Message, datetime] | None:
         if "purpose" not in content:
             email = Email(content["subject"], content["text"], content["html"])
             return Message(to, row.account_id, email, link), row.written_at
-        message = accounts.ANSWERS[content["purpose"]](service, db, to, link)
+        # An email that the version of before wrote names no application.
+        more = link or content.get("client", "")
+        message = accounts.ANSWERS[content["purpose"]](service, db, to, more)
         if message is None:
             return None
         db.flush()

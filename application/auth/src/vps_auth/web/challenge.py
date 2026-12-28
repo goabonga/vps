@@ -17,7 +17,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from vps_auth import accounts, passkeys
+from vps_auth import accounts, addresses, passkeys, passwords
 from vps_auth.grants import give_code
 from vps_auth.models import Account
 from vps_auth.protocol.authorization import AuthorizationRequest, check_trusted
@@ -25,6 +25,7 @@ from vps_auth.protocol.clients import Client, digest
 from vps_auth.protocol.errors import ProtocolError
 from vps_auth.protocol.parameters import decode
 from vps_auth.protocol.tokens import MULTIPLE
+from vps_auth.service import LINK_ADDRESS
 from vps_auth.sign_ins import start_elsewhere
 from vps_auth.web.context import (
     KNOWN,
@@ -37,7 +38,7 @@ from vps_auth.web.context import (
     describe,
     read_address,
 )
-from vps_auth.web.pages import count_codes, warn
+from vps_auth.web.pages import ask_to_sign_up, count_codes, finish_link, warn
 from vps_auth.web.protocol import SECRET, needs_factor, oauth_error, read_client_call
 
 router = APIRouter()
@@ -202,3 +203,54 @@ def finish(
         "known_browser": kept_there(ctx, account, MULTIPLE in methods),
     }
     return JSONResponse(content, headers=SECRET)
+
+
+# The sign-up. The draft leaves it to us: these are our pages, for the same applications.
+
+
+@router.post("/authorize-challenge/sign-up")
+def sign_up(ctx: Ctx, content: Body) -> JSONResponse:
+    """The answer is the same for an address that has an account: only its email tells."""
+    try:
+        ctx, client, parameters = read_call(ctx, content)
+    except ProtocolError as error:
+        return oauth_error(error)
+    if not ctx.service.settings.sign_up_open or not client.sign_up_uri:
+        return to_web()
+    email = accounts.read_email(parameters.get("email", ""))
+    if email is None:
+        return answer(400, "invalid_email")
+    ask_to_sign_up(ctx, email, client.id)
+    return JSONResponse({}, headers=SECRET)
+
+
+@router.post("/authorize-challenge/link")
+def use_link(ctx: Ctx, content: Body) -> JSONResponse:
+    """Opens the account of a link. Without a password, only says for which address it is.
+
+    It does not sign in, as on our page.
+    """
+    try:
+        ctx, _, parameters = read_call(ctx, content)
+    except ProtocolError as error:
+        return oauth_error(error)
+    service, token = ctx.service, parameters.get("token", "")
+    service.throttle_address(LINK_ADDRESS, ctx.address)
+    with service.sessions() as db:
+        link = accounts.find_link(service, db, token)
+        # The other links change an account that exists: they stay on our pages.
+        if link is None or link.purpose != accounts.SIGN_UP:
+            return answer(400, "invalid_link")
+        email = link.email
+    known = {"email": email, "shortest": passwords.SHORTEST}
+    if "password" not in parameters:
+        return JSONResponse(known, headers=SECRET)
+    password = parameters["password"]
+    if refused := passwords.refusal(password, email):
+        return answer(400, "weak_password", error_description=refused, **known)
+    if not finish_link(ctx, token, service.passwords.hash(password)):
+        return answer(400, "invalid_link")
+    with service.sessions() as db:
+        owner = addresses.account_of(db, email)
+    kept = kept_there(ctx, owner) if owner else ""
+    return JSONResponse({**known, "known_browser": kept}, headers=SECRET)

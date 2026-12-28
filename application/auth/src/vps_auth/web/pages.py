@@ -200,10 +200,10 @@ def tell(
     outbox.put(ctx.service, db, message)
 
 
-def answer_by_email(ctx: Context, purpose: str, email: str) -> None:
+def answer_by_email(ctx: Context, purpose: str, email: str, client: str = "") -> None:
     """Before the answer, so that nothing is lost: the same line for every address."""
     with ctx.service.sessions.begin() as db:
-        outbox.ask(ctx.service, db, purpose, email)
+        outbox.ask(ctx.service, db, purpose, email, client=client)
 
 
 @router.get("/second-factor")
@@ -338,11 +338,11 @@ def sign_up(ctx: Ctx, content: Body) -> Response:
     return page(ctx, "sign-up.html", sent=True, error="")
 
 
-def ask_to_sign_up(ctx: Context, email: str) -> None:
+def ask_to_sign_up(ctx: Context, email: str, client: str = "") -> None:
     tighten_mail(ctx)
     count_mail(ctx, accounts.SIGN_UP, email)
     ctx.service.saw(EMAILS)
-    answer_by_email(ctx, accounts.SIGN_UP, email)
+    answer_by_email(ctx, accounts.SIGN_UP, email, client)
 
 
 @router.get("/recover")

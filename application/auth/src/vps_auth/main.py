@@ -56,7 +56,7 @@ from vps_auth.web.connections import (
 from vps_auth.web.context import HEADERS, context, page, redirect
 
 # What programs call, and not people: their errors are in JSON.
-IN_JSON = {*FOR_PROGRAMS, FOR_PEOPLE, "/passkey/options"}
+IN_JSON = {*FOR_PROGRAMS, *FOR_PEOPLE, "/passkey/options"}
 
 
 def explain(request: Request, status: int, message: str) -> Response:

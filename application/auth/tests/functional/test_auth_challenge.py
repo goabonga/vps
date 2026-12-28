@@ -4,13 +4,14 @@
 
 import base64
 import hashlib
+import re
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
 import jwt
 import pytest
-from auth_world import ME, PASSWORD, SECRETS, VERIFIER, World, clients
+from auth_world import ME, OURS, PASSWORD, SECRETS, VERIFIER, World, clients
 from sqlalchemy import func, select
 
 from vps_auth import accounts
@@ -19,6 +20,8 @@ from vps_auth.service import SIGN_IN_ACCOUNT
 
 HERE, ELSEWHERE = "203.0.113.20", "203.0.113.21"
 BOSS = "boss@mail.test"
+NEW, SENTENCE = "new@mail.test", "a sentence that is long"
+PAGE = f"{OURS}/"
 FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Firefox/140.0"
 CHALLENGE = (
     base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest())
@@ -31,7 +34,9 @@ CHALLENGE = (
 def world(make_world: Callable[..., World]) -> World:
     """Only "ours" asks for the password on its page."""
     known = clients()
-    known["ours"] = replace(known["ours"], authorization_challenge=True)
+    known["ours"] = replace(
+        known["ours"], authorization_challenge=True, sign_up_uri=PAGE
+    )
     made = make_world(clients=known)
     made.open_account()
     return made
@@ -383,3 +388,94 @@ def test_what_is_not_done_there_goes_to_our_pages(
 ) -> None:
     assert error(password(world, **asked)) == (403, "redirect_to_web")
     assert events(world, "sign-in") == []
+
+
+# --- the sign-up ---
+
+
+def person(world: World, path: str, client: str = "ours", **values: str) -> Any:
+    values = {"client_address": HERE, "user_agent": FIREFOX, **values}
+    return world.call(f"/authorize-challenge/{path}", client, **values)
+
+
+def token_sent(world: World) -> str:
+    """In the link of the last email, that leads to the page of the application."""
+    world.deliver()
+    found = re.search(rf"{re.escape(PAGE)}#token=(\S+)", world.mailbox.messages[-1][2])
+    assert found, world.mailbox.messages[-1]
+    return found[1]
+
+
+def test_an_account_is_opened_from_the_page(world: World) -> None:
+    asked = person(world, "sign-up", email=NEW)
+    assert (asked.status_code, asked.json()) == (200, {})
+    token = token_sent(world)
+    # Looking uses nothing.
+    for _ in range(2):
+        assert person(world, "link", token=token).json()["email"] == NEW
+    weak = person(world, "link", token=token, password="short")
+    assert error(weak) == (400, "weak_password")
+    done = person(world, "link", token=token, password=SENTENCE)
+    assert done.status_code == 200, done.text
+    assert events(world, "account-opened")[-1].address == HERE
+
+    # The browser that opened the email is known.
+    count = len(world.mailbox.messages)
+    known = done.json()["known_browser"]
+    assert password(world, NEW, SENTENCE, known_browser=known).status_code == 200
+    world.deliver()
+    assert len(world.mailbox.messages) == count
+    assert error(person(world, "link", token=token)) == (400, "invalid_link")
+
+
+def test_only_the_email_says_that_an_account_exists(world: World) -> None:
+    answers = [person(world, "sign-up", email=email) for email in (NEW, ME)]
+    assert {(one.status_code, one.text) for one in answers} == {(200, "{}")}
+    world.deliver()
+    texts = {to: text for to, _, text in world.mailbox.messages}
+    assert "#token=" in texts[NEW]
+    assert "token=" not in texts[ME]
+
+
+def test_the_emails_have_the_limits_of_our_pages(world: World) -> None:
+    browser = world.browser(HERE)
+    browser.submit("/sign-up", email=NEW)
+    answers = [person(world, "sign-up", email=NEW).status_code for _ in range(3)]
+    assert answers == [200, 200, 429]
+
+
+def test_a_link_of_our_pages_still_leads_to_them(world: World) -> None:
+    world.browser().submit("/sign-up", email=NEW)
+    world.deliver()
+    assert "/link?token=" in world.mailbox.messages[-1][2]
+
+
+def test_a_link_for_something_else_is_not_used_there(world: World) -> None:
+    world.browser().submit("/recover", email=ME)
+    world.deliver()
+    token = world.last_link(ME).rpartition("token=")[2]
+    before = world.account().password
+    answer = person(world, "link", token=token, password=SENTENCE)
+    assert error(answer) == (400, "invalid_link")
+    assert world.account().password == before
+
+
+def test_nobody_signs_up_when_it_is_closed(make_world: Callable[..., World]) -> None:
+    known = clients()
+    known["ours"] = replace(
+        known["ours"], authorization_challenge=True, sign_up_uri=PAGE
+    )
+    closed = make_world(clients=known, sign_up=False)
+    assert error(person(closed, "sign-up", email=NEW)) == (403, "redirect_to_web")
+
+
+@pytest.mark.parametrize("path", ["sign-up", "link"])
+def test_the_sign_up_is_for_the_same_applications(world: World, path: str) -> None:
+    refused = person(world, path, "app", email=NEW, token="a")
+    assert error(refused) == (400, "unauthorized_client")
+    without = world.call(f"/authorize-challenge/{path}", "ours", email=NEW, token="a")
+    assert error(without) == (400, "invalid_request")
+
+
+def test_what_is_not_an_address_is_said(world: World) -> None:
+    assert error(person(world, "sign-up", email="new")) == (400, "invalid_email")

@@ -32,7 +32,7 @@ CLIENT_SETTINGS = {
     "service_scopes",
 }
 
-CHALLENGE = "authorization_challenge"
+CHALLENGE, SIGN_UP_URI = "authorization_challenge", "sign_up_uri"
 
 
 def read_object(name: str, content: object, known: set[str]) -> dict[str, Any]:
@@ -94,12 +94,18 @@ def read_declaration(content: object) -> Client:
 
 def read_client(content: object, secrets: Path | None) -> Client:
     # What only the settings can give: read_declaration refuses it, and so does the console.
-    asks = False
-    if isinstance(content, dict) and CHALLENGE in content:
+    asks, page = False, ""
+    if isinstance(content, dict):
         asks = read_choice("clients", content, CHALLENGE)
-        content = {key: value for key, value in content.items() if key != CHALLENGE}
+        page = content.get(SIGN_UP_URI, "")
+        given = {CHALLENGE, SIGN_UP_URI}
+        content = {key: value for key, value in content.items() if key not in given}
+    if not isinstance(page, str):
+        raise ValueError(f"clients: {SIGN_UP_URI} is a text")
     # The name is checked before it becomes the one of a file.
-    client = replace(read_declaration(content), authorization_challenge=asks)
+    client = replace(
+        read_declaration(content), authorization_challenge=asks, sign_up_uri=page
+    )
     name = client.id
     secret = read_file(secrets / name) if secrets else ""
     if client.device:

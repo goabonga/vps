@@ -62,7 +62,10 @@ MOST_SENDING, SENDING_FOR_ONE = 80, 8
 # What programs call. The answer to an error of theirs is in JSON.
 FOR_PROGRAMS = {"/token", "/revoke", "/userinfo", "/device_authorization"}
 # What the server of an application calls for somebody, who is the one that waits.
-FOR_PEOPLE = "/authorize-challenge"
+FOR_PEOPLE = {
+    *("/authorize-challenge", "/authorize-challenge/sign-up"),
+    "/authorize-challenge/link",
+}
 # Seconds, said to who is refused.
 AGAIN = 2
 
@@ -276,7 +279,7 @@ class Gate:
                 await refuse(error.status_code, scope, receive, send)
                 return
             receive = again(content, receive)
-        if scope["path"] == FOR_PEOPLE:
+        if scope["path"] in FOR_PEOPLE:
             ctx = for_person(ctx, content)
         place = self.place(ctx, scope, content)
         if KEPT not in scope and not is_quick(scope["path"]):
@@ -314,7 +317,7 @@ class Gate:
         if is_light(path) and scope["method"] in {"GET", "HEAD"}:
             # Neither the database nor a secret: it does not wait behind the others.
             line, one, name, most = self.light, LIGHT_FOR_ONE, None, 0
-        elif path in FOR_PROGRAMS or (path == FOR_PEOPLE and not ctx.person):
+        elif path in FOR_PROGRAMS or (path in FOR_PEOPLE and not ctx.person):
             line, one = self.programs, PROGRAMS_FOR_ONE
             name, most = ctx.calling(content), KNOWN_FOR_CLIENT
         else:

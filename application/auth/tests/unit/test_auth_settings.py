@@ -10,6 +10,7 @@ import pytest
 from vps_auth.settings import Settings, read_declaration
 
 APP = {"id": "app", "redirect_uris": ["https://app.test/back"]}
+ASKS = {**APP, "first_party": True, "authorization_challenge": True}
 
 
 def write(directory: Path, **settings: object) -> dict[str, str]:
@@ -62,6 +63,12 @@ def test_the_settings_are_read(tmp_path: Path) -> None:
         {"clients": [{**APP, "second_factor": 1}]},
         {"clients": [{**APP, "authorization_challenge": True}]},
         {"clients": [{**APP, "first_party": True, "authorization_challenge": "yes"}]},
+        # Without authorization_challenge, elsewhere, and in clear.
+        {"clients": [{**APP, "sign_up_uri": "https://app.test/"}]},
+        {"clients": [{**ASKS, "sign_up_uri": "https://other.test/"}]},
+        {"clients": [{**ASKS, "sign_up_uri": "http://app.test/"}]},
+        {"clients": [{**ASKS, "sign_up_uri": "https://app.test/#a"}]},
+        {"clients": [{**ASKS, "sign_up_uri": 1}]},
         {"personal_token_days": 0},
         {"personal_token_days": True},
         {"personal_token_days": 367},
@@ -79,13 +86,15 @@ def test_wrong_settings_stop_the_service(
 
 
 def test_only_the_settings_let_an_application_ask_a_password(tmp_path: Path) -> None:
-    ours = {**APP, "first_party": True, "authorization_challenge": True}
+    ours = {**ASKS, "sign_up_uri": "https://app.test/"}
     found = Settings.from_environment(write(tmp_path, clients=[ours]))
     assert found.clients["app"].authorization_challenge
+    assert found.clients["app"].sign_up_uri == "https://app.test/"
     assert not read_declaration({**APP, "first_party": True}).authorization_challenge
     # What the console writes, and what the database gives.
-    with pytest.raises(ValueError, match="authorization_challenge"):
-        read_declaration(ours)
+    for name in ("authorization_challenge", "sign_up_uri"):
+        with pytest.raises(ValueError, match=name):
+            read_declaration({**APP, "first_party": True, name: ours[name]})
 
 
 def test_nothing_runs_without_a_key_nor_with_a_weak_secret(tmp_path: Path) -> None:
