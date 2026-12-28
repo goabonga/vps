@@ -1243,6 +1243,7 @@ versioned = false
 paths = [
     "/application/**",
     "/.github/actions/**",
+    "/.github/workflows/application.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -1404,6 +1405,7 @@ depends_on = [
 versioned = false
 paths = [
     "/application/web/**",
+    "/.github/workflows/web.yml",
 ]
 exclude_paths = [
     "*.md",

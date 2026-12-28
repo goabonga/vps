@@ -54,9 +54,17 @@ def module():
 def test_the_jobs_are_the_ones_of_the_workflow(module):
     """A job with another name would prove nothing for ever."""
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
-    names = {re.sub(r"\$\{\{.*?\}\}", "ssh", job["name"]) for job in jobs.values()}
+    names = set()
+    for job in jobs.values():
+        name = re.sub(r"\$\{\{.*?\}\}", "one", job["name"])
+        if "uses" not in job:
+            names.add(name)
+            continue
+        # The jobs of the workflow that it calls.
+        called = yaml.safe_load((ROOT / job["uses"]).read_text())["jobs"]
+        names |= {f"{name} / {step['name']}" for step in called.values()}
     wanted = module.jobs_of(ROOT, module.components())
-    needed = {re.sub(r"^role \(.*\)$", "role (ssh)", name) for found in wanted.values() for name in found}
+    needed = {re.sub(r" \(.*\)$", " (one)", name) for found in wanted.values() for name in found}
     # What sums up the others, and what chooses.
     assert names - needed == {"changes", "roles", "application"}
     assert needed <= names
@@ -71,21 +79,32 @@ def test_every_component_has_a_job_or_is_shared(module):
     assert all(any(name in needs for needs in known.values()) for name in without)
 
 
+API = ("api / check", "api / test", "api / image", "integration")
+
+
 @pytest.mark.parametrize(
-    ("sources", "images", "proven"),
+    ("results", "proven"),
     [
-        ("success", "success", {"test-api", "test-chart-api"}),
-        # Only a chart changed: the images were not built.
-        ("success", "skipped", {"test-chart-api"}),
-        ("success", "failure", {"test-chart-api"}),
-        ("failure", "success", set()),
-        ("cancelled", "success", set()),
+        (("success", "success", "success", "success"), {"test-api", "test-chart-api"}),
+        # Only a chart changed: nothing else was run.
+        (("success", "skipped", "skipped", "skipped"), {"test-chart-api"}),
+        (("success", "success", "success", "failure"), {"test-chart-api"}),
+        (("success", "failure", "skipped", "skipped"), {"test-chart-api"}),
+        (("failure", "success", "success", "success"), set()),
+        (("cancelled", "success", "success", "success"), set()),
     ],
 )
-def test_a_component_needs_all_its_jobs(module, sources, images, proven):
-    results = [("ci / application (sources)", sources), ("ci / application (images)", images), ("application", "success")]
+def test_a_component_needs_all_its_jobs(module, results, proven):
+    lines = [*((f"ci / {name}", result) for name, result in zip(API, results, strict=True)), ("application", "success")]
     jobs = module.jobs_of(ROOT, ["test-api", "test-chart-api"])
-    assert {name for name, needed in jobs.items() if needed <= module.passed(results)} == proven
+    assert {name for name, needed in jobs.items() if needed <= module.passed(lines)} == proven
+
+
+def test_a_service_only_needs_the_jobs_that_it_has(module):
+    jobs = module.jobs_of(ROOT, ["test-auth", "test-web"])
+    # The accounts are not in the stack of the integration, and the image of the ssr takes the build of web.
+    assert jobs["test-auth"] == {"auth / check", "auth / test", "auth / image"}
+    assert jobs["test-web"] == {"web / check", "web / test", "web / build"}
 
 
 @pytest.fixture

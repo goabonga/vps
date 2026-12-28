@@ -51,6 +51,27 @@ def select(module):
 
 
 @pytest.mark.parametrize(
+    ("path", "parts", "images", "integration"),
+    [
+        # The image of the ssr holds the web app: it is the one that is built again.
+        ("application/web/src/App.tsx", {"ssr", "web"}, {"ssr"}, True),
+        ("application/run/Dockerfile", {"run"}, {"run"}, True),
+        # A chart is only checked.
+        ("application/bdd/charts/vps-bdd/values.yaml", {"bdd"}, set(), False),
+        ("application/uv.lock", SERVICES, SERVICES - {"web"}, True),
+        ("roles/ssh/tasks/main.yml", set(), set(), False),
+    ],
+)
+def test_the_steps_of_the_application(module, path, parts, images, integration):
+    decision = module.sort(ROOT, module.select(ROOT, [path]))
+    assert (set(decision["parts"]), set(decision["images"]), decision["integration"]) == (parts, images, integration)
+
+
+def test_the_accounts_do_not_run_in_the_stack(module):
+    assert not module.sort(ROOT, ["test-auth"])["integration"]
+
+
+@pytest.mark.parametrize(
     ("path", "decision"),
     [
         # A service, and the ones that embed it or whose tests start it.
@@ -95,6 +116,8 @@ def select(module):
         ("uv.lock", expected(HOSTS)),
         # How the ci tests.
         (".github/workflows/ci.yml", ALL),
+        (".github/workflows/application.yml", expected(services=SERVICES, charts=CHARTS)),
+        (".github/workflows/web.yml", expected(services={"ssr", "web"})),
         (SCRIPT, ALL),
         # Nothing to run for these ones.
         ("README.md", NOTHING),

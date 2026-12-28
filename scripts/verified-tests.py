@@ -33,7 +33,7 @@ REF = "refs/multicz/verified"
 # ci.yml is called by main.yml: this comes before the name of its jobs.
 CALLED = "ci / "
 ALWAYS = {"lint", "syntax", "collection", "workflows", "audit", "multicz"}
-SOURCES, IMAGES = "application (sources)", "application (images)"
+INTEGRATION = "integration"
 INFRA = {"infra-fmt", "infra-test", "infra-docs"}
 
 
@@ -46,13 +46,25 @@ def changed_tests():
 
 def jobs_of(root, names):
     """The jobs of ci.yml that test each component. They all must pass."""
-    found = changed_tests().sort(root, names)
+    tests = changed_tests()
+    found = tests.sort(root, names)
+
+    def steps(service):
+        """What the ci does with a service. web has no image: the one of the ssr takes its build."""
+        yield from (f"{service} / check", f"{service} / test")
+        if service in found["images"]:
+            yield f"{service} / image"
+            if tests.sort(root, [f"test-{service}"])["integration"]:
+                yield INTEGRATION
+        else:
+            yield f"{service} / build"
+
     return {
         "test-checks": ALWAYS,
         **{f"test-{name}": {f"role ({name})"} for name in found["roles"]},
         **({"test-kubernetes": {"kubernetes"}} if found["kubernetes"] else {}),
-        **{f"test-{name}": {SOURCES, IMAGES} for name in found["services"]},
-        **{f"test-{name}": {SOURCES} for name in found["charts"]},
+        **{f"test-{name}": set(steps(name)) for name in found["services"]},
+        **{f"test-{name}": {f"{name.removeprefix('chart-')} / check"} for name in found["charts"]},
         **{f"test-{name}": INFRA for name in found["infra"]},
     }
 

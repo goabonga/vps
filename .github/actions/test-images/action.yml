@@ -4,7 +4,8 @@
 # Builds the images of application/ from the working tree, and tests them: each one alone, then all
 # of them together. The ci does it for a change, and the workflow image-updates for a new base
 # image. Once they are built, each step looks for something else: they all run, whatever the others
-# find.
+# find. The ci does it in two steps, with "alone" then "together": one runner for each image, in the
+# variable SERVICES that make reads, then one for all of them.
 #
 # A build and an image run code that was downloaded: only for a job without any secret, whose token
 # can only read. The images run in containers, which never get the socket of Docker. The job
@@ -13,15 +14,25 @@
 name: test-images
 description: Builds the images of the application, tests them, and scans them.
 
+inputs:
+  alone:
+    description: whether to build the images, and to test and scan each one alone
+    default: "true"
+  together:
+    description: whether to start the images together, and to test and attack them
+    default: "true"
+
 runs:
   using: composite
   steps:
     - name: Build the images
       id: build
+      if: inputs.alone == 'true'
       shell: bash
       run: make -C application images
     - name: Test each image alone
       id: images
+      if: inputs.alone == 'true'
       shell: bash
       run: make -C application test-images 2>&1 | tee images.txt
     - name: Look for known vulnerabilities in the images
@@ -31,7 +42,7 @@ runs:
       run: make -C application scan-images 2>&1 | tee -a images.txt
     - name: Start the services together
       id: stack
-      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      if: ${{ !cancelled() && inputs.together == 'true' && steps.build.outcome != 'failure' }}
       shell: bash
       run: make -C application stack
     - name: Test the services together
@@ -51,7 +62,7 @@ runs:
       shell: bash
       run: make -C application zap-api 2>&1 | tee -a zap.txt
     - name: Show the logs of the services
-      if: failure()
+      if: ${{ failure() && inputs.together == 'true' }}
       shell: bash
       run: docker compose --file application/tests/compose.yaml logs
     # For the job that proposes a new base image: scripts/image-updates.py reads it.

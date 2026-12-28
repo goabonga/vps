@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# The web app, step by step: what is written, what it does, then its build. It has no image: the one
+# of the ssr takes this build. The other services are in application.yml.
+#
+# These jobs run code that they download: they have no secret and publish nothing.
+
+name: web
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PARTS: web
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Check the sources
+        shell: bash
+        run: |
+          make -C application install
+          make -C application --keep-going format-check lint typecheck 2>&1 | tee application.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "web / check" "$JOB_STATUS" --file application.txt --tail 40
+
+  test:
+    name: test
+    needs: [check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PARTS: web
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Test the sources
+        shell: bash
+        run: |
+          make -C application install
+          make -C application test 2>&1 | tee application.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "web / test" "$JOB_STATUS" --file application.txt --tail 40
+
+  build:
+    name: build
+    needs: [test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PARTS: web
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Build the web app
+        shell: bash
+        run: |
+          make -C application install
+          make -C application build-web 2>&1 | tee application.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web
+          path: application/web/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "web / build" "$JOB_STATUS" --file application.txt --tail 40

@@ -189,10 +189,13 @@ def components(root):
 
     needed = services(root)
     folders = [f"/application/{name}/**" for name in needed]
-    add("application", ["/application/**", "/.github/actions/**"], ["workflow"], folders)
+    whole = ["/application/**", "/.github/actions/**", "/.github/workflows/application.yml"]
+    add("application", whole, ["workflow"], folders)
     for name, others in needed.items():
         charts = f"/application/{name}/charts/**"
-        add(name, [f"/application/{name}/**"], ["application", *others], [charts])
+        own = f".github/workflows/{name}.yml"
+        workflow = [f"/{own}"] if (root / own).is_file() else []
+        add(name, [f"/application/{name}/**", *workflow], ["application", *others], [charts])
         if (root / "application" / name / "charts").is_dir():
             add(f"chart-{name}", [charts], ["application"])
 

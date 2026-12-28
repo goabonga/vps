@@ -126,6 +126,9 @@ jobs:
       kubernetes: ${{ steps.decide.outputs.kubernetes }}
       services: ${{ steps.decide.outputs.services }}
       charts: ${{ steps.decide.outputs.charts }}
+      parts: ${{ steps.decide.outputs.parts }}
+      images: ${{ steps.decide.outputs.images }}
+      integration: ${{ steps.decide.outputs.integration }}
       infra: ${{ steps.decide.outputs.infra }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -240,12 +243,71 @@ jobs:
           JOB_STATUS: ${{ job.status }}
         run: scripts/summary.sh "kubernetes" "$JOB_STATUS" --file kubernetes.txt --tail 60
 
-  application-sources:
-    name: application (sources)
-    # The sources of every service of application/, and its charts. The jobs of application/ run
-    # code that they download: they have no secret and publish nothing.
+  # The application, a service at a time: see application.yml and web.yml. Only the ones that changed, or that use
+  # what changed.
+  api:
+    name: api
     needs: [changes]
-    if: needs.changes.outputs.services != '[]' || needs.changes.outputs.charts != '[]'
+    if: contains(fromJSON(needs.changes.outputs.parts), 'api')
+    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
+    with:
+      service: api
+      test: ${{ contains(fromJSON(needs.changes.outputs.services), 'api') }}
+      image: ${{ contains(fromJSON(needs.changes.outputs.images), 'api') }}
+
+  auth:
+    name: auth
+    needs: [changes]
+    if: contains(fromJSON(needs.changes.outputs.parts), 'auth')
+    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
+    with:
+      service: auth
+      test: ${{ contains(fromJSON(needs.changes.outputs.services), 'auth') }}
+      image: ${{ contains(fromJSON(needs.changes.outputs.images), 'auth') }}
+
+  bdd:
+    name: bdd
+    needs: [changes]
+    if: contains(fromJSON(needs.changes.outputs.parts), 'bdd')
+    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
+    with:
+      service: bdd
+      test: ${{ contains(fromJSON(needs.changes.outputs.services), 'bdd') }}
+      image: ${{ contains(fromJSON(needs.changes.outputs.images), 'bdd') }}
+
+  run:
+    name: run
+    needs: [changes]
+    if: contains(fromJSON(needs.changes.outputs.parts), 'run')
+    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
+    with:
+      service: run
+      test: ${{ contains(fromJSON(needs.changes.outputs.services), 'run') }}
+      image: ${{ contains(fromJSON(needs.changes.outputs.images), 'run') }}
+
+  web:
+    name: web
+    needs: [changes]
+    if: contains(fromJSON(needs.changes.outputs.parts), 'web')
+    uses: ./.github/workflows/web.yml # zizmor: ignore[self-repository]
+
+  ssr:
+    name: ssr
+    # Its image holds the web app: it waits for it, and takes the build of this run.
+    needs: [changes, web]
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.changes.outputs.parts), 'ssr') }}
+    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
+    with:
+      service: ssr
+      test: ${{ contains(fromJSON(needs.changes.outputs.services), 'ssr') }}
+      image: ${{ contains(fromJSON(needs.changes.outputs.images), 'ssr') }}
+      web: ${{ contains(fromJSON(needs.changes.outputs.services), 'web') }}
+
+  integration:
+    name: integration
+    # The ones of application/tests/compose.yaml. The ones that did not change were skipped.
+    needs: [changes, api, bdd, run, ssr]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.integration == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -255,42 +317,27 @@ jobs:
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           enable-cache: true
-          cache-suffix: ${{ github.job }}
+          cache-suffix: application
           cache-dependency-glob: application/uv.lock
-      - name: Check and test the sources
-        if: needs.changes.outputs.services != '[]'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: images
+      - name: Take the images of this run, and build the others
         shell: bash
         run: |
-          make -C application install
-          make -C application format-check lint typecheck test 2>&1 | tee application.txt
-      - name: Check the charts
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: make -C application chart-lint 2>&1 | tee -a application.txt
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "application (sources)" "$JOB_STATUS" --file application.txt --tail 40
-
-  application-images:
-    name: application (images)
-    # The images as they are published: each one alone, then all of them together.
-    needs: [changes]
-    if: needs.changes.outputs.services != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-        with:
-          enable-cache: true
-          cache-suffix: ${{ github.job }}
-          cache-dependency-glob: application/uv.lock
-      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
+          set -euo pipefail
+          for file in images/*.tar; do docker load --input "$file"; done
+          others=()
+          for image in $(docker compose --file application/tests/compose.yaml config --images | grep '^vps-.*:test$' | sort -u); do
+            docker image inspect "$image" > /dev/null 2>&1 || { service=${image#vps-}; others+=("${service%:test}"); }
+          done
+          echo "built here, as they did not change: ${others[*]:-none}"
+          if [ ${#others[@]} -gt 0 ]; then make -C application images SERVICES="${others[*]}"; fi
       - uses: ./.github/actions/test-images # zizmor: ignore[self-repository]
+        with:
+          alone: "false"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -303,11 +350,11 @@ jobs:
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "application (images)" "$JOB_STATUS" --file images.txt --tail 60
+        run: scripts/summary.sh "integration" "$JOB_STATUS" --file images.txt --tail 60
 
   application:
     name: application
-    needs: [changes, application-sources, application-images]
+    needs: [changes, api, auth, bdd, run, web, ssr, integration]
     # GitHub takes a skipped check for a success: always run, and look.
     if: always()
     runs-on: ubuntu-24.04
@@ -315,16 +362,14 @@ jobs:
     steps:
       - name: Check that the application passed its tests
         env:
-          CHANGES: ${{ needs.changes.result }}
-          SERVICES: ${{ needs.changes.outputs.services }}
-          CHARTS: ${{ needs.changes.outputs.charts }}
-          SOURCES_RESULT: ${{ needs.application-sources.result }}
-          IMAGES_RESULT: ${{ needs.application-images.result }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "sources: ${SOURCES_RESULT}, images: ${IMAGES_RESULT}" | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$CHANGES" = "success" ]
-          if [ "$SERVICES" != "[]" ]; then [ "$IMAGES_RESULT" = "success" ]; fi
-          if [ "$SERVICES" != "[]" ] || [ "$CHARTS" != "[]" ]; then [ "$SOURCES_RESULT" = "success" ]; fi
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
+          # What had to run passed, and nothing else failed.
+          jq -e '. as $needs | .changes.outputs as $wanted
+            | [($wanted.parts | fromjson[]), (if $wanted.integration == "true" then "integration" else empty end), "changes"]
+            | all($needs[.].result == "success")
+              and ([$needs[].result] | all(. == "success" or . == "skipped"))' <<< "$NEEDS"
 
   workflows:
     name: workflows
