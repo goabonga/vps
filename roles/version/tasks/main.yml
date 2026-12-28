@@ -8,3 +8,4 @@
 - name: Show the version echoed by the host
   ansible.builtin.debug:
     msg: "{{ inventory_hostname }}: {{ version_echo.stdout }}"
+# Try which tests this file starts.
