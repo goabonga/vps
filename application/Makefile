@@ -205,13 +205,14 @@ images: ## Build the image of each service, vps-<service>:test.
 
 # Run as in the cluster: without any right, and unable to write in the image. A service that
 # exposes a port is called on <SERVICE>_BASE_URL. The tests of the others, and the ones that
-# need a database, run the image themselves, <SERVICE>_IMAGE.
+# need a database, run the image themselves, <SERVICE>_IMAGE. Only the tests marked "image": the
+# others never touch it, and "make test" runs them.
 .PHONY: test-images
 test-images: ## Run the functional tests of each service against its image.
 	@for service in $(SERVICES); do \
 		if ! grep -q '^EXPOSE' $$service/Dockerfile; then \
 			env "$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
-				$(UV) run --all-packages pytest $$service/tests/functional || exit 1; \
+				$(UV) run --all-packages pytest -m image $$service/tests/functional || exit 1; \
 			continue; \
 		fi; \
 		id=$$($(DOCKER) run --detach --read-only --cap-drop ALL --publish 127.0.0.1::8000 vps-$$service:test) || exit 1; \
@@ -219,7 +220,7 @@ test-images: ## Run the functional tests of each service against its image.
 		curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors $$url && \
 			env "$$(echo $$service | tr a-z A-Z)_BASE_URL=$$url" \
 			"$$(echo $$service | tr a-z A-Z)_IMAGE=vps-$$service:test" \
-			$(UV) run --all-packages pytest $$service/tests/functional; \
+			$(UV) run --all-packages pytest -m image $$service/tests/functional; \
 		status=$$?; \
 		if [ $$status -ne 0 ]; then $(DOCKER) logs $$id; fi; \
 		$(DOCKER) rm --force $$id > /dev/null; \

@@ -39,7 +39,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["api", "auth", "bdd", "run", "ssr", "tests/migrations"]
-addopts = ["--import-mode=importlib"]
+addopts = ["--import-mode=importlib", "--strict-markers"]
+markers = ["image: runs the image of the service, when a variable names it"]
 # What the tests of auth share, and migration_checks.py.
 pythonpath = ["auth/tests", "."]
 # Each PostgreSQL of the tests leaves tens of megabytes in /tmp.

@@ -5,6 +5,10 @@
 import re
 
 import httpx
+import pytest
+
+# They run the image, when there is one.
+pytestmark = pytest.mark.image
 
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 

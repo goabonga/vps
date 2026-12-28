@@ -34,6 +34,9 @@ from vps_auth.console.access import LOCK
 from vps_auth.protocol.clients import DEVICE_GRANT
 from vps_bdd.engine import create_engine
 
+# They run the image, when there is one.
+pytestmark = pytest.mark.image
+
 BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
 
 

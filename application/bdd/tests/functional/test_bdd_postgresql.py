@@ -18,6 +18,9 @@ from sqlalchemy.exc import OperationalError
 
 from vps_bdd.engine import create_engine, create_sessions
 
+# They run the image, when there is one.
+pytestmark = pytest.mark.image
+
 DIRECTORY = Path(__file__).resolve().parents[2]
 Alembic = Callable[..., subprocess.Popen[str]]
 
