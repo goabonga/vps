@@ -18,3 +18,4 @@ spec:
   # Its volume holds the logs.
   prune: false
   wait: true
+# Try which tests this file starts.
