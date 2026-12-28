@@ -207,6 +207,20 @@ class Visitor:
         self.remember(response, content)
         return response
 
+    def refused(self, status: int, content: dict[str, Any]) -> Response:
+        """Why the accounts do not open an account."""
+        match content.get("error"):
+            case "redirect_to_web":
+                return told("accounts")
+            case "invalid_email" | "invalid_request":
+                return told("refused", 400)
+            case "invalid_link":
+                return told("over", 400)
+            case "weak_password":
+                reason = str(content.get("error_description", ""))
+                return told("weak", 400, reason=reason)
+        raise Unavailable(f"the accounts: status {status}")
+
     def remember(self, response: Response, content: dict[str, Any]) -> None:
         if known := content.get("known_browser"):
             self.keep(response, KNOWN, KNOWN_LASTS, {"known": str(known)})
@@ -241,6 +255,45 @@ async def code(request: Request) -> Response:
     started = {name: step[name] for name in ("nonce", "verifier")}
     typed = {"auth_session": step["session"], "otp": values["code"]}
     return await person.sign_in(typed, started)
+
+
+# The sign-up. The email leads to our page, with a token that only the script of the page reads.
+
+
+@router.post("/sign-up/email")
+async def sign_up(request: Request) -> Response:
+    """The answer is the same when the address has an account: only its email tells."""
+    person = visitor(request)
+    values = await read(request, "email")
+    status, content = await person.ask("/sign-up", {"email": values["email"]})
+    if status == 200:
+        return told("sent")
+    return person.refused(status, content)
+
+
+@router.post("/sign-up/link")
+async def link(request: Request) -> Response:
+    """For which address it is. Looking does not use it."""
+    person = visitor(request)
+    values = await read(request, "token")
+    status, content = await person.ask("/link", {"token": values["token"]})
+    if status == 200:
+        return told("link", email=str(content.get("email", "")))
+    return person.refused(status, content)
+
+
+@router.post("/sign-up/password")
+async def choose(request: Request) -> Response:
+    """Opens the account. It does not sign in, as on the page of the accounts."""
+    person = visitor(request)
+    status, content = await person.ask(
+        "/link", await read(request, "token", "password")
+    )
+    if status == 200:
+        response = told("done")
+        person.remember(response, content)
+        return response
+    return person.refused(status, content)
 
 
 def add_page(app: FastAPI) -> None:

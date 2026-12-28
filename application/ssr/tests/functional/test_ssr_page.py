@@ -5,6 +5,7 @@
 import asyncio
 import json
 import logging
+import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -298,6 +299,63 @@ def test_accounts_that_do_not_answer_open_nothing(site: Any, instead: Any) -> No
     browser = site.browser()
     assert password(browser).status_code == 503
     assert SESSION not in browser.cookies
+
+
+NEW, SENTENCE = "new@mail.test", "a sentence that is long"
+
+
+def token_of(site: Any) -> str:
+    """In the link of the last email."""
+    site.world.deliver()
+    found = re.search(rf"{SITE}/#token=(\S+)", site.world.mailbox.messages[-1][2])
+    assert found
+    return found[1]
+
+
+def test_somebody_opens_an_account_on_the_page(site: Any) -> None:
+    browser = site.browser()
+    asked_for = send(browser, "/sign-up/email", {"email": NEW})
+    assert asked_for.json() == {"result": "sent"}
+    token = token_of(site)
+    looked = send(browser, "/sign-up/link", {"token": token})
+    assert looked.json() == {"result": "link", "email": NEW}
+
+    weak = send(browser, "/sign-up/password", {"token": token, "password": "short"})
+    assert result(weak) == (400, "weak")
+    assert weak.json()["reason"]
+    chosen = {"token": token, "password": SENTENCE}
+    done = send(browser, "/sign-up/password", chosen)
+    assert done.json() == {"result": "done"}
+    assert SESSION not in browser.cookies
+    assert KNOWN in browser.cookies
+
+    assert result(send(browser, "/sign-up/password", chosen)) == (400, "over")
+    assert result(password(browser, SENTENCE, NEW)) == (200, "done")
+
+
+def test_nobody_learns_whether_an_account_exists(site: Any) -> None:
+    answers = [
+        send(site.browser(), "/sign-up/email", {"email": email}) for email in (NEW, ME)
+    ]
+    assert {(one.status_code, one.text) for one in answers} == {
+        (200, '{"result":"sent"}')
+    }
+
+
+def test_what_is_wrong_in_a_sign_up_is_said(site: Any) -> None:
+    browser = site.browser()
+    refused = send(browser, "/sign-up/email", {"email": "new"})
+    assert result(refused) == (400, "refused")
+    assert result(send(browser, "/sign-up/link", {"token": "a"})) == (400, "over")
+
+
+@pytest.mark.parametrize("path", ["email", "link", "password"])
+def test_only_our_page_signs_up(site: Any, path: str) -> None:
+    values = {"email": NEW, "token": "a", "password": "b"}
+    elsewhere = {"Origin": "https://other.test"}
+    answer = send(site.browser(), f"/sign-up/{path}", values, **elsewhere)
+    assert answer.status_code == 403
+    assert site.accounts.requests == []
 
 
 def test_a_few_ask_at_the_same_time() -> None:

@@ -186,6 +186,7 @@ def world(postgresql: Any, auth_migrated: str) -> Iterator[World]:
             (API,),
             first_party=True,
             authorization_challenge=True,
+            sign_up_uri=f"{SITE}/",
         ),
         API: clients()[API],
     }
