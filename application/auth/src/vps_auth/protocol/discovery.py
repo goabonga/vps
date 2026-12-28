@@ -6,7 +6,9 @@ from vps_auth.protocol.clients import DEVICE_GRANT, SCOPES
 from vps_auth.protocol.tokens import ALGORITHM, CLASSES
 
 
-def document(issuer: str, devices: bool = False) -> dict[str, object]:
+def document(
+    issuer: str, devices: bool = False, challenge: bool = False
+) -> dict[str, object]:
     """Only what is really there. Introspection is not on the Internet: it is not named."""
     methods = ["client_secret_basic", "client_secret_post"]
     grants = ["authorization_code", "refresh_token"]
@@ -15,6 +17,9 @@ def document(issuer: str, devices: bool = False) -> dict[str, object]:
         # RFC 8628, 4. Its clients have no secret.
         methods, grants = [*methods, "none"], [*grants, DEVICE_GRANT]
         more["device_authorization_endpoint"] = f"{issuer}/device_authorization"
+    if challenge:
+        # OAuth 2.0 for First-Party Applications (draft 04), 8.
+        more["authorization_challenge_endpoint"] = f"{issuer}/authorize-challenge"
     return {
         **more,
         "issuer": issuer,

@@ -7,6 +7,7 @@ import hmac
 import ipaddress
 import json
 import secrets
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
@@ -99,12 +100,23 @@ def read_address(text: str) -> str:
 
 
 @dataclass(frozen=True)
+class Person:
+    """Who the server of an application calls for."""
+
+    address: str
+    browser: str
+    cookies: Mapping[str, str]
+
+
+@dataclass(frozen=True)
 class Context:
     """A request, and the service that answers it."""
 
     request: Request
     service: Service
     keyring: Keyring
+    # Somebody on the page of an application of ours, whose server calls for them.
+    person: Person | None = None
 
     @property
     def address(self) -> str:
@@ -113,6 +125,8 @@ class Context:
         The proxy adds the address that it saw at the end of the header. What comes before is
         what the caller wrote, and is not read.
         """
+        if self.person:
+            return self.person.address
         name = self.service.settings.address_header
         text = self.request.client.host if self.request.client else ""
         if name:
@@ -122,10 +136,14 @@ class Context:
 
     @property
     def browser(self) -> str:
+        if self.person:
+            return self.person.browser
         return describe(self.request.headers.get("user-agent", ""))
 
     def cookie(self, name: str) -> str | None:
-        return self.request.cookies.get(name)
+        """Never the cookies of the request when the server of an application made it."""
+        cookies = self.person.cookies if self.person else self.request.cookies
+        return cookies.get(name)
 
     def signed_in(self, db: Session) -> tuple[SignIn, Account] | None:
         sign_in = find(db, self.cookie(SESSION), self.service.now())

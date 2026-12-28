@@ -74,6 +74,8 @@ SIGN_UP, INVITATION, FIRST = "sign-up", "invitation", "administrator"
 RECOVERY, NEW_EMAIL = "recovery", "email"
 # What an attempt can finish.
 SECOND, PASSKEY = "second-factor", "passkey"
+# The second factor too, but asked by the page of an application of ours.
+CHALLENGE = "challenge"
 ADD_PASSKEY, ADD_TOTP = "add-passkey", "add-totp"
 
 EMAIL = re.compile(

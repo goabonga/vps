@@ -20,6 +20,8 @@ LONGEST = timedelta(days=30)
 RECENT = timedelta(minutes=10)
 # The date of the last visit is not written at each request.
 SEEN_EVERY = timedelta(minutes=5)
+# In the place of the hash of a token: no token has it.
+ELSEWHERE = "elsewhere "
 
 
 def is_over(sign_in: SignIn, now: datetime) -> bool:
@@ -97,6 +99,42 @@ def start(
         )
     service.record(db, "sign-in", account.id, address=address)
     return token
+
+
+def start_elsewhere(
+    service: Service,
+    db: Session,
+    account: Account,
+    methods: Collection[str],
+    address: str,
+    browser: str,
+    client: str,
+) -> SignIn:
+    """The session of somebody who signed in on the page of an application of ours.
+
+    It has no token: no browser opens anything here with it. It is only what the tokens of the
+    application depend on, and what the person sees in the list of their sessions.
+    """
+    now, name = service.now(), uuid.uuid4()
+    sign_in = SignIn(
+        id=name,
+        account_id=account.id,
+        digest=f"{ELSEWHERE}{name}",
+        authenticated_at=now,
+        methods=sorted(methods),
+        created_at=now,
+        seen_at=now,
+        address=address,
+        browser=browser,
+    )
+    db.add(sign_in)
+    db.flush()
+    service.record(db, "sign-in", account.id, client, address)
+    return sign_in
+
+
+def is_elsewhere(sign_in: SignIn) -> bool:
+    return sign_in.digest.startswith(ELSEWHERE)
 
 
 def end(service: Service, db: Session, sign_in: SignIn) -> None:

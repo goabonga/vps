@@ -66,6 +66,9 @@ class Client:
     personal_tokens: bool = False
     token_scopes: frozenset[str] = frozenset()
     device: bool = False
+    # Its own pages ask for the password, and its server brings it here: it reads the passwords
+    # of the people who sign in there. Only the settings can say so.
+    authorization_challenge: bool = False
     # A service that receives tokens: what an application can be allowed to do there, each with
     # the words that a person reads before they accept. An application that calls it has
     # "<service>:<name>" in its own scopes, then asks for it.
@@ -89,6 +92,8 @@ class Client:
             raise ValueError(f"{self.id}: a device has neither a secret nor an address")
         if self.device and self.first_party:
             raise ValueError(f"{self.id}: a device is always accepted by somebody")
+        if self.authorization_challenge and (self.device or not self.first_party):
+            raise ValueError(f"{self.id}: only an application of ours asks a password")
         for uri in (*self.redirect_uris, *self.post_logout_redirect_uris):
             check_registered(uri)
         if self.backchannel_logout_uri:

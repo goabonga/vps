@@ -25,6 +25,7 @@ from uvicorn.protocols.http.h11_impl import H11Protocol, RequestResponseCycle
 
 from vps_auth.service import EVENTS, logger, network_of
 from vps_auth.watch import CROWD
+from vps_auth.web.challenge import for_person
 from vps_auth.web.context import HEADERS, KEPT, UNKNOWN, Context, body, context
 from vps_auth.web.lines import Full, Line
 
@@ -60,6 +61,8 @@ KNOWN_FOR_ACCOUNT, KNOWN_FOR_CLIENT = 4, 40
 MOST_SENDING, SENDING_FOR_ONE = 80, 8
 # What programs call. The answer to an error of theirs is in JSON.
 FOR_PROGRAMS = {"/token", "/revoke", "/userinfo", "/device_authorization"}
+# What the server of an application calls for somebody, who is the one that waits.
+FOR_PEOPLE = "/authorize-challenge"
 # Seconds, said to who is refused.
 AGAIN = 2
 
@@ -263,20 +266,22 @@ class Gate:
     async def answer(
         self, ctx: Context, scope: Scope, receive: Receive, send: Send
     ) -> None:
-        address = ctx.address
         content = b""
         if scope["method"] not in {"GET", "HEAD"}:
             # Before the place: who sends it slowly keeps none.
             try:
-                content = await self.read(network_of(address), Request(scope, receive))
+                caller = network_of(ctx.address)
+                content = await self.read(caller, Request(scope, receive))
             except HTTPException as error:
                 await refuse(error.status_code, scope, receive, send)
                 return
             receive = again(content, receive)
+        if scope["path"] == FOR_PEOPLE:
+            ctx = for_person(ctx, content)
         place = self.place(ctx, scope, content)
         if KEPT not in scope and not is_quick(scope["path"]):
             rate = ctx.service.settings.limits.pages_a_second
-            await self.wait("pages", address, rate)
+            await self.wait("pages", ctx.address, rate)
         async with place:
             await self.app(scope, receive, send)
 
@@ -309,7 +314,7 @@ class Gate:
         if is_light(path) and scope["method"] in {"GET", "HEAD"}:
             # Neither the database nor a secret: it does not wait behind the others.
             line, one, name, most = self.light, LIGHT_FOR_ONE, None, 0
-        elif path in FOR_PROGRAMS:
+        elif path in FOR_PROGRAMS or (path == FOR_PEOPLE and not ctx.person):
             line, one = self.programs, PROGRAMS_FOR_ONE
             name, most = ctx.calling(content), KNOWN_FOR_CLIENT
         else:

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from vps_auth.settings import Settings
+from vps_auth.settings import Settings, read_declaration
 
 APP = {"id": "app", "redirect_uris": ["https://app.test/back"]}
 
@@ -60,6 +60,8 @@ def test_the_settings_are_read(tmp_path: Path) -> None:
         {"clients": [{**APP, "name": "Bank\nof"}]},
         {"clients": [{**APP, "token_scopes": ["read"]}]},
         {"clients": [{**APP, "second_factor": 1}]},
+        {"clients": [{**APP, "authorization_challenge": True}]},
+        {"clients": [{**APP, "first_party": True, "authorization_challenge": "yes"}]},
         {"personal_token_days": 0},
         {"personal_token_days": True},
         {"personal_token_days": 367},
@@ -74,6 +76,16 @@ def test_wrong_settings_stop_the_service(
 ) -> None:
     with pytest.raises(ValueError, match="."):
         Settings.from_environment(write(tmp_path, **changed))
+
+
+def test_only_the_settings_let_an_application_ask_a_password(tmp_path: Path) -> None:
+    ours = {**APP, "first_party": True, "authorization_challenge": True}
+    found = Settings.from_environment(write(tmp_path, clients=[ours]))
+    assert found.clients["app"].authorization_challenge
+    assert not read_declaration({**APP, "first_party": True}).authorization_challenge
+    # What the console writes, and what the database gives.
+    with pytest.raises(ValueError, match="authorization_challenge"):
+        read_declaration(ours)
 
 
 def test_nothing_runs_without_a_key_nor_with_a_weak_secret(tmp_path: Path) -> None:

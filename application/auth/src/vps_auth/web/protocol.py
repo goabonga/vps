@@ -73,8 +73,10 @@ SECRET = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 def discovery(ctx: Ctx) -> JSONResponse:
     """OpenID Connect Discovery, 4. Any page may read it."""
     settings = ctx.service.settings
-    some = any(client.device for client in settings.clients.values())
-    return public(document(settings.issuer, some))
+    known = list(settings.clients.values())
+    devices = any(client.device for client in known)
+    challenge = any(client.authorization_challenge for client in known)
+    return public(document(settings.issuer, devices, challenge))
 
 
 @router.get("/jwks.json")
@@ -331,7 +333,7 @@ def revocation(ctx: Ctx, content: Body) -> Response:
         return oauth_error(error)
     issuer, now = ctx.keyring.get(), int(ctx.service.now().timestamp())
     with ctx.service.sessions.begin() as db:
-        if revoke(db, client, issuer, given, now):
+        if revoke(ctx.service, db, client, issuer, given, now):
             ctx.service.record(db, "token-revoked", client=client.id)
     return Response(status_code=200, headers=SECRET)
 
