@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "git_head": "3422e39af42f6ab1f3e0096b0233033fd3ac2dd4",
-  "git_head_short": "3422e39",
-  "timestamp": "2026-12-28T14:27:04Z",
+  "git_head": "2bc07642c554dfb710cabf6391b5fd65409c93ea",
+  "git_head_short": "2bc0764",
+  "timestamp": "2026-12-28T15:30:10Z",
   "components": {
-    "kubernetes-production": {
-      "version": "0.13.0",
-      "tag": "kubernetes-production-v0.13.0",
+    "kubernetes": {
+      "version": "0.22.0",
+      "tag": "kubernetes-v0.22.0",
       "tag_sha": null
     }
   }
