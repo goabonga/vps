@@ -3,6 +3,7 @@
     "test-alertmanager": "aace4c27aa4375547eeb7b440c3d1180c331578c4e4ab8ed6e17dff99ebc116d",
     "test-alloy": "86e951c3828d50a10d34cd8a822e44dd7522df13ae8fbe1d16d33d4500605c28",
     "test-api": "fe47276d3bf1b6e126c405c992ac0beca74db6cff378888e0d0520a25f08b0fc",
+    "test-application": "cab47b52d82711021e0208c32132c6ae2593e8b31d7b659325079559ba1e2a02",
     "test-auth": "0f5e9382ed5c319413d1aadf1ff2790ff8e3c601da3a646297cacafda7c901f1",
     "test-bdd": "8e9d016008f87055511145f1185e9fea0fb2b93c2d9a72477f82015be438036f",
     "test-cert-manager": "deeb22df17ba82f3c396b3df1c1d9440b38d0f4b1ecf9ca585ccdae72d1409d1",
@@ -21,6 +22,7 @@
     "test-gateway": "c589e79276051950b8fba9b5556c750288427fe4d999561e23522723fe09af09",
     "test-gateway-vpn": "64d2aa4a24d3d9ca48180b3faa3e27d44817a13b1489b70484031b7468e8427b",
     "test-grafana": "be2831b46fae815a47045da2aab61fca5be7fc2faca4e2a9ad439f887e7ec9ce",
+    "test-hosts": "df6719952c9cf54105ae2c501e908d0e1233f08a057a90db67e57a832e170af2",
     "test-infra": "874071b9ae8d41098e7a48dc48d6972a31650b441a6418fc76f854d476069f57",
     "test-k3s": "9b55080c389aaa0d13d036ede960e9b1a17a5c67a7ffb714bf8e154dcd4fcf73",
     "test-kubernetes": "26f7d8b7075c30b3efeb7b9369698a71e105ffc956a96baaa7510d68821b8824",
@@ -45,7 +47,8 @@
     "test-vps-bdd": "86b5db3265cf34db2aa07a23b81fd0a5516cac9a7f1a50a6a01ae8f44c2b101b",
     "test-vps-run": "5558cd7a30ed41e674e980ba5d5dc0c25f495156c65d82390779632a01fbe602",
     "test-vps-ssr": "7be94cdb71b3991f9bfb88126749b49066f0a23d264213f30844e3c8c534a240",
-    "test-web": "3c94473051075c94a2bf05f62bdd6ad91fec4862bc54473a692c0a2deadea460"
+    "test-web": "3c94473051075c94a2bf05f62bdd6ad91fec4862bc54473a692c0a2deadea460",
+    "test-workflow": "abec53b7e73f8a7ed1625dee9c664b4708dd75a8addf0331596b8ecc47fee53c"
   },
   "format": 1
 }
