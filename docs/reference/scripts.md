@@ -83,8 +83,10 @@ Usage: scripts/apply-environments.sh [--check] [owner/repo]
 
 ```text
 Creates or updates (by name) the repository rulesets defined in
-.github/rulesets/*.json. Idempotent. Needs a plan that supports rulesets on
-private repositories, or a public repository.
+.github/rulesets/*.json, and the policies of GitHub Actions defined in
+.github/policies/*.json: who and what may start a workflow. Idempotent.
+Needs a plan that supports rulesets on private repositories, or a public
+repository.
 
 Usage: scripts/apply-rulesets.sh [owner/repo]
 ```
