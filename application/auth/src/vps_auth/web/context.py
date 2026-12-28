@@ -85,6 +85,19 @@ def proved_by(browser: str, account: Account | None, kind: str) -> str:
     return f"browser {browser} {owner} {kind}"
 
 
+def read_address(text: str) -> str:
+    """An IPv6 subscriber has a /64: it counts for one."""
+    try:
+        address = ipaddress.ip_address(text)
+    except ValueError:
+        return UNKNOWN
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network((int(address), 64), strict=False))
+    return str(address)
+
+
 @dataclass(frozen=True)
 class Context:
     """A request, and the service that answers it."""
@@ -95,7 +108,7 @@ class Context:
 
     @property
     def address(self) -> str:
-        """Who calls. An IPv6 subscriber has a /64: it counts for one.
+        """Who calls.
 
         The proxy adds the address that it saw at the end of the header. What comes before is
         what the caller wrote, and is not read.
@@ -105,15 +118,7 @@ class Context:
         if name:
             text = ",".join(self.request.headers.getlist(name))
             text = text.rpartition(",")[2].strip()
-        try:
-            address = ipaddress.ip_address(text)
-        except ValueError:
-            return UNKNOWN
-        if isinstance(address, ipaddress.IPv6Address):
-            if address.ipv4_mapped:
-                return str(address.ipv4_mapped)
-            return str(ipaddress.ip_network((int(address), 64), strict=False))
-        return str(address)
+        return read_address(text)
 
     @property
     def browser(self) -> str:
@@ -155,6 +160,10 @@ class Context:
         self, response: Response, account: Account, strong: bool = False
     ) -> None:
         self.give_place(response, account)
+        set_cookie(response, KNOWN, self.known_value(account, strong), KNOWN_LASTS)
+
+    def known_value(self, account: Account, strong: bool = False) -> str:
+        """What proves later that this account signed in with this browser."""
         browser, *proofs = (self.cookie(KNOWN) or "").split(".")
         if not self.known_browser(account, strong):
             if not proofs:
@@ -162,8 +171,7 @@ class Context:
             kind = "mfa" if strong else "pwd"
             proof = self.service.settings.vault.mac(proved_by(browser, account, kind))
             proofs = [proof, *proofs][:KNOWN_MOST]
-        value = ".".join([browser, *proofs])
-        set_cookie(response, KNOWN, value, KNOWN_LASTS)
+        return ".".join([browser, *proofs])
 
     @property
     def place(self) -> str | None:
@@ -185,10 +193,12 @@ class Context:
         return int(self.service.now().timestamp())
 
     def give_place(self, response: Response, account: Account) -> None:
+        set_cookie(response, PLACE, self.place_value(account), PLACE_LASTS)
+
+    def place_value(self, account: Account) -> str:
         mac = self.service.settings.vault.mac
         name, until = mac(f"holder {account.id}")[:32], self.moment + PLACE_LASTS
-        value = f"{name}-{until}-{mac(f'place {name} {until}')}"
-        set_cookie(response, PLACE, value, PLACE_LASTS)
+        return f"{name}-{until}-{mac(f'place {name} {until}')}"
 
     def calling(self, content: bytes) -> str | None:
         """The application whose server calls, with its secret."""
