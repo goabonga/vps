@@ -19,3 +19,4 @@ spec:
     {{- end }}
   selector:
     {{- include "vps-api.selectorLabels" . | nindent 4 }}
+{{- /* Try which tests this file starts. */}}
