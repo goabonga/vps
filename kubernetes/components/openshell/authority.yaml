@@ -1,0 +1,101 @@
+---
+# The authority of OpenShell, and of nothing else: whoever has a client certificate from it
+# commands the gateway. This is why it is not step-ca, which gives one to every service.
+#
+# It signs for the whole cluster, from the namespace of cert-manager, because two namespaces
+# need its root and its key must be in neither. The policies below say who gets what.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: openshell-root
+  namespace: cert-manager
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openshell-root
+  namespace: cert-manager
+spec:
+  secretName: openshell-root-tls
+  isCA: true
+  # Not the name of the gateway: its certificate would look like it signed itself.
+  commonName: openshell-ca
+  duration: 87600h
+  usages:
+    - cert sign
+    - crl sign
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    # With the same key, what it signed stays good when it is renewed.
+    rotationPolicy: Never
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: openshell-root
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: openshell
+spec:
+  ca:
+    secretName: openshell-root-tls
+---
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: openshell-root
+spec:
+  allowed:
+    isCA: true
+    commonName:
+      required: true
+      value: openshell-ca
+    usages:
+      - cert sign
+      - crl sign
+  constraints:
+    privateKey:
+      algorithm: ECDSA
+      minSize: 256
+      maxSize: 256
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: Issuer
+      name: openshell-root
+    namespace:
+      matchNames:
+        - cert-manager
+---
+# approver-policy may approve for the issuers of a namespace, and for the internal one: this adds
+# the one of OpenShell.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: openshell-approval
+rules:
+  - apiGroups:
+      - cert-manager.io
+    resources:
+      - signers
+    verbs:
+      - approve
+    resourceNames:
+      - clusterissuers.cert-manager.io/openshell
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: openshell-approval
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: openshell-approval
+subjects:
+  - kind: ServiceAccount
+    name: cert-manager-approver-policy
+    namespace: cert-manager

@@ -1,0 +1,121 @@
+---
+# The gateway: it receives the commands of the owner, keeps the policies and the credentials, and
+# makes the sandboxes in the namespace of the same name.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openshell
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: openshell
+  releaseName: openshell
+  targetNamespace: openshell
+  storageNamespace: openshell
+  # The chart makes an authority in the namespace of the gateway. The one of authority.yaml
+  # replaces it: the sandboxes need its root too.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: cert-manager.io
+              kind: Issuer
+            patch: |
+              $patch: delete
+              apiVersion: cert-manager.io/v1
+              kind: Issuer
+              metadata:
+                name: unused
+          - target:
+              group: cert-manager.io
+              kind: Certificate
+              name: openshell-ca
+            patch: |
+              $patch: delete
+              apiVersion: cert-manager.io/v1
+              kind: Certificate
+              metadata:
+                name: openshell-ca
+          - target:
+              group: cert-manager.io
+              kind: Certificate
+              name: openshell-(server|client)
+            patch: |
+              - op: replace
+                path: /spec/issuerRef
+                value:
+                  group: cert-manager.io
+                  kind: ClusterIssuer
+                  name: openshell
+          # The names are asked as they are written, without the domains of the cluster first: its
+          # network policy only lets it ask for one name.
+          - target:
+              kind: StatefulSet
+              name: openshell
+            patch: |
+              - op: add
+                path: /spec/template/spec/dnsConfig
+                value:
+                  options:
+                    - name: ndots
+                      value: "1"
+  values:
+    replicaCount: 1
+    gateway:
+      image:
+        tag: 0.1.14@sha256:cfb6297d0d09857f8a1677a9c5bc264f49e0a8ed1c4bf01b0eb671aa74fd00d3
+    # Both run next to the agent of each sandbox: one opens its connections, the other one
+    # watches it from the inside.
+    supervisor:
+      image:
+        tag: 0.1.14@sha256:bb353738f0204e8ca591e5835f572d639ac842e12b3ef89fe192e882c824490c
+    sandboxRuntime:
+      image:
+        tag: 0.1.14@sha256:a8eca740f677d1ca166bb9862a86f903e3f17eb02f83f11c427c78d9e4f9200d
+    # What a sandbox runs when nobody names an image.
+    sandbox:
+      image:
+        tag: 24.04@sha256:83f1b064a50512287718d82b40a56aa22f8bf79d3031aa966cc82ae863bfa01d
+    server:
+      sandboxNamespace: sandboxes
+      # Anonymous counts of what is done with OpenShell, which the gateway sends to NVIDIA: no
+      # name, no address, no prompt. network.yaml opens the only name that it needs.
+      telemetryEnabled: true
+      dataStorageSize: 1Gi
+      workspaceDefaultStorageSize: 2Gi
+      drivers:
+        kubernetes:
+          # One namespace for every workspace: the other modes let the gateway create pods in the
+          # whole cluster.
+          workspaceMode: shared
+          # Who asks for a sandbox chooses neither its volumes nor its runtime.
+          allowDriverConfig: false
+    gatewayConfig:
+      # A certificate of authority.yaml is the only way in.
+      openshell.gateway.mtls_auth:
+        enabled: true
+      openshell.drivers.kubernetes:
+        workspace_max_storage_size: 5Gi
+    certManager:
+      enabled: true
+      certificateDuration: 2160h
+      certificateRenewBefore: 720h
+      # The chart adds them by itself, and cert-manager refuses a name that is there twice.
+      serverDnsNames: []
+    # Flux already waits for the definition of a sandbox, and scripts/deployed_objects.py makes these
+    # objects without a cluster.
+    agentSandbox:
+      preflight:
+        enabled: false
+    # In clear, and nothing reads them.
+    metrics:
+      enabled: false
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi

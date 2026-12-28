@@ -34,3 +34,4 @@ resources:
   - vps-run.yaml
   - vps-auth.yaml
   - agent-sandbox.yaml
+  - openshell.yaml

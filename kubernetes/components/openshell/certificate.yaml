@@ -1,0 +1,126 @@
+---
+# The gateway, its own client, and the owner. One policy for the three: with several, a request
+# seen before the last one exists would be refused, and cert-manager then waits for an hour.
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: openshell
+spec:
+  allowed:
+    commonName:
+      required: true
+      validations:
+        - rule: self in ['openshell', 'openshell-client', 'owner']
+          message: only the gateway, its client and the owner have a certificate
+    dnsNames:
+      values:
+        - openshell
+        - openshell.openshell.svc
+        - openshell.openshell.svc.cluster.local
+        - localhost
+        # The chart always asks for these ones, which nothing here uses.
+        - openshell.localhost
+        - "*.openshell.localhost"
+        - host.docker.internal
+        - host.containers.internal
+    ipAddresses:
+      values:
+        - 127.0.0.1
+    usages:
+      - digital signature
+      - key encipherment
+      - server auth
+      - client auth
+  constraints:
+    maxDuration: 2160h
+    privateKey:
+      algorithm: ECDSA
+      minSize: 256
+      maxSize: 256
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: ClusterIssuer
+      name: openshell
+    namespace:
+      matchNames:
+        - openshell
+---
+# Never to call the gateway: what is in the namespace of the sandboxes commands nothing.
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: openshell-sandboxes
+spec:
+  allowed:
+    dnsNames:
+      required: true
+      values:
+        - unused.sandboxes.svc
+    usages:
+      - digital signature
+      - server auth
+  constraints:
+    maxDuration: 2160h
+    privateKey:
+      algorithm: ECDSA
+      minSize: 256
+      maxSize: 256
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: ClusterIssuer
+      name: openshell
+    namespace:
+      matchNames:
+        - sandboxes
+---
+# What the owner shows to the gateway, with every right on it. It is copied to a computer: see
+# docs/reference/components/openshell.md.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: owner
+  namespace: openshell
+spec:
+  secretName: owner-tls
+  commonName: owner
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - digital signature
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openshell
+---
+# The supervisor of a sandbox reads the root of the gateway, ca.crt, in the secret that has this
+# name in its own namespace. The chart does not copy it there. Nothing reads the certificate that
+# comes with it, and it opens nothing.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openshell-client
+  namespace: sandboxes
+spec:
+  secretName: openshell-client-tls
+  dnsNames:
+    - unused.sandboxes.svc
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - digital signature
+    - server auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openshell
