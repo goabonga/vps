@@ -33,3 +33,4 @@ resources:
   - vps-ssr.yaml
   - vps-run.yaml
   - vps-auth.yaml
+  - agent-sandbox.yaml

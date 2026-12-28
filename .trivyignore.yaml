@@ -25,3 +25,9 @@ misconfigurations:
   - id: KSV-01010
     paths: ["*/openbao.yaml"]
     statement: The configuration names the file that holds the key, not the key.
+  - id: KSV-0048
+    paths: ["*/agent-sandbox.yaml"]
+    statement: Making the pods of the sandboxes is what this controller does, in their namespace only.
+  - id: KSV-0056
+    paths: ["*/agent-sandbox.yaml"]
+    statement: Each sandbox has a service, which this controller makes, in their namespace only.
