@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.14.0] - 2026-12-28
+
+### Upstream: kubernetes (v0.21.0 → v0.22.0)
+
+- feat(kubernetes): let anybody open an account in production (ae6c554)
+
 ## [0.13.0] - 2026-12-28
 
 ### Upstream: kubernetes (v0.20.0 → v0.21.0)
