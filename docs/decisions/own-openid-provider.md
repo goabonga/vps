@@ -38,6 +38,7 @@ Then, one by one:
 | A reset of the password does not sign in, and keeps the second factors of more than 3 days | Who reads the emails must not get the account, and who had the password for a moment must not keep it |
 | The roles are in the answer of `/introspect` only | In a token, they would be the ones of before, and every application would read those of the others |
 | A personal token is not a signed token | It is worth nothing without a question to the provider, so it can be removed at once |
+| Only our own page may ask for the password itself, and it is off by default | [A decision of its own](password-on-our-page.md): it has a cost |
 | Only a device has no secret | A secret in a program that everybody downloads is not one. What it can do without it is small |
 | A device is accepted each time, also for our own programs | The person must see who asks: it is the only thing that stops a code sent by somebody else |
 | The HTML of the emails is compiled before, not when they leave | Nothing that reads MJML runs beside the accounts |

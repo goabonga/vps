@@ -22,3 +22,4 @@ commits and the pull requests tell it. When they give no reason, the page says s
 | [Test on real machines, and only what changed](tests-on-real-hosts.md) | a real kernel for each role, a real cluster for each component |
 | [Let's Encrypt through the port 80](public-certificates.md) | no access to the DNS provider |
 | [An OpenID provider of our own](own-openid-provider.md) | code small enough to be read whole, with the cryptography of others |
+| [The password in the console, for our own page only](password-on-our-page.md) | a draft of OAuth, off by default, beside the redirection |
