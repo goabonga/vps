@@ -38,6 +38,19 @@ The header of each file tells what it does.
 
 <!-- END -->
 
+`ci` chooses what to test, checks what the whole repository shares, and calls a workflow for each part:
+
+| Part | What it does |
+| --- | --- |
+| `terraform` | the format and the documentation of `infra/`, then the tests of its modules |
+| `ansible` | ansible-lint, the playbooks, the values of the environments and the collection, then the roles |
+| `kubernetes` | each component on a cluster of its own, and the whole of `kubernetes/` as Flux applies it |
+| `application` | each service: checks, tests, image. Then all of them together |
+
+They run one after the other, in this order: a part only starts when the previous one passed, and does nothing
+when nothing of it changed. It is one run: a job can take what another one made, as the image of the ssr takes the
+build of the web app. Each part ends with a job `passed`, the only one of the part that `main` requires.
+
 *On demand* is by hand, or by another workflow: `main` starts the plans that have something to deploy,
 and an apply that refuses a plan starts it again.
 
