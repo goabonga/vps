@@ -46,3 +46,4 @@ EXPOSE 8000
 
 ENTRYPOINT ["/usr/bin/python3", "-m", "uvicorn"]
 CMD ["vps_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Try which tests this file starts.
