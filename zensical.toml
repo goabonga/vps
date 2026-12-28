@@ -160,6 +160,7 @@ nav = [
       "reference/components/vps-ssr.md",
       "reference/components/vps-run.md",
       "reference/components/vps-auth.md",
+      "reference/components/agent-sandbox.md",
     ] },
     { "Terraform modules" = "reference/modules.md" },
     { "Accounts" = "reference/accounts.md" },

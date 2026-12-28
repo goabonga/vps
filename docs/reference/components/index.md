@@ -2,8 +2,8 @@
 
 What runs in the cluster is in `kubernetes/`. A component is a directory of
 `kubernetes/components/`, and an environment lists the ones it runs in
-`kubernetes/environments/<env>/kustomization.yaml`. Development and production run the same
-components, with other settings.
+`kubernetes/environments/<env>/kustomization.yaml`. Development runs all of them. Production runs the same
+ones with other settings, but for those marked "Development only".
 
 <!-- BEGIN components -->
 
@@ -39,6 +39,7 @@ components, with other settings.
 | [`vps-ssr`](vps-ssr.md) | The page of the application, behind the public gateway, and the server that renders it. | vps-ssr `0.3.0` |
 | [`vps-run`](vps-run.md) | The worker of the application, which takes its tasks from the queue. | vps-run `0.1.0` |
 | [`vps-auth`](vps-auth.md) | The accounts of the applications: an OpenID provider, public, and its console, for the devices of the VPN only. | vps-auth `0.1.1` |
+| [`agent-sandbox`](agent-sandbox.md) | The definition of a sandbox for an AI agent, the controller that makes its pod and its volume, and the namespace where the sandboxes run. Development only. | agent-sandbox `v1.0.15`, agent-sandbox-controller `v1.0.15` |
 
 <!-- END -->
 
