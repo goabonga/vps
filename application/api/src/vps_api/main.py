@@ -134,3 +134,4 @@ app = create_app(
     create_sessions(create_engine(os.environ)),
     Accounts.from_environment(os.environ),
 )
+# Try which tests this file starts.
