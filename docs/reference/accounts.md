@@ -71,6 +71,8 @@ The rest (the pages, the emails, the settings, the migrations) shows or carries.
 | A link accepts nothing, and the page says who asks | RFC 8628 3.3.1, 5.4 | `test_opening_the_link_accepts_nothing`, `test_a_program_without_a_browser` |
 | A client without a secret has this grant only | RFC 6749 2.1, RFC 8628 3.1 | `test_a_client_without_a_secret_has_one_grant_only` |
 | Its refresh token works once; its reuse ends both | RFC 9700 4.14.2 | `test_a_refresh_token_of_a_device_works_once` |
+| Only a client of the settings that has the right may send a password | OAuth 2.0 for First-Party Applications (draft 04) 5, 9.1, 9.4 | `test_only_an_application_that_is_declared_for_it`, `test_only_with_its_secret`, `test_the_sign_up_is_for_the_same_applications` |
+| The second step is bound to the first | the same, 9.6 | `test_an_unfinished_sign_in_is_for_one_request` |
 | The discovery only names what exists | OpenID Connect Discovery 3, RFC 8628 4 | `test_the_discovery_only_names_what_exists`, `test_the_discovery_names_it_only_when_a_client_has_it` |
 
 ## The accounts
