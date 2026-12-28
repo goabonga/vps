@@ -52,6 +52,7 @@ request.
 
 - Development does not run by itself what needs the internal authority:
   [see why](start/development.md#the-cluster-of-the-vm).
+- [OpenShell](reference/components/openshell.md#before-production) only runs in development.
 - The names of the owner are in several files: a fork must
   [change them](start/first-deployment.md#what-to-change-first).
 - The roles `k3s` and `cilium` are for amd64 only.
