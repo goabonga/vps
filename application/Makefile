@@ -208,10 +208,15 @@ chart-lint: ## Check the charts and what they render.
 		fi; \
 	done
 
+# A directory that holds web/dist, for the image of the ssr to take this build of the web app, and
+# not to make its own: it stands for the stage "web" of ssr/Dockerfile.
+WEB ?=
+
 .PHONY: images
 images: ## Build the image of each service, vps-<service>:test.
 	@for service in $(SERVICES); do \
-		$(DOCKER) build --file $$service/Dockerfile --tag vps-$$service:test . || exit 1; \
+		$(DOCKER) build --file $$service/Dockerfile --tag vps-$$service:test \
+			$(if $(WEB),--build-context web=$(WEB)) . || exit 1; \
 	done
 
 # Run as in the cluster: without any right, and unable to write in the image. A service that
