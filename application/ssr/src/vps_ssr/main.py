@@ -97,12 +97,20 @@ def create_app(settings: Settings, world: "World | None" = None) -> FastAPI:
         return response
 
     # What the page offers. Nothing about who signed in: the page is the same for everybody.
-    with_account = {"signUp": settings.sign_in.sign_up} if settings.sign_in else {}
+    with_account = (
+        {"signUp": settings.sign_in.sign_up, "onPage": settings.sign_in.on_page}
+        if settings.sign_in
+        else {}
+    )
     if settings.sign_in:
         # What nobody uses takes no memory.
         from vps_ssr.sign_in.routes import World, add_sign_in
 
         add_sign_in(app, settings.sign_in, world or World())
+        if settings.sign_in.on_page:
+            from vps_ssr.sign_in.page import add_page
+
+            add_page(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -123,7 +131,8 @@ def create_app(settings: Settings, world: "World | None" = None) -> FastAPI:
                 **with_account,
             },
         }
-        # The page only runs its own files, never makes HTML from a text, sends nothing by a form, and only calls its origin and the api.
+        # A password may be typed there: the page only runs its own files, never makes HTML
+        # from a text, sends nothing by a form, and only calls its origin and the api.
         policy = (
             "default-src 'none'; script-src 'self'; style-src 'self'; "
             "base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "

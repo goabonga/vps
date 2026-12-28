@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from vps_ssr import __version__
 from vps_ssr.main import Settings, create_app
+from vps_ssr.sign_in.settings import SignInSettings
 
 CONFIG = re.compile(r'<script id="app-config" type="application/json">(.*?)</script>')
 # The assets of the stand-in build written by the web_dist fixture.
@@ -110,3 +111,27 @@ def test_settings_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_version_is_the_one_of_the_package_metadata() -> None:
     assert __version__ == version("vps-ssr")
+
+
+def sign_in_variables(**more: str) -> dict[str, str]:
+    return {
+        "SIGN_IN_ISSUER": "https://auth.test",
+        "SIGN_IN_ADDRESS": "https://site.test",
+        "INTERNAL_API_URL": "http://api.test",
+        "REDIS_URL": "redis://redis.test",
+        "SIGN_IN_SECRET_FILE": "/secret",
+        "SIGN_IN_KEYS_FILE": "/keys",
+        **more,
+    }
+
+
+def test_the_password_is_typed_on_the_page_only_when_it_is_chosen() -> None:
+    off = SignInSettings.from_environment(sign_in_variables())
+    assert off
+    assert (off.on_page, off.address_header) == (False, "")
+    chosen = {"SIGN_IN_ON_PAGE": "true", "ADDRESS_HEADER": "X-Forwarded-For"}
+    on = SignInSettings.from_environment(sign_in_variables(**chosen))
+    assert on
+    assert (on.on_page, on.address_header) == (True, "X-Forwarded-For")
+    with pytest.raises(ValueError, match="SIGN_IN_ON_PAGE is true or false"):
+        SignInSettings.from_environment(sign_in_variables(SIGN_IN_ON_PAGE="yes"))

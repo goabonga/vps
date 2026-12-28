@@ -32,6 +32,8 @@ templates = Jinja2Templates(directory=Path(__file__).parents[1] / "templates")
 
 # "__Host-": the browser refuses one that another subdomain sets, or that did not come in HTTPS.
 SESSION, STARTED = "__Host-vps-session", "__Host-vps-sign-in"
+# Beside a session that was opened on our page: the accounts have none in this browser.
+HERE = "__Host-vps-here"
 STARTED_LASTS = 600
 # The header of the calls of our page. A form cannot send it, and the script of another origin
 # would have to ask first: nobody answers.
@@ -117,19 +119,28 @@ class Desk:
         if not values["code"]:
             raise Refused
         tokens = await self.provider.exchange(values["code"], started["verifier"])
-        try:
-            claims = await self.provider.read_identity(
-                tokens.id_token, started["nonce"]
-            )
-            now = self.clock()
-            session = self.opened(tokens, claims["sub"], claims["sid"], now)
-            identifier = await self.sessions.create(session)
-        except (Invalid, Unavailable):
-            await self.provider.revoke(tokens.refresh_token)
-            raise
+        identifier = await self.open(tokens, started["nonce"])
         if started["previous"]:
             await self.sessions.end_named(started["previous"])
         return identifier, started["back"]
+
+    async def open(self, tokens: Tokens, nonce: str) -> str:
+        """The identifier of a new session, once it is known whose it is."""
+        try:
+            claims = await self.provider.read_identity(tokens.id_token, nonce)
+            now = self.clock()
+            session = self.opened(tokens, claims["sub"], claims["sid"], now)
+            return await self.sessions.create(session)
+        except (Invalid, Unavailable):
+            await self.provider.revoke(tokens.refresh_token)
+            raise
+
+    async def leave(self, identifier: str) -> None:
+        """Ends a session, and gives its tokens back."""
+        session = await self.sessions.find(identifier)
+        if session:
+            await self.sessions.end(identifier, session.person)
+            await self.provider.revoke(session.refresh_token or session.access_token)
 
     @staticmethod
     def opened(tokens: Tokens, person: str, sid: str, now: float) -> Session:
@@ -305,7 +316,7 @@ async def back(request: Request) -> Response:
         logger.warning("nobody signs in: %s", error)
         text = "The sign-in does not answer now. Start again in a few minutes."
         return drop(message(request, 503, text), STARTED)
-    response = drop(redirect(path), STARTED)
+    response = drop(redirect(path), STARTED, HERE)
     # Strict: no page of another site opens anything with it. Our page asks who signed in with
     # a call of its own, so coming from another site does not hide it.
     desk.set_cookie(response, SESSION, identifier, LONGEST)
@@ -314,20 +325,18 @@ async def back(request: Request) -> Response:
 
 @router.post("/sign-out")
 async def sign_out(request: Request) -> Response:
-    """Ends the session here, then says where the one of the accounts ends."""
+    """Ends the session here, then says where the one of the accounts ends, if there is one."""
     check_page(request)
     desk, identifier = desk_of(request), request.cookies.get(SESSION, "")
     try:
-        session = await desk.sessions.find(identifier)
-        if session:
-            await desk.sessions.end(identifier, session.person)
-            await desk.provider.revoke(session.refresh_token or session.access_token)
+        await desk.leave(identifier)
     except Unavailable as error:
         logger.warning("a session was not ended: %s", error)
         # This browser forgets it. It ends by itself within an hour.
-        return drop(unavailable(), SESSION)
-    answer = JSONResponse({"next": desk.provider.end_of_session()}, headers=PRIVATE)
-    return drop(answer, SESSION)
+        return drop(unavailable(), SESSION, HERE)
+    here = HERE in request.cookies
+    after = "" if here else desk.provider.end_of_session()
+    return drop(JSONResponse({"next": after}, headers=PRIVATE), SESSION, HERE)
 
 
 @router.post("/sign-in/ended")

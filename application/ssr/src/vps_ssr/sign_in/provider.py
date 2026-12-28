@@ -22,6 +22,8 @@ from vps_ssr.sign_in.settings import SignInSettings
 logger = logging.getLogger("uvicorn.error")
 # Seconds, for a whole answer.
 TIMEOUT = 5.0
+# The accounts check a password slowly on purpose, and a few at the same time.
+TYPED_LASTS = 15.0
 # The codes that are exchanged at the same time: anybody can bring a false one, and the
 # renewals must not wait behind them.
 EXCHANGES = 4
@@ -33,6 +35,8 @@ LONGEST_TOKEN = 8192
 IDENTITY, LOGOUT = "JWT", "logout+jwt"
 LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
 SCOPE = "openid roles"
+# To a person who types on our page. 401 is about our secret, and 5xx about the accounts.
+ANSWERS = {200, 400, 403, 429}
 
 
 class Refused(Exception):
@@ -113,7 +117,36 @@ class Provider:
         }
         return f"{self.settings.issuer}/logout?{urlencode(values, quote_via=quote)}"
 
-    async def exchange(self, code: str, verifier: str) -> Tokens:
+    def challenged(self, nonce: str, verifier: str) -> dict[str, str]:
+        """The same request, for a sign-in on our page: nobody is sent anywhere."""
+        return {
+            "response_type": "code",
+            "scope": SCOPE,
+            "nonce": nonce,
+            "code_challenge": challenge_of(verifier),
+            "code_challenge_method": "S256",
+        }
+
+    async def challenge(
+        self, path: str, values: Mapping[str, str]
+    ) -> tuple[int, dict[str, Any]]:
+        """What the accounts say of what somebody typed (OAuth 2.0 for First-Party
+        Applications, 5). An error of theirs is an answer, but for the ones about us."""
+        try:
+            place = f"/authorize-challenge{path}"
+            answer = await self.call(place, values, TYPED_LASTS)
+            content = answer.json()
+        except (Unsure, ValueError) as error:
+            raise Unavailable("the accounts: no answer") from error
+        if answer.status_code not in ANSWERS or not isinstance(content, dict):
+            raise Unavailable(f"the accounts: status {answer.status_code}")
+        return answer.status_code, content
+
+    async def exchange(
+        self, code: str, verifier: str, redirected: bool = True
+    ) -> Tokens:
+        """redirected: the browser brought the code. Otherwise no address goes with it."""
+        back = {"redirect_uri": f"{self.settings.address}/sign-in/back"}
         try:
             async with asyncio.timeout(TIMEOUT):
                 await self.exchanges.acquire()
@@ -124,7 +157,7 @@ class Provider:
                 grant_type="authorization_code",
                 code=code,
                 code_verifier=verifier,
-                redirect_uri=f"{self.settings.address}/sign-in/back",
+                **(back if redirected else {}),
             )
         except Unsure as error:
             raise Unavailable(f"the accounts: {error}") from error
@@ -162,14 +195,16 @@ class Provider:
         if why:
             logger.warning("the tokens were not given back: %s", why)
 
-    async def call(self, path: str, values: Mapping[str, str]) -> httpx.Response:
+    async def call(
+        self, path: str, values: Mapping[str, str], lasts: float = TIMEOUT
+    ) -> httpx.Response:
         try:
             secret = self.settings.secret_file.read_text().strip()
         except (OSError, ValueError) as error:
             raise Unavailable("the secret of this client cannot be read") from error
         url, pair = f"{self.settings.issuer}{path}", (self.settings.client, secret)
         try:
-            async with asyncio.timeout(TIMEOUT):
+            async with asyncio.timeout(lasts):
                 return await self.client.post(url, data=values, auth=pair)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as error:
             # Nothing was sent.
