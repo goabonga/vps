@@ -74,6 +74,8 @@ SIGN_UP, INVITATION, FIRST = "sign-up", "invitation", "administrator"
 RECOVERY, NEW_EMAIL = "recovery", "email"
 # What an attempt can finish.
 SECOND, PASSKEY = "second-factor", "passkey"
+# The second factor too, but asked by the page of an application of ours.
+CHALLENGE = "challenge"
 ADD_PASSKEY, ADD_TOTP = "add-passkey", "add-totp"
 
 EMAIL = re.compile(
@@ -384,8 +386,10 @@ def new_link(
     email: str,
     account: uuid.UUID | None = None,
     lasts: timedelta = LINK_LASTS,
+    page: str = "",
 ) -> str:
-    """The address of a new link. The previous ones for the same thing stop working.
+    """The address of a new link: on our page, or on the one of an application of ours. There,
+    the token is in the fragment, that a browser sends to nobody. The previous ones for the same thing stop working.
 
     But for a recovery: a stranger who asks for one would close the link that the owner is
     about to open. The first one that is used ends them all.
@@ -408,7 +412,11 @@ def new_link(
             expires_at=service.now() + lasts,
         )
     )
-    return f"{service.settings.issuer}/link?token={token}"
+    return (
+        f"{page}#token={token}"
+        if page
+        else f"{service.settings.issuer}/link?token={token}"
+    )
 
 
 def digest_of(link: str) -> str:
@@ -439,15 +447,20 @@ def take_link(service: Service, db: Session, token: str) -> Link | None:
 # whose time says nothing about the address.
 
 
-def sign_up_message(service: Service, db: Session, email: str, _: str) -> Message:
-    """The page says the same for an address that has an account: only its email tells."""
+def sign_up_message(service: Service, db: Session, email: str, name: str) -> Message:
+    """The page says the same for an address that has an account: only its email tells.
+
+    name: the application whose page was asked, if there is one.
+    """
     if addresses.account_of(db, email):
         return Message(email, None, texts.known_address(service.settings))
     if addresses.formerly(service, db, email):
         # Another account with this address would close the way back to the first one.
         told = texts.left_address(service.settings, REGRET.days)
         return Message(email, None, told)
-    link = new_link(service, db, SIGN_UP, email)
+    client = service.settings.clients.get(name)
+    page = client.sign_up_uri if client else ""
+    link = new_link(service, db, SIGN_UP, email, page=page)
     return Message(email, None, texts.sign_up(service.settings, link), link)
 
 

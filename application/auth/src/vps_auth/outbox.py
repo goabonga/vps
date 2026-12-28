@@ -63,8 +63,11 @@ def ask(
     to: str,
     account: uuid.UUID | None = None,
     link: str = "",
+    client: str = "",
 ) -> None:
     """An email that somebody asked for, to an address that they typed.
+
+    client: the application whose page they were on, when it was not one of ours.
 
     Nothing here depends on who has this address, neither the work nor the line: what the email
     says is only chosen when it is sent. account is the one that asks.
@@ -74,7 +77,7 @@ def ask(
     if count(db, WaitingEmail.asked.is_(True)) >= MOST_ASKED:
         mail_failed("Full")
         return
-    content = {"purpose": purpose, "to": to, "link": link}
+    content = {"purpose": purpose, "to": to, "link": link, "client": client}
     write(service, db, content, ASKED_LASTS, account, asked=True)
 
 

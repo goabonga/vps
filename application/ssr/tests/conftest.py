@@ -185,6 +185,8 @@ def world(postgresql: Any, auth_migrated: str) -> Iterator[World]:
             f"{SITE}/sign-in/ended",
             (API,),
             first_party=True,
+            authorization_challenge=True,
+            sign_up_uri=f"{SITE}/",
         ),
         API: clients()[API],
     }
@@ -299,6 +301,8 @@ def site(
         secret_file=secret,
         keys_file=keys,
         sign_up=True,
+        on_page=True,
+        address_header="X-Forwarded-For",
     )
     api = create_api([], sessions, asked)
     # Its own start is not run: this is what it does.

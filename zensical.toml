@@ -188,6 +188,7 @@ nav = [
     "decisions/tests-on-real-hosts.md",
     "decisions/public-certificates.md",
     "decisions/own-openid-provider.md",
+    "decisions/password-on-our-page.md",
   ] },
   { "History" = "history.md" },
   { "Known limits" = "limits.md" },

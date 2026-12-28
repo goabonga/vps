@@ -92,7 +92,7 @@ class Page:
         return self.host.run(f"curl -sk --max-time 5 {found} {options} -w '\\n%{{http_code}}' '{url}'").stdout.strip()
 
     def browse(self, name=NAME, scheme="https"):
-        """What the page shows in a browser, by the name of each value, and what the browser says."""
+        """The text that the script of the page shows in a browser, and what the browser says."""
         found = [shutil.which(program) for program in ("google-chrome", "chromium")]
         assert any(found), "this test needs Chrome or Chromium"
         command = [
@@ -111,7 +111,8 @@ class Page:
         run = subprocess.run(command, capture_output=True, text=True, check=False, timeout=60)
         said = "\n".join(line for line in run.stderr.splitlines() if "CONSOLE" in line)
         print(run.stdout, said)
-        return dict(re.findall(r'data-testid="([\w-]+)">([^<]*)<', run.stdout)), said
+        shown = re.search(r'(?s)<div id="root">(.*?)<script', run.stdout)
+        return re.sub(r"<[^>]*>", "", shown[1]).strip() if shown else "", said
 
     def pod(self):
         pods = self.cluster.get("-n vps pods -l app.kubernetes.io/name=vps-ssr")
@@ -150,17 +151,23 @@ def test_the_page_only_calls_its_own_server(page):
     answer = page.call(options="-D -")
     assert answer.endswith("200")
     policy = re.search(r"(?im)^content-security-policy: (.*?)\r?$", answer)[1]
-    assert policy.startswith("default-src 'self';")
+    assert re.match(r"default-src '(self|none)';", policy)
     assert policy.rstrip().endswith("connect-src 'self'")
     config = json.loads(re.search(r'<script id="app-config"[^>]*>(.*?)</script>', answer)[1])
     assert config["apiUrl"] == ""
 
 
-def test_a_browser_shows_the_state_of_the_api(page):
+def test_the_page_reaches_the_api_through_its_server(page):
     """The ssr asks the api, in mutual TLS, on the port that is for it."""
-    version = json.loads(page.call("/api/version", API).rsplit("\n", 1)[0])["version"]
+    for path in ("/api/version", "/api/health"):
+        answer = page.call(path)
+        assert answer.endswith("200")
+        assert answer == page.call(path, API)
+
+
+def test_a_browser_runs_the_page(page):
     shown, said = page.browse()
-    assert (shown.get("api-health"), shown.get("api-version")) == ("healthy", version), said
+    assert shown, said
     assert "Refused" not in said and "blocked" not in said
 
 
@@ -178,7 +185,7 @@ def test_the_other_name_leads_to_the_page(page):
     assert answer.endswith("301")
     # A browser ends at the only address of the page, without the port.
     shown, said = page.browse(OTHER_NAME, scheme="http")
-    assert shown.get("api-health") == "healthy", said
+    assert shown, said
 
 
 def test_the_gateway_checks_who_answers(page):

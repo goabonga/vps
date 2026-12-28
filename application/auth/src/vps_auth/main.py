@@ -42,9 +42,10 @@ from vps_auth.service import (
     logger,
 )
 from vps_auth.vault import Unreadable
-from vps_auth.web import pages, protocol
+from vps_auth.web import challenge, pages, protocol
 from vps_auth.web.connections import (
     AGAIN,
+    FOR_PEOPLE,
     FOR_PROGRAMS,
     MOST_FOR_ONE,
     MOST_INTERNAL,
@@ -55,7 +56,7 @@ from vps_auth.web.connections import (
 from vps_auth.web.context import HEADERS, context, page, redirect
 
 # What programs call, and not people: their errors are in JSON.
-IN_JSON = {*FOR_PROGRAMS, "/passkey/options"}
+IN_JSON = {*FOR_PROGRAMS, *FOR_PEOPLE, "/passkey/options"}
 
 
 def explain(request: Request, status: int, message: str) -> Response:
@@ -161,7 +162,9 @@ def create(
             console_people.router,
             console_log.router,
         ]
-        for router in ours if console else [protocol.router, pages.router]:
+        for router in (
+            ours if console else [protocol.router, pages.router, challenge.router]
+        ):
             app.include_router(router)
         assets = Path(pages.__file__).parent / "assets"
         app.mount("/assets", StaticFiles(directory=assets))

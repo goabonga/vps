@@ -101,6 +101,25 @@ the tokens, and ends the session when `/logout` of the application is called by 
 
 Both are written and tested as an example, in `application/auth/tests/auth_example.py`.
 
+### An application that asks for the password
+
+One of ours may do it, when its settings have `authorization_challenge`. [Why, and what it
+costs](../decisions/password-on-our-page.md). Its server calls `/authorize-challenge` with its name and its secret:
+
+1. It sends the request that it would send to `/authorize`, with `username`, `password`, and who types:
+   `client_address`, `user_agent` and `known_browser`. The answer is a code, or `insufficient_authorization` with
+   an `auth_session` and the `factors` of the person.
+2. It sends the request again with `auth_session` and `otp`, the code of an authenticator or a recovery code.
+3. It exchanges the code at `/token`, with its verifier and without a `redirect_uri`.
+
+`redirect_to_web` says that only our pages can go on: a passkey, a second factor to add, `prompt`. `known_browser`
+is what the browser is known by: the application keeps it in an encrypted cookie, and gives it back the next time.
+
+With `sign_up_uri`, `/authorize-challenge/sign-up` sends the email of a new account, whose link leads to that page
+as `#token=`, and `/authorize-challenge/link` opens the account with the token and a password.
+
+The session has no cookie here, and no other application uses it. It ends when the application gives a token back.
+
 ### What it costs
 
 The applications now need the provider for each request of somebody who signed in: **while it is stopped,

@@ -9,6 +9,8 @@ export interface AppConfig {
   ssrVersion: string;
   /** Whether anybody may open an account; null when nobody signs in. */
   signUp: boolean | null;
+  /** Whether the password is typed here, and not on the page of the accounts. */
+  onPage: boolean;
 }
 
 /** Reads the configuration the page carries in its `app-config` script. */
@@ -19,5 +21,6 @@ export function readConfig(root: ParentNode = document): AppConfig {
     apiUrl: config.apiUrl ?? "",
     ssrVersion: config.ssrVersion ?? "",
     signUp: config.signUp ?? null,
+    onPage: config.onPage ?? false,
   };
 }

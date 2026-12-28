@@ -13,6 +13,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from playwright.sync_api import sync_playwright
 
 APPLICATION = Path(__file__).resolve().parents[2]
 BROWSERS = ("google-chrome", "chromium", "chromium-browser")
@@ -47,17 +48,23 @@ class Stack:
         except httpx.TransportError:
             return False
 
-    def shown(self, tmp_path: Path) -> str:
-        """The page once its script ran, in a real browser."""
-        browser = next(filter(None, map(shutil.which, BROWSERS)), None)
-        assert browser, f"one of {', '.join(BROWSERS)} is needed"
-        options = ["--headless", "--disable-gpu", f"--user-data-dir={tmp_path}"]
-        # The time that the page has to call the api, in its own clock.
-        options += ["--virtual-time-budget=10000", "--dump-dom"]
-        command = [browser, *options, self.page_url]
-        done = subprocess.run(command, capture_output=True, text=True, timeout=60)
-        assert done.returncode == 0, done.stderr
-        return done.stdout
+    def status(self) -> dict[str, str]:
+        """What the console answers to a guest, in a real browser."""
+        path = next(filter(None, map(shutil.which, BROWSERS)), None)
+        assert path, f"one of {', '.join(BROWSERS)} is needed"
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=path)
+            page = browser.new_page()
+            page.goto(self.page_url)
+            page.get_by_label("Login").fill("guest")
+            page.keyboard.press("Enter")
+            page.get_by_label("Command.").fill("systemctl status")
+            page.keyboard.press("Enter")
+            page.get_by_test_id("api-active").wait_for()
+            names = ("api-active", "api-version", "ssr-version", "web-version")
+            shown = {name: page.get_by_test_id(name).inner_text() for name in names}
+            browser.close()
+        return shown
 
 
 @pytest.fixture(scope="session")

@@ -64,6 +64,15 @@ spec:
             {{- end }}
             - name: SIGN_UP
               value: {{ .signUp | quote }}
+            {{- if .onPage }}
+            {{- if not (and $.Values.mtls.enabled $.Values.mtls.forGateway) }}
+            {{- fail "signIn.onPage needs mtls.forGateway: nobody else says who calls" }}
+            {{- end }}
+            - name: SIGN_IN_ON_PAGE
+              value: "true"
+            - name: ADDRESS_HEADER
+              value: X-Forwarded-For
+            {{- end }}
             - name: INTERNAL_API_URL
               value: {{ required "signIn.apiUrl is the internal address of the api" .apiUrl | quote }}
             - name: REDIS_URL

@@ -2,7 +2,6 @@
 # Copyright (c) 2026 Chris
 """Integration tests: the api, the page, the web app and the worker, together."""
 
-import re
 from pathlib import Path
 from typing import Any
 
@@ -19,35 +18,30 @@ from vps_run.tasks import VERSION
 ALEMBIC = Path(__file__).resolve().parents[2] / "bdd" / "alembic.ini"
 
 
-def shown(page: str, name: str) -> str | None:
-    found = re.search(rf'data-testid="{name}">([^<]*)<', page)
-    return found and found[1]
-
-
 def test_the_page_shows_what_the_api_answers(
-    stack: Any, versions: dict[str, str], tmp_path: Path
+    stack: Any, versions: dict[str, str]
 ) -> None:
-    page = stack.shown(tmp_path)
-
-    assert shown(page, "api-health") == "healthy"
-    assert shown(page, "api-version") == versions["api"]
-    assert shown(page, "web-version") == versions["web"]
-    assert shown(page, "ssr-version") == versions["ssr"]
+    assert stack.status() == {
+        "api-active": "active (healthy)",
+        "api-version": versions["api"],
+        "ssr-version": versions["ssr"],
+        "web-version": versions["web"],
+    }
 
 
 @pytest.mark.usefixtures("without_api")
-def test_the_page_says_that_the_api_is_away(stack: Any, tmp_path: Path) -> None:
-    page = stack.shown(tmp_path)
+def test_the_page_says_that_the_api_is_away(stack: Any) -> None:
+    shown = stack.status()
 
-    assert shown(page, "api-health") == "unavailable"
-    assert shown(page, "api-version") == "unknown"
+    assert shown["api-active"] == "unknown (it does not answer)"
+    assert shown["api-version"] == "unknown"
 
 
 def test_the_page_may_only_call_the_api(stack: Any) -> None:
     policy = httpx.get(stack.page_url).headers["content-security-policy"]
 
     assert f"connect-src 'self' {stack.api_url}" in policy.split("; ")
-    assert "default-src 'self'" in policy.split("; ")
+    assert "default-src 'none'" in policy.split("; ")
 
 
 @pytest.mark.parametrize(

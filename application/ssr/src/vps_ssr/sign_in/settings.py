@@ -59,6 +59,10 @@ class SignInSettings:
     client: str = "vps-ssr"
     # Whether the accounts let anybody open one: the page then offers it.
     sign_up: bool = False
+    # Whether the password is typed on our page. The accounts must know this client for it.
+    on_page: bool = False
+    # The header where the proxy in front adds the address of who calls, at its end.
+    address_header: str = ""
     # The authority of the certificate of the issuer, when it is not a public one.
     issuer_ca: str = ""
     # For the api and for Redis.
@@ -87,8 +91,12 @@ class SignInSettings:
         ):
             if inside != bool(files):
                 raise ValueError(f"{name} with TLS goes with INTERNAL_TLS_*")
-        if (sign_up := environment.get("SIGN_UP") or "false") not in {"true", "false"}:
-            raise ValueError("SIGN_UP is true or false")
+
+        def chosen(name: str) -> bool:
+            if (value := environment.get(name) or "false") not in {"true", "false"}:
+                raise ValueError(f"{name} is true or false")
+            return value == "true"
+
         return cls(
             issuer=read_origin("SIGN_IN_ISSUER", issuer),
             address=read_origin("SIGN_IN_ADDRESS", needed("SIGN_IN_ADDRESS")),
@@ -97,7 +105,9 @@ class SignInSettings:
             secret_file=Path(needed("SIGN_IN_SECRET_FILE")),
             keys_file=Path(needed("SIGN_IN_KEYS_FILE")),
             client=environment.get("SIGN_IN_CLIENT") or cls.client,
-            sign_up=sign_up == "true",
+            sign_up=chosen("SIGN_UP"),
+            on_page=chosen("SIGN_IN_ON_PAGE"),
+            address_header=environment.get("ADDRESS_HEADER", ""),
             issuer_ca=environment.get("SIGN_IN_CA_FILE", ""),
             internal=files,
         )

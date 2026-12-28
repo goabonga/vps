@@ -33,6 +33,10 @@ signIn:
   client: vps-ssr
   # Whether the accounts let anybody open one: the page then offers it.
   signUp: false
+  # Whether the password is typed on the page of the ssr, and not on the one of the accounts, that
+  # must then have authorization_challenge and sign_up_uri for this client. It needs
+  # mtls.forGateway: the address of who types is the one that the gateway adds to X-Forwarded-For.
+  onPage: false
   # The internal address of the api, such as https://api.vps.svc:8001.
   apiUrl: ""
   # The Redis of the sessions, such as rediss://redis.redis.svc:6379/0.

@@ -45,6 +45,12 @@ run-ssr: build-web ## Serve the page on http://127.0.0.1:8001; API_URL is its ap
 run-web: ## Serve the web app on http://127.0.0.1:5173, with the api of run-api.
 	$(NPM) --prefix web run dev
 
+# With a PostgreSQL and a Redis of its own, or the ones of DATABASE_URL and REDIS_URL.
+.PHONY: run-local
+run-local: build-web ## Serve the console with its accounts on http://localhost:8001.
+	$(if $(and $(DATABASE_URL),$(REDIS_URL)),,$(DOCKER) compose up --detach --wait postgresql redis)
+	$(UV) run --all-packages python local.py
+
 .PHONY: build-web
 build-web: ## Build the web app in web/dist.
 	$(NPM) --prefix web run build
@@ -179,6 +185,10 @@ chart-lint: ## Check the charts and what they render.
 			done; \
 			if $(HELM) template test $$chart $(SIGN_IN) > /dev/null 2>&1; then \
 				echo "$$chart: internal.enabled without mtls.enabled must be refused"; exit 1; \
+			fi; \
+			$(HELM) template test $$chart $(GATEWAY) $(SIGN_IN) --set signIn.onPage=true | grep -q ADDRESS_HEADER || exit 1; \
+			if $(HELM) template test $$chart $(SIGN_IN) --set internal.enabled=false --set signIn.onPage=true > /dev/null 2>&1; then \
+				echo "$$chart: signIn.onPage without the gateway must be refused"; exit 1; \
 			fi; \
 		fi; \
 		if grep -q '^allowInsecure:' $$chart/values.yaml; then \

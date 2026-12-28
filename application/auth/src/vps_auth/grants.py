@@ -27,7 +27,14 @@ from vps_auth.protocol.tokens import (
     class_of,
 )
 from vps_auth.service import Service, new_secret
-from vps_auth.sign_ins import alive, lock_grant, prepare_notice, remember_application
+from vps_auth.sign_ins import (
+    alive,
+    end,
+    is_elsewhere,
+    lock_grant,
+    prepare_notice,
+    remember_application,
+)
 from vps_auth.watch import REUSED
 
 # RFC 6749, 4.1.2: ten minutes at most, and as short as possible.
@@ -209,11 +216,14 @@ def tokens(
     return answer
 
 
-def revoke(db: Session, client: Client, issuer: Issuer, token: str, now: int) -> bool:
+def revoke(
+    service: Service, db: Session, client: Client, issuer: Issuer, token: str, now: int
+) -> bool:
     """RFC 7009, 2.1. Either token ends the whole grant. Another client's is left alone.
 
     It is not a sign-out (Back-Channel Logout, 2.5): the session goes on, for the other
     applications and for the other grants of this one. It is told when the session ends.
+    But for a session that no browser has here: nothing is left of it.
     """
     query = select(RefreshToken.grant_id).where(RefreshToken.digest == digest(token))
     found = db.scalar(query)
@@ -226,7 +236,11 @@ def revoke(db: Session, client: Client, issuer: Issuer, token: str, now: int) ->
     grant = lock_grant(db, found)
     if grant is None or grant.client_id != client.id:
         return False
-    db.delete(grant)
+    sign_in = db.get_one(SignIn, grant.sign_in_id)
+    if is_elsewhere(sign_in):
+        end(service, db, sign_in)
+    else:
+        db.delete(grant)
     return True
 
 

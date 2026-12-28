@@ -23,7 +23,7 @@ from vps_auth.main import create
 from vps_auth.sending import Sender
 from vps_auth.service import Service
 from vps_auth.watch import CROWD
-from vps_auth.web import connections, lines
+from vps_auth.web import challenge, connections, lines
 from vps_auth.web.context import PLACE
 
 OTHER, HELD = "other@mail.test", "/held"
@@ -188,6 +188,38 @@ def test_a_flood_of_programs_leaves_the_applications(
     assert ask(crowd.port, "/sign-in") == 200
     crowd.free.set()
     assert sum(b"invalid_client" in item.result() for item in wrong) == 6
+
+
+def test_people_do_not_wait_behind_the_server_that_calls_for_them(
+    crowd: Crowd, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On the page of an application: each one has the places of their own address."""
+    known: Any = crowd.world.service.settings.clients
+    known["ours"] = replace(known["ours"], authorization_challenge=True)
+    monkeypatch.setattr(connections, "PAGES_FOR_ONE", 1)
+    monkeypatch.setattr(challenge, "read_call", lambda *_: crowd.free.wait(20))
+
+    def ask_for(person: str, secret: str = SECRETS["ours"]) -> bytes:
+        content = f"client_id=ours&client_secret={secret}&client_address={person}"
+        more = "X-Forwarded-For: 192.0.2.50\r\n"
+        return post(crowd.port, "/authorize-challenge", content, more)
+
+    first = crowd.pool.submit(ask_for, "198.51.100.7")
+    time.sleep(0.3)
+    assert b" 429 " in ask_for("198.51.100.7").partition(b"\r\n")[0]
+    second = crowd.pool.submit(ask_for, "198.51.100.8")
+    # Without the secret, whoever it names, it is the one that calls.
+    wrong = [crowd.pool.submit(ask_for, f"198.51.100.{n}", "no") for n in range(8)]
+    time.sleep(0.3)
+    assert not first.done()
+    assert not second.done()
+    # The lines of the programs are another one: the same server still gets its tokens.
+    more = "X-Forwarded-For: 192.0.2.50\r\n"
+    use = f"grant_type=refresh_token&refresh_token=a&client_id=ours&client_secret={SECRETS['ours']}"
+    assert b"invalid_grant" in post(crowd.port, "/token", use, more)
+    crowd.free.set()
+    for item in (first, second, *wrong):
+        item.result()
 
 
 def test_one_address_has_a_few_requests_at_the_same_time(

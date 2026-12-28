@@ -200,10 +200,10 @@ def tell(
     outbox.put(ctx.service, db, message)
 
 
-def answer_by_email(ctx: Context, purpose: str, email: str) -> None:
+def answer_by_email(ctx: Context, purpose: str, email: str, client: str = "") -> None:
     """Before the answer, so that nothing is lost: the same line for every address."""
     with ctx.service.sessions.begin() as db:
-        outbox.ask(ctx.service, db, purpose, email)
+        outbox.ask(ctx.service, db, purpose, email, client=client)
 
 
 @router.get("/second-factor")
@@ -329,17 +329,20 @@ def sign_up_page(ctx: Ctx) -> Response:
 @router.post("/sign-up")
 def sign_up(ctx: Ctx, content: Body) -> Response:
     form = ctx.form(content)
-    service = ctx.service
-    if not service.settings.sign_up_open:
+    if not ctx.service.settings.sign_up_open:
         raise HTTPException(403, "Accounts are opened by invitation.")
     email = accounts.read_email(form.get("email", ""))
     if email is None:
         return page(ctx, "sign-up.html", 400, sent=False, error=WRONG_EMAIL)
+    ask_to_sign_up(ctx, email)
+    return page(ctx, "sign-up.html", sent=True, error="")
+
+
+def ask_to_sign_up(ctx: Context, email: str, client: str = "") -> None:
     tighten_mail(ctx)
     count_mail(ctx, accounts.SIGN_UP, email)
-    service.saw(EMAILS)
-    answer_by_email(ctx, accounts.SIGN_UP, email)
-    return page(ctx, "sign-up.html", sent=True, error="")
+    ctx.service.saw(EMAILS)
+    answer_by_email(ctx, accounts.SIGN_UP, email, client)
 
 
 @router.get("/recover")
@@ -428,13 +431,7 @@ def use_link(ctx: Ctx, content: Body) -> Response:
     known = ""
     if purpose != accounts.NEW_EMAIL:
         known = service.passwords.hash(password)
-    try:
-        with service.sessions.begin() as db:
-            taken = accounts.take_link(service, db, token)
-            done = apply_link(ctx, db, taken, known) if taken else ""
-    except IntegrityError:
-        # Somebody opened an account with this address in the meantime.
-        done = ""
+    done = finish_link(ctx, token, known)
     if not done:
         return page(ctx, "error.html", 400, message=OVER)
     response = page(ctx, "done.html", purpose=purpose, done=done)
@@ -448,6 +445,17 @@ def use_link(ctx: Ctx, content: Body) -> Response:
             # Its links are gone: the next ones are counted from zero.
             service.forget(MAIL_TO, purpose, email)
     return response
+
+
+def finish_link(ctx: Context, token: str, known: str) -> str:
+    """Uses the link. Gives nothing when it was not done."""
+    try:
+        with ctx.service.sessions.begin() as db:
+            taken = accounts.take_link(ctx.service, db, token)
+            return apply_link(ctx, db, taken, known) if taken else ""
+    except IntegrityError:
+        # Somebody opened an account with this address in the meantime.
+        return ""
 
 
 def is_mine(ctx: Context, db: Session, link: Link) -> bool:
