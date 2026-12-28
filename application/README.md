@@ -51,7 +51,7 @@ make chart-lint   # needs helm
 The ci does it in four steps, for the services that changed and the ones that use them: the checks, the tests of the
 sources, the image of each service, then all the images together. When the web app changed, the image of the ssr
 takes the one that the run built, with `make images SERVICES=ssr WEB=<directory of web/dist>`.
-Each service goes on at its own pace: `.github/workflows/application.yml` holds its steps, and `web.yml` the ones
+Each service goes on at its own pace: `.github/workflows/service.yml` holds its steps, and `web.yml` the ones
 of the web app, that ends with a build and not with an image.
 
 To see the page as the ssr renders it, allow its origin in the api:
