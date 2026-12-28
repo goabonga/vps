@@ -37,8 +37,13 @@ draft:
 
 # What to know before the merge, next to what the pipeline finds.
 warnings:
+  agent-sandbox: The definition and its controller go together. Merge `agent-sandbox-controller` with it.
+  agent-sandbox-controller: The definition and its controller go together. Merge `agent-sandbox` with it.
   cloudnative-pg: The operator holds the database. Check its last copy first.
   loki: The format of its data only changes with a new entry in schema_config, for a day to come.
+  openshell: >-
+    The gateway changes its database when it starts. Its release notes say which release of Agent
+    Sandbox it needs.
   redis: It restarts. The worker waits, then connects again.
   step-ca: It restarts. Its database is on its volume, which has no backup.
 
@@ -54,5 +59,7 @@ projects:
   docker.io/grafana/loki: grafana/loki
   docker.io/library/redis: redis/redis
   docker.io/smallstep/step-ca: smallstep/certificates
+  quay.io/ai-openshell/charts/openshell: ai-openshell/openshell
+  registry.k8s.io/agent-sandbox/agent-sandbox-controller: kubernetes-sigs/agent-sandbox
   registry.k8s.io/external-dns/external-dns: kubernetes-sigs/external-dns
   registry.k8s.io/kube-state-metrics/kube-state-metrics: kubernetes/kube-state-metrics
