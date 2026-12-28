@@ -45,6 +45,15 @@ make format-check lint typecheck test
 make chart-lint   # needs helm
 ```
 
+`PARTS` names the services that these targets are about, when it is not all of them:
+`make lint typecheck test chart-lint PARTS="api web"`.
+
+The ci does it in four steps, for the services that changed and the ones that use them: the checks, the tests of the
+sources, the image of each service, then all the images together. When the web app changed, the image of the ssr
+takes the one that the run built, with `make images SERVICES=ssr WEB=<directory of web/dist>`.
+Each service goes on at its own pace: `.github/workflows/application.yml` holds its steps, and `web.yml` the ones
+of the web app, that ends with a build and not with an image.
+
 To see the page as the ssr renders it, allow its origin in the api:
 
 ```sh
@@ -132,7 +141,7 @@ Its image has no shell and no package manager, and does not run as root:
 
 ```sh
 make images        # builds vps-<service>:test for each of them
-make test-images   # runs the functional tests against them
+make test-images   # runs the tests that use an image against them
 ```
 
 Its chart, `api/charts/vps-api`, deploys the image of its `appVersion`. With
@@ -348,7 +357,7 @@ listens to its queue:
 - when the file is older than 60 seconds, the worker is stuck and Kubernetes restarts it.
 
 Its functional tests use the `redis-server` of the machine, or Docker when there is none.
-`make test-images` runs them against the image.
+`make test-images` runs them against the image. In every service, these tests have the mark `image` of pytest.
 
 Its chart, `run/charts/vps-run`, deploys the image of its `appVersion`. `mtls.enabled` mounts
 the secret `mtls.secretName` (`tls.crt`, `tls.key`, `ca.crt`) and connects to Redis with it.
