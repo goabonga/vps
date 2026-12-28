@@ -16,6 +16,7 @@ The accounts of the applications: an OpenID provider, public, and its console, f
 | `auth_console_name` | `auth.admin.dev.goabonga.com` | `auth.admin.goabonga.com` |
 | `auth_name` | `auth.dev.goabonga.com` | `auth.goabonga.com` |
 | `grafana_name` | `grafana.dev.goabonga.com` | `grafana.goabonga.com` |
+| `sign_up` | `false` | `true` |
 | `ssr_name` | `vps.test` | `goabonga.com` |
 
 <!-- END -->

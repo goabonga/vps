@@ -113,8 +113,11 @@ kubectl -n monitoring rollout restart deployment/grafana
 
 ## Turn the sign-in of the page on
 
-It is on in both environments. Whoever has an account signs in from the Internet, and an account comes by an invitation.
-The console stays in the VPN.
+It is on in both environments. Whoever has an account signs in from the Internet. The console stays in the VPN.
+
+`sign_up` says whether anybody can open an account, in `vps-auth.yaml` and in `vps-ssr.yaml`: both hold the same value.
+It is `true` in production and needs [the emails](#turn-the-emails-on). A new account has no role. With `false`, an account
+comes by an invitation, and the links of a sign-up that are on their way stop working.
 
 **The secrets come before the files.** With these files, the accounts do not start until the ssr and the api have their
 secrets: Flux waits 5 minutes, then goes back to the previous release, and does not try again by itself.
