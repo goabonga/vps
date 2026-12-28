@@ -52,6 +52,32 @@ CORS_ORIGINS=http://127.0.0.1:8001 make run-api
 API_URL=http://127.0.0.1:8000 make run-ssr   # http://127.0.0.1:8001
 ```
 
+### The console with its accounts
+
+`make run-web` is enough for the console: `guest` logs in without an account, and `login` with an email
+address says that there are no accounts. `make run-api` is only for `systemctl status`.
+
+To try the sign-in and the sign-up too:
+
+```sh
+make run-local   # http://localhost:8001, needs Docker for PostgreSQL and Redis
+```
+
+1. Open `http://localhost:8001`, and log in as `guest`.
+2. Type `adduser somebody@example.org`: the email is printed in the terminal of `make run-local`.
+3. Open its link, and choose a password. Then log in with the address.
+
+`application/local.py` starts the accounts (port 8002, and 8003 for the api), the api (8004) and the ssr. All
+of it listens on 127.0.0.1. The secrets are made at each start, the accounts are in the database `auth_local`,
+emptied at each start, and the emails go to a small server of the program, that sends nothing. Ctrl+C stops the
+services, and `docker compose stop` the two containers. With `DATABASE_URL` and `REDIS_URL`, it uses these ones
+and needs no Docker.
+
+Use `localhost`, not `127.0.0.1`: the cookies are the ones of production, `__Host-` and `Secure`, and a browser
+only takes them without TLS from that name. Firefox and Chrome do, Safari may not.
+
+### The tests
+
 The functional tests (`tests/functional/`) start their service on a free port. To run them
 against another one, such as a container, give its address:
 
@@ -176,7 +202,9 @@ A client has an `id`, a `name`, its `redirect_uris`, and if needed `post_logout_
 `backchannel_logout_uri`, `audiences` (who receives its tokens), `scopes` (`openid`, `email`, `roles`),
 `first_party`, which skips the question to the user, `roles` (the names of its roles), `second_factor`,
 `personal_tokens`, `token_scopes`, and `service_scopes`: the scopes of a service, each with the words that
-people read. Another client that calls it has them in its `scopes`, as `service:scope`. A program without a browser has `device`, and neither `redirect_uris`
+people read. Another client that calls it has them in its `scopes`, as `service:scope`. `authorization_challenge`
+lets an application of ours ask for the password on its own page, and `sign_up_uri` is its page where the link of
+a sign-up leads. A program without a browser has `device`, and neither `redirect_uris`
 nor a file in `AUTH_CLIENT_SECRETS`. A setting that is not known, or not safe, keeps the
 service from starting.
 
@@ -249,11 +277,14 @@ A cluster only runs `downgrade` when somebody asks for it: see `docs/operations/
 | `/assets/` | the files of the web app |
 | `/health` | `{"status": "ok"}`, for the probes of Kubernetes |
 
-The page shows the health and the version of the api, which the browser calls itself.
+The page is a console. It opens on a login, where `guest` needs no account and tells the server nothing. The
+commands have the names of Linux: `help` lists them, and `man` explains one. They are in
+`web/src/console/commands.ts`, and what the page says of its owner is in `web/src/about.ts`.
+`systemctl status` shows the health and the version of the api, which the browser calls itself.
 `API_URL` is where it finds the api, such as `https://api.example.com`: empty, it is the origin
 of the page. The ssr writes it in the page when it answers, so the same image runs everywhere.
 On another origin, `CORS_ORIGINS` of the api must name the one of the page. The
-`Content-Security-Policy` of the page only lets it call its origin and `API_URL`.
+`Content-Security-Policy` of the page only lets it run its own files, and call its origin and `API_URL`.
 
 Its image is built as the one of the api, after the web app. Its chart, `ssr/charts/vps-ssr`,
 takes `API_URL` from `apiUrl`, and has the same network policy.
@@ -272,7 +303,9 @@ names a session of the ssr. The page then calls its own origin only, and the ssr
 | `/sign-in?back=/` | leads to the accounts, then back to this path of the site |
 | `/sign-in/back` | where the accounts send the browser back. It opens the session |
 | `/sign-up` | leads to the page of the accounts that opens one, when `SIGN_UP` is `true`. The person then comes back to the site and signs in |
-| `POST /sign-out` | ends the session and its tokens, and gives the address where the session of the accounts ends: `{"next": "https://..."}` |
+| `POST /sign-out` | ends the session and its tokens, and gives the address where the session of the accounts ends: `{"next": "https://..."}`. It is empty after a sign-in on the page, which leaves none there |
+| `POST /sign-in/password`, `/sign-in/code` | what is typed in the console, with `SIGN_IN_ON_PAGE`: the ssr asks the accounts, and opens the session |
+| `POST /sign-up/email`, `/sign-up/link`, `/sign-up/password` | the same for a new account |
 | `POST /sign-in/ended` | the accounts say there that a session is over |
 | `/api/me` | the answer of the api, for who signed in. 401 for nobody |
 | `/api/health`, `/api/version` | the answers of the api, for everybody |
@@ -288,6 +321,8 @@ No other path of the api is reached through the ssr.
 | `SIGN_IN_KEYS_FILE` | the file with the keys of the sessions: 32 bytes in base64 on each line, the newest first |
 | `SIGN_IN_CA_FILE` | the authority of the certificate of the accounts, when it is not a public one |
 | `SIGN_UP` | `true` when the accounts let anybody open one, `false` by default |
+| `SIGN_IN_ON_PAGE` | `true` to type the password in the console, `false` by default: the page then leads to the accounts. [Why, and what it costs](../docs/decisions/password-on-our-page.md) |
+| `ADDRESS_HEADER` | the header at the end of which the proxy in front writes who calls. Only behind such a proxy. The accounts count the tries by this address |
 | `INTERNAL_API_URL` | where the ssr reaches the api |
 | `REDIS_URL` | the Redis of the sessions. Every key that the ssr writes starts with `vps-ssr:` |
 | `INTERNAL_TLS_CA_FILE`, `INTERNAL_TLS_CERT_FILE`, `INTERNAL_TLS_KEY_FILE` | mutual TLS with the api and with Redis. With `https://` and `rediss://`, the three files are needed |
@@ -300,13 +335,17 @@ The accounts must know this client: the scopes `openid` and `roles`, the api amo
 - Redis has the hash of the identifier of a session, and its tokens encrypted with a key that needs this
   identifier. Who reads or writes Redis can end the sessions, and can neither use nor make one.
 - A sign-in that started is in an encrypted cookie for ten minutes: strangers write nothing in Redis.
-- `/api/me` and `/sign-out` only answer to the script of the page: `Sec-Fetch-Site`, `Origin` and the header
-  `X-Vps-Page` are checked.
+- `/api/me`, `/sign-out` and what the console sends only answer to the script of the page: `Sec-Fetch-Site`,
+  `Origin` and the header `X-Vps-Page` are checked.
+- A password that is typed in the console is sent to the accounts and forgotten: it is in no log, no cookie, no
+  answer, and not in Redis. The second factor is asked in another request, which an encrypted cookie of ten
+  minutes holds together with the first.
 - The files are read when they are used. To replace the key of the sessions, add the new one as the first line,
   and remove the old one 12 hours later.
 - When the accounts, Redis or a secret are away, the page still answers, and nobody signs in.
 
-In the chart, these are the values of `signIn`. `internal.enabled` adds a port that always asks for a
+In the chart, these are the values of `signIn`. `signIn.onPage` needs `mtls.forGateway`: the address of who types
+is the one that the gateway adds to `X-Forwarded-For`. `internal.enabled` adds a port that always asks for a
 certificate, for the accounts, which call `/sign-in/ended`.
 
 ## Mutual TLS
