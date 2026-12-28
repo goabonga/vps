@@ -45,6 +45,7 @@ versioned = false
 paths = [
     "/tests/conftest.py",
     "/tests/role.yml",
+    "/.github/workflows/host.yml",
     "/ansible.cfg",
     "/galaxy.yml",
     "/meta/**",
@@ -108,6 +109,7 @@ paths = [
     "/tests/authority.py",
     "/tests/cluster.py",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -151,6 +153,7 @@ paths = [
     "/tests/authority.py",
     "/tests/cluster.py",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -178,6 +181,7 @@ paths = [
     "/tests/cert-manager/**",
     "/tests/cluster.py",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -199,6 +203,7 @@ paths = [
     "/roles/k3s/**",
     "/scripts/registry.py",
     "/tests/cilium/**",
+    "/.github/workflows/ansible.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -216,6 +221,7 @@ paths = [
     "/tests/dns/**",
     "/tests/served.py",
     "/tests/vpn.py",
+    "/.github/workflows/ansible.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -263,6 +269,7 @@ paths = [
     "/tests/served.py",
     "/tests/storage.py",
     "/tests/vpn.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -302,6 +309,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/external-secrets/**",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -316,6 +324,7 @@ versioned = false
 paths = [
     "/roles/firewall/**",
     "/tests/firewall/**",
+    "/.github/workflows/ansible.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -339,6 +348,7 @@ paths = [
     "/roles/k3s/**",
     "/tests/flux/**",
     "/tests/served.py",
+    "/.github/workflows/ansible.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -371,6 +381,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/gateway/**",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -414,6 +425,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/gateway-vpn/**",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -491,6 +503,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/grafana/**",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -513,6 +526,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/k3s/**",
     "/tests/served.py",
+    "/.github/workflows/ansible.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -535,6 +549,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/kubernetes/**",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -573,6 +588,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/loki/**",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -610,6 +626,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/openbao/**",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -653,6 +670,7 @@ paths = [
     "/tests/openbao-backup/**",
     "/tests/served.py",
     "/tests/storage.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -685,6 +703,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/openshell/**",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -700,6 +719,7 @@ paths = [
     "/roles/openvpn/**",
     "/tests/openvpn/**",
     "/tests/vpn.py",
+    "/.github/workflows/ansible.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -738,6 +758,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/postgresql/**",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -786,6 +807,7 @@ paths = [
     "/tests/postgresql-backup/**",
     "/tests/served.py",
     "/tests/storage.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -824,6 +846,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/prometheus/**",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -863,6 +886,7 @@ paths = [
     "/tests/redis/**",
     "/tests/runbook.py",
     "/tests/served.py",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -877,6 +901,7 @@ versioned = false
 paths = [
     "/roles/ssh/**",
     "/tests/ssh/**",
+    "/.github/workflows/ansible.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -906,6 +931,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/served.py",
     "/tests/step-ca/**",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -941,6 +967,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/served.py",
     "/tests/step-issuer/**",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -955,6 +982,7 @@ versioned = false
 paths = [
     "/roles/sysctl/**",
     "/tests/sysctl/**",
+    "/.github/workflows/ansible.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -1005,6 +1033,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/served.py",
     "/tests/vps-api/**",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -1084,6 +1113,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/served.py",
     "/tests/vps-auth/**",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -1133,6 +1163,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/served.py",
     "/tests/vps-bdd/**",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -1174,6 +1205,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/served.py",
     "/tests/vps-run/**",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -1229,6 +1261,7 @@ paths = [
     "/tests/cluster.py",
     "/tests/served.py",
     "/tests/vps-ssr/**",
+    "/.github/workflows/kubernetes.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -1244,6 +1277,7 @@ paths = [
     "/application/**",
     "/.github/actions/**",
     "/.github/workflows/application.yml",
+    "/.github/workflows/service.yml",
 ]
 exclude_paths = [
     "*.md",
@@ -1421,6 +1455,7 @@ versioned = false
 paths = [
     "/infra/**",
     "/.github/actions/**",
+    "/.github/workflows/terraform.yml",
 ]
 exclude_paths = [
     "*.md",

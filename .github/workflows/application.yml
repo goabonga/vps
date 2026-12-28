@@ -1,74 +1,83 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
-# One service of application/, step by step: what is written, what it does, then its image. ci.yml
-# calls it once for each service, so each one goes on without waiting for the others. The web app has
-# no image: see web.yml.
-#
-# These jobs run code that they download: they have no secret and publish nothing.
+# The application, a service at a time: see service.yml and web.yml. Only the ones that changed, or
+# that use what changed, then all of them together. Called by ci.yml.
 
 name: application
 
 on:
   workflow_call:
     inputs:
-      service:
-        description: a directory of application/
+      tests:
+        description: what scripts/changed-tests.py chose, in JSON
         type: string
         required: true
-      test:
-        description: whether to test the sources. Without it only the chart changed, and it is checked
-        type: boolean
-        required: true
-      image:
-        description: whether to build the image and to test it
-        type: boolean
-        required: true
-      web:
-        description: whether the image takes the web app that this run built, and does not make its own
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    name: check
-    # Said in full: a service that waited for one that was skipped would be skipped too.
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    env:
-      PARTS: ${{ inputs.service }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-        with:
-          enable-cache: true
-          cache-suffix: application
-          cache-dependency-glob: application/uv.lock
-      - name: Check the sources and the chart
-        shell: bash
-        run: |
-          make -C application install
-          make -C application --keep-going format-check lint typecheck chart-lint 2>&1 | tee application.txt
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "${PARTS} / check" "$JOB_STATUS" --file application.txt --tail 40
+  api:
+    name: api
+    if: contains(fromJSON(inputs.tests).parts, 'api')
+    uses: ./.github/workflows/service.yml # zizmor: ignore[self-repository]
+    with:
+      service: api
+      test: ${{ contains(fromJSON(inputs.tests).services, 'api') }}
+      image: ${{ contains(fromJSON(inputs.tests).images, 'api') }}
 
-  test:
-    name: test
-    needs: [check]
-    if: ${{ !cancelled() && needs.check.result == 'success' && inputs.test }}
+  auth:
+    name: auth
+    if: contains(fromJSON(inputs.tests).parts, 'auth')
+    uses: ./.github/workflows/service.yml # zizmor: ignore[self-repository]
+    with:
+      service: auth
+      test: ${{ contains(fromJSON(inputs.tests).services, 'auth') }}
+      image: ${{ contains(fromJSON(inputs.tests).images, 'auth') }}
+
+  bdd:
+    name: bdd
+    if: contains(fromJSON(inputs.tests).parts, 'bdd')
+    uses: ./.github/workflows/service.yml # zizmor: ignore[self-repository]
+    with:
+      service: bdd
+      test: ${{ contains(fromJSON(inputs.tests).services, 'bdd') }}
+      image: ${{ contains(fromJSON(inputs.tests).images, 'bdd') }}
+
+  run:
+    name: run
+    if: contains(fromJSON(inputs.tests).parts, 'run')
+    uses: ./.github/workflows/service.yml # zizmor: ignore[self-repository]
+    with:
+      service: run
+      test: ${{ contains(fromJSON(inputs.tests).services, 'run') }}
+      image: ${{ contains(fromJSON(inputs.tests).images, 'run') }}
+
+  web:
+    name: web
+    if: contains(fromJSON(inputs.tests).parts, 'web')
+    uses: ./.github/workflows/web.yml # zizmor: ignore[self-repository]
+
+  ssr:
+    name: ssr
+    # Its image holds the web app: it waits for it, and takes the build of this run.
+    needs: [web]
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(inputs.tests).parts, 'ssr') }}
+    uses: ./.github/workflows/service.yml # zizmor: ignore[self-repository]
+    with:
+      service: ssr
+      test: ${{ contains(fromJSON(inputs.tests).services, 'ssr') }}
+      image: ${{ contains(fromJSON(inputs.tests).images, 'ssr') }}
+      web: ${{ contains(fromJSON(inputs.tests).services, 'web') }}
+
+  integration:
+    name: integration
+    # The ones of application/tests/compose.yaml. The ones that did not change were skipped.
+    needs: [api, bdd, run, ssr]
+    if: ${{ !cancelled() && !failure() && fromJSON(inputs.tests).integration }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      PARTS: ${{ inputs.service }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -78,58 +87,55 @@ jobs:
           enable-cache: true
           cache-suffix: application
           cache-dependency-glob: application/uv.lock
-      - name: Test the sources
-        shell: bash
-        run: |
-          make -C application install
-          make -C application test 2>&1 | tee application.txt
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "${PARTS} / test" "$JOB_STATUS" --file application.txt --tail 40
-
-  image:
-    name: image
-    needs: [test]
-    if: ${{ !cancelled() && needs.test.result == 'success' && inputs.image }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      SERVICES: ${{ inputs.service }}
-      WEB: ${{ inputs.web && '.web' || '' }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-        with:
-          enable-cache: true
-          cache-suffix: application
-          cache-dependency-glob: application/uv.lock
-      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.web
         with:
-          name: web
-          path: application/.web/web/dist
+          pattern: image-*
+          merge-multiple: true
+          path: images
+      - name: Take the images of this run, and build the others
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in images/*.tar; do docker load --input "$file"; done
+          others=()
+          for image in $(docker compose --file application/tests/compose.yaml config --images | grep '^vps-.*:test$' | sort -u); do
+            docker image inspect "$image" > /dev/null 2>&1 || { service=${image#vps-}; others+=("${service%:test}"); }
+          done
+          echo "built here, as they did not change: ${others[*]:-none}"
+          if [ ${#others[@]} -gt 0 ]; then make -C application images SERVICES="${others[*]}"; fi
       - uses: ./.github/actions/test-images # zizmor: ignore[self-repository]
         with:
-          together: "false"
-      - name: Keep the image, when the integration uses it
-        run: |
-          if grep -q "image: vps-${SERVICES}:test" application/tests/compose.yaml; then
-            docker save --output "image-${SERVICES}.tar" "vps-${SERVICES}:test"
-          fi
+          alone: "false"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
-          name: image-${{ inputs.service }}
-          path: image-${{ inputs.service }}.tar
+          name: zap
+          path: application/.zap/*.html
+          include-hidden-files: true
           if-no-files-found: ignore
-          compression-level: 1
-          retention-days: 1
+          retention-days: 7
       - name: Summary
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "${SERVICES} / image" "$JOB_STATUS" --file images.txt --tail 60
+        run: scripts/summary.sh "integration" "$JOB_STATUS" --file images.txt --tail 60
+
+  # The required check of main: its name stays the same whatever ran.
+  passed:
+    name: passed
+    needs: [api, auth, bdd, run, web, ssr, integration]
+    # GitHub takes a skipped check for a success: always run, and look.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check that what had to run passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          TESTS: ${{ inputs.tests }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e --argjson tests "$TESTS" '. as $needs
+            | [$tests.parts[], (if $tests.integration then "integration" else empty end)]
+            | all($needs[.].result == "success")
+              and ([$needs[].result] | all(. == "success" or . == "skipped"))' <<< "$NEEDS"

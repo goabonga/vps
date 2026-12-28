@@ -32,9 +32,8 @@ ROOT = Path(__file__).resolve().parent.parent
 REF = "refs/multicz/verified"
 # ci.yml is called by main.yml: this comes before the name of its jobs.
 CALLED = "ci / "
-ALWAYS = {"lint", "syntax", "collection", "workflows", "audit", "multicz"}
-INTEGRATION = "integration"
-INFRA = {"infra-fmt", "infra-test", "infra-docs"}
+ALWAYS = {"lint", "workflows", "audit", "multicz", "ansible / lint", "ansible / syntax", "ansible / collection"}
+INFRA = {"terraform / format", "terraform / docs", "terraform / test"}
 
 
 def changed_tests():
@@ -45,26 +44,27 @@ def changed_tests():
 
 
 def jobs_of(root, names):
-    """The jobs of ci.yml that test each component. They all must pass."""
+    """The jobs of ci.yml, and of the workflows that it calls, that test each component. They all must pass."""
     tests = changed_tests()
     found = tests.sort(root, names)
 
     def steps(service):
         """What the ci does with a service. web has no image: the one of the ssr takes its build."""
-        yield from (f"{service} / check", f"{service} / test")
+        yield from (f"application / {service} / check", f"application / {service} / test")
         if service in found["images"]:
-            yield f"{service} / image"
+            yield f"application / {service} / image"
             if tests.sort(root, [f"test-{service}"])["integration"]:
-                yield INTEGRATION
+                yield "application / integration"
         else:
-            yield f"{service} / build"
+            yield f"application / {service} / build"
 
     return {
         "test-checks": ALWAYS,
-        **{f"test-{name}": {f"role ({name})"} for name in found["roles"]},
-        **({"test-kubernetes": {"kubernetes"}} if found["kubernetes"] else {}),
+        **{f"test-{name}": {f"ansible / {name} / test"} for name in found["roles"]},
+        **{f"test-{name}": {f"kubernetes / {name} / test"} for name in found["components"]},
+        **({"test-kubernetes": {"kubernetes / cluster / test"}} if found["kubernetes"] else {}),
         **{f"test-{name}": set(steps(name)) for name in found["services"]},
-        **{f"test-{name}": {f"{name.removeprefix('chart-')} / check"} for name in found["charts"]},
+        **{f"test-{name}": {f"application / {name.removeprefix('chart-')} / check"} for name in found["charts"]},
         **{f"test-{name}": INFRA for name in found["infra"]},
     }
 

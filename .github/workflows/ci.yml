@@ -31,12 +31,9 @@ jobs:
           cache-suffix: ${{ github.job }}
       # multicz too: it says what the ci must test.
       - run: uv sync --frozen --group release --group ci --group docs
-      - name: ansible-lint
-        shell: bash
-        run: uv run --no-sync ansible-lint 2>&1 | tee ansible-lint.txt
       - name: Analyse the scripts and the tests
         shell: bash
-        run: uv run --no-sync ruff check . 2>&1 | tee -a ansible-lint.txt
+        run: uv run --no-sync ruff check . 2>&1 | tee ruff.txt
       - uses: ./.github/actions/setup-pass # zizmor: ignore[self-repository]
       - name: Test what the ci chooses to run
         run: uv run --no-sync pytest tests/ci -q
@@ -46,90 +43,14 @@ jobs:
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "ansible-lint and ruff" "$JOB_STATUS" --file ansible-lint.txt
-
-  syntax:
-    name: syntax
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-        with:
-          enable-cache: true
-          cache-suffix: ${{ github.job }}
-      - run: uv sync --frozen
-      - name: Install the collection of the working tree
-        run: scripts/install-collection.sh local
-      - name: ansible-playbook --syntax-check
-        shell: bash
-        env:
-          # The inventory reads VPS_HOST; any value is fine for a syntax check.
-          VPS_HOST: 127.0.0.1
-        run: |
-          for playbook in playbooks/*.yml; do
-            echo "== ${playbook}"
-            uv run --no-sync ansible-playbook -i inventories/production "$playbook" --syntax-check
-          done 2>&1 | tee syntax.txt
-      - name: Check the values of each environment
-        shell: bash
-        run: |
-          # Production reads the versions of its components in the branch that Flux follows.
-          git fetch --quiet --depth 1 origin '+refs/heads/kubernetes/*:refs/remotes/origin/kubernetes/*'
-          uv run --no-sync pytest tests/environments -q 2>&1 | tee -a syntax.txt
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "playbook syntax" "$JOB_STATUS" --file syntax.txt
-
-  collection:
-    name: collection
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-        with:
-          enable-cache: true
-          cache-suffix: ${{ github.job }}
-      - run: uv sync --frozen
-      - name: Build and install the collection
-        shell: bash
-        run: |
-          uv run --no-sync ansible-galaxy collection build --output-path dist
-          uv run --no-sync ansible-galaxy collection install -r requirements.yml --offline -p "$RUNNER_TEMP/collections"
-          uv run --no-sync ansible-galaxy collection install dist/*.tar.gz --offline -p "$RUNNER_TEMP/collections"
-          echo "Content of the tarball:"
-          tar tzf dist/*.tar.gz
-      - name: Test what the collection holds
-        run: uv run --no-sync pytest tests/collection -q
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: |
-          ls dist/ > collection.txt 2>/dev/null || true
-          tar tzf dist/*.tar.gz >> collection.txt 2>/dev/null || true
-          scripts/summary.sh "collection build" "$JOB_STATUS" --file collection.txt --tail 40
+        run: scripts/summary.sh "ruff" "$JOB_STATUS" --file ruff.txt
 
   changes:
     name: changes
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      roles: ${{ steps.decide.outputs.roles }}
-      kubernetes: ${{ steps.decide.outputs.kubernetes }}
-      services: ${{ steps.decide.outputs.services }}
-      charts: ${{ steps.decide.outputs.charts }}
-      parts: ${{ steps.decide.outputs.parts }}
-      images: ${{ steps.decide.outputs.images }}
-      integration: ${{ steps.decide.outputs.integration }}
-      infra: ${{ steps.decide.outputs.infra }}
+      tests: ${{ steps.decide.outputs.tests }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -152,9 +73,8 @@ jobs:
           # Without the record, everything is tested.
           git fetch --quiet origin '+refs/multicz/verified:refs/multicz/verified' \
             || echo "::warning::no record of what passed on main"
-          # One runner for each of the roles; the other lists are tested together, by the jobs below.
           decision=$(uv run --no-sync scripts/changed-tests.py ${ALL:+"$ALL"})
-          jq -r 'to_entries[] | "\(.key)=\(.value | tojson)"' <<< "$decision" | tee -a "$GITHUB_OUTPUT"
+          echo "tests=${decision}" | tee -a "$GITHUB_OUTPUT"
           {
             echo "## What must be tested"
             echo
@@ -164,212 +84,35 @@ jobs:
               | "| \(.key) | \(if $names == [] then "not needed" else $names | join(", ") end) |"' <<< "$decision"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  role:
-    name: role (${{ matrix.role }})
+  # What the repository holds, a workflow for each part, one after the other: a part only starts when
+  # the previous one passed. Each one ends with a job "passed", that main requires.
+  terraform:
+    name: terraform
     needs: [changes]
-    if: needs.changes.outputs.roles != '[]'
-    strategy:
-      fail-fast: false
-      matrix:
-        role: ${{ fromJson(needs.changes.outputs.roles) }}
-    # The tests really change their host: each role has its own runner, a
-    # virtual machine thrown away afterwards.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-        with:
-          enable-cache: true
-          cache-suffix: ${{ github.job }}
-      - run: uv sync --frozen
-      - name: Test the role
-        shell: bash
-        env:
-          ROLE: ${{ matrix.role }}
-        run: uv run --no-sync pytest "tests/${ROLE}" --target runner -v 2>&1 | tee role.txt
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-          ROLE: ${{ matrix.role }}
-        run: scripts/summary.sh "role (${ROLE})" "$JOB_STATUS" --file role.txt --tail 60
+    uses: ./.github/workflows/terraform.yml # zizmor: ignore[self-repository]
+    with:
+      tests: ${{ needs.changes.outputs.tests }}
 
-  # The required check of main: its name stays the same whatever the roles.
-  roles:
-    name: roles
-    needs: [changes, role]
-    # GitHub takes a skipped check for a success: always run, and look.
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Check that every role passed its tests
-        env:
-          CHANGES: ${{ needs.changes.result }}
-          TESTED: ${{ needs.role.result }}
-          ROLES: ${{ needs.changes.outputs.roles }}
-        run: |
-          echo "changes: ${CHANGES}, role: ${TESTED}, to test: ${ROLES}" | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$CHANGES" = "success" ] || exit 1
-          if [ "$ROLES" = "[]" ]; then exit 0; fi
-          [ "$TESTED" = "success" ]
+  ansible:
+    name: ansible
+    needs: [changes, terraform]
+    uses: ./.github/workflows/ansible.yml # zizmor: ignore[self-repository]
+    with:
+      tests: ${{ needs.changes.outputs.tests }}
 
   kubernetes:
     name: kubernetes
-    # Flux applies kubernetes/ to a cluster that this runner really runs. Skipped, it counts
-    # as passed: the roles check fails when changes did.
-    needs: [changes]
-    if: needs.changes.outputs.kubernetes == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-        with:
-          enable-cache: true
-          cache-suffix: ${{ github.job }}
-      - run: uv sync --frozen
-      - name: Apply the directory to a new cluster
-        shell: bash
-        run: uv run --no-sync pytest tests/kubernetes --target runner -v 2>&1 | tee kubernetes.txt
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "kubernetes" "$JOB_STATUS" --file kubernetes.txt --tail 60
-
-  # The application, a service at a time: see application.yml and web.yml. Only the ones that changed, or that use
-  # what changed.
-  api:
-    name: api
-    needs: [changes]
-    if: contains(fromJSON(needs.changes.outputs.parts), 'api')
-    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
+    needs: [changes, ansible]
+    uses: ./.github/workflows/kubernetes.yml # zizmor: ignore[self-repository]
     with:
-      service: api
-      test: ${{ contains(fromJSON(needs.changes.outputs.services), 'api') }}
-      image: ${{ contains(fromJSON(needs.changes.outputs.images), 'api') }}
-
-  auth:
-    name: auth
-    needs: [changes]
-    if: contains(fromJSON(needs.changes.outputs.parts), 'auth')
-    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
-    with:
-      service: auth
-      test: ${{ contains(fromJSON(needs.changes.outputs.services), 'auth') }}
-      image: ${{ contains(fromJSON(needs.changes.outputs.images), 'auth') }}
-
-  bdd:
-    name: bdd
-    needs: [changes]
-    if: contains(fromJSON(needs.changes.outputs.parts), 'bdd')
-    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
-    with:
-      service: bdd
-      test: ${{ contains(fromJSON(needs.changes.outputs.services), 'bdd') }}
-      image: ${{ contains(fromJSON(needs.changes.outputs.images), 'bdd') }}
-
-  run:
-    name: run
-    needs: [changes]
-    if: contains(fromJSON(needs.changes.outputs.parts), 'run')
-    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
-    with:
-      service: run
-      test: ${{ contains(fromJSON(needs.changes.outputs.services), 'run') }}
-      image: ${{ contains(fromJSON(needs.changes.outputs.images), 'run') }}
-
-  web:
-    name: web
-    needs: [changes]
-    if: contains(fromJSON(needs.changes.outputs.parts), 'web')
-    uses: ./.github/workflows/web.yml # zizmor: ignore[self-repository]
-
-  ssr:
-    name: ssr
-    # Its image holds the web app: it waits for it, and takes the build of this run.
-    needs: [changes, web]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.changes.outputs.parts), 'ssr') }}
-    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
-    with:
-      service: ssr
-      test: ${{ contains(fromJSON(needs.changes.outputs.services), 'ssr') }}
-      image: ${{ contains(fromJSON(needs.changes.outputs.images), 'ssr') }}
-      web: ${{ contains(fromJSON(needs.changes.outputs.services), 'web') }}
-
-  integration:
-    name: integration
-    # The ones of application/tests/compose.yaml. The ones that did not change were skipped.
-    needs: [changes, api, bdd, run, ssr]
-    if: ${{ !cancelled() && !failure() && needs.changes.outputs.integration == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-        with:
-          enable-cache: true
-          cache-suffix: application
-          cache-dependency-glob: application/uv.lock
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: image-*
-          merge-multiple: true
-          path: images
-      - name: Take the images of this run, and build the others
-        shell: bash
-        run: |
-          set -euo pipefail
-          for file in images/*.tar; do docker load --input "$file"; done
-          others=()
-          for image in $(docker compose --file application/tests/compose.yaml config --images | grep '^vps-.*:test$' | sort -u); do
-            docker image inspect "$image" > /dev/null 2>&1 || { service=${image#vps-}; others+=("${service%:test}"); }
-          done
-          echo "built here, as they did not change: ${others[*]:-none}"
-          if [ ${#others[@]} -gt 0 ]; then make -C application images SERVICES="${others[*]}"; fi
-      - uses: ./.github/actions/test-images # zizmor: ignore[self-repository]
-        with:
-          alone: "false"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: zap
-          path: application/.zap/*.html
-          include-hidden-files: true
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "integration" "$JOB_STATUS" --file images.txt --tail 60
+      tests: ${{ needs.changes.outputs.tests }}
 
   application:
     name: application
-    needs: [changes, api, auth, bdd, run, web, ssr, integration]
-    # GitHub takes a skipped check for a success: always run, and look.
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Check that the application passed its tests
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
-          # What had to run passed, and nothing else failed.
-          jq -e '. as $needs | .changes.outputs as $wanted
-            | [($wanted.parts | fromjson[]), (if $wanted.integration == "true" then "integration" else empty end), "changes"]
-            | all($needs[.].result == "success")
-              and ([$needs[].result] | all(. == "success" or . == "skipped"))' <<< "$NEEDS"
+    needs: [changes, kubernetes]
+    uses: ./.github/workflows/application.yml # zizmor: ignore[self-repository]
+    with:
+      tests: ${{ needs.changes.outputs.tests }}
 
   workflows:
     name: workflows
@@ -474,70 +217,3 @@ jobs:
         env:
           JOB_STATUS: ${{ job.status }}
         run: scripts/summary.sh "multicz" "$JOB_STATUS" --file multicz.txt
-
-  infra-fmt:
-    name: infra-fmt
-    needs: [changes]
-    if: needs.changes.outputs.infra != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: 1.13.2
-          tofu_wrapper: false
-      - uses: ./.github/actions/setup-terragrunt # zizmor: ignore[self-repository]
-      - name: Check the formatting
-        shell: bash
-        run: make -C infra fmt-check 2>&1 | tee infra-fmt.txt
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "infra formatting (tofu fmt, terragrunt hcl format)" "$JOB_STATUS" --file infra-fmt.txt
-
-  infra-test:
-    name: infra-test
-    needs: [changes]
-    if: needs.changes.outputs.infra != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: 1.13.2
-          tofu_wrapper: false
-      - name: Test the modules
-        shell: bash
-        run: make -C infra test 2>&1 | tee infra-test.txt
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "infra tests (tofu test)" "$JOB_STATUS" --file infra-test.txt --tail 60
-
-  infra-docs:
-    name: infra-docs
-    needs: [changes]
-    if: needs.changes.outputs.infra != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-terraform-docs # zizmor: ignore[self-repository]
-      - name: Check that the module docs are up to date
-        shell: bash
-        run: make -C infra docs-check 2>&1 | tee infra-docs.txt
-      - name: Summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: scripts/summary.sh "infra docs (terraform-docs)" "$JOB_STATUS" --file infra-docs.txt

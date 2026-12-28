@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Chris <goabonga@pm.me>
+
+# One service of application/, step by step: what is written, what it does, then its image.
+# application.yml calls it once for each service, so each one goes on without waiting for the others. The web app has
+# no image: see web.yml.
+#
+# These jobs run code that they download: they have no secret and publish nothing.
+
+name: service
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: a directory of application/
+        type: string
+        required: true
+      test:
+        description: whether to test the sources. Without it only the chart changed, and it is checked
+        type: boolean
+        required: true
+      image:
+        description: whether to build the image and to test it
+        type: boolean
+        required: true
+      web:
+        description: whether the image takes the web app that this run built, and does not make its own
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    # Said in full: a service that waited for one that was skipped would be skipped too.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PARTS: ${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: application
+          cache-dependency-glob: application/uv.lock
+      - name: Check the sources and the chart
+        shell: bash
+        run: |
+          make -C application install
+          make -C application --keep-going format-check lint typecheck chart-lint 2>&1 | tee application.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "${PARTS} / check" "$JOB_STATUS" --file application.txt --tail 40
+
+  test:
+    name: test
+    needs: [check]
+    if: ${{ !cancelled() && needs.check.result == 'success' && inputs.test }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PARTS: ${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: application
+          cache-dependency-glob: application/uv.lock
+      - name: Test the sources
+        shell: bash
+        run: |
+          make -C application install
+          make -C application test 2>&1 | tee application.txt
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "${PARTS} / test" "$JOB_STATUS" --file application.txt --tail 40
+
+  image:
+    name: image
+    needs: [test]
+    if: ${{ !cancelled() && needs.test.result == 'success' && inputs.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SERVICES: ${{ inputs.service }}
+      WEB: ${{ inputs.web && '.web' || '' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-suffix: application
+          cache-dependency-glob: application/uv.lock
+      - uses: ./.github/actions/setup-trivy # zizmor: ignore[self-repository]
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.web
+        with:
+          name: web
+          path: application/.web/web/dist
+      - uses: ./.github/actions/test-images # zizmor: ignore[self-repository]
+        with:
+          together: "false"
+      - name: Keep the image, when the integration uses it
+        run: |
+          if grep -q "image: vps-${SERVICES}:test" application/tests/compose.yaml; then
+            docker save --output "image-${SERVICES}.tar" "vps-${SERVICES}:test"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ inputs.service }}
+          path: image-${{ inputs.service }}.tar
+          if-no-files-found: ignore
+          compression-level: 1
+          retention-days: 1
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: scripts/summary.sh "${SERVICES} / image" "$JOB_STATUS" --file images.txt --tail 60

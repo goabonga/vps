@@ -5,7 +5,6 @@
 
 import importlib.util
 import json
-import re
 import shutil
 from pathlib import Path
 
@@ -15,7 +14,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = "scripts/verified-tests.py"
 REF = "refs/multicz/verified"
-ALWAYS = ["lint", "syntax", "collection", "workflows", "audit", "multicz"]
+ALWAYS = ["lint", "workflows", "audit", "multicz", "ansible / lint", "ansible / syntax", "ansible / collection"]
 
 COMPONENTS = """
 [components.test-workflow]
@@ -51,25 +50,46 @@ def module():
     return module
 
 
+def names_of(file, before=""):
+    """The jobs of a workflow and of the ones that it calls, as GitHub names them."""
+    for job in yaml.safe_load((ROOT / file).read_text())["jobs"].values():
+        name = before + job["name"]
+        if "uses" in job:
+            yield from names_of(job["uses"], f"{name} / ")
+        else:
+            yield name
+
+
 def test_the_jobs_are_the_ones_of_the_workflow(module):
     """A job with another name would prove nothing for ever."""
-    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
-    names = set()
-    for job in jobs.values():
-        name = re.sub(r"\$\{\{.*?\}\}", "one", job["name"])
-        if "uses" not in job:
-            names.add(name)
-            continue
-        # The jobs of the workflow that it calls.
-        called = yaml.safe_load((ROOT / job["uses"]).read_text())["jobs"]
-        names |= {f"{name} / {step['name']}" for step in called.values()}
-    wanted = module.jobs_of(ROOT, module.components())
-    needed = {re.sub(r" \(.*\)$", " (one)", name) for found in wanted.values() for name in found}
+    names = set(names_of(".github/workflows/ci.yml"))
+    needed = set().union(*module.jobs_of(ROOT, module.components()).values())
     # What sums up the others, and what chooses.
-    assert names - needed == {"changes", "roles", "application"}
+    parts = ("terraform", "ansible", "kubernetes", "application")
+    assert names - needed == {"changes", *(f"{part} / passed" for part in parts)}
     assert needed <= names
     main = yaml.safe_load((ROOT / ".github/workflows/main.yml").read_text())["jobs"]
     assert f"{main['ci']['name']} / " == module.CALLED
+
+
+@pytest.mark.parametrize("part", ["terraform", "ansible", "kubernetes", "application"])
+def test_the_last_job_of_a_part_looks_at_all_the_others(part):
+    jobs = yaml.safe_load((ROOT / f".github/workflows/{part}.yml").read_text())["jobs"]
+    assert set(jobs["passed"]["needs"]) == set(jobs) - {"passed"}
+    # What it reads there is the name that scripts/changed-tests.py gives.
+    assert all(name == job["name"] for name, job in jobs.items())
+    suites = {name: job["with"]["suite"] for name, job in jobs.items() if "suite" in job.get("with", {})}
+    assert all(suite == ("kubernetes" if name == "cluster" else name) for name, suite in suites.items())
+
+
+def test_main_requires_checks_that_exist():
+    """GitHub would wait for ever for another one."""
+    rules = {rule["type"]: rule for rule in json.loads((ROOT / ".github/rulesets/main.json").read_text())["rules"]}
+    required = {one["context"] for one in rules["required_status_checks"]["parameters"]["required_status_checks"]}
+    names = {*names_of(".github/workflows/ci.yml"), *names_of(".github/workflows/signatures.yml")}
+    assert required <= names
+    # The jobs of a part are not required one by one: some are skipped.
+    assert {name for name in names if name.endswith(" / passed") or " / " not in name} - required == {"changes"}
 
 
 def test_every_component_has_a_job_or_is_shared(module):
@@ -79,7 +99,7 @@ def test_every_component_has_a_job_or_is_shared(module):
     assert all(any(name in needs for needs in known.values()) for name in without)
 
 
-API = ("api / check", "api / test", "api / image", "integration")
+API = tuple(f"application / {name}" for name in ("api / check", "api / test", "api / image", "integration"))
 
 
 @pytest.mark.parametrize(
@@ -95,7 +115,7 @@ API = ("api / check", "api / test", "api / image", "integration")
     ],
 )
 def test_a_component_needs_all_its_jobs(module, results, proven):
-    lines = [*((f"ci / {name}", result) for name, result in zip(API, results, strict=True)), ("application", "success")]
+    lines = [*((f"ci / {name}", result) for name, result in zip(API, results, strict=True)), ("application / passed", "success")]
     jobs = module.jobs_of(ROOT, ["test-api", "test-chart-api"])
     assert {name for name, needed in jobs.items() if needed <= module.passed(lines)} == proven
 
@@ -103,8 +123,8 @@ def test_a_component_needs_all_its_jobs(module, results, proven):
 def test_a_service_only_needs_the_jobs_that_it_has(module):
     jobs = module.jobs_of(ROOT, ["test-auth", "test-web"])
     # The accounts are not in the stack of the integration, and the image of the ssr takes the build of web.
-    assert jobs["test-auth"] == {"auth / check", "auth / test", "auth / image"}
-    assert jobs["test-web"] == {"web / check", "web / test", "web / build"}
+    assert jobs["test-auth"] == {f"application / auth / {step}" for step in ("check", "test", "image")}
+    assert jobs["test-web"] == {f"application / web / {step}" for step in ("check", "test", "build")}
 
 
 @pytest.fixture
@@ -132,7 +152,7 @@ def main(github, clone, tmp_path):
 
     def run(*arguments, **jobs):
         lines = [["sign", "success"], *([f"ci / {name}", jobs.get("always", "success")] for name in ALWAYS)]
-        lines += [[f"ci / role ({name})", jobs[name]] for name in ("ssh", "dns") if name in jobs]
+        lines += [[f"ci / ansible / {name} / test", jobs[name]] for name in ("ssh", "dns") if name in jobs]
         (tmp_path / "jobs.txt").write_text("".join(f"{json.dumps(line)}\n" for line in lines))
         clone("python3", SCRIPT, *(arguments or ["record"]), GITHUB_REPOSITORY="owner/name", GITHUB_RUN_ID="1")
         return left()
