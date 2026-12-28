@@ -113,8 +113,8 @@ kubectl -n monitoring rollout restart deployment/grafana
 
 ## Turn the sign-in of the page on
 
-It is off in production, and on in development. When it is on, whoever has an account signs in from the Internet, and an
-account comes by an invitation. The console stays in the VPN.
+It is on in both environments. Whoever has an account signs in from the Internet, and an account comes by an invitation.
+The console stays in the VPN.
 
 **The secrets come before the files.** With these files, the accounts do not start until the ssr and the api have their
 secrets: Flux waits 5 minutes, then goes back to the previous release, and does not try again by itself.
@@ -130,8 +130,8 @@ secrets: Flux waits 5 minutes, then goes back to the previous release, and does 
     ```
 
 2. In `kubernetes/environments/<env>/`, give `vps-auth.yaml`, `vps-api.yaml` and `vps-ssr.yaml` the paths under
-   `kubernetes/components/sign-in/`, their settings, their dependencies and their health checks, as in the environment of
-   development. In production `accounts_ca` stays empty: the certificate of the accounts is a public one.
+   `kubernetes/components/sign-in/`, their settings, their dependencies and their health checks, as in the environments that
+   have it. `accounts_ca` is the authority of the certificate of the accounts: a public one in production.
 
 3. Deploy it. The accounts stop for less than a minute. The page answers at once, and people sign in once External Secrets
    copied the secrets: 5 minutes at most, and a minute or two for the pods to see them.
