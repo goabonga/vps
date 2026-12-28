@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.21.0] - 2026-12-28
+
+### Added
+
+- **kubernetes**: sign people in to the page in production (`6abaaff`)
+
 ## [0.20.0] - 2026-12-28
 
 ### Added
