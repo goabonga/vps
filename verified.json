@@ -12,7 +12,7 @@
     "test-chart-bdd": "7ffd2760f40cd8bb9153de41a68bbdba8e346a1befddcd7dca54efad51faf8cc",
     "test-chart-run": "56fd91a7c38187a038a165e6434c1a5602d005b8f2d669033952c166df6ba79d",
     "test-chart-ssr": "01692e003ae9008a744184ae57fe392ab919cfa1a601d348f1ab54d4d4c5f60d",
-    "test-checks": "241ff11a2227635d828dbe9778c10bf0f447d27dd5084b9ab509b0ff3da6f356",
+    "test-checks": "ba87d4040156039cea7be0828b603e4a4df09e8ff0386433f89ce7a4bd71c1f8",
     "test-cilium": "2e8c60b903f99f8b31737d58150aca7235ab0cb6438c5d3a771da903f783be7e",
     "test-dns": "9826ffbb04060dbc60662bd4e87e30a53cd186b8c1b834a2a992a8c3ba20e7f7",
     "test-external-dns": "f6fc3cc3f56fb2b7e551b08162b780da8ae16864402f93c26001c14eda492995",
