@@ -2,6 +2,12 @@
 
 All notable changes to this component are documented here.
 
+## [0.13.0] - 2026-12-28
+
+### Upstream: kubernetes (v0.20.0 → v0.21.0)
+
+- feat(kubernetes): sign people in to the page in production (6abaaff)
+
 ## [0.12.0] - 2026-12-28
 
 ### Upstream: kubernetes (v0.19.0 → v0.20.0)
