@@ -14,12 +14,28 @@ spec:
     - name: step-issuer
     # The tables come first.
     - name: vps-bdd
+    - name: external-secrets
   sourceRef:
     kind: GitRepository
     name: cluster
-  path: ./kubernetes/components/vps-api
+  path: ./kubernetes/components/sign-in/vps-api
   prune: true
-  wait: true
+  # Not everything: until the owner makes the secret that the api shares with the accounts, it refuses
+  # who signed in, and answers the others.
+  wait: false
+  healthChecks:
+    - apiVersion: cert-manager.io/v1
+      kind: Certificate
+      name: api
+      namespace: vps
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: vps-api
+      namespace: flux-system
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: api
+      namespace: vps
   postBuild:
     substitute:
       api_name: api.goabonga.com
