@@ -73,6 +73,8 @@ flowchart LR
   postgresql --> vps-bdd --> vps-api
   gateway --> vps-ssr
   step-issuer --> vps-ssr
+  cilium --> agent-sandbox --> openshell
+  cert-manager --> openshell
 ```
 
 `step-ca` is the one to watch: without its keys, which come from the owner's computer, nearly
@@ -92,6 +94,7 @@ pod is a short outage of its service, and a lost disk is a loss of the data: see
 | Roles | the ones of the working tree | a pinned release of the collection |
 | Flux follows | the branch `main` | the branch `kubernetes/production` |
 | Names | `vps.test`, self-signed | `goabonga.com`, Let's Encrypt |
+| Only there | [sandboxes for AI agents](../reference/components/openshell.md) | |
 | Deployed by | you | the pipelines, after an approval |
 
 Next: [network](network.md), [identity](identity.md), [secrets](secrets.md),
