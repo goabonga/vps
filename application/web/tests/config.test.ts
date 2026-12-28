@@ -22,11 +22,17 @@ describe("readConfig", () => {
       apiUrl: "http://api.test",
       ssrVersion: "1.2.3",
       signUp: null,
+      onPage: false,
     });
   });
 
   it("defaults to the origin of the page", () => {
-    expect(readConfig(page(""))).toEqual({ apiUrl: "", ssrVersion: "", signUp: null });
+    expect(readConfig(page(""))).toEqual({
+      apiUrl: "",
+      ssrVersion: "",
+      signUp: null,
+      onPage: false,
+    });
   });
 
   it("reads whether anybody may open an account", () => {
