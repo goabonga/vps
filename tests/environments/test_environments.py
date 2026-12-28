@@ -104,6 +104,8 @@ def test_the_page_and_the_accounts_know_each_other(environment):
     page, accounts = substituted(environment, "vps-ssr"), substituted(environment, "vps-auth")
     assert page["auth_name"] == accounts["auth_name"]
     assert accounts["ssr_name"] == page["ssr_name"]
+    # The page only offers a sign-up that the accounts accept.
+    assert page["sign_up"] == accounts["sign_up"]
     assert page["vpn_gateway_address"] == substituted(environment, "gateway-vpn")["vpn_gateway_address"]
 
 
