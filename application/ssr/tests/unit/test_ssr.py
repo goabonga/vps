@@ -56,7 +56,10 @@ def test_the_page_may_only_call_its_origin_and_the_api(web_dist: Path) -> None:
 
     policy = client.get("/").headers["content-security-policy"]
 
-    assert "default-src 'self';" in policy
+    parts = policy.split("; ")
+    assert parts[:3] == ["default-src 'none'", "script-src 'self'", "style-src 'self'"]
+    assert "require-trusted-types-for 'script'" in parts
+    assert "unsafe" not in policy
     assert policy.endswith("connect-src 'self' http://api.test")
 
 

@@ -47,7 +47,7 @@ def test_the_page_may_only_call_the_api(stack: Any) -> None:
     policy = httpx.get(stack.page_url).headers["content-security-policy"]
 
     assert f"connect-src 'self' {stack.api_url}" in policy.split("; ")
-    assert "default-src 'self'" in policy.split("; ")
+    assert "default-src 'none'" in policy.split("; ")
 
 
 @pytest.mark.parametrize(
