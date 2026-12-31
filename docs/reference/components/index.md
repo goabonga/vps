@@ -10,7 +10,7 @@ ones with other settings, but for those marked "Development only".
 | Component | What it does | Runs |
 | --- | --- | --- |
 | [`flux`](flux.md) | Reads the Git and OCI repositories, applies their files and installs the Helm charts. | flux-manifests `v2.10.2` |
-| [`gateway-api`](gateway-api.md) | The standard definitions of the Gateway API, at the release that Cilium supports. | gateway-api `v1.6.1` |
+| [`gateway-api`](gateway-api.md) | The standard definitions of the Gateway API, at the release that Cilium supports. | gateway-api `v1.6.3` |
 | [`cilium`](cilium.md) | The network of the cluster, its network policies, its load balancers and its gateways. | cilium `1.20.6` |
 | [`cert-manager`](cert-manager.md) | Asks for certificates, renews them and puts them in Secrets. approver-policy refuses the ones that no policy allows, trust-manager copies the authorities to trust into the namespaces. | cert-manager `v1.22.0`, cert-manager-approver-policy `v0.29.0`, trust-manager `v0.26.0` |
 | [`gateway`](gateway.md) | The entrance from the Internet, at the address of the server, with its certificate. | none of its own |
