@@ -6,7 +6,7 @@ The standard definitions of the Gateway API, at the release that Cilium supports
 
 |  |  |
 | --- | --- |
-| Runs | gateway-api `v1.6.1` |
+| Runs | gateway-api `v1.6.3` |
 | Waits for | nothing |
 | When its files go away | it stays in the cluster |
 | Files | [`release.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/gateway-api/release.yaml), [`source.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/gateway-api/source.yaml) |
