@@ -6,7 +6,7 @@ The logs of the cluster, kept for 14 days.
 
 |  |  |
 | --- | --- |
-| Runs | loki `3.7.11`, ghostunnel `v1.12.0-distroless` |
+| Runs | loki `3.7.11`, ghostunnel `v1.12.1-distroless` |
 | Waits for | [`monitoring`](monitoring.md), [`step-issuer`](step-issuer.md) |
 | When its files go away | it stays in the cluster |
 | Files | [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/loki/certificate.yaml), [`loki.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/loki/loki.yaml), [`network.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/loki/network.yaml), [`release.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/loki/release.yaml) |

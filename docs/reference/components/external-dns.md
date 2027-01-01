@@ -6,7 +6,7 @@ Gives the pages of the VPN their names, in the DNS of the server.
 
 |  |  |
 | --- | --- |
-| Runs | external-dns `v0.24.0`, ghostunnel `v1.12.0-distroless` |
+| Runs | external-dns `v0.24.0`, ghostunnel `v1.12.1-distroless` |
 | Waits for | [`gateway-vpn`](gateway-vpn.md), [`step-issuer`](step-issuer.md) |
 | When its files go away | it is removed |
 | Files | [`access.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/external-dns/access.yaml), [`certificate.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/external-dns/certificate.yaml), [`namespace.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/external-dns/namespace.yaml), [`network.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/external-dns/network.yaml), [`release.yaml`](https://github.com/goabonga/vps/blob/main/kubernetes/components/external-dns/release.yaml) |
