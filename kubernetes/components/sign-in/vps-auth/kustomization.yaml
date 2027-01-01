@@ -65,7 +65,7 @@ patches:
               path: /spec/template/spec/containers/-
               value:
                 name: to-ssr
-                image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless@sha256:ad682888ab92d159c569eab690c86fbe2bfd408c0e066532d92412f8a05269be
+                image: docker.io/ghostunnel/ghostunnel:v1.12.1-distroless@sha256:7e7bb3177fb734bcab67f3926f857dd5ea8b8e09236ba383b20c9151c3e62668
                 args:
                   - --cert=/tls/tls.crt
                   - --key=/tls/tls.key
