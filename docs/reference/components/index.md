@@ -19,7 +19,7 @@ ones with other settings, but for those marked "Development only".
 | [`step-ca`](step-ca.md) | The internal authority: it signs the certificates that the services prove themselves with, for 24 hours at most. | step-ca `0.31.0` |
 | [`step-issuer-definitions`](step-issuer-definitions.md) | The definitions of the issuers of step-issuer. | step-issuer `v0.12.1` |
 | [`step-issuer`](step-issuer.md) | The issuer `internal`: it has step-ca sign the requests of cert-manager, for each namespace its own names. | step-issuer `0.12.1` |
-| [`external-dns`](external-dns.md) | Gives the pages of the VPN their names, in the DNS of the server. | external-dns `v0.24.0`, ghostunnel `v1.12.0-distroless` |
+| [`external-dns`](external-dns.md) | Gives the pages of the VPN their names, in the DNS of the server. | external-dns `v0.24.0`, ghostunnel `v1.12.1-distroless` |
 | [`redis`](redis.md) | The queue of the worker of the application. | redis `8.12.2-alpine` |
 | [`cloudnative-pg`](cloudnative-pg.md) | The operator that runs PostgreSQL, limited to the namespace `postgresql`. | cloudnative-pg `0.30.0` |
 | [`postgresql`](postgresql.md) | The databases of the application and of the accounts, one instance. | postgresql `18.7-minimal-trixie` |
@@ -30,9 +30,9 @@ ones with other settings, but for those marked "Development only".
 | [`monitoring`](monitoring.md) | The namespace of what measures the server and keeps its logs, closed by default. | none of its own |
 | [`alertmanager`](alertmanager.md) | Sends the alerts of Prometheus to the owner by email, once the owner has given a mail server. | alertmanager `v0.35.1` |
 | [`prometheus`](prometheus.md) | The measures and the alert rules, with kube-state-metrics for the state of Flux. | kube-state-metrics `v2.21.0`, prometheus `v3.17.0-distroless` |
-| [`loki`](loki.md) | The logs of the cluster, kept for 14 days. | loki `3.7.11`, ghostunnel `v1.12.0-distroless` |
+| [`loki`](loki.md) | The logs of the cluster, kept for 14 days. | loki `3.7.11`, ghostunnel `v1.12.1-distroless` |
 | [`alloy`](alloy.md) | Collects the logs and the measures of the server and of every service. | alloy `v1.23.0` |
-| [`grafana`](grafana.md) | The pages that show the measures and the logs. | grafana `13.4.1`, ghostunnel `v1.12.0-distroless` |
+| [`grafana`](grafana.md) | The pages that show the measures and the logs. | grafana `13.4.1`, ghostunnel `v1.12.1-distroless` |
 | [`vps`](vps.md) | The namespace of the application, closed by default, whose routes may use the public gateway. | none of its own |
 | [`vps-bdd`](vps-bdd.md) | The migrations of the database, which run before the api. | vps-bdd `0.1.0` |
 | [`vps-api`](vps-api.md) | The api of the application, behind the public gateway. | vps-api `0.4.1` |
